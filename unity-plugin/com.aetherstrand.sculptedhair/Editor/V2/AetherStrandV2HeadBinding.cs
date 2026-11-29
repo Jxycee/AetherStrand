@@ -1,0 +1,494 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using HeadFit = global::AetherStrand.Editor.AetherStrandHeadFit;
+
+namespace AetherStrand.V2.Editor
+{
+    /// <summary>
+    /// AET-36 slice 1: puts V2 compiled hair on a real character head (Tobin's MetaPerson head first).
+    /// 1. Fit: maps the V2 mesh out of web-bust space through the V1 <c>AetherStrandHeadFit</c>
+    ///    (same landmarks, no manual offsets), mirroring X into Unity head-local space as V1 does.
+    /// 2. Push-out: moves hair vertices that end up inside the real head mesh back out along the
+    ///    surface normal. Root cause of the ~1 cm temple poke-through (AET-8): the V2 compiler pushes
+    ///    hair out of the analytical web-bust SDF, which the per-axis fit does not make match a real
+    ///    skull at the temples. AET-23 fits the SDF itself; this pass is the measured backstop.
+    /// 3. Root projection: binds each guide root to its nearest head triangle with barycentric coords.
+    /// 4. Measurements: root-to-scalp distance, landmark residuals, temple overshoot, root drift.
+    /// All work is in head-bone space at rest pose (bind poses), like the V1 fit.
+    /// Nothing here has been compiled or run yet: the numbers come from the PC run.
+    /// </summary>
+    public static class AetherStrandV2HeadBinding
+    {
+        // ------------------------------------------------------------------ head surface
+
+        public sealed class HeadSurface
+        {
+            public SkinnedMeshRenderer Renderer;
+            public int[] SourceVertex;      // head-surface vertex -> SMR mesh vertex
+            public Vector3[] RestVertices;  // head-bone space, bind pose
+            public int[] Triangles;         // indices into RestVertices
+            public Vector3 BoundsMin, BoundsMax;
+            /// <summary>+1 or -1: makes Cross(b-a, c-a) point out of the head. Taken from the winding of
+            /// the whole mesh (majority vote against the centre), so concave areas such as the temples and
+            /// behind the ears keep correct normals, which a per-face "away from centre" test would not.</summary>
+            public float WindingSign = 1f;
+        }
+
+        /// <summary>
+        /// Triangles of the head mesh whose three vertices are mostly (weight &gt; 0.5) skinned to the
+        /// head bone, in head-bone space. Prefers renderers named "head", skips hair/lash/teeth/eye,
+        /// the same selection rule as <c>AetherStrandHeadFit</c>.
+        /// </summary>
+        public static HeadSurface BuildHeadSurface(GameObject characterRoot, Transform headBone)
+        {
+            if (characterRoot == null || headBone == null) return null;
+            SkinnedMeshRenderer[] smrs = characterRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                HeadSurface best = null;
+                foreach (SkinnedMeshRenderer smr in smrs)
+                {
+                    if (smr == null || smr.sharedMesh == null) continue;
+                    string n = smr.name.ToLowerInvariant();
+                    if (n.Contains("hair") || n.Contains("lash") || n.Contains("teeth") || n.Contains("eye")) continue;
+                    if (pass == 0 && !n.Contains("head")) continue;
+                    HeadSurface s = BuildFromRenderer(smr, headBone);
+                    if (s != null && (best == null || s.Triangles.Length > best.Triangles.Length)) best = s;
+                }
+                if (best != null && best.Triangles.Length >= 300) return best;
+            }
+            return null;
+        }
+
+        private static HeadSurface BuildFromRenderer(SkinnedMeshRenderer smr, Transform headBone)
+        {
+            Mesh mesh = smr.sharedMesh;
+            int hi = Array.IndexOf(smr.bones, headBone);
+            if (hi < 0 || hi >= mesh.bindposes.Length) return null;
+            Matrix4x4 bindpose = mesh.bindposes[hi];
+
+            var weights = mesh.GetAllBoneWeights();
+            var perVertex = mesh.GetBonesPerVertex();
+            Vector3[] verts = mesh.vertices;
+            var headWeighted = new bool[verts.Length];
+            int wi = 0;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                float w = 0f;
+                for (int k = 0; k < perVertex[i]; k++)
+                    if (weights[wi + k].boneIndex == hi) w += weights[wi + k].weight;
+                wi += perVertex[i];
+                headWeighted[i] = w > 0.5f;
+            }
+
+            int[] tris = mesh.triangles;
+            var remap = new Dictionary<int, int>();
+            var src = new List<int>();
+            var rest = new List<Vector3>();
+            var outTris = new List<int>();
+            Vector3 bmin = Vector3.positiveInfinity, bmax = Vector3.negativeInfinity;
+            for (int t = 0; t + 2 < tris.Length; t += 3)
+            {
+                int a = tris[t], b = tris[t + 1], c = tris[t + 2];
+                if (!headWeighted[a] || !headWeighted[b] || !headWeighted[c]) continue;
+                foreach (int vi in new[] { a, b, c })
+                {
+                    if (!remap.TryGetValue(vi, out int ri))
+                    {
+                        ri = rest.Count;
+                        remap[vi] = ri;
+                        src.Add(vi);
+                        Vector3 p = bindpose.MultiplyPoint3x4(verts[vi]);
+                        rest.Add(p);
+                        bmin = Vector3.Min(bmin, p);
+                        bmax = Vector3.Max(bmax, p);
+                    }
+                    outTris.Add(ri);
+                }
+            }
+            if (outTris.Count == 0) return null;
+            Vector3 centre = (bmin + bmax) * 0.5f;
+            double vote = 0.0;
+            for (int t = 0; t + 2 < outTris.Count; t += 3)
+            {
+                Vector3 a = rest[outTris[t]], b = rest[outTris[t + 1]], c = rest[outTris[t + 2]];
+                vote += Vector3.Dot(Vector3.Cross(b - a, c - a), (a + b + c) / 3f - centre);
+            }
+            return new HeadSurface
+            {
+                WindingSign = vote >= 0.0 ? 1f : -1f,
+                Renderer = smr,
+                SourceVertex = src.ToArray(),
+                RestVertices = rest.ToArray(),
+                Triangles = outTris.ToArray(),
+                BoundsMin = bmin,
+                BoundsMax = bmax
+            };
+        }
+
+        // ------------------------------------------------------------------ closest point queries
+
+        public struct SurfaceHit
+        {
+            public int Triangle;      // index of the triangle's first entry / 3
+            public Vector3 Bary;      // weights for (a, b, c); each in [0,1], sum 1
+            public Vector3 Point;
+            public Vector3 Normal;    // face normal, pointing out of the head (see WindingSign)
+            public float SignedDistance; // + outside the head, - inside
+        }
+
+        /// <summary>
+        /// Nearest point on the head surface. Brute force over triangles: a MetaPerson head is
+        /// ~10–30k triangles and slice 1 queries a few hundred roots plus a one-off vertex pass,
+        /// so a BVH is not needed yet (measure on the PC before adding one).
+        /// </summary>
+        public static SurfaceHit Closest(HeadSurface s, Vector3 p)
+        {
+            var best = new SurfaceHit { Triangle = -1, SignedDistance = float.PositiveInfinity };
+            float bestD2 = float.PositiveInfinity;
+            Vector3[] v = s.RestVertices;
+            int[] t = s.Triangles;
+            for (int i = 0; i + 2 < t.Length; i += 3)
+            {
+                Vector3 a = v[t[i]], b = v[t[i + 1]], c = v[t[i + 2]];
+                Vector3 q = ClosestPointOnTriangle(p, a, b, c, out Vector3 bary);
+                float d2 = (q - p).sqrMagnitude;
+                if (d2 >= bestD2) continue;
+                bestD2 = d2;
+                Vector3 nrm = Vector3.Cross(b - a, c - a).normalized * s.WindingSign;
+                best.Triangle = i / 3;
+                best.Bary = bary;
+                best.Point = q;
+                best.Normal = nrm;
+            }
+            if (best.Triangle >= 0)
+            {
+                float d = Mathf.Sqrt(bestD2);
+                best.SignedDistance = Vector3.Dot(p - best.Point, best.Normal) >= 0f ? d : -d;
+            }
+            return best;
+        }
+
+        /// <summary>Ericson, Real-Time Collision Detection 5.1.5. Returns barycentric weights for (a, b, c).</summary>
+        public static Vector3 ClosestPointOnTriangle(Vector3 p, Vector3 a, Vector3 b, Vector3 c, out Vector3 bary)
+        {
+            Vector3 ab = b - a, ac = c - a, ap = p - a;
+            float d1 = Vector3.Dot(ab, ap), d2 = Vector3.Dot(ac, ap);
+            if (d1 <= 0f && d2 <= 0f) { bary = new Vector3(1, 0, 0); return a; }
+            Vector3 bp = p - b;
+            float d3 = Vector3.Dot(ab, bp), d4 = Vector3.Dot(ac, bp);
+            if (d3 >= 0f && d4 <= d3) { bary = new Vector3(0, 1, 0); return b; }
+            float vc = d1 * d4 - d3 * d2;
+            if (vc <= 0f && d1 >= 0f && d3 <= 0f)
+            {
+                float w = d1 / (d1 - d3);
+                bary = new Vector3(1 - w, w, 0);
+                return a + w * ab;
+            }
+            Vector3 cp = p - c;
+            float d5 = Vector3.Dot(ab, cp), d6 = Vector3.Dot(ac, cp);
+            if (d6 >= 0f && d5 <= d6) { bary = new Vector3(0, 0, 1); return c; }
+            float vb = d5 * d2 - d1 * d6;
+            if (vb <= 0f && d2 >= 0f && d6 <= 0f)
+            {
+                float w = d2 / (d2 - d6);
+                bary = new Vector3(1 - w, 0, w);
+                return a + w * ac;
+            }
+            float va = d3 * d6 - d5 * d4;
+            if (va <= 0f && (d4 - d3) >= 0f && (d5 - d6) >= 0f)
+            {
+                float w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+                bary = new Vector3(0, 1 - w, w);
+                return b + w * (c - b);
+            }
+            float denom = 1f / (va + vb + vc);
+            float vv = vb * denom, ww = vc * denom;
+            bary = new Vector3(1 - vv - ww, vv, ww);
+            return a + ab * vv + ac * ww;
+        }
+
+        // ------------------------------------------------------------------ fit
+
+        /// <summary>Web-bust space to Unity head-bone space: mirror X (V1 convention), then the V1 fit.</summary>
+        public static Vector3 WebToHead(HeadFit.Fit fit, Vector3 web)
+        {
+            return HeadFit.Apply(fit, new Vector3(-web.x, web.y, web.z));
+        }
+
+        /// <summary>
+        /// Moves a compiled V2 mesh from web-bust space into head-bone space in place. The X mirror
+        /// flips handedness, so triangle winding and tangent w flip with it. Normals use the inverse
+        /// scale (inverse transpose of a diagonal matrix), including the oct-packed dome normal in UV2.xy.
+        /// </summary>
+        public static void FitMeshToHead(CompiledHairMeshData data, HeadFit.Fit fit)
+        {
+            Vector3 mirror = new Vector3(-1f, 1f, 1f);
+            Vector3 invScale = new Vector3(1f / fit.scale.x, 1f / fit.scale.y, 1f / fit.scale.z);
+            for (int i = 0; i < data.VertexCount; i++)
+            {
+                data.Positions[i] = WebToHead(fit, data.Positions[i]);
+                data.Normals[i] = Vector3.Scale(Vector3.Scale(data.Normals[i], mirror), invScale).normalized;
+                Vector4 t = data.Tangents[i];
+                Vector3 tt = Vector3.Scale(Vector3.Scale(new Vector3(t.x, t.y, t.z), mirror), fit.scale).normalized;
+                data.Tangents[i] = new Vector4(tt.x, tt.y, tt.z, -t.w);
+                Vector4 uv2 = data.Uv2[i];
+                Vector3 dome = AetherStrandMeshSchema.DecodeOctNormal(new Vector2(uv2.x, uv2.y));
+                dome = Vector3.Scale(Vector3.Scale(dome, mirror), invScale).normalized;
+                Vector2 oct = AetherStrandMeshSchema.EncodeOctNormal(dome);
+                data.Uv2[i] = new Vector4(oct.x, oct.y, uv2.z, uv2.w);
+            }
+            for (int i = 0; i + 2 < data.Indices.Length; i += 3)
+            {
+                int tmp = data.Indices[i + 1];
+                data.Indices[i + 1] = data.Indices[i + 2];
+                data.Indices[i + 2] = tmp;
+            }
+        }
+
+        public struct LandmarkResidual
+        {
+            public string Name;
+            public float FittedMm;
+            public float MeasuredMm;
+            public float ResidualMm => FittedMm - MeasuredMm;
+        }
+
+        /// <summary>
+        /// Fit residual per landmark: the web bust's chin-to-crown height, cranium width and cranium
+        /// depth after the fit, against the same landmarks measured on the character head. Height and
+        /// depth match by construction; width differs when V1's temple clamp (X scale &gt;= 94% of Y/Z) kicks in.
+        /// </summary>
+        public static List<LandmarkResidual> LandmarkResiduals(HeadFit.Fit fit)
+        {
+            return new List<LandmarkResidual>
+            {
+                new LandmarkResidual { Name = "chin-to-crown height", FittedMm = HeadFit.WebHeight * fit.scale.y * 1000f, MeasuredMm = fit.height * 1000f },
+                new LandmarkResidual { Name = "cranium width", FittedMm = HeadFit.WebWidth * fit.scale.x * 1000f, MeasuredMm = fit.width * 1000f },
+                new LandmarkResidual { Name = "cranium depth", FittedMm = HeadFit.WebDepth * fit.scale.z * 1000f, MeasuredMm = fit.depth * 1000f },
+            };
+        }
+
+        // ------------------------------------------------------------------ penetration
+
+        public struct PenetrationStats
+        {
+            public int VerticesInside;
+            public float MaxInsideMm;          // deepest vertex inside the head, anywhere
+            public float MaxTempleInsideMm;    // deepest inside the temple band
+            public int TempleVerticesInside;
+        }
+
+        /// <summary>
+        /// Temple band: 55–80% of chin-to-crown height, and farther than 30% of head width from the
+        /// midline. Chosen to cover the area AET-8 flagged (scalp core past the head at the temples);
+        /// adjust once the PC renders show where the overshoot actually sits.
+        /// </summary>
+        public static bool InTempleBand(HeadSurface s, Vector3 p)
+        {
+            float h = s.BoundsMax.y - s.BoundsMin.y;
+            float w = s.BoundsMax.x - s.BoundsMin.x;
+            float cx = (s.BoundsMax.x + s.BoundsMin.x) * 0.5f;
+            float y01 = (p.y - s.BoundsMin.y) / Mathf.Max(h, 1e-5f);
+            return y01 >= 0.55f && y01 <= 0.80f && Mathf.Abs(p.x - cx) > 0.30f * w;
+        }
+
+        public static PenetrationStats MeasurePenetration(HeadSurface s, Vector3[] positions)
+        {
+            var st = new PenetrationStats();
+            foreach (Vector3 p in positions)
+            {
+                if (!InsideBounds(s, p, 0.02f)) continue;
+                SurfaceHit hit = Closest(s, p);
+                if (hit.Triangle < 0 || hit.SignedDistance >= 0f) continue;
+                float mm = -hit.SignedDistance * 1000f;
+                st.VerticesInside++;
+                st.MaxInsideMm = Mathf.Max(st.MaxInsideMm, mm);
+                if (InTempleBand(s, p))
+                {
+                    st.TempleVerticesInside++;
+                    st.MaxTempleInsideMm = Mathf.Max(st.MaxTempleInsideMm, mm);
+                }
+            }
+            return st;
+        }
+
+        /// <summary>
+        /// Pushes every vertex closer than <paramref name="margin"/> (metres) to the head surface out to
+        /// that margin along the nearest face normal. Returns the number of vertices moved. Only vertices
+        /// inside the padded head bounds are tested, so long hair below the head costs nothing.
+        /// </summary>
+        public static int PushOutOfHead(HeadSurface s, CompiledHairMeshData data, float margin)
+        {
+            int moved = 0;
+            for (int i = 0; i < data.VertexCount; i++)
+            {
+                Vector3 p = data.Positions[i];
+                if (!InsideBounds(s, p, margin + 0.02f)) continue;
+                SurfaceHit hit = Closest(s, p);
+                if (hit.Triangle < 0 || hit.SignedDistance >= margin) continue;
+                data.Positions[i] = p + hit.Normal * (margin - hit.SignedDistance);
+                moved++;
+            }
+            return moved;
+        }
+
+        private static bool InsideBounds(HeadSurface s, Vector3 p, float pad)
+        {
+            return p.x >= s.BoundsMin.x - pad && p.x <= s.BoundsMax.x + pad &&
+                   p.y >= s.BoundsMin.y - pad && p.y <= s.BoundsMax.y + pad &&
+                   p.z >= s.BoundsMin.z - pad && p.z <= s.BoundsMax.z + pad;
+        }
+
+        // ------------------------------------------------------------------ root binding
+
+        [Serializable]
+        public struct RootBinding
+        {
+            public int Triangle;
+            public Vector3 Bary;
+            /// <summary>Root distance from the surface before projection (m, + outside).</summary>
+            public float DistanceBefore;
+        }
+
+        public struct RootProjectionStats
+        {
+            public int Roots;
+            public int InvalidBindings;
+            public float MinDistanceMm;
+            public float MaxDistanceMm;
+        }
+
+        /// <summary>
+        /// Binds each root (head-bone space) to its nearest head triangle. A binding is valid when all
+        /// three weights are in [0,1] and sum to 1 within 1e-4.
+        /// </summary>
+        public static List<RootBinding> ProjectRoots(HeadSurface s, IList<Vector3> roots, out RootProjectionStats stats)
+        {
+            var list = new List<RootBinding>(roots.Count);
+            stats = new RootProjectionStats { Roots = roots.Count, MinDistanceMm = float.PositiveInfinity, MaxDistanceMm = float.NegativeInfinity };
+            foreach (Vector3 r in roots)
+            {
+                SurfaceHit hit = Closest(s, r);
+                var b = new RootBinding { Triangle = hit.Triangle, Bary = hit.Bary, DistanceBefore = hit.SignedDistance };
+                list.Add(b);
+                if (!IsValid(b)) { stats.InvalidBindings++; continue; }
+                float mm = hit.SignedDistance * 1000f;
+                stats.MinDistanceMm = Mathf.Min(stats.MinDistanceMm, mm);
+                stats.MaxDistanceMm = Mathf.Max(stats.MaxDistanceMm, mm);
+            }
+            return list;
+        }
+
+        public static bool IsValid(RootBinding b)
+        {
+            const float eps = 1e-4f;
+            Vector3 w = b.Bary;
+            return b.Triangle >= 0 &&
+                   w.x >= -eps && w.x <= 1f + eps && w.y >= -eps && w.y <= 1f + eps && w.z >= -eps && w.z <= 1f + eps &&
+                   Mathf.Abs(w.x + w.y + w.z - 1f) <= eps;
+        }
+
+        public static Vector3 Evaluate(HeadSurface s, Vector3[] vertices, RootBinding b)
+        {
+            int i = b.Triangle * 3;
+            return vertices[s.Triangles[i]] * b.Bary.x + vertices[s.Triangles[i + 1]] * b.Bary.y + vertices[s.Triangles[i + 2]] * b.Bary.z;
+        }
+
+        // ------------------------------------------------------------------ root drift
+
+        public struct DriftSample
+        {
+            public string Pose;
+            public float MaxMm;
+            public float MeanMm;
+        }
+
+        /// <summary>
+        /// Bakes the head renderer in its current pose and returns head-surface vertices in head-bone
+        /// space. Hair in slice 1 rides the head bone rigidly, so any movement of a bound surface point in
+        /// head-bone space is drift the hair root will show (facial shapes, jaw/neck weights).
+        /// </summary>
+        public static Vector3[] BakePosedSurface(HeadSurface s, Transform headBone, Mesh scratch)
+        {
+            SkinnedMeshRenderer smr = s.Renderer;
+            smr.BakeMesh(scratch, true);
+            Vector3[] baked = scratch.vertices;
+            // BakeMesh(useScale: true) gives vertices in renderer space with its scale applied.
+            Matrix4x4 rendererToWorld = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
+            Matrix4x4 worldToHead = headBone.worldToLocalMatrix;
+            var outV = new Vector3[s.SourceVertex.Length];
+            for (int i = 0; i < outV.Length; i++)
+                outV[i] = worldToHead.MultiplyPoint3x4(rendererToWorld.MultiplyPoint3x4(baked[s.SourceVertex[i]]));
+            return outV;
+        }
+
+        /// <summary>
+        /// Root drift over a fixed pose set: neutral, head yaw ±45°, head pitch ±30°, then every blendshape
+        /// on the head renderer at full weight, one at a time. Returns one sample per pose plus an
+        /// "ALL" summary row (max of maxes, mean of means). The rig is restored afterwards.
+        /// Thresholds are not set here: AET-36 says measure first, then set the pass line.
+        /// </summary>
+        public static List<DriftSample> MeasureRootDrift(HeadSurface s, Transform headBone, IList<RootBinding> bindings)
+        {
+            var samples = new List<DriftSample>();
+            var scratch = new Mesh { name = "AetherStrandDriftScratch" };
+            try
+            {
+                Vector3[] neutral = BakePosedSurface(s, headBone, scratch);
+                var rest = new Vector3[bindings.Count];
+                for (int i = 0; i < bindings.Count; i++)
+                    if (IsValid(bindings[i])) rest[i] = Evaluate(s, neutral, bindings[i]);
+
+                void Sample(string pose)
+                {
+                    Vector3[] posed = BakePosedSurface(s, headBone, scratch);
+                    float max = 0f, sum = 0f;
+                    int n = 0;
+                    for (int i = 0; i < bindings.Count; i++)
+                    {
+                        if (!IsValid(bindings[i])) continue;
+                        float mm = Vector3.Distance(Evaluate(s, posed, bindings[i]), rest[i]) * 1000f;
+                        max = Mathf.Max(max, mm);
+                        sum += mm;
+                        n++;
+                    }
+                    samples.Add(new DriftSample { Pose = pose, MaxMm = max, MeanMm = n > 0 ? sum / n : 0f });
+                }
+
+                Sample("neutral");
+
+                Quaternion headRest = headBone.localRotation;
+                foreach (var (name, euler) in new[]
+                {
+                    ("head yaw +45", new Vector3(0f, 45f, 0f)), ("head yaw -45", new Vector3(0f, -45f, 0f)),
+                    ("head pitch +30", new Vector3(30f, 0f, 0f)), ("head pitch -30", new Vector3(-30f, 0f, 0f)),
+                })
+                {
+                    headBone.localRotation = headRest * Quaternion.Euler(euler);
+                    Sample(name);
+                }
+                headBone.localRotation = headRest;
+
+                Mesh m = s.Renderer.sharedMesh;
+                for (int b = 0; b < m.blendShapeCount; b++)
+                {
+                    float before = s.Renderer.GetBlendShapeWeight(b);
+                    s.Renderer.SetBlendShapeWeight(b, 100f);
+                    Sample("blendshape " + m.GetBlendShapeName(b));
+                    s.Renderer.SetBlendShapeWeight(b, before);
+                }
+
+                float allMax = 0f, meanSum = 0f;
+                foreach (DriftSample d in samples) { allMax = Mathf.Max(allMax, d.MaxMm); meanSum += d.MeanMm; }
+                samples.Add(new DriftSample { Pose = "ALL", MaxMm = allMax, MeanMm = samples.Count > 0 ? meanSum / samples.Count : 0f });
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(scratch);
+            }
+            return samples;
+        }
+    }
+}

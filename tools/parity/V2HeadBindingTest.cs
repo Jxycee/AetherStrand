@@ -1,0 +1,123 @@
+// AET-36 slice 1 harness: compile a V2 preset, fit it onto Tobin's MetaPerson head, and record the
+// numbers AET-36 asks for. Copy into the Unity project's Assets/Editor (like TobinFitTest) and run:
+//   Unity -batchmode -projectPath <proj> -executeMethod V2HeadBindingTest.Run -quit -logFile -
+// Env: SC_V2_PRESET (preset JSON path), SC_V2_TAG, SC_V2_MARGIN (push-out margin in metres),
+//      SC_PARITY_OUT (report folder).
+// Output: <out>/v2_headbinding_<tag>.json, "V2HEAD ..." log lines, and a scene
+// Assets/Parity/V2HeadBinding_<tag>.unity with the fitted hair on Tobin for front and 3/4 checks.
+using System;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using AetherStrand.V2;
+using AetherStrand.V2.Editor;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using HeadFit = global::AetherStrand.Editor.AetherStrandHeadFit;
+
+public static class V2HeadBindingTest
+{
+    public static void Run()
+    {
+        try { Inner(); Debug.Log("V2HEAD RESULT PASS"); }
+        catch (Exception e) { Debug.LogError("V2HEAD EXCEPTION " + e); }
+    }
+
+    static string F(float v) { return v.ToString("0.###", CultureInfo.InvariantCulture); }
+
+    static void Inner()
+    {
+        string presetPath = ParityRender.Env("SC_V2_PRESET", "Packages/com.aetherstrand.sculptedhair/Presets/V2/undercutFadeV2Preset.json");
+        string tag = ParityRender.Env("SC_V2_TAG", "undercut");
+        string outDir = ParityRender.Env("SC_PARITY_OUT", "<scratch>/parity_out");
+        // 3 mm: a starting margin so card backs sit just off the skin. Tune from the front/3-4 renders.
+        float margin = float.Parse(ParityRender.Env("SC_V2_MARGIN", "0.003"), CultureInfo.InvariantCulture);
+        Directory.CreateDirectory(outDir);
+        Directory.CreateDirectory("Assets/Parity");
+
+        HairPresetV2 preset = AetherStrandPresetV2Json.FromJson(File.ReadAllText(presetPath));
+        if (preset == null) throw new Exception("preset failed to load: " + presetPath);
+        HairCompileResult result = AetherStrandUniversalCompiler.Compile(preset);
+        CompiledHairMeshData mesh = result.Mesh;
+
+        EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Tobin/TobinBase.fbx");
+        if (prefab == null) throw new Exception("Assets/Tobin/TobinBase.fbx not found");
+        var tobin = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        tobin.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        Transform head = null;
+        foreach (var t in tobin.GetComponentsInChildren<Transform>(true)) if (t.name == "Head") head = t;
+        if (head == null) throw new Exception("no Head bone");
+
+        if (!HeadFit.TryCompute(tobin, head, out HeadFit.Fit fit)) throw new Exception("HeadFit.TryCompute failed");
+        var surface = AetherStrandV2HeadBinding.BuildHeadSurface(tobin, head);
+        if (surface == null) throw new Exception("no head surface (no head-weighted triangles)");
+
+        AetherStrandV2HeadBinding.FitMeshToHead(mesh, fit);
+        var before = AetherStrandV2HeadBinding.MeasurePenetration(surface, mesh.Positions);
+        int moved = AetherStrandV2HeadBinding.PushOutOfHead(surface, mesh, margin);
+        var after = AetherStrandV2HeadBinding.MeasurePenetration(surface, mesh.Positions);
+
+        var roots = new Vector3[result.Guides.Count];
+        for (int i = 0; i < roots.Length; i++)
+            roots[i] = AetherStrandV2HeadBinding.WebToHead(fit, result.Guides[i].Points[0]);
+        var bindings = AetherStrandV2HeadBinding.ProjectRoots(surface, roots, out var rootStats);
+        var drift = AetherStrandV2HeadBinding.MeasureRootDrift(surface, head, bindings);
+        var residuals = AetherStrandV2HeadBinding.LandmarkResiduals(fit);
+        AetherStrandMeshSchema.Validate(mesh, out var schemaErrors);
+
+        // Scene for the visual check: hair parented to the head bone (positions are head-bone space).
+        Mesh unityMesh = mesh.ToUnityMesh("V2_" + tag);
+        AssetDatabase.CreateAsset(unityMesh, "Assets/Parity/V2_" + tag + ".asset");
+        var core = new Material(Shader.Find("AetherStrand/HairV2_URP"));
+        var tips = new Material(Shader.Find("AetherStrand/HairV2Tips_URP"));
+        AssetDatabase.CreateAsset(core, "Assets/Parity/V2_" + tag + "_Core.mat");
+        AssetDatabase.CreateAsset(tips, "Assets/Parity/V2_" + tag + "_Tips.mat");
+        var hairGo = new GameObject("V2Hair_" + tag);
+        hairGo.transform.SetParent(head, false);
+        hairGo.AddComponent<MeshFilter>().sharedMesh = unityMesh;
+        hairGo.AddComponent<MeshRenderer>().sharedMaterials = new[] { core, tips };
+        EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), "Assets/Parity/V2HeadBinding_" + tag + ".unity");
+
+        var sb = new StringBuilder();
+        sb.Append("{\n");
+        sb.AppendFormat("  \"preset\": \"{0}\",\n", preset.PresetId);
+        sb.AppendFormat("  \"guides\": {0}, \"vertices\": {1}, \"triangles\": {2},\n", result.Guides.Count, mesh.VertexCount, mesh.Indices.Length / 3);
+        sb.AppendFormat("  \"fit\": {{ \"scale\": [{0}, {1}, {2}], \"offset\": [{3}, {4}, {5}] }},\n",
+            F(fit.scale.x), F(fit.scale.y), F(fit.scale.z), F(fit.offset.x), F(fit.offset.y), F(fit.offset.z));
+        sb.Append("  \"landmarkResidualMm\": {");
+        for (int i = 0; i < residuals.Count; i++)
+            sb.AppendFormat("{0}\"{1}\": {2}", i > 0 ? ", " : " ", residuals[i].Name, F(residuals[i].ResidualMm));
+        sb.Append(" },\n");
+        sb.AppendFormat("  \"headSurfaceTriangles\": {0},\n", surface.Triangles.Length / 3);
+        sb.AppendFormat("  \"rootProjection\": {{ \"roots\": {0}, \"invalid\": {1}, \"minDistanceMm\": {2}, \"maxDistanceMm\": {3} }},\n",
+            rootStats.Roots, rootStats.InvalidBindings, F(rootStats.MinDistanceMm), F(rootStats.MaxDistanceMm));
+        sb.AppendFormat("  \"penetrationBefore\": {{ \"verticesInside\": {0}, \"maxInsideMm\": {1}, \"templeVerticesInside\": {2}, \"maxTempleInsideMm\": {3} }},\n",
+            before.VerticesInside, F(before.MaxInsideMm), before.TempleVerticesInside, F(before.MaxTempleInsideMm));
+        sb.AppendFormat("  \"pushOut\": {{ \"marginMm\": {0}, \"verticesMoved\": {1} }},\n", F(margin * 1000f), moved);
+        sb.AppendFormat("  \"penetrationAfter\": {{ \"verticesInside\": {0}, \"maxInsideMm\": {1}, \"templeVerticesInside\": {2}, \"maxTempleInsideMm\": {3} }},\n",
+            after.VerticesInside, F(after.MaxInsideMm), after.TempleVerticesInside, F(after.MaxTempleInsideMm));
+        sb.Append("  \"rootDriftMm\": [\n");
+        for (int i = 0; i < drift.Count; i++)
+            sb.AppendFormat("    {{ \"pose\": \"{0}\", \"max\": {1}, \"mean\": {2} }}{3}\n",
+                drift[i].Pose.Replace("\"", "'"), F(drift[i].MaxMm), F(drift[i].MeanMm), i + 1 < drift.Count ? "," : "");
+        sb.Append("  ],\n");
+        sb.AppendFormat("  \"schemaErrors\": {0}\n", schemaErrors == null ? 0 : schemaErrors.Count);
+        sb.Append("}\n");
+        string reportPath = Path.Combine(outDir, "v2_headbinding_" + tag + ".json");
+        File.WriteAllText(reportPath, sb.ToString(), new UTF8Encoding(false));
+
+        DriftSampleSummary(drift, out float driftMax, out float driftMean);
+        Debug.Log("V2HEAD roots " + rootStats.Roots + " invalid " + rootStats.InvalidBindings +
+                  " | temple inside before " + F(before.MaxTempleInsideMm) + " mm, after " + F(after.MaxTempleInsideMm) + " mm" +
+                  " | drift max " + F(driftMax) + " mm, mean " + F(driftMean) + " mm | report " + reportPath);
+        if (rootStats.InvalidBindings > 0) throw new Exception(rootStats.InvalidBindings + " roots have invalid bindings");
+    }
+
+    static void DriftSampleSummary(System.Collections.Generic.List<AetherStrandV2HeadBinding.DriftSample> drift, out float max, out float mean)
+    {
+        var all = drift[drift.Count - 1];
+        max = all.MaxMm; mean = all.MeanMm;
+    }
+}
