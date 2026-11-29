@@ -5,7 +5,7 @@ using UnityEngine.Rendering.RendererUtils;
 using UnityEngine.Rendering.RenderGraphModule;
 using UnityEngine.Rendering.Universal;
 
-namespace AetherStrand.Rendering
+namespace AetherStrand.V2.Rendering
 {
     /// <summary>
     /// URP 17.6 RenderGraph ScriptableRendererFeature for stylized anime hair-on-face

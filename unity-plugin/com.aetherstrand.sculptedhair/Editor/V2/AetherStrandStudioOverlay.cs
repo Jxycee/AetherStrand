@@ -6,7 +6,7 @@ using UnityEditor.Toolbars;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-namespace AetherStrand.HairStudio.Editor
+namespace AetherStrand.V2.Editor
 {
     /// <summary>
     /// Debug visualization modes exposed to the AetherStrand URP hair shader via global shader property.
@@ -21,22 +21,6 @@ namespace AetherStrand.HairStudio.Editor
         L1SHIrradiance = 5,
         UV0Atlas = 6,
         OverdrawHeat = 7
-    }
-
-    /// <summary>
-    /// Optional compiler/baker contract implemented by runtime hair rig components so the overlay
-    /// can trigger live recompilation and L1 SH baking without hard-coding concrete scene types.
-    /// </summary>
-    public interface IAetherStrandStudioTarget
-    {
-        string DisplayName { get; }
-        Bounds WorldBounds { get; }
-        Vector3 HeadSdfCenterWorld { get; }
-        float HeadSdfRadius { get; }
-        int TriangleCount { get; }
-        int VertexCount { get; }
-        void RecompileHairMesh();
-        void BakeL1SphericalHarmonics();
     }
 
     /// <summary>

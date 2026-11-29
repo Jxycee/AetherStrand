@@ -9,7 +9,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace AetherStrand.ShortHair
+namespace AetherStrand.V2
 {
     public enum ScalpRegion : byte
     {
@@ -157,42 +157,6 @@ namespace AetherStrand.ShortHair
     }
 
     /// <summary>
-    /// Deterministic Mulberry32 PRNG matching scalpSampler.ts and verification suite.
-    /// </summary>
-    public struct DeterministicRng
-    {
-        private uint _state;
-
-        public DeterministicRng(uint seed)
-        {
-            _state = seed;
-        }
-
-        public float NextFloat()
-        {
-            unchecked
-            {
-                _state += 0x6D2B79F5u;
-                uint t = (_state ^ (_state >> 15)) * (1u | _state);
-                t = (t + ((t ^ (t >> 7)) * (61u | t))) ^ t;
-                return (t ^ (t >> 14)) / 4294967296.0f;
-            }
-        }
-
-        public float Range(float min, float max) => min + (max - min) * NextFloat();
-
-        public int NextInt(int maxExclusive) => Mathf.Min(maxExclusive - 1, (int)(NextFloat() * maxExclusive));
-    }
-
-    public struct ScalpSurfacePoint
-    {
-        public Vector3 Position;
-        public Vector3 Normal;
-        public Vector3 TangentU;
-        public Vector3 TangentV;
-    }
-
-    /// <summary>
     /// Shared Follicle Distance-Field, Length Mask, Blue-Noise Poisson-Disk Root Sampler,
     /// and Ear-Anchored Sideburn Generator (AET-28 & AET-7).
     /// </summary>
@@ -255,7 +219,8 @@ namespace AetherStrand.ShortHair
                 Position = pos,
                 Normal = nrm,
                 TangentU = tanU,
-                TangentV = tanV
+                TangentV = tanV,
+                CosElevation = cosPhi
             };
         }
 
@@ -484,11 +449,15 @@ namespace AetherStrand.ShortHair
         /// Follicle Distance-Field + Length Mask (AET-28).
         /// </summary>
         public static List<ScalpRootSample> GenerateScalpRoots(
-            in BustLandmarks landmarks,
-            in FollicleFieldConfig fieldConfig,
-            in ScalpSamplerConfig samplerConfig)
+            in BustLandmarks landmarksIn,
+            in FollicleFieldConfig fieldConfigIn,
+            in ScalpSamplerConfig samplerConfigIn)
         {
-            DeterministicRng rng = new DeterministicRng(samplerConfig.Seed);
+            // Local copies: a local function may not capture `in` parameters (CS1628).
+            BustLandmarks landmarks = landmarksIn;
+            FollicleFieldConfig fieldConfig = fieldConfigIn;
+            ScalpSamplerConfig samplerConfig = samplerConfigIn;
+            var rng = new DeterministicRng(samplerConfig.Seed);
             List<ScalpRootSample> samples = new List<ScalpRootSample>(Mathf.Min(samplerConfig.MaxRoots, 2048));
             List<int> active = new List<int>(512);
             SpatialHashGrid3D grid = new SpatialHashGrid3D(samplerConfig.MaxRadiusMeters);
@@ -509,7 +478,7 @@ namespace AetherStrand.ShortHair
                 float localRadius = Mathf.Lerp(samplerConfig.MaxRadiusMeters, samplerConfig.MinRadiusMeters, densityFactor) * radiusScale;
 
                 float offsetMag = Mathf.Clamp(samplerConfig.RootOffsetFraction, 0f, 0.12f) * localRadius;
-                float offsetAngle = rng.Range(0f, 2.0f * Mathf.PI);
+                float offsetAngle = rng.NextRange(0f, 2.0f * Mathf.PI);
                 Vector3 jitteredPos = surf.Position
                     + surf.TangentU * (Mathf.Cos(offsetAngle) * offsetMag)
                     + surf.TangentV * (Mathf.Sin(offsetAngle) * offsetMag);
@@ -525,7 +494,7 @@ namespace AetherStrand.ShortHair
                     return false;
 
                 ScalpRegion region = ClassifyRegion(finalSurf.Position, finalField, fieldConfig);
-                float jitterMult = 1.0f + rng.Range(-samplerConfig.LengthJitterFraction, samplerConfig.LengthJitterFraction);
+                float jitterMult = 1.0f + rng.NextRange(-samplerConfig.LengthJitterFraction, samplerConfig.LengthJitterFraction);
                 float jitteredLengthMm = Mathf.Clamp(finalField.LengthMm * jitterMult, 0.3f, fieldConfig.MaxLengthMm);
 
                 bool isTransition = region == ScalpRegion.HairlineTransition
@@ -571,8 +540,8 @@ namespace AetherStrand.ShortHair
 
                 for (int k = 0; k < samplerConfig.BridsonAttempts; k++)
                 {
-                    float dist = rng.Range(baseSample.SpacingRadius * 1.02f, baseSample.SpacingRadius * 2.02f);
-                    float ang = rng.Range(0f, 2.0f * Mathf.PI);
+                    float dist = rng.NextRange(baseSample.SpacingRadius * 1.02f, baseSample.SpacingRadius * 2.02f);
+                    float ang = rng.NextRange(0f, 2.0f * Mathf.PI);
 
                     Vector3 candPos = baseSurf.Position
                         + baseSurf.TangentU * (Mathf.Cos(ang) * dist)
@@ -617,8 +586,8 @@ namespace AetherStrand.ShortHair
                     {
                         Vector3 p = new Vector3(
                             side * ear.XAbs,
-                            rng.Range(sbBottomY, sbTopY),
-                            rng.Range(sbZBack, sbZFront)
+                            rng.NextRange(sbBottomY, sbTopY),
+                            rng.NextRange(sbZBack, sbZFront)
                         );
                         Vector2 uv = PositionToScalpUv(p, landmarks);
                         TryAcceptPoint(uv.x, uv.y, samplerConfig.SideburnRadiusScale, true);

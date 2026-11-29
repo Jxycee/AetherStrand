@@ -1,0 +1,20 @@
+{
+    "name": "AetherStrand.V2.Editor",
+    "rootNamespace": "AetherStrand.V2.Editor",
+    "references": [
+        "AetherStrand.V2.Runtime",
+        "AetherStrand.Runtime",
+        "AetherStrand.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

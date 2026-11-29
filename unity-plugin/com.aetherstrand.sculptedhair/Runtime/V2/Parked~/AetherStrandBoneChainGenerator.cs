@@ -11,7 +11,7 @@ namespace AetherStrand.V2.Physics
     /// Compiled AetherStrand V2 guide curve used as input for hierarchical bone chain generation.
     /// </summary>
     [Serializable]
-    public struct CompiledGuideCurve
+    public struct BoneChainGuideCurve
     {
         public int CurveId;
         public int LayerId;
@@ -22,7 +22,7 @@ namespace AetherStrand.V2.Physics
 
         public bool IsValid => Points != null && Points.Length >= 2;
 
-        public static CompiledGuideCurve FromPoints(int curveId, Vector3[] points, int layerId = 0, bool isPinnedRoot = true)
+        public static BoneChainGuideCurve FromPoints(int curveId, Vector3[] points, int layerId = 0, bool isPinnedRoot = true)
         {
             float length = 0f;
             if (points != null && points.Length >= 2)
@@ -33,7 +33,7 @@ namespace AetherStrand.V2.Physics
                 }
             }
 
-            return new CompiledGuideCurve
+            return new BoneChainGuideCurve
             {
                 CurveId = curveId,
                 LayerId = layerId,
@@ -53,6 +53,15 @@ namespace AetherStrand.V2.Physics
     {
         [Range(2, 16)]
         public int MaxBonesPerChain;
+
+        /// <summary>
+        /// How many guides drive bone chains. One chain per guide (up to 256) means ~1,500 bones on one
+        /// SkinnedMeshRenderer plus one Dynamic Bone/Magica component per chain, which costs far more than
+        /// the motion it adds. Chains are picked by farthest-point sampling over root positions so they
+        /// cover the scalp evenly; every card still skins to its nearest chains. 16-32 per Jaycee (Nov 29).
+        /// </summary>
+        [Range(16, 32)]
+        public int MaxChains;
 
         [Min(0.005f)]
         public float MinSegmentLength;
@@ -77,6 +86,7 @@ namespace AetherStrand.V2.Physics
         public static BoneChainConfig Default => new BoneChainConfig
         {
             MaxBonesPerChain = 6,
+            MaxChains = 24,
             MinSegmentLength = 0.02f,
             WeightVariance = 0.75f,
             SpatialInfluenceRadius = 0.085f,
@@ -143,20 +153,20 @@ namespace AetherStrand.V2.Physics
                 throw new ArgumentNullException(nameof(rawGuideCurves));
             }
 
-            CompiledGuideCurve[] compiled = new CompiledGuideCurve[rawGuideCurves.Length];
+            BoneChainGuideCurve[] compiled = new BoneChainGuideCurve[rawGuideCurves.Length];
             for (int i = 0; i < rawGuideCurves.Length; i++)
             {
-                compiled[i] = CompiledGuideCurve.FromPoints(i, rawGuideCurves[i]);
+                compiled[i] = BoneChainGuideCurve.FromPoints(i, rawGuideCurves[i]);
             }
 
             return GenerateAndBind(compiled, headBone, targetRenderer, config, vertexCardIds, vertexStrandUs);
         }
 
         /// <summary>
-        /// Generates hierarchical bone chains from CompiledGuideCurve[] and binds the target SkinnedMeshRenderer.
+        /// Generates hierarchical bone chains from BoneChainGuideCurve[] and binds the target SkinnedMeshRenderer.
         /// </summary>
         public static BoneChainGenerationResult GenerateAndBind(
-            CompiledGuideCurve[] guideCurves,
+            BoneChainGuideCurve[] guideCurves,
             Transform headBone,
             SkinnedMeshRenderer targetRenderer,
             BoneChainConfig config,
@@ -179,9 +189,10 @@ namespace AetherStrand.V2.Physics
             List<Transform> allBones = new List<Transform>(64) { headBone };
             List<GeneratedBoneChain> chains = new List<GeneratedBoneChain>(guideCurves.Length);
 
-            for (int c = 0; c < guideCurves.Length; c++)
+            int[] driverIndices = SelectDriverGuides(guideCurves, safeConfig.MaxChains);
+            foreach (int c in driverIndices)
             {
-                CompiledGuideCurve curve = guideCurves[c];
+                BoneChainGuideCurve curve = guideCurves[c];
                 if (!curve.IsValid)
                 {
                     continue;
@@ -408,7 +419,7 @@ namespace AetherStrand.V2.Physics
         }
 
         private static GeneratedBoneChain BuildSingleChain(
-            CompiledGuideCurve curve,
+            BoneChainGuideCurve curve,
             int curveIndex,
             Transform rigParent,
             BoneChainConfig config,
@@ -783,9 +794,44 @@ namespace AetherStrand.V2.Physics
             return tf;
         }
 
+        /// <summary>
+        /// Deterministic farthest-point sampling over guide root positions. Starts from the first valid
+        /// guide and repeatedly adds the guide whose root is farthest from every chosen root.
+        /// </summary>
+        public static int[] SelectDriverGuides(BoneChainGuideCurve[] guides, int maxChains)
+        {
+            var valid = new List<int>(guides.Length);
+            for (int i = 0; i < guides.Length; i++)
+            {
+                if (guides[i].IsValid) valid.Add(i);
+            }
+            if (valid.Count <= maxChains) return valid.ToArray();
+
+            var chosen = new List<int>(maxChains) { valid[0] };
+            var minDist = new float[valid.Count];
+            for (int k = 0; k < valid.Count; k++) minDist[k] = float.MaxValue;
+            while (chosen.Count < maxChains)
+            {
+                Vector3 last = guides[chosen[chosen.Count - 1]].Points[0];
+                int best = -1;
+                float bestDist = -1f;
+                for (int k = 0; k < valid.Count; k++)
+                {
+                    float d = (guides[valid[k]].Points[0] - last).sqrMagnitude;
+                    if (d < minDist[k]) minDist[k] = d;
+                    if (minDist[k] > bestDist) { bestDist = minDist[k]; best = k; }
+                }
+                if (best < 0 || bestDist <= 0f) break;
+                chosen.Add(valid[best]);
+            }
+            chosen.Sort();
+            return chosen.ToArray();
+        }
+
         private static BoneChainConfig SanitizeConfig(BoneChainConfig config)
         {
             config.MaxBonesPerChain = Mathf.Clamp(config.MaxBonesPerChain <= 0 ? 6 : config.MaxBonesPerChain, 2, 16);
+            config.MaxChains = Mathf.Clamp(config.MaxChains <= 0 ? 24 : config.MaxChains, 16, 32);
             config.MinSegmentLength = Mathf.Max(0.005f, config.MinSegmentLength <= 0f ? 0.02f : config.MinSegmentLength);
             config.WeightVariance = Mathf.Clamp01(config.WeightVariance);
             config.SpatialInfluenceRadius = Mathf.Max(0.005f, config.SpatialInfluenceRadius <= 0f ? 0.085f : config.SpatialInfluenceRadius);

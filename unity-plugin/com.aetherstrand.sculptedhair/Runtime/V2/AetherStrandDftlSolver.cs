@@ -4,7 +4,7 @@
 using System;
 using UnityEngine;
 
-namespace AetherStrand.Physics
+namespace AetherStrand.V2.Physics
 {
     [Serializable]
     public struct HeadSphereSdf

@@ -4,40 +4,15 @@ using UnityEngine;
 
 namespace AetherStrand.V2
 {
-    /// <summary>
-    /// AetherStrand 2.0 — Universal Hair Mesh Compiler &amp; Modifier Stack (AET-27 + AET-18).
-    /// Bit-matched with `universalCompiler.ts`. Compiles a portable `HairPresetV2` JSON into
-    /// canonical AET-24 `CompiledHairMeshData` via:
-    ///   Scalp-UV root spawn -> Flow/Length/Lift synthesis -> Modifier Stack ->
-    ///   Guide-Shell clamp -> Analytical Head SDF push-out -> Bishop ribbon mesh ->
-    ///   Smooth-Dome dual normal transfer.
-    /// Clean-room, IP-free, deterministic (seeded Mulberry32 PRNG).
-    /// </summary>
-    public sealed class DeterministicRng
-    {
-        private uint _state;
-
-        public DeterministicRng(uint seed)
-        {
-            _state = seed;
-        }
-
-        public uint NextU32()
-        {
-            unchecked
-            {
-                _state += 0x6D2B79F5u;
-                uint t = (_state ^ (_state >> 15)) * (1u | _state);
-                t = (t + ((t ^ (t >> 7)) * (61u | t))) ^ t;
-                return t ^ (t >> 14);
-            }
-        }
-
-        public float NextFloat() => (float)(NextU32() / 4294967296.0);
-
-        public float NextRange(float min, float max) => min + (max - min) * NextFloat();
-    }
-
+    // <summary>
+    // AetherStrand 2.0 — Universal Hair Mesh Compiler &amp; Modifier Stack (AET-27 + AET-18).
+    // Bit-matched with `universalCompiler.ts`. Compiles a portable `HairPresetV2` JSON into
+    // canonical AET-24 `CompiledHairMeshData` via:
+    //   Scalp-UV root spawn -> Flow/Length/Lift synthesis -> Modifier Stack ->
+    //   Guide-Shell clamp -> Analytical Head SDF push-out -> Bishop ribbon mesh ->
+    //   Smooth-Dome dual normal transfer.
+    // Clean-room, IP-free, deterministic (seeded Mulberry32 PRNG).
+    // </summary>
     /// <summary>
     /// Unified serializable modifier descriptor supporting "clump", "cut", "coil", "frizz", and "noise".
     /// Deserializes cleanly from camelCase `HairPresetV2` JSON (e.g., via Newtonsoft.Json).
