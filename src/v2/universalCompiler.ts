@@ -72,6 +72,11 @@ export class DeterministicRng {
   nextRange(min: number, max: number): number {
     return min + (max - min) * this.nextFloat();
   }
+
+  /** Mirrors C# DeterministicRng.NextInt (floor of nextFloat * n, never n). */
+  nextInt(maxExclusive: number): number {
+    return Math.min(maxExclusive - 1, Math.floor(this.nextFloat() * maxExclusive));
+  }
 }
 
 export interface ClumpModifierConfig {
@@ -166,6 +171,15 @@ export interface HairPresetV2 {
   displayName: string;
   description: string;
   seed: number;
+  /**
+   * Explicit switches for the custom blocks below. C# (JsonUtility) cannot tell a missing
+   * object from a default one, so it only uses a custom block when its flag is true. Exporters
+   * must write these flags. When a flag is absent here, TS falls back to "use the block if it
+   * is present" so older presets still load in the web tool.
+   */
+  useCustomScalpSurface?: boolean;
+  useCustomHeadSdf?: boolean;
+  useCustomDomeNormals?: boolean;
   scalpSurface?: ScalpSurfaceConfig;
   headSdf?: HeadSdfConfig;
   domeNormals?: DomeNormalConfig;
@@ -263,35 +277,230 @@ function resamplePolyline(points: readonly Vec3[], targetCount: number): Vec3[] 
  * Step 1 + 2: Spawns deterministic Scalp-UV roots and synthesizes guide splines
  * by continuously marching through the 2D Flow, Length, and Lift fields.
  */
+function resolveCustomBlock<T>(flag: boolean | undefined, block: T | undefined, fallback: () => T): T {
+  const use = flag ?? block != null;
+  return use && block != null ? block : fallback();
+}
+
+// ---------------------------------------------------------------------------
+// Blue-noise guide roots (Bridson variable-radius Poisson disk on the scalp surface)
+// Mirrors AetherStrandUniversalCompiler.SampleGuideRootsBridson in C#. Distances are measured
+// in 3D on the scalp, so no cos(elevation) area correction is needed. Local radius grows as
+// 1/sqrt(follicleMask), so root density follows the mask. The exact guide count is reached by
+// tuning the base radius, then thinning the closest roots, which keeps the blue-noise spacing.
+// Parity with C# is statistical (count, spacing), not point-by-point: float32 vs float64 can
+// flip an accept/reject at a threshold and the sequences then diverge.
+// ---------------------------------------------------------------------------
+
+export interface GuideRootSample {
+  u: number;
+  v: number;
+  position: Vec3;
+  radius: number;
+}
+
+const BRIDSON_ATTEMPTS = 24;
+const BRIDSON_SEED_GRID = 16;
+const BRIDSON_AREA_GRID = 64;
+const BRIDSON_MAX_TUNING_RUNS = 8;
+const BRIDSON_MIN_MASK_FOR_RADIUS = 0.05;
+/** Random close packing of Poisson disks: N ≈ 0.891 · A / r² (disk radius r/2, ~70% fill). */
+const BRIDSON_PACKING = 0.891;
+
+function rootIsValid(preset: HairPresetV2, u: number, v: number): number {
+  if (v < 0 || v > 1) return -1;
+  const field = sampleScalpFields(preset.scalpFields, u, v);
+  if (field.follicleMask < preset.guideGeneration.minFollicleMask || field.length < 0.008) return -1;
+  return field.follicleMask;
+}
+
+/** Follicle-mask-weighted scalp area (m²) over the canonical UV square. */
+export function estimateWeightedScalpArea(preset: HairPresetV2, surface: ScalpSurfaceConfig): number {
+  const n = BRIDSON_AREA_GRID;
+  const du = 1.0 / n;
+  let area = 0.0;
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) * du;
+      const v = (j + 0.5) * du;
+      const mask = rootIsValid(preset, u, v);
+      if (mask < 0) continue;
+      const p = evalScalpSurface(u, v, surface).position;
+      const pu = evalScalpSurface(u + du * 0.5, v, surface).position;
+      const pv = evalScalpSurface(u, Math.min(1, v + du * 0.5), surface).position;
+      const ax = (pu.x - p.x) * 2, ay = (pu.y - p.y) * 2, az = (pu.z - p.z) * 2;
+      const bx = (pv.x - p.x) * 2, by = (pv.y - p.y) * 2, bz = (pv.z - p.z) * 2;
+      const cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
+      area += Math.hypot(cx, cy, cz) * Math.max(mask, BRIDSON_MIN_MASK_FOR_RADIUS);
+    }
+  }
+  return area;
+}
+
+class RootHash {
+  private readonly cells = new Map<string, number[]>();
+  constructor(private readonly cellSize: number) {}
+  private key(x: number, y: number, z: number): string {
+    return `${x},${y},${z}`;
+  }
+  insert(idx: number, p: Vec3): void {
+    const k = this.key(Math.floor(p.x / this.cellSize), Math.floor(p.y / this.cellSize), Math.floor(p.z / this.cellSize));
+    const list = this.cells.get(k);
+    if (list) list.push(idx);
+    else this.cells.set(k, [idx]);
+  }
+  /** Calls fn for every stored index within `range` cells of p. */
+  forEachNear(p: Vec3, range: number, fn: (idx: number) => void): void {
+    const cx = Math.floor(p.x / this.cellSize), cy = Math.floor(p.y / this.cellSize), cz = Math.floor(p.z / this.cellSize);
+    for (let dz = -range; dz <= range; dz++)
+      for (let dy = -range; dy <= range; dy++)
+        for (let dx = -range; dx <= range; dx++) {
+          const list = this.cells.get(this.key(cx + dx, cy + dy, cz + dz));
+          if (list) for (const i of list) fn(i);
+        }
+  }
+}
+
+function runBridson(
+  preset: HairPresetV2,
+  surface: ScalpSurfaceConfig,
+  baseRadius: number
+): GuideRootSample[] {
+  const rng = new DeterministicRng((preset.seed ^ 0x5bd1e995) >>> 0);
+  const roots: GuideRootSample[] = [];
+  const active: number[] = [];
+  const maxRadius = baseRadius / Math.sqrt(BRIDSON_MIN_MASK_FOR_RADIUS);
+  const hash = new RootHash(maxRadius);
+  const maxRoots = Math.max(64, Math.floor(preset.guideGeneration.guideCount) * 4);
+
+  const tryAccept = (uIn: number, v: number): boolean => {
+    if (roots.length >= maxRoots) return false;
+    const u = uIn - Math.floor(uIn);
+    const mask = rootIsValid(preset, u, v);
+    if (mask < 0) return false;
+    const position = evalScalpSurface(u, v, surface).position;
+    const radius = baseRadius / Math.sqrt(Math.max(mask, BRIDSON_MIN_MASK_FOR_RADIUS));
+    let conflict = false;
+    hash.forEachNear(position, 1, (i) => {
+      if (conflict) return;
+      const q = roots[i];
+      if (dist3(position, q.position) < 0.5 * (radius + q.radius)) conflict = true;
+    });
+    if (conflict) return false;
+    roots.push({ u, v, position, radius });
+    hash.insert(roots.length - 1, position);
+    active.push(roots.length - 1);
+    return true;
+  };
+
+  const expand = (): void => {
+    while (active.length > 0 && roots.length < maxRoots) {
+      const ai = rng.nextInt(active.length);
+      const base = roots[active[ai]];
+      const sp = evalScalpSurface(base.u, base.v, surface);
+      let spawned = false;
+      for (let k = 0; k < BRIDSON_ATTEMPTS; k++) {
+        const d = rng.nextRange(base.radius, 2.0 * base.radius);
+        const ang = rng.nextRange(0.0, 2.0 * Math.PI);
+        const su = Math.cos(ang) * d;
+        const sv = Math.sin(ang) * d;
+        const cand: Vec3 = {
+          x: sp.position.x + sp.tangentU.x * su + sp.tangentV.x * sv,
+          y: sp.position.y + sp.tangentU.y * su + sp.tangentV.y * sv,
+          z: sp.position.z + sp.tangentU.z * su + sp.tangentV.z * sv,
+        };
+        const uv = worldToScalpUv(cand, surface);
+        if (tryAccept(uv.x, uv.y)) {
+          spawned = true;
+          break;
+        }
+      }
+      if (!spawned) {
+        active[ai] = active[active.length - 1];
+        active.pop();
+      }
+    }
+  };
+
+  // Jittered seed grid so disconnected islands (sideburns, nape) each get a seed.
+  const g = BRIDSON_SEED_GRID;
+  for (let j = g - 1; j >= 0; j--) {
+    for (let i = 0; i < g; i++) {
+      const u = (i + rng.nextFloat()) / g;
+      const v = (j + rng.nextFloat()) / g;
+      if (tryAccept(u, v)) expand();
+    }
+  }
+  return roots;
+}
+
+/** Removes the root with the smallest normalised nearest-neighbour gap until `target` remain. */
+function thinToCount(roots: GuideRootSample[], target: number): GuideRootSample[] {
+  const alive = roots.map(() => true);
+  let count = roots.length;
+  while (count > target) {
+    let worst = -1;
+    let worstGap = Infinity;
+    for (let i = 0; i < roots.length; i++) {
+      if (!alive[i]) continue;
+      let gap = Infinity;
+      for (let j = 0; j < roots.length; j++) {
+        if (i === j || !alive[j]) continue;
+        const d = dist3(roots[i].position, roots[j].position) / (0.5 * (roots[i].radius + roots[j].radius));
+        if (d < gap) gap = d;
+      }
+      if (gap < worstGap) {
+        worstGap = gap;
+        worst = i;
+      }
+    }
+    if (worst < 0) break;
+    alive[worst] = false;
+    count--;
+  }
+  return roots.filter((_, i) => alive[i]);
+}
+
+export function sampleGuideRootsBridson(preset: HairPresetV2, surface: ScalpSurfaceConfig): GuideRootSample[] {
+  const target = Math.max(1, Math.floor(preset.guideGeneration.guideCount));
+  const area = estimateWeightedScalpArea(preset, surface);
+  if (area <= 0) return [];
+
+  let radius = Math.sqrt((BRIDSON_PACKING * area) / target);
+  let best: GuideRootSample[] | null = null;
+  let largest: GuideRootSample[] = [];
+
+  for (let run = 0; run < BRIDSON_MAX_TUNING_RUNS; run++) {
+    const roots = runBridson(preset, surface, radius);
+    if (roots.length > largest.length) largest = roots;
+    if (roots.length >= target && (best === null || roots.length < best.length)) best = roots;
+    if (roots.length >= target && roots.length <= Math.ceil(target * 1.05)) break;
+    const ratio = roots.length > 0 ? roots.length / (target * 1.02) : 0.25;
+    radius *= Math.sqrt(Math.max(ratio, 0.25));
+  }
+
+  // If tuning never reached the target the mask has too little valid area; return what fits.
+  return best ? thinToCount(best, target) : largest;
+}
+
 export function generateBaseGuides(
   preset: HairPresetV2,
   surface: ScalpSurfaceConfig
 ): CompiledGuideCurve[] {
   const gen = preset.guideGeneration;
-  const targetCount = Math.max(1, Math.floor(gen.guideCount));
   const segs = Math.max(2, Math.floor(gen.segmentsPerGuide));
   const rng = new DeterministicRng(preset.seed);
 
   const guides: CompiledGuideCurve[] = [];
-  const maxAttempts = targetCount * 64;
-  let attempts = 0;
+  // Blue-noise roots replace the old uniform rejection sampler, which clumped and left gaps
+  // (random clumps and gaps between neighbouring roots).
+  const roots = sampleGuideRootsBridson(preset, surface);
 
-  while (guides.length < targetCount && attempts < maxAttempts) {
-    attempts++;
-    const u = rng.nextFloat();
-    const v = rng.nextFloat();
-
+  for (const root of roots) {
+    const u = root.u;
+    const v = root.v;
     const field = sampleScalpFields(preset.scalpFields, u, v);
-    if (field.follicleMask < gen.minFollicleMask || field.length < 0.008) {
-      continue;
-    }
-
     const sp = evalScalpSurface(u, v, surface);
-    // Area-corrected acceptance (cosElevation prevents crown-apex over-clustering)
-    const acceptProb = clamp01(field.follicleMask * (0.25 + 0.75 * sp.cosElevation));
-    if (rng.nextFloat() > acceptProb) {
-      continue;
-    }
 
     const strandSeed = rng.nextFloat();
     const points: Vec3[] = new Array(segs + 1);
@@ -620,9 +829,9 @@ export function applyModifierStack(
  *   Smooth-Dome dual normal transfer.
  */
 export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
-  const surface = preset.scalpSurface ?? defaultWebBustScalpSurface();
-  const headSdf = preset.headSdf ?? defaultWebBustHeadSdf();
-  const domeNormals = preset.domeNormals ?? defaultDomeNormalConfig();
+  const surface = resolveCustomBlock(preset.useCustomScalpSurface, preset.scalpSurface, defaultWebBustScalpSurface);
+  const headSdf = resolveCustomBlock(preset.useCustomHeadSdf, preset.headSdf, defaultWebBustHeadSdf);
+  const domeNormals = resolveCustomBlock(preset.useCustomDomeNormals, preset.domeNormals, defaultDomeNormalConfig);
   const gen = preset.guideGeneration;
   const style = preset.ribbonStyle;
 

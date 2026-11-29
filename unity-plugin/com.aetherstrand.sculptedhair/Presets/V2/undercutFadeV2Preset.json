@@ -4,6 +4,9 @@
   "displayName": "Textured Combed-Back Undercut Fade",
   "description": "Data-driven AetherStrand 2.0 preset featuring a lifted sculpted quiff swept smoothly back over the crown with a tapered side/back fade constrained by a smooth Guide-Shell.",
   "seed": 20261127,
+  "useCustomScalpSurface": true,
+  "useCustomHeadSdf": true,
+  "useCustomDomeNormals": true,
   "scalpSurface": {
     "center": {
       "x": 0.0,

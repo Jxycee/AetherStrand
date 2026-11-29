@@ -173,6 +173,229 @@ namespace AetherStrand.V2
         /// <summary>
         /// Steps 1 &amp; 2: Deterministic Scalp-UV root spawn + Flow/Length/Lift spline synthesis.
         /// </summary>
+        // -----------------------------------------------------------------------------------
+        // Blue-noise guide roots (Bridson variable-radius Poisson disk on the scalp surface).
+        // Mirrors sampleGuideRootsBridson in src/v2/universalCompiler.ts. Distances are measured
+        // in 3D on the scalp, so no cos(elevation) correction is needed. Local radius grows as
+        // 1/sqrt(follicleMask). The exact guide count comes from tuning the base radius, then
+        // thinning the closest roots. Parity with TS is statistical (count, spacing): float32 vs
+        // float64 can flip one accept/reject and the sequences then diverge.
+        // -----------------------------------------------------------------------------------
+
+        public struct GuideRootSample
+        {
+            public float U;
+            public float V;
+            public Vector3 Position;
+            public float Radius;
+        }
+
+        private const int k_BridsonAttempts = 24;
+        private const int k_BridsonSeedGrid = 16;
+        private const int k_BridsonAreaGrid = 64;
+        private const int k_BridsonMaxTuningRuns = 8;
+        private const float k_BridsonMinMaskForRadius = 0.05f;
+        // Random close packing of Poisson disks: N ≈ 0.891 · A / r² (disk radius r/2, ~70% fill).
+        private const float k_BridsonPacking = 0.891f;
+
+        private static float RootMask(HairPresetV2 preset, float u, float v)
+        {
+            if (v < 0f || v > 1f) return -1f;
+            ScalpFieldSample field = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, u, v);
+            if (field.FollicleMask < preset.GuideGeneration.MinFollicleMask || field.Length < 0.008f) return -1f;
+            return field.FollicleMask;
+        }
+
+        /// <summary>Follicle-mask-weighted scalp area (m²) over the canonical UV square.</summary>
+        public static float EstimateWeightedScalpArea(HairPresetV2 preset, in ScalpSurfaceConfig surface)
+        {
+            const int n = k_BridsonAreaGrid;
+            float du = 1f / n;
+            float area = 0f;
+            for (int j = 0; j < n; j++)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    float u = (i + 0.5f) * du;
+                    float v = (j + 0.5f) * du;
+                    float mask = RootMask(preset, u, v);
+                    if (mask < 0f) continue;
+                    Vector3 p = AetherStrandScalpFields.EvalScalpSurface(u, v, surface).Position;
+                    Vector3 pu = AetherStrandScalpFields.EvalScalpSurface(u + du * 0.5f, v, surface).Position;
+                    Vector3 pv = AetherStrandScalpFields.EvalScalpSurface(u, Mathf.Min(1f, v + du * 0.5f), surface).Position;
+                    Vector3 cross = Vector3.Cross((pu - p) * 2f, (pv - p) * 2f);
+                    area += cross.magnitude * Mathf.Max(mask, k_BridsonMinMaskForRadius);
+                }
+            }
+            return area;
+        }
+
+        private sealed class RootHash
+        {
+            private readonly float _cell;
+            private readonly Dictionary<Vector3Int, List<int>> _cells = new Dictionary<Vector3Int, List<int>>();
+
+            public RootHash(float cell) { _cell = cell; }
+
+            private Vector3Int Key(Vector3 p) => new Vector3Int(
+                Mathf.FloorToInt(p.x / _cell), Mathf.FloorToInt(p.y / _cell), Mathf.FloorToInt(p.z / _cell));
+
+            public void Insert(int idx, Vector3 p)
+            {
+                Vector3Int k = Key(p);
+                if (!_cells.TryGetValue(k, out List<int> list))
+                {
+                    list = new List<int>(4);
+                    _cells[k] = list;
+                }
+                list.Add(idx);
+            }
+
+            public bool AnyConflict(Vector3 p, float radius, List<GuideRootSample> roots)
+            {
+                Vector3Int c = Key(p);
+                for (int dz = -1; dz <= 1; dz++)
+                for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    if (!_cells.TryGetValue(new Vector3Int(c.x + dx, c.y + dy, c.z + dz), out List<int> list)) continue;
+                    foreach (int i in list)
+                    {
+                        GuideRootSample q = roots[i];
+                        if (Vector3.Distance(p, q.Position) < 0.5f * (radius + q.Radius)) return true;
+                    }
+                }
+                return false;
+            }
+        }
+
+        private static List<GuideRootSample> RunBridson(HairPresetV2 preset, in ScalpSurfaceConfig surfaceIn, float baseRadius)
+        {
+            ScalpSurfaceConfig surface = surfaceIn; // local copy: no 'in' captures in helpers (CS1628)
+            var rng = new DeterministicRng(preset.Seed ^ 0x5BD1E995u);
+            var roots = new List<GuideRootSample>();
+            var active = new List<int>();
+            var hash = new RootHash(baseRadius / Mathf.Sqrt(k_BridsonMinMaskForRadius));
+            int maxRoots = Mathf.Max(64, preset.GuideGeneration.GuideCount * 4);
+
+            bool TryAccept(float uIn, float v)
+            {
+                if (roots.Count >= maxRoots) return false;
+                float u = uIn - Mathf.Floor(uIn);
+                float mask = RootMask(preset, u, v);
+                if (mask < 0f) return false;
+                Vector3 position = AetherStrandScalpFields.EvalScalpSurface(u, v, surface).Position;
+                float radius = baseRadius / Mathf.Sqrt(Mathf.Max(mask, k_BridsonMinMaskForRadius));
+                if (hash.AnyConflict(position, radius, roots)) return false;
+                roots.Add(new GuideRootSample { U = u, V = v, Position = position, Radius = radius });
+                hash.Insert(roots.Count - 1, position);
+                active.Add(roots.Count - 1);
+                return true;
+            }
+
+            void Expand()
+            {
+                while (active.Count > 0 && roots.Count < maxRoots)
+                {
+                    int ai = rng.NextInt(active.Count);
+                    GuideRootSample b = roots[active[ai]];
+                    ScalpSurfacePoint sp = AetherStrandScalpFields.EvalScalpSurface(b.U, b.V, surface);
+                    bool spawned = false;
+                    for (int k = 0; k < k_BridsonAttempts; k++)
+                    {
+                        float d = rng.NextRange(b.Radius, 2f * b.Radius);
+                        float ang = rng.NextRange(0f, 2f * Mathf.PI);
+                        Vector3 cand = sp.Position + sp.TangentU * (Mathf.Cos(ang) * d) + sp.TangentV * (Mathf.Sin(ang) * d);
+                        Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(cand, surface);
+                        if (TryAccept(uv.x, uv.y))
+                        {
+                            spawned = true;
+                            break;
+                        }
+                    }
+                    if (!spawned)
+                    {
+                        active[ai] = active[active.Count - 1];
+                        active.RemoveAt(active.Count - 1);
+                    }
+                }
+            }
+
+            // Jittered seed grid so disconnected islands (sideburns, nape) each get a seed.
+            const int g = k_BridsonSeedGrid;
+            for (int j = g - 1; j >= 0; j--)
+            {
+                for (int i = 0; i < g; i++)
+                {
+                    float u = (i + rng.NextFloat()) / g;
+                    float v = (j + rng.NextFloat()) / g;
+                    if (TryAccept(u, v)) Expand();
+                }
+            }
+            return roots;
+        }
+
+        /// <summary>Removes the root with the smallest normalised nearest-neighbour gap until target remain.</summary>
+        private static List<GuideRootSample> ThinToCount(List<GuideRootSample> roots, int target)
+        {
+            var alive = new bool[roots.Count];
+            for (int i = 0; i < alive.Length; i++) alive[i] = true;
+            int count = roots.Count;
+            while (count > target)
+            {
+                int worst = -1;
+                float worstGap = float.PositiveInfinity;
+                for (int i = 0; i < roots.Count; i++)
+                {
+                    if (!alive[i]) continue;
+                    float gap = float.PositiveInfinity;
+                    for (int j = 0; j < roots.Count; j++)
+                    {
+                        if (i == j || !alive[j]) continue;
+                        float d = Vector3.Distance(roots[i].Position, roots[j].Position) /
+                                  (0.5f * (roots[i].Radius + roots[j].Radius));
+                        if (d < gap) gap = d;
+                    }
+                    if (gap < worstGap)
+                    {
+                        worstGap = gap;
+                        worst = i;
+                    }
+                }
+                if (worst < 0) break;
+                alive[worst] = false;
+                count--;
+            }
+            var result = new List<GuideRootSample>(count);
+            for (int i = 0; i < roots.Count; i++)
+                if (alive[i]) result.Add(roots[i]);
+            return result;
+        }
+
+        public static List<GuideRootSample> SampleGuideRootsBridson(HairPresetV2 preset, in ScalpSurfaceConfig surface)
+        {
+            int target = Mathf.Max(1, preset.GuideGeneration.GuideCount);
+            float area = EstimateWeightedScalpArea(preset, surface);
+            if (area <= 0f) return new List<GuideRootSample>();
+
+            float radius = Mathf.Sqrt(k_BridsonPacking * area / target);
+            List<GuideRootSample> best = null;
+            List<GuideRootSample> largest = new List<GuideRootSample>();
+
+            for (int run = 0; run < k_BridsonMaxTuningRuns; run++)
+            {
+                List<GuideRootSample> roots = RunBridson(preset, surface, radius);
+                if (roots.Count > largest.Count) largest = roots;
+                if (roots.Count >= target && (best == null || roots.Count < best.Count)) best = roots;
+                if (roots.Count >= target && roots.Count <= Mathf.CeilToInt(target * 1.05f)) break;
+                float ratio = roots.Count > 0 ? roots.Count / (target * 1.02f) : 0.25f;
+                radius *= Mathf.Sqrt(Mathf.Max(ratio, 0.25f));
+            }
+
+            // If tuning never reached the target the mask has too little valid area; return what fits.
+            return best != null ? ThinToCount(best, target) : largest;
+        }
+
         public static List<CompiledGuideCurve> GenerateBaseGuides(
             HairPresetV2 preset,
             in ScalpSurfaceConfig surface)
@@ -183,23 +406,16 @@ namespace AetherStrand.V2
             var rng = new DeterministicRng(preset.Seed);
 
             var guides = new List<CompiledGuideCurve>(targetCount);
-            int maxAttempts = targetCount * 64;
-            int attempts = 0;
+            // Blue-noise roots replace the old uniform rejection sampler
+            // (random clumps and gaps between neighbouring roots).
+            List<GuideRootSample> roots = SampleGuideRootsBridson(preset, surface);
 
-            while (guides.Count < targetCount && attempts < maxAttempts)
+            foreach (GuideRootSample root in roots)
             {
-                attempts++;
-                float u = rng.NextFloat();
-                float v = rng.NextFloat();
-
+                float u = root.U;
+                float v = root.V;
                 ScalpFieldSample field = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, u, v);
-                if (field.FollicleMask < gen.MinFollicleMask || field.Length < 0.008f)
-                    continue;
-
                 ScalpSurfacePoint sp = AetherStrandScalpFields.EvalScalpSurface(u, v, surface);
-                float acceptProb = Mathf.Clamp01(field.FollicleMask * (0.25f + 0.75f * sp.CosElevation));
-                if (rng.NextFloat() > acceptProb)
-                    continue;
 
                 float strandSeed = rng.NextFloat();
                 var points = new Vector3[segs + 1];
