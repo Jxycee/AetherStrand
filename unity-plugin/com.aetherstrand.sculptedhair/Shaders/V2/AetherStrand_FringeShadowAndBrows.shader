@@ -5,7 +5,11 @@ Shader "AetherStrand/URP/FringeShadowAndBrows"
         [Header(Surface)]
         _BaseMap ("Base Map", 2D) = "white" {}
         _BaseColor ("Base Color", Color) = (1, 1, 1, 1)
-        _AlphaCutoff ("Alpha Cutoff", Range(0.0, 1.0)) = 0.05
+        _AlphaCutoff ("Alpha Cutoff (brows)", Range(0.0, 1.0)) = 0.05
+
+        [Header(Hair Card Alpha (read from each hair material via overrideShader))]
+        _AlphaMap ("Hair Alpha Map (R)", 2D) = "white" {}
+        _A2CCutoff ("Hair Alpha Cutoff", Range(0.2, 0.8)) = 0.5
 
         [Header(Stencil References)]
         [IntRange] _FaceStencilRef ("Face Stencil Ref", Range(1, 255)) = 1
@@ -44,9 +48,16 @@ Shader "AetherStrand/URP/FringeShadowAndBrows"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
+        // Hair passes 1 and 2 run as an override shader on the hair's own material, so these
+        // come from the hair material (same names as AetherStrand_HairV2_URP). V1 hair has
+        // _AlphaMap but no _A2CCutoff and falls back to the 0.5 default here.
+        TEXTURE2D(_AlphaMap);
+        SAMPLER(sampler_AlphaMap);
 
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
+            float4 _AlphaMap_ST;
+            half _A2CCutoff;
             half4 _BaseColor;
             half _AlphaCutoff;
             float _FaceStencilRef;
@@ -188,7 +199,7 @@ Shader "AetherStrand/URP/FringeShadowAndBrows"
                 positionVS.z += depthBias;
 
                 output.positionCS = TransformWViewToHClip(positionVS);
-                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                output.uv = TRANSFORM_TEX(input.uv, _AlphaMap);
                 return output;
             }
 
@@ -203,11 +214,11 @@ Shader "AetherStrand/URP/FringeShadowAndBrows"
                 half sampleAlpha = 1.0h;
                 if (isProxyMode < 0.5h)
                 {
-                    sampleAlpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a;
-                    clip(sampleAlpha - _AlphaCutoff);
+                    sampleAlpha = SAMPLE_TEXTURE2D(_AlphaMap, sampler_AlphaMap, input.uv).r;
+                    clip(sampleAlpha - _A2CCutoff);
                 }
 
-                half edgeAlpha = smoothstep(_AlphaCutoff, saturate(_AlphaCutoff + max(softness, 0.001h)), sampleAlpha);
+                half edgeAlpha = smoothstep(_A2CCutoff, saturate(_A2CCutoff + max(softness, 0.001h)), sampleAlpha);
                 half finalAlpha = saturate(edgeAlpha * tint.a);
                 return half4(tint.rgb, finalAlpha);
             }
@@ -259,14 +270,14 @@ Shader "AetherStrand/URP/FringeShadowAndBrows"
             {
                 Varyings output;
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
-                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                output.uv = TRANSFORM_TEX(input.uv, _AlphaMap);
                 return output;
             }
 
             half4 FragHairStencil(Varyings input) : SV_Target
             {
-                half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a;
-                clip(alpha - _AlphaCutoff);
+                half alpha = SAMPLE_TEXTURE2D(_AlphaMap, sampler_AlphaMap, input.uv).r;
+                clip(alpha - _A2CCutoff);
                 return half4(0.0h, 0.0h, 0.0h, 0.0h);
             }
             ENDHLSL

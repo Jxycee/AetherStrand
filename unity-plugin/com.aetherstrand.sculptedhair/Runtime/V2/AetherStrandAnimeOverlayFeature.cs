@@ -145,11 +145,12 @@ namespace AetherStrand.V2.Rendering
 
         private sealed class AetherStrandAnimeOverlayPass : ScriptableRenderPass
         {
+            // Red-team fix 5: one tag only. With three tags, a hair material that has both a
+            // UniversalForward pass and an SRPDefaultUnlit pass (HairV2 depth/A2C + core) matched
+            // twice and every override pass drew the same renderer two or three times.
             private static readonly ShaderTagId[] s_DefaultShaderTagIds =
             {
-                new ShaderTagId("UniversalForward"),
-                new ShaderTagId("UniversalForwardOnly"),
-                new ShaderTagId("SRPDefaultUnlit")
+                new ShaderTagId("UniversalForward")
             };
 
             private static readonly ShaderTagId[] s_BrowsPassShaderTagIds =
@@ -250,6 +251,24 @@ namespace AetherStrand.V2.Rendering
                 }
             }
 
+            private static RenderStateBlock BuildStencilState(int stencilRef, CompareFunction compare, StencilOp passOp)
+            {
+                StencilState stencil = new StencilState(
+                    enabled: true,
+                    readMask: 255,
+                    writeMask: 255,
+                    compareFunction: compare,
+                    passOperation: passOp,
+                    failOperation: StencilOp.Keep,
+                    zFailOperation: StencilOp.Keep);
+
+                return new RenderStateBlock(RenderStateMask.Stencil)
+                {
+                    stencilReference = Mathf.Clamp(stencilRef, 1, 255),
+                    stencilState = stencil
+                };
+            }
+
             private void RecordFringeShadowPasses(
                 RenderGraph renderGraph,
                 UniversalResourceData resourceData,
@@ -314,8 +333,16 @@ namespace AetherStrand.V2.Rendering
                     renderingLayerMask = casterMaskOrDefault(casterRenderingLayerMask),
                     renderQueueRange = RenderQueueRange.all,
                     sortingCriteria = SortingCriteria.CommonOpaque,
-                    overrideMaterial = m_OverlayMaterial,
-                    overrideMaterialPassIndex = k_PassFringeShadowOffset
+                    // overrideShader (not overrideMaterial): the overlay pass runs with each hair
+                    // material's own properties, so _AlphaMap and _A2CCutoff cut the card to its
+                    // strands. An override material only has its own white _BaseMap, which turned
+                    // every card into a solid rectangle. Materials without _AlphaMap (shadow
+                    // proxies) fall back to the shader default (white = solid), which is correct.
+                    overrideShader = m_OverlayMaterial.shader,
+                    overrideShaderPassIndex = k_PassFringeShadowOffset,
+                    // The hair material carries no _FaceStencilRef, so the stencil ref from the
+                    // feature settings is applied through the state block instead.
+                    stateBlock = BuildStencilState(m_Settings.faceStencilRef, CompareFunction.Equal, StencilOp.Zero)
                 };
 
                 RendererListHandle fringeRendererList = renderGraph.CreateRendererList(in fringeListDesc);
@@ -370,8 +397,10 @@ namespace AetherStrand.V2.Rendering
                     renderingLayerMask = casterMaskOrDefault(m_Settings.hairRenderingLayerMask),
                     renderQueueRange = RenderQueueRange.all,
                     sortingCriteria = SortingCriteria.CommonOpaque,
-                    overrideMaterial = m_OverlayMaterial,
-                    overrideMaterialPassIndex = k_PassHairStencilWrite
+                    // Same per-card alpha reason as the fringe pass above.
+                    overrideShader = m_OverlayMaterial.shader,
+                    overrideShaderPassIndex = k_PassHairStencilWrite,
+                    stateBlock = BuildStencilState(m_Settings.hairStencilRef, CompareFunction.Always, StencilOp.Replace)
                 };
 
                 RendererListHandle hairRendererList = renderGraph.CreateRendererList(in hairListDesc);
