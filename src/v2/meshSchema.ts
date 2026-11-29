@@ -1,15 +1,21 @@
 /**
  * AetherStrand 2.0 — Canonical Vertex & UV Schema (AET-24)
  *
- * Single source of truth for compiled hair mesh attributes across Web (Three.js),
- * Unity 6 URP (C#/HLSL), and Blender 4.x bridge. Zero channel collisions:
+ * Shared attribute layout for compiled hair meshes across Web (Three.js), Unity 6 URP
+ * (C#/HLSL) and the Blender bridge. Mirrored by AetherStrandMeshSchema.cs (same layout;
+ * values agree within float32 tolerance, not bit for bit):
  *
  * - Position / Normal / Tangent : Real geometric normal (specular/transmission) + root-to-tip flow tangent (w = handedness)
- * - UV0 (float2)                : [cardU, coordU (0=root .. 1=tip)]
- * - UV1 (float4)                : [rootU, rootV, bakedAO, perStrandSeed]
+ * - UV0 (float4)                : [cardU, coordU (0=root .. 1=tip), bakedAO, reserved(0)]
+ * - UV1 (float4)                : [rootU, rootV, shL0, perStrandSeed]
  * - UV2 (float4)                : [octSmoothNx, octSmoothNy, ringU, ringV] (uncompressed oct-encoded smoothed normal + front-ortho highlight UV)
  * - UV3 (float4)                : [shL1x, shL1y, shL1z, layerId] (offline L1 SH self-shadow or bent normal + CardLayerId)
  * - Vertex Color (RGBA)         : [windOrOutlineR, windOrOutlineG, windOrOutlineB, stiffnessOrWidthA]
+ *
+ * Occlusion is applied once per lighting term: bakedAO (UV0.z) scales ambient only;
+ * shL0 + dot(shL1, L) (UV1.z + UV3.xyz, 4 floats of L1 SH) scales direct light only.
+ * Unbaked meshes carry shL0 = 1, shL1 = 0. FBX UV sets are 2D, so float4 UVs need the
+ * Blender sidecar (red-team fix 3) or a glTF/raw export to survive a round trip.
  *
  * Clean-room, IP-free, deterministic.
  */
@@ -58,9 +64,9 @@ export interface CompiledHairMesh {
   normals: Float32Array;
   /** Root-to-tip flow tangents (xyz + handedness w); length = vertexCount * 4 */
   tangents: Float32Array;
-  /** UV0: [cardU, coordU]; length = vertexCount * 2 */
+  /** UV0: [cardU, coordU, bakedAO (ambient only), reserved]; length = vertexCount * 4 */
   uv0: Float32Array;
-  /** UV1: [rootU, rootV, bakedAO, seed]; length = vertexCount * 4 */
+  /** UV1: [rootU, rootV, shL0 (direct only, 1 when unbaked), seed]; length = vertexCount * 4 */
   uv1: Float32Array;
   /** UV2: [octSmoothNx, octSmoothNy, ringU, ringV]; length = vertexCount * 4 */
   uv2: Float32Array;
@@ -82,7 +88,7 @@ export function allocateCompiledHairMesh(
     positions: new Float32Array(vertexCount * 3),
     normals: new Float32Array(vertexCount * 3),
     tangents: new Float32Array(vertexCount * 4),
-    uv0: new Float32Array(vertexCount * 2),
+    uv0: new Float32Array(vertexCount * 4),
     uv1: new Float32Array(vertexCount * 4),
     uv2: new Float32Array(vertexCount * 4),
     uv3: new Float32Array(vertexCount * 4),
@@ -174,7 +180,7 @@ export function validateCompiledMesh(mesh: CompiledHairMesh): MeshValidationResu
   if (mesh.positions.length !== vc * 3) errors.push("positions length mismatch");
   if (mesh.normals.length !== vc * 3) errors.push("normals length mismatch");
   if (mesh.tangents.length !== vc * 4) errors.push("tangents length mismatch");
-  if (mesh.uv0.length !== vc * 2) errors.push("uv0 length mismatch");
+  if (mesh.uv0.length !== vc * 4) errors.push("uv0 length mismatch");
   if (mesh.uv1.length !== vc * 4) errors.push("uv1 length mismatch");
   if (mesh.uv2.length !== vc * 4) errors.push("uv2 length mismatch");
   if (mesh.uv3.length !== vc * 4) errors.push("uv3 length mismatch");

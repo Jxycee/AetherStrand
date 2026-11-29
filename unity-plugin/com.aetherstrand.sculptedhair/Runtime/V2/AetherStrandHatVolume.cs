@@ -97,8 +97,12 @@ namespace AetherStrand.V2.Physics
         [Header("Headgear Volume Configuration")]
         public HatExclusionVolumeParams Parameters = HatExclusionVolumeParams.Default;
 
-        [Header("Optional Live Mesh Application")]
+        [Header("GPU Application (no mesh changes)")]
+        [Tooltip("Head bone or head-space transform the volume's Center is expressed in. Defaults to this transform.")]
         public Transform HeadSpaceReference;
+
+        [Tooltip("Hair renderers using AetherStrand/HairV2_URP (and the Tips companion) that should respect this hat.")]
+        public Renderer[] HairRenderers;
 
         private struct Mat3
         {
@@ -327,60 +331,58 @@ namespace AetherStrand.V2.Physics
             return results;
         }
 
+        private static readonly int s_WorldToHead = Shader.PropertyToID("_HatWorldToHead");
+        private static readonly int s_HeadToWorld = Shader.PropertyToID("_HatHeadToWorld");
+        private static readonly int s_HeadToHat = Shader.PropertyToID("_HatHeadToHat");
+        private static readonly int s_CenterShape = Shader.PropertyToID("_HatCenterShape");
+        private static readonly int s_Radii = Shader.PropertyToID("_HatRadii");
+        private static readonly int s_Softness = Shader.PropertyToID("_HatSoftness");
+        private static readonly int s_Cull = Shader.PropertyToID("_HatCull");
+
+        private MaterialPropertyBlock _block;
+
         /// <summary>
-        /// Writes per-vertex hatMask into vertex color alpha (preserving RGB) and optionally applies
-        /// radial shrink-wrap displacement directly onto the target hair mesh.
+        /// Pushes the volume to the hair renderers' shaders (AetherStrandHatVolume.hlsl), which displace and cull
+        /// hair per vertex on the GPU. The mesh is never modified: vertex colours (AET-24 wind/outline RGB and
+        /// stiffness A) and positions stay as compiled, and unequipping the hat is just disabling this component.
+        /// Replaces the old ApplyToHairMesh, which overwrote colour alpha, defaulted missing colours to white and
+        /// moved vertices permanently (red-team fix 4).
         /// </summary>
-        public void ApplyToHairMesh(Mesh targetMesh, bool applyShrinkDisplacement = true, bool writeMaskToColorAlpha = true)
+        public void PushToRenderers()
         {
-            if (targetMesh == null)
+            if (HairRenderers == null || HairRenderers.Length == 0) return;
+            _block ??= new MaterialPropertyBlock();
+
+            Transform space = HeadSpaceReference != null ? HeadSpaceReference : transform;
+            bool active = isActiveAndEnabled && Parameters.Enabled;
+            Mat3 rot = BuildRotationMatrixZXY(Parameters.TiltEulerDeg);
+            // Shader wants head -> hat for directions, which is the transpose of the tilt matrix (see MulMat3TransposeVec).
+            var headToHat = new Matrix4x4(
+                new Vector4(rot.M00, rot.M01, rot.M02, 0f),
+                new Vector4(rot.M10, rot.M11, rot.M12, 0f),
+                new Vector4(rot.M20, rot.M21, rot.M22, 0f),
+                new Vector4(0f, 0f, 0f, 1f));
+
+            foreach (Renderer r in HairRenderers)
             {
-                return;
-            }
-
-            Vector3[] verts = targetMesh.vertices;
-            HatVertexEvaluation[] evals = EvaluateBatch(verts, in Parameters);
-
-            Color[] colors = null;
-            if (writeMaskToColorAlpha)
-            {
-                colors = targetMesh.colors;
-                if (colors == null || colors.Length != verts.Length)
-                {
-                    colors = new Color[verts.Length];
-                    for (int i = 0; i < verts.Length; i++)
-                    {
-                        colors[i] = Color.white;
-                    }
-                }
-            }
-
-            for (int i = 0; i < verts.Length; i++)
-            {
-                if (applyShrinkDisplacement)
-                {
-                    verts[i] += evals[i].ShrinkDisplacement;
-                }
-
-                if (writeMaskToColorAlpha)
-                {
-                    Color c = colors[i];
-                    c.a = evals[i].HatMask;
-                    colors[i] = c;
-                }
-            }
-
-            if (applyShrinkDisplacement)
-            {
-                targetMesh.vertices = verts;
-                targetMesh.RecalculateBounds();
-            }
-
-            if (writeMaskToColorAlpha)
-            {
-                targetMesh.colors = colors;
+                if (r == null) continue;
+                r.GetPropertyBlock(_block);
+                _block.SetMatrix(s_WorldToHead, space.worldToLocalMatrix);
+                _block.SetMatrix(s_HeadToWorld, space.localToWorldMatrix);
+                _block.SetMatrix(s_HeadToHat, headToHat);
+                _block.SetVector(s_CenterShape, new Vector4(Parameters.Center.x, Parameters.Center.y, Parameters.Center.z, (float)Parameters.Shape));
+                _block.SetVector(s_Radii, new Vector4(Parameters.RadiusX, Parameters.Height, Parameters.RadiusZ, active ? 1f : 0f));
+                _block.SetVector(s_Softness, new Vector4(Parameters.BrimSoftness, Parameters.ShellSoftness, Parameters.ShrinkInset, Parameters.ShrinkStrength));
+                _block.SetVector(s_Cull, new Vector4(Parameters.CullThreshold, 0f, 0f, 0f));
+                r.SetPropertyBlock(_block);
             }
         }
+
+        private void LateUpdate() => PushToRenderers();
+
+        private void OnDisable() => PushToRenderers();
+
+        private void OnValidate() => PushToRenderers();
 
 #if UNITY_EDITOR
         private void OnDrawGizmosSelected()

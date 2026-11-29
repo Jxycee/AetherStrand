@@ -8,7 +8,8 @@ namespace AetherStrand.V2
     /// Bit-matched with `l1ShShadowBaker.ts`.
     ///
     /// Canonical V2 Vertex Schema Contract (AET-24):
-    ///   - UV1.z  : bakedAO / L0 DC spherical visibility [0, 1]
+    ///   - UV1.z  : shL0, L0 DC spherical visibility [0, 1] (direct light only)
+    ///   - UV0.z  : bakedAO (ambient only); see AmbientAoMode
     ///   - UV3.xyz: L1 SH directional self-shadow coefficients (shL1x, shL1y, shL1z)
     ///   - UV3.w  : CardLayerId — ALWAYS preserved untouched!
     ///
@@ -43,7 +44,14 @@ namespace AetherStrand.V2
         BentDirectionUv3Only = 1
     }
 
-    public enum Uv1AoMode
+    /// <summary>
+    /// What the bake writes into UV0.z (ambient-only AO). UV1.z always receives L0.
+    /// Replace: ambient AO = L0 (the visibility average is a true AO estimate).
+    /// Multiply: ambient AO = existing heuristic * L0. Preserve: keep the existing UV0.z.
+    /// Each choice still applies occlusion once per lighting term, because the shader never
+    /// multiplies direct light by UV0.z or ambient light by UV1.z.
+    /// </summary>
+    public enum AmbientAoMode
     {
         Replace = 0,
         Multiply = 1,
@@ -56,7 +64,7 @@ namespace AetherStrand.V2
         public int SampleCount;
         public RaySamplingMode SamplingMode;
         public L1ShPackingMode PackingMode;
-        public Uv1AoMode Uv1AoMode;
+        public AmbientAoMode AmbientAoMode;
         public float Extinction;
         public float HeadTransmittance;
         public float L1Window;
@@ -75,7 +83,7 @@ namespace AetherStrand.V2
                 SampleCount = 64,
                 SamplingMode = RaySamplingMode.FullSphere,
                 PackingMode = L1ShPackingMode.CanonicalL0Uv1_L1Uv3,
-                Uv1AoMode = Uv1AoMode.Replace,
+                AmbientAoMode = AmbientAoMode.Replace,
                 Extinction = 0.45f,
                 HeadTransmittance = 0.18f,
                 L1Window = 2.0f / 3.0f,
@@ -670,11 +678,15 @@ namespace AetherStrand.V2
                 if (config.PackingMode == L1ShPackingMode.CanonicalL0Uv1_L1Uv3)
                 {
                     Vector4 uv1 = mesh.Uv1[i];
-                    if (config.Uv1AoMode == Uv1AoMode.Replace)
-                        uv1.z = l0;
-                    else if (config.Uv1AoMode == Uv1AoMode.Multiply)
-                        uv1.z = Mathf.Clamp01(uv1.z * l0);
+                    uv1.z = l0;
                     mesh.Uv1[i] = uv1;
+
+                    Vector4 uv0 = mesh.Uv0[i];
+                    if (config.AmbientAoMode == AmbientAoMode.Replace)
+                        uv0.z = l0;
+                    else if (config.AmbientAoMode == AmbientAoMode.Multiply)
+                        uv0.z = Mathf.Clamp01(uv0.z * l0);
+                    mesh.Uv0[i] = uv0;
                 }
 
                 if (l0 < minL0) minL0 = l0;

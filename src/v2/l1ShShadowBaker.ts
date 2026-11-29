@@ -6,7 +6,8 @@
  * plus Mid-tier dynamic 3-layer RGBA8 Deep Opacity Map math helpers (`exp(-5.5 * density)`).
  *
  * Canonical V2 Vertex Schema Contract (AET-24):
- *   - UV1.z  : bakedAO / L0 DC spherical visibility [0, 1]
+ *   - UV1.z  : shL0, L0 DC spherical visibility [0, 1] (direct light only)
+ *   - UV0.z  : bakedAO (ambient light only); see AmbientAoMode
  *   - UV3.xyz: L1 SH directional self-shadow coefficients (shL1x, shL1y, shL1z)
  *   - UV3.w  : CardLayerId — ALWAYS preserved untouched!
  *
@@ -16,10 +17,10 @@
  *       return saturate(shL0 + dot(shL1, normalize(lightDirWS)));
  *   }
  *   // In ShadeHairForwardPlus:
- *   //   float shVis = EvaluateHairL1SHVisibility(saturate(IN.uv1.z), IN.uv3.xyz, mainLight.direction);
+ *   //   float shVis = EvaluateHairL1SHVisibility(IN.uv1.z, IN.uv3.xyz, mainLight.direction);
  *   //   float shOcclusion = lerp(1.0, shVis, _SHShadowStrength);
  *
- * 100% clean-room, IP-free, deterministic, bit-matched with `AetherStrandL1ShBaker.cs`.
+ * Clean-room, IP-free, deterministic. Mirrors `AetherStrandL1ShBaker.cs` within float32 tolerance.
  */
 
 import { CompiledHairMesh, Vec3 } from "./meshSchema";
@@ -62,12 +63,15 @@ export enum L1ShPackingMode {
   BentDirectionUv3Only = 1,
 }
 
-export enum Uv1AoMode {
-  /** Overwrite UV1.z with baked L0 DC visibility */
+/**
+ * How the baked L0 also updates the ambient AO in UV0.z. UV1.z always receives L0 (direct
+ * light); this only picks what ambient light uses. Replace: ambient AO = L0. Multiply: ambient
+ * AO = existing heuristic * L0. Preserve: keep the existing UV0.z. Each choice still applies
+ * occlusion once per lighting term. Mirrors C# AmbientAoMode.
+ */
+export enum AmbientAoMode {
   Replace = 0,
-  /** Multiply existing UV1.z by baked L0 DC visibility */
   Multiply = 1,
-  /** Leave UV1.z untouched (L0 is still returned in L1ShBakeResult.shL0) */
   Preserve = 2,
 }
 
@@ -78,8 +82,8 @@ export interface L1ShBakeConfig {
   samplingMode: RaySamplingMode;
   /** Packing convention for UV3.xyz / UV1.z */
   packingMode: L1ShPackingMode;
-  /** How baked L0 DC visibility updates UV1.z (when packingMode is CanonicalL0Uv1_L1Uv3) */
-  uv1AoMode: Uv1AoMode;
+  /** How baked L0 also updates the ambient AO in UV0.z (when packingMode is CanonicalL0Uv1_L1Uv3) */
+  ambientAoMode: AmbientAoMode;
   /** Per-hit hair card optical extinction in V(dir) = exp(-extinction * hitCount) */
   extinction: number;
   /** Residual transmittance when a ray hits the analytical Head SDF (0 = opaque, 0.18 = multi-scatter bounce) */
@@ -123,7 +127,7 @@ export function defaultL1ShBakeConfig(): L1ShBakeConfig {
     sampleCount: 64,
     samplingMode: RaySamplingMode.FullSphere,
     packingMode: L1ShPackingMode.CanonicalL0Uv1_L1Uv3,
-    uv1AoMode: Uv1AoMode.Replace,
+    ambientAoMode: AmbientAoMode.Replace,
     extinction: 0.45,
     headTransmittance: 0.18,
     l1Window: 2.0 / 3.0,
@@ -866,11 +870,14 @@ export function bakeL1ShSelfShadow(
     preservedLayerIdCount++;
 
     if (cfg.packingMode === L1ShPackingMode.CanonicalL0Uv1_L1Uv3) {
-      const uv1AoIdx = i * 4 + 2;
-      if (cfg.uv1AoMode === Uv1AoMode.Replace) {
-        mesh.uv1[uv1AoIdx] = l0;
-      } else if (cfg.uv1AoMode === Uv1AoMode.Multiply) {
-        mesh.uv1[uv1AoIdx] = Math.max(0.0, Math.min(1.0, mesh.uv1[uv1AoIdx] * l0));
+      // Direct light: L0 always goes to UV1.z.
+      mesh.uv1[i * 4 + 2] = l0;
+      // Ambient light: UV0.z per AmbientAoMode.
+      const aoIdx = i * 4 + 2;
+      if (cfg.ambientAoMode === AmbientAoMode.Replace) {
+        mesh.uv0[aoIdx] = l0;
+      } else if (cfg.ambientAoMode === AmbientAoMode.Multiply) {
+        mesh.uv0[aoIdx] = Math.max(0.0, Math.min(1.0, mesh.uv0[aoIdx] * l0));
       }
     }
 

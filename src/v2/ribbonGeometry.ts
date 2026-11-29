@@ -331,7 +331,6 @@ export function buildRibbonMesh(cards: readonly RibbonCardInput[]): CompiledHair
         });
 
         const v3 = vCursor * 3;
-        const v2 = vCursor * 2;
         const v4 = vCursor * 4;
 
         mesh.positions[v3] = px;
@@ -348,21 +347,24 @@ export function buildRibbonMesh(cards: readonly RibbonCardInput[]): CompiledHair
         mesh.tangents[v4 + 2] = f.tangent.z;
         mesh.tangents[v4 + 3] = 1.0;
 
-        // UV0: cardU, coordU
-        mesh.uv0[v2] = uMin + (uMax - uMin) * s.u;
-        mesh.uv0[v2 + 1] = coordU;
+        // UV0: cardU, coordU, bakedAO (heuristic root darkening, ambient light only), reserved
+        mesh.uv0[v4] = uMin + (uMax - uMin) * s.u;
+        mesh.uv0[v4 + 1] = coordU;
+        mesh.uv0[v4 + 2] = bakedAo;
+        mesh.uv0[v4 + 3] = 0.0;
 
-        // UV1: rootU, rootV, bakedAO, seed
+        // UV1: rootU, rootV, shL0, seed
         mesh.uv1[v4] = card.rootUv.x;
         mesh.uv1[v4 + 1] = card.rootUv.y;
-        mesh.uv1[v4 + 2] = bakedAo;
+        mesh.uv1[v4 + 2] = 1.0; // shL0: fully visible until the L1 SH baker runs
         mesh.uv1[v4 + 3] = card.seed;
 
         // UV2 initialized to 0; populated by domeNormalTransfer.ts (AET-26)
         // UV3: shL1 xyz = 1 (neutral visibility until offline L1 SH bake), w = layerId
-        mesh.uv3[v4] = 1.0;
-        mesh.uv3[v4 + 1] = 1.0;
-        mesh.uv3[v4 + 2] = 1.0;
+        // shL1 = 0 until baked (red-team fix 2b: the old 1,1,1 brightened every light direction)
+        mesh.uv3[v4] = 0.0;
+        mesh.uv3[v4 + 1] = 0.0;
+        mesh.uv3[v4 + 2] = 0.0;
         mesh.uv3[v4 + 3] = card.layerId;
 
         // Vertex Color: default neutral wind (0.5, 0.5, 0.5), root-to-tip sim weight in A

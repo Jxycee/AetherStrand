@@ -197,6 +197,7 @@ namespace AetherStrand.V2
 
                     Vector3 p = card.Points[r];
                     RibbonFrame f = frames[r];
+                    // Ambient-only occlusion heuristic (root sits deeper in the mass). Goes to UV0.z, never into direct light.
                     float bakedAo = 0.35f + 0.65f * Mathf.Sqrt(coordU);
 
                     for (int c = 0; c < cols; c++)
@@ -205,9 +206,10 @@ namespace AetherStrand.V2
                         data.Positions[vCursor] = p + f.Binormal * (s.Bx * w) + f.Normal * (s.Ny * w);
                         data.Normals[vCursor] = (f.Binormal * s.Nbx + f.Normal * s.Nny).normalized;
                         data.Tangents[vCursor] = new Vector4(f.Tangent.x, f.Tangent.y, f.Tangent.z, 1f);
-                        data.Uv0[vCursor] = new Vector2(uMin + (uMax - uMin) * s.U, coordU);
-                        data.Uv1[vCursor] = new Vector4(card.RootUv.x, card.RootUv.y, bakedAo, card.Seed);
-                        data.Uv3[vCursor] = new Vector4(1f, 1f, 1f, (float)card.LayerId);
+                        data.Uv0[vCursor] = new Vector4(uMin + (uMax - uMin) * s.U, coordU, bakedAo, 0f);
+                        // Unbaked L1 SH is neutral: shL0 = 1, shL1 = 0 (red-team fix 2b). The baker overwrites both.
+                        data.Uv1[vCursor] = new Vector4(card.RootUv.x, card.RootUv.y, 1f, card.Seed);
+                        data.Uv3[vCursor] = new Vector4(0f, 0f, 0f, (float)card.LayerId);
                         data.Colors[vCursor] = new Color(0.5f, 0.5f, 0.5f, coordU);
                         vCursor++;
                     }

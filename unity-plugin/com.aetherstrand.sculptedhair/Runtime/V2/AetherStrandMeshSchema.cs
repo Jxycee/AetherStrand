@@ -6,14 +6,21 @@ using UnityEngine.Rendering;
 namespace AetherStrand.V2
 {
     /// <summary>
-    /// AetherStrand 2.0 — Canonical Vertex & UV Schema (AET-24).
-    /// Bit-matched with TypeScript `meshSchema.ts`. Zero channel collisions:
+    /// AetherStrand 2.0 — Canonical Vertex &amp; UV Schema (AET-24). Mirrors TypeScript `meshSchema.ts`
+    /// (same layout; values agree within float32 tolerance, not bit for bit).
     /// - Position / Normal / Tangent : Real geometric normal + root-to-tip flow tangent (w = handedness)
-    /// - UV0 (Vector2)               : [cardU, coordU (0=root .. 1=tip)]
-    /// - UV1 (Vector4)               : [rootU, rootV, bakedAO, perStrandSeed]
+    /// - UV0 (Vector4)               : [cardU, coordU (0=root .. 1=tip), bakedAO, reserved(0)]
+    /// - UV1 (Vector4)               : [rootU, rootV, shL0, perStrandSeed]
     /// - UV2 (Vector4)               : [octSmoothNx, octSmoothNy, ringU, ringV]
     /// - UV3 (Vector4)               : [shL1x, shL1y, shL1z, layerId]
     /// - Vertex Color (Color)        : [windOrOutlineRGB, stiffnessOrWidthA]
+    ///
+    /// Occlusion is applied exactly once per lighting term:
+    /// - bakedAO (UV0.z) scales ambient / indirect light only.
+    /// - shL0 + dot(shL1, L) (UV1.z, UV3.xyz: 4 floats of L1 SH) scales direct light only.
+    /// Unbaked meshes carry shL0 = 1 and shL1 = 0 (fully visible), so direct light is never darkened
+    /// by the ambient heuristic. Float4 UVs need Float32 vertex streams: keep Mesh Compression off and
+    /// don't round-trip through FBX (its UV sets are 2D) without the sidecar from red-team fix 3.
     /// </summary>
     public enum CardLayerId
     {
@@ -39,7 +46,7 @@ namespace AetherStrand.V2
         public Vector3[] Positions;
         public Vector3[] Normals;
         public Vector4[] Tangents;
-        public Vector2[] Uv0;
+        public Vector4[] Uv0;
         public Vector4[] Uv1;
         public Vector4[] Uv2;
         public Vector4[] Uv3;
@@ -53,7 +60,7 @@ namespace AetherStrand.V2
             Positions = new Vector3[vertexCount];
             Normals = new Vector3[vertexCount];
             Tangents = new Vector4[vertexCount];
-            Uv0 = new Vector2[vertexCount];
+            Uv0 = new Vector4[vertexCount];
             Uv1 = new Vector4[vertexCount];
             Uv2 = new Vector4[vertexCount];
             Uv3 = new Vector4[vertexCount];
