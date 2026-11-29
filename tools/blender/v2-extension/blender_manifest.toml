@@ -1,0 +1,32 @@
+schema_version = "1.0.0"
+
+id = "aetherstrand_hair_bridge"
+version = "2.0.0"
+name = "AetherStrand Hair Bridge"
+tagline = "Hybrid card and strand hair bridge for Unity 6 URP"
+maintainer = "AetherStrand Studio <dev@aetherstrand.dev>"
+type = "add-on"
+
+website = "https://aetherstrand.dev"
+tags = ["Import-Export", "Mesh", "3D View", "User Interface"]
+
+blender_version_min = "4.2.0"
+
+license = [
+  "SPDX:MIT",
+]
+
+copyright = [
+  "2026 AetherStrand Studio",
+]
+
+[permissions]
+files = "Import AetherStrand V2 hair JSON meshes and export Unity 6 linear-color FBX assets"
+
+[build]
+paths_exclude_pattern = [
+  "__pycache__/",
+  "*.pyc",
+  ".git/",
+  ".DS_Store",
+]

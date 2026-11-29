@@ -1,0 +1,42 @@
+{
+  "name": "com.aetherstrand.hairstudio",
+  "version": "2.0.0",
+  "displayName": "AetherStrand Hair Studio 2.0",
+  "description": "Procedural hybrid card and strand hair authoring studio for Unity 6 URP featuring UI Toolkit inspectors, SceneView overlays, Head SDF collision, short-hair fade caps, and L1 Spherical Harmonics baking.",
+  "unity": "6000.0",
+  "unityRelease": "0f1",
+  "author": {
+    "name": "AetherStrand Studio"
+  },
+  "license": "MIT",
+  "keywords": [
+    "hair",
+    "urp",
+    "procedural",
+    "cards",
+    "strands",
+    "unity6",
+    "uitoolkit",
+    "character",
+    "sdf"
+  ],
+  "dependencies": {
+    "com.unity.render-pipelines.universal": "17.0.3",
+    "com.unity.mathematics": "1.3.2",
+    "com.unity.burst": "1.8.18",
+    "com.unity.collections": "2.5.1"
+  },
+  "samples": [
+    {
+      "displayName": "AetherStrand Starter Presets",
+      "description": "Canonical 5-layer hair card presets (InnerMass, MainLocks, EdgeCards, StrandCards, FadeCaps) with pre-configured Style Dial and Short-Hair Fade profiles.",
+      "path": "Samples~/StarterPresets"
+    },
+    {
+      "displayName": "URP Hair Shader & L1 SH Demo",
+      "description": "Sample URP 17 scene demonstrating UV0-UV3 card attributes, anisotropic highlights, Head SDF collision wireframes, and baked L1 Spherical Harmonics.",
+      "path": "Samples~/URPHairDemo"
+    }
+  ],
+  "hideInEditor": false
+}

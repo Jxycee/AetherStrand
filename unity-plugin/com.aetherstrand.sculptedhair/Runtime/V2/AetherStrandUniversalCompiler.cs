@@ -1,0 +1,640 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace AetherStrand.V2
+{
+    /// <summary>
+    /// AetherStrand 2.0 — Universal Hair Mesh Compiler &amp; Modifier Stack (AET-27 + AET-18).
+    /// Bit-matched with `universalCompiler.ts`. Compiles a portable `HairPresetV2` JSON into
+    /// canonical AET-24 `CompiledHairMeshData` via:
+    ///   Scalp-UV root spawn -> Flow/Length/Lift synthesis -> Modifier Stack ->
+    ///   Guide-Shell clamp -> Analytical Head SDF push-out -> Bishop ribbon mesh ->
+    ///   Smooth-Dome dual normal transfer.
+    /// Clean-room, IP-free, deterministic (seeded Mulberry32 PRNG).
+    /// </summary>
+    public sealed class DeterministicRng
+    {
+        private uint _state;
+
+        public DeterministicRng(uint seed)
+        {
+            _state = seed;
+        }
+
+        public uint NextU32()
+        {
+            unchecked
+            {
+                _state += 0x6D2B79F5u;
+                uint t = (_state ^ (_state >> 15)) * (1u | _state);
+                t = (t + ((t ^ (t >> 7)) * (61u | t))) ^ t;
+                return t ^ (t >> 14);
+            }
+        }
+
+        public float NextFloat() => (float)(NextU32() / 4294967296.0);
+
+        public float NextRange(float min, float max) => min + (max - min) * NextFloat();
+    }
+
+    /// <summary>
+    /// Unified serializable modifier descriptor supporting "clump", "cut", "coil", "frizz", and "noise".
+    /// Deserializes cleanly from camelCase `HairPresetV2` JSON (e.g., via Newtonsoft.Json).
+    /// </summary>
+    [Serializable]
+    public sealed class HairModifierConfig
+    {
+        public string Type;
+        public bool Enabled = true;
+        public int SeedOffset = -1;
+
+        // Clump
+        public int ClumpCount = 24;
+        public float Strength = 0.4f;
+        public float TipTightness = 1.4f;
+        public float Radius = 0.14f;
+
+        // Cut
+        public float MinLengthScale = 0.85f;
+        public float MaxLengthScale = 1.0f;
+        public bool HasTipTrimPlaneY;
+        public float TipTrimPlaneY;
+
+        // Coil / Frizz / Noise
+        public float Amplitude = 0.005f;
+        public float Frequency = 2.0f;
+        public float SpatialFrequency = 8.0f;
+        public float RootFade = 0.25f;
+        public float TipFade = 0.15f;
+    }
+
+    [Serializable]
+    public struct GuideGenerationConfig
+    {
+        public int GuideCount;
+        public int SegmentsPerGuide;
+        public float RootOffset;
+        public float Gravity;
+        public float Stiffness;
+        public float MinFollicleMask;
+        public float SdfMargin;
+        public int SdfIterations;
+    }
+
+    [Serializable]
+    public struct RibbonStyleConfig
+    {
+        public float BaseWidth;
+        public float ShortWidthScale;
+        public float ArchRatio;
+        public float RootTaper;
+        public float TipTaper;
+        public bool BluntTip;
+        public float ScalpAlignBias;
+        public CrossSectionType CrossSection;
+        public float LengthLayerThreshold;
+    }
+
+    [Serializable]
+    public sealed class HairPresetV2
+    {
+        public int SchemaVersion = 2;
+        public string PresetId;
+        public string DisplayName;
+        public string Description;
+        public uint Seed = 20261127u;
+        public bool UseCustomScalpSurface;
+        public ScalpSurfaceConfig ScalpSurface;
+        public bool UseCustomHeadSdf;
+        public HeadSdfConfig HeadSdf;
+        public bool UseCustomDomeNormals;
+        public DomeNormalConfig DomeNormals;
+        public ScalpFieldGrid2D ScalpFields;
+        public GuideShellGrid GuideShell;
+        public GuideGenerationConfig GuideGeneration;
+        public List<HairModifierConfig> Modifiers = new List<HairModifierConfig>();
+        public RibbonStyleConfig RibbonStyle;
+    }
+
+    public sealed class CompiledGuideCurve
+    {
+        public Vector2 RootUv;
+        public Vector3 RootScalpNormal;
+        public float Seed;
+        public float TargetLength;
+        public float ClumpDensity;
+        public Vector3[] Points;
+    }
+
+    public struct CompilerStats
+    {
+        public int GuideCount;
+        public int VertexCount;
+        public int TriangleCount;
+        public int ShellClampedPoints;
+        public int SdfPushedPoints;
+        public float MinControlPointSdf;
+        public float MinVertexSdf;
+        public float MaxBishopNormalStepDeg;
+        public List<string> ValidationErrors;
+    }
+
+    public sealed class HairCompileResult
+    {
+        public CompiledHairMeshData Mesh;
+        public List<CompiledGuideCurve> Guides;
+        public CompilerStats Stats;
+    }
+
+    public static class AetherStrandUniversalCompiler
+    {
+        private static float Smoothstep(float edge0, float edge1, float x)
+        {
+            float span = Mathf.Max(edge1 - edge0, 1e-6f);
+            float t = Mathf.Clamp01((x - edge0) / span);
+            return t * t * (3f - 2f * t);
+        }
+
+        private static Vector3 SafeNormalize(Vector3 v)
+        {
+            float len = v.magnitude;
+            return len > 1e-8f ? v / len : Vector3.up;
+        }
+
+        private static Vector3[] ResamplePolyline(IReadOnlyList<Vector3> points, int targetCount)
+        {
+            int n = points.Count;
+            if (n == 0 || targetCount <= 0) return Array.Empty<Vector3>();
+            if (n == 1 || targetCount == 1) return new[] { points[0] };
+
+            var cum = new double[n];
+            double total = 0.0;
+            for (int i = 1; i < n; i++)
+            {
+                total += Vector3.Distance(points[i - 1], points[i]);
+                cum[i] = total;
+            }
+
+            var output = new Vector3[targetCount];
+            if (total < 1e-8)
+            {
+                for (int k = 0; k < targetCount; k++) output[k] = points[0];
+                return output;
+            }
+
+            int seg = 0;
+            for (int k = 0; k < targetCount; k++)
+            {
+                double targetDist = ((double)k / (targetCount - 1)) * total;
+                while (seg < n - 2 && cum[seg + 1] < targetDist) seg++;
+                double segLen = Math.Max(cum[seg + 1] - cum[seg], 1e-8);
+                float alpha = Mathf.Clamp01((float)((targetDist - cum[seg]) / segLen));
+                output[k] = Vector3.Lerp(points[seg], points[seg + 1], alpha);
+            }
+            return output;
+        }
+
+        /// <summary>
+        /// Steps 1 &amp; 2: Deterministic Scalp-UV root spawn + Flow/Length/Lift spline synthesis.
+        /// </summary>
+        public static List<CompiledGuideCurve> GenerateBaseGuides(
+            HairPresetV2 preset,
+            in ScalpSurfaceConfig surface)
+        {
+            GuideGenerationConfig gen = preset.GuideGeneration;
+            int targetCount = Mathf.Max(1, gen.GuideCount);
+            int segs = Mathf.Max(2, gen.SegmentsPerGuide);
+            var rng = new DeterministicRng(preset.Seed);
+
+            var guides = new List<CompiledGuideCurve>(targetCount);
+            int maxAttempts = targetCount * 64;
+            int attempts = 0;
+
+            while (guides.Count < targetCount && attempts < maxAttempts)
+            {
+                attempts++;
+                float u = rng.NextFloat();
+                float v = rng.NextFloat();
+
+                ScalpFieldSample field = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, u, v);
+                if (field.FollicleMask < gen.MinFollicleMask || field.Length < 0.008f)
+                    continue;
+
+                ScalpSurfacePoint sp = AetherStrandScalpFields.EvalScalpSurface(u, v, surface);
+                float acceptProb = Mathf.Clamp01(field.FollicleMask * (0.25f + 0.75f * sp.CosElevation));
+                if (rng.NextFloat() > acceptProb)
+                    continue;
+
+                float strandSeed = rng.NextFloat();
+                var points = new Vector3[segs + 1];
+                Vector3 curr = sp.Position + sp.Normal * gen.RootOffset;
+                points[0] = curr;
+
+                float ds = field.Length / segs;
+                float gravityFactor = gen.Gravity * (1f - Mathf.Clamp01(gen.Stiffness));
+
+                for (int s = 1; s <= segs; s++)
+                {
+                    float t = (float)(s - 1) / segs;
+                    Vector2 curUv = AetherStrandScalpFields.WorldToScalpUv(curr, surface);
+                    ScalpSurfacePoint curSp = AetherStrandScalpFields.EvalScalpSurface(curUv.x, curUv.y, surface);
+                    ScalpFieldSample curField = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, curUv.x, curUv.y);
+
+                    float fx = curField.FlowX;
+                    float fy = curField.FlowY;
+                    float fLen = Mathf.Sqrt(fx * fx + fy * fy);
+                    if (fLen > 1e-6f)
+                    {
+                        fx /= fLen;
+                        fy /= fLen;
+                    }
+                    else
+                    {
+                        fx = 0f;
+                        fy = -1f;
+                    }
+
+                    Vector3 tanDir = curSp.TangentU * fx + curSp.TangentV * fy;
+                    float liftWeight = field.Lift * (1f - t) * (1f - t);
+                    float gravPull = gravityFactor * t;
+
+                    Vector3 stepDir = SafeNormalize(
+                        tanDir * (1f - liftWeight * 0.5f) +
+                        curSp.Normal * liftWeight +
+                        new Vector3(0f, -gravPull, 0f)
+                    );
+
+                    curr += stepDir * ds;
+                    points[s] = curr;
+                }
+
+                guides.Add(new CompiledGuideCurve
+                {
+                    RootUv = new Vector2(u, v),
+                    RootScalpNormal = sp.Normal,
+                    Seed = strandSeed,
+                    TargetLength = field.Length,
+                    ClumpDensity = field.ClumpDensity,
+                    Points = points
+                });
+            }
+
+            return guides;
+        }
+
+        private static void ApplyClumpModifier(
+            List<CompiledGuideCurve> guides,
+            HairModifierConfig mod,
+            DeterministicRng rng)
+        {
+            int nGuides = guides.Count;
+            if (nGuides < 2 || mod.ClumpCount <= 0 || mod.Strength <= 0f) return;
+
+            int k = Mathf.Min(nGuides, Mathf.Max(1, mod.ClumpCount));
+            var leaders = new List<int>(k) { (int)(rng.NextU32() % (uint)nGuides) };
+            var minDistSq = new double[nGuides];
+            for (int i = 0; i < nGuides; i++) minDistSq[i] = double.PositiveInfinity;
+
+            for (int c = 1; c < k; c++)
+            {
+                Vector3 lastRoot = guides[leaders[leaders.Count - 1]].Points[0];
+                int bestIdx = 0;
+                double bestD = -1.0;
+                for (int i = 0; i < nGuides; i++)
+                {
+                    Vector3 d = guides[i].Points[0] - lastRoot;
+                    double dSq = (double)d.x * d.x + (double)d.y * d.y + (double)d.z * d.z;
+                    if (dSq < minDistSq[i]) minDistSq[i] = dSq;
+                    if (minDistSq[i] > bestD)
+                    {
+                        bestD = minDistSq[i];
+                        bestIdx = i;
+                    }
+                }
+                leaders.Add(bestIdx);
+            }
+
+            var leaderSet = new HashSet<int>(leaders);
+            var leaderSnapshots = new Dictionary<int, Vector3[]>(k);
+            foreach (int li in leaders)
+            {
+                var snap = new Vector3[guides[li].Points.Length];
+                Array.Copy(guides[li].Points, snap, snap.Length);
+                leaderSnapshots[li] = snap;
+            }
+
+            float radius = Mathf.Max(mod.Radius, 1e-5f);
+            float tightness = Mathf.Max(mod.TipTightness, 0.1f);
+
+            for (int i = 0; i < nGuides; i++)
+            {
+                if (leaderSet.Contains(i)) continue;
+                CompiledGuideCurve g = guides[i];
+                Vector3 gRoot = g.Points[0];
+
+                int nearestLeader = leaders[0];
+                float nearestDist = float.PositiveInfinity;
+                foreach (int li in leaders)
+                {
+                    float d = Vector3.Distance(gRoot, guides[li].Points[0]);
+                    if (d < nearestDist)
+                    {
+                        nearestDist = d;
+                        nearestLeader = li;
+                    }
+                }
+
+                if (nearestDist >= radius) continue;
+                float falloff = 1f - nearestDist / radius;
+                Vector3[] lPts = leaderSnapshots[nearestLeader];
+                int nPts = Mathf.Min(g.Points.Length, lPts.Length);
+
+                for (int pIdx = 1; pIdx < nPts; pIdx++)
+                {
+                    float t = (float)pIdx / (nPts - 1);
+                    float w = Mathf.Clamp01(mod.Strength * falloff * g.ClumpDensity * Mathf.Pow(t, tightness));
+                    g.Points[pIdx] = Vector3.Lerp(g.Points[pIdx], lPts[pIdx], w);
+                }
+            }
+        }
+
+        private static void ApplyCutModifier(
+            List<CompiledGuideCurve> guides,
+            HairModifierConfig mod,
+            DeterministicRng rng)
+        {
+            float minS = Mathf.Clamp01(mod.MinLengthScale);
+            float maxS = Mathf.Max(minS, Mathf.Clamp01(mod.MaxLengthScale));
+
+            foreach (CompiledGuideCurve g in guides)
+            {
+                Vector3[] pts = g.Points;
+                int n = pts.Length;
+                if (n < 2) continue;
+
+                float scale = rng.NextRange(minS, maxS);
+                float totalArc = 0f;
+                var segLens = new float[n - 1];
+                for (int i = 0; i < n - 1; i++)
+                {
+                    segLens[i] = Vector3.Distance(pts[i], pts[i + 1]);
+                    totalArc += segLens[i];
+                }
+                float targetArc = Mathf.Max(totalArc * scale, totalArc * 0.2f);
+
+                var trimmed = new List<Vector3>(n) { pts[0] };
+                float acc = 0f;
+                for (int i = 0; i < n - 1; i++)
+                {
+                    Vector3 p0 = pts[i];
+                    Vector3 p1 = pts[i + 1];
+                    float sl = segLens[i];
+
+                    float frac = 1f;
+                    if (acc + sl > targetArc && sl > 1e-8f)
+                        frac = Mathf.Clamp01((targetArc - acc) / sl);
+
+                    if (mod.HasTipTrimPlaneY && p0.y >= mod.TipTrimPlaneY && p1.y < mod.TipTrimPlaneY && acc > totalArc * 0.2f)
+                    {
+                        float planeFrac = Mathf.Clamp01((p0.y - mod.TipTrimPlaneY) / Mathf.Max(p0.y - p1.y, 1e-8f));
+                        frac = Mathf.Min(frac, planeFrac);
+                    }
+
+                    trimmed.Add(Vector3.Lerp(p0, p1, frac));
+                    acc += sl * frac;
+                    if (frac < 1f) break;
+                }
+
+                g.Points = ResamplePolyline(trimmed, n);
+            }
+        }
+
+        private static void ApplyCoilModifier(
+            List<CompiledGuideCurve> guides,
+            HairModifierConfig mod,
+            DeterministicRng rng)
+        {
+            if (Mathf.Abs(mod.Amplitude) < 1e-7f) return;
+            foreach (CompiledGuideCurve g in guides)
+            {
+                int n = g.Points.Length;
+                if (n < 2) continue;
+                float phase = rng.NextFloat() * 2f * Mathf.PI;
+                RibbonFrame[] frames = AetherStrandRibbonGeometry.ComputeBishopFrames(g.Points, g.RootScalpNormal, 0f);
+                for (int i = 1; i < n; i++)
+                {
+                    float t = (float)i / (n - 1);
+                    float lenScale = Mathf.Min(1f, g.TargetLength / 0.12f);
+                    float env = Smoothstep(0f, Mathf.Max(mod.RootFade, 1e-4f), t) * (1f - Mathf.Clamp01(mod.TipFade) * t) * lenScale;
+                    float ang = 2f * Mathf.PI * mod.Frequency * t + phase;
+                    float cn = Mathf.Cos(ang) * mod.Amplitude * env;
+                    float sn = Mathf.Sin(ang) * mod.Amplitude * env;
+                    g.Points[i] += frames[i].Normal * cn + frames[i].Binormal * sn;
+                }
+            }
+        }
+
+        private static void ApplyFrizzModifier(
+            List<CompiledGuideCurve> guides,
+            HairModifierConfig mod,
+            DeterministicRng rng)
+        {
+            if (Mathf.Abs(mod.Amplitude) < 1e-7f) return;
+            foreach (CompiledGuideCurve g in guides)
+            {
+                int n = g.Points.Length;
+                if (n < 2) continue;
+                float phase = rng.NextFloat() * 2f * Mathf.PI;
+                RibbonFrame[] frames = AetherStrandRibbonGeometry.ComputeBishopFrames(g.Points, g.RootScalpNormal, 0f);
+                for (int i = 1; i < n; i++)
+                {
+                    float t = (float)i / (n - 1);
+                    float lenScale = Mathf.Min(1f, g.TargetLength / 0.12f);
+                    float env = Smoothstep(0f, Mathf.Max(mod.RootFade, 1e-4f), t) * lenScale;
+                    float jn = (rng.NextFloat() * 2f - 1f) * Mathf.Sin(t * mod.Frequency * Mathf.PI + phase);
+                    float jb = (rng.NextFloat() * 2f - 1f) * Mathf.Cos(t * mod.Frequency * Mathf.PI + phase);
+                    g.Points[i] += (frames[i].Normal * jn + frames[i].Binormal * jb) * (mod.Amplitude * env);
+                }
+            }
+        }
+
+        private static void ApplyNoiseModifier(
+            List<CompiledGuideCurve> guides,
+            HairModifierConfig mod,
+            DeterministicRng rng)
+        {
+            if (Mathf.Abs(mod.Amplitude) < 1e-7f) return;
+            float phaseOffset = rng.NextFloat() * 2f * Mathf.PI;
+            float freq = mod.SpatialFrequency;
+
+            foreach (CompiledGuideCurve g in guides)
+            {
+                int n = g.Points.Length;
+                for (int i = 1; i < n; i++)
+                {
+                    float t = (float)i / (n - 1);
+                    float lenScale = Mathf.Min(1f, g.TargetLength / 0.12f);
+                    float env = Smoothstep(0f, Mathf.Max(mod.RootFade, 1e-4f), t) * lenScale;
+                    Vector3 p = g.Points[i];
+                    float dx = Mathf.Sin(p.y * freq + p.z * freq * 0.73f + phaseOffset) * Mathf.Cos(p.x * freq * 0.61f + 1.1f);
+                    float dy = Mathf.Sin(p.z * freq * 0.89f + p.x * freq * 0.67f + phaseOffset + 2.3f) * Mathf.Cos(p.y * freq * 0.53f + 0.7f);
+                    float dz = Mathf.Sin(p.x * freq * 0.97f + p.y * freq * 0.59f + phaseOffset + 4.1f) * Mathf.Cos(p.z * freq * 0.71f + 1.9f);
+                    g.Points[i] = p + new Vector3(dx, dy, dz) * (mod.Amplitude * env);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Step 3: Executes the ordered composable Modifier Stack deterministically.
+        /// </summary>
+        public static void ApplyModifierStack(
+            List<CompiledGuideCurve> guides,
+            IReadOnlyList<HairModifierConfig> modifiers,
+            uint baseSeed)
+        {
+            if (modifiers == null) return;
+            for (int idx = 0; idx < modifiers.Count; idx++)
+            {
+                HairModifierConfig mod = modifiers[idx];
+                if (mod == null || !mod.Enabled) continue;
+
+                uint offset = mod.SeedOffset >= 0 ? (uint)mod.SeedOffset : (uint)((idx + 1) * 1013);
+                uint modSeed;
+                unchecked { modSeed = baseSeed + offset; }
+                var rng = new DeterministicRng(modSeed);
+
+                switch (mod.Type)
+                {
+                    case "clump": ApplyClumpModifier(guides, mod, rng); break;
+                    case "cut": ApplyCutModifier(guides, mod, rng); break;
+                    case "coil": ApplyCoilModifier(guides, mod, rng); break;
+                    case "frizz": ApplyFrizzModifier(guides, mod, rng); break;
+                    case "noise": ApplyNoiseModifier(guides, mod, rng); break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// End-to-end Universal Hair Compiler (AET-27 + AET-18).
+        /// </summary>
+        public static HairCompileResult Compile(HairPresetV2 preset)
+        {
+            ScalpSurfaceConfig surface = preset.UseCustomScalpSurface
+                ? preset.ScalpSurface
+                : ScalpSurfaceConfig.DefaultWebBust();
+            HeadSdfConfig headSdf = preset.UseCustomHeadSdf
+                ? preset.HeadSdf
+                : HeadSdfConfig.DefaultWebBust();
+            DomeNormalConfig domeNormals = preset.UseCustomDomeNormals
+                ? preset.DomeNormals
+                : DomeNormalConfig.Default();
+
+            GuideGenerationConfig gen = preset.GuideGeneration;
+            RibbonStyleConfig style = preset.RibbonStyle;
+
+            // Steps 1 & 2: Root spawn + Flow/Length/Lift synthesis
+            List<CompiledGuideCurve> guides = GenerateBaseGuides(preset, surface);
+
+            // Step 3: Composable Modifier Stack
+            ApplyModifierStack(guides, preset.Modifiers, preset.Seed);
+
+            // Steps 4 & 5: Guide-Shell clamp + Analytical Head SDF push-out
+            int shellClampedPoints = 0;
+            int sdfPushedPoints = 0;
+            float minControlPointSdf = float.PositiveInfinity;
+            float maxBishopNormalStepDeg = 0f;
+
+            var cards = new List<RibbonCardInput>(guides.Count);
+
+            foreach (CompiledGuideCurve g in guides)
+            {
+                Vector3[] shellPts = AetherStrandScalpFields.ClampSplineToGuideShell(
+                    g.Points, surface, preset.GuideShell, out int clampedCount, true);
+                shellClampedPoints += clampedCount;
+
+                for (int i = 0; i < shellPts.Length; i++)
+                {
+                    if (AetherStrandHeadSdf.EvalDistance(shellPts[i], headSdf) < gen.SdfMargin)
+                        sdfPushedPoints++;
+                }
+
+                g.Points = AetherStrandHeadSdf.PushSplineOutside(
+                    shellPts, headSdf, gen.SdfMargin, gen.SdfIterations, true, false);
+
+                var pointScalpNormals = new Vector3[g.Points.Length];
+                for (int i = 0; i < g.Points.Length; i++)
+                {
+                    float d = AetherStrandHeadSdf.EvalDistance(g.Points[i], headSdf);
+                    if (d < minControlPointSdf) minControlPointSdf = d;
+                    Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(g.Points[i], surface);
+                    pointScalpNormals[i] = AetherStrandScalpFields.EvalScalpSurface(uv.x, uv.y, surface).Normal;
+                }
+
+                RibbonFrame[] frames = AetherStrandRibbonGeometry.ComputeBishopFrames(
+                    g.Points, g.RootScalpNormal, style.ScalpAlignBias, pointScalpNormals);
+                for (int i = 1; i < frames.Length; i++)
+                {
+                    float cosA = Mathf.Clamp(Vector3.Dot(frames[i - 1].Normal, frames[i].Normal), -1f, 1f);
+                    float deg = Mathf.Acos(cosA) * Mathf.Rad2Deg;
+                    if (deg > maxBishopNormalStepDeg) maxBishopNormalStepDeg = deg;
+                }
+
+                bool isFade = g.TargetLength < style.LengthLayerThreshold;
+                float cardWidth = isFade ? style.BaseWidth * style.ShortWidthScale : style.BaseWidth;
+
+                cards.Add(new RibbonCardInput
+                {
+                    Points = g.Points,
+                    RootScalpNormal = g.RootScalpNormal,
+                    PointScalpNormals = pointScalpNormals,
+                    Width = cardWidth,
+                    ArchRatio = style.ArchRatio,
+                    RootTaper = style.RootTaper,
+                    TipTaper = style.TipTaper,
+                    BluntTip = style.BluntTip,
+                    ScalpAlignBias = style.ScalpAlignBias,
+                    CrossSection = style.CrossSection,
+                    LayerId = isFade ? CardLayerId.FadeCaps : CardLayerId.MainLocks,
+                    RootUv = g.RootUv,
+                    Seed = g.Seed,
+                    AtlasURange = new Vector2(0f, 1f)
+                });
+            }
+
+            // Step 6: Bishop ribbon meshing (AET-25)
+            CompiledHairMeshData mesh = AetherStrandRibbonGeometry.BuildRibbonMesh(cards);
+
+            // Step 7: Smooth-Dome dual normal transfer into UV2 (AET-26)
+            AetherStrandDomeNormals.ApplySmoothDomeDualNormals(mesh, domeNormals);
+
+            // Step 8: Validation & metrics
+            float minVertexSdf = float.PositiveInfinity;
+            for (int i = 0; i < mesh.VertexCount; i++)
+            {
+                float d = AetherStrandHeadSdf.EvalDistance(mesh.Positions[i], headSdf);
+                if (d < minVertexSdf) minVertexSdf = d;
+            }
+
+            AetherStrandMeshSchema.Validate(mesh, out List<string> errors);
+
+            return new HairCompileResult
+            {
+                Mesh = mesh,
+                Guides = guides,
+                Stats = new CompilerStats
+                {
+                    GuideCount = guides.Count,
+                    VertexCount = mesh.VertexCount,
+                    TriangleCount = mesh.Indices.Length / 3,
+                    ShellClampedPoints = shellClampedPoints,
+                    SdfPushedPoints = sdfPushedPoints,
+                    MinControlPointSdf = minControlPointSdf,
+                    MinVertexSdf = minVertexSdf,
+                    MaxBishopNormalStepDeg = maxBishopNormalStepDeg,
+                    ValidationErrors = errors
+                }
+            };
+        }
+    }
+}
