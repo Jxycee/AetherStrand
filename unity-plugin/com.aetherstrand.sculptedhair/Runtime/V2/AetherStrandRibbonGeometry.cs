@@ -5,7 +5,7 @@ namespace AetherStrand.V2
 {
     /// <summary>
     /// AetherStrand 2.0 — Parallel Transport (Bishop) Ribbon Framing & Cross-Sections (AET-25).
-    /// Bit-matched with `ribbonGeometry.ts`. Eliminates flips on vertical quiffs and supports
+    /// Mirrors `ribbonGeometry.ts` within float32 tolerance. Eliminates flips on vertical quiffs and supports
     /// Flat2, VShape3, Curved4, and TaperedPrism3 cross-sections in the canonical AET-24 schema.
     /// </summary>
     public struct RibbonFrame

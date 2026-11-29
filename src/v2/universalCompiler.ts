@@ -10,7 +10,7 @@
  *   6. Flip-free Parallel Transport (Bishop) ribbon meshing (AET-25)
  *   7. Smooth-Dome Dual Normal Transfer into UV2 (AET-26)
  *
- * Clean-room, IP-free, deterministic, bit-matched with AetherStrandUniversalCompiler.cs.
+ * Clean-room, IP-free, deterministic, mirrors AetherStrandUniversalCompiler.cs within float32 tolerance.
  */
 
 import {
@@ -49,7 +49,7 @@ import {
 } from "./scalpFields";
 
 /**
- * Deterministic 32-bit Mulberry32 PRNG (bit-matched across TypeScript, C#, and Python).
+ * Deterministic 32-bit Mulberry32 PRNG (same integer stream in TypeScript, C# and Python).
  */
 export class DeterministicRng {
   private state: number;

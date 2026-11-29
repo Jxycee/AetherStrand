@@ -8,7 +8,7 @@
  * Supports Flat2 (2-vert), VShape3 (3-vert), Curved4 (4-vert arch), and TaperedPrism3
  * (3-sided tapered prism for chunky silhouette clumps), populating the canonical AET-24 schema.
  *
- * Clean-room, deterministic, bit-matched with AetherStrandRibbonGeometry.cs.
+ * Clean-room, deterministic, mirrors AetherStrandRibbonGeometry.cs within float32 tolerance.
  */
 
 import {

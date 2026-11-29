@@ -1,5 +1,5 @@
 // AetherStrand 2.0 — M5 Analytical Hat / Helmet Exclusion Volume (TypeScript)
-// Issue: AET-34 | Bit-matched with AetherStrandHatVolume.cs | Clean-room, deterministic.
+// Issue: AET-34 | Mirrors AetherStrandHatVolume.cs within float32 tolerance | Clean-room, deterministic.
 
 export interface Vec3 {
   x: number;
@@ -91,7 +91,7 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 
 /**
  * 3x3 rotation matrix R = Ry(yaw) * Rx(pitch) * Rz(roll),
- * bit-matched with Unity Quaternion.Euler(pitch, yaw, roll).
+ * Matches Unity Quaternion.Euler(pitch, yaw, roll) within float32 tolerance.
  */
 interface Mat3 {
   m00: number; m01: number; m02: number;
@@ -190,7 +190,7 @@ function evaluateShapeShellSdf(q: Vec3, params: HatExclusionVolumeParams): numbe
 
 /**
  * Evaluates hatMask and radial shrink-wrap displacement for a single head-local vertex.
- * Bit-matched with AetherStrandHatVolume.EvaluateVertex in C#.
+ * Mirrors AetherStrandHatVolume.EvaluateVertex in C# within float32 tolerance.
  */
 export function evaluateHatExclusionVertex(
   headLocalPos: Vec3,

@@ -11,7 +11,7 @@
  *   3. Smooth Guide-Shell silhouette constraint (`GuideShellGrid`) that clamps/shrink-wraps spline points
  *      cleanly onto or inside the macro silhouette so back ledges and zone shelves cannot occur.
  *
- * Clean-room, IP-free, deterministic, bit-matched with AetherStrandScalpFields.cs.
+ * Clean-room, IP-free, deterministic, mirrors AetherStrandScalpFields.cs within float32 tolerance.
  */
 
 import { Vec2, Vec3 } from "./meshSchema";

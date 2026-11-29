@@ -7,7 +7,7 @@
  * uncompressed octahedral encoding, plus front-orthographic Angel-Ring UVs into UV2.zw.
  *
  * Eliminates dark leaf/crescent overlap wedges (AET-21) and shell-to-card lighting seams.
- * Clean-room, deterministic, bit-matched with AetherStrandDomeNormals.cs.
+ * Clean-room, deterministic, mirrors AetherStrandDomeNormals.cs within float32 tolerance.
  */
 
 import { CompiledHairMesh, encodeOctNormal, Vec3 } from "./meshSchema";

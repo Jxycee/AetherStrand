@@ -6,7 +6,7 @@ namespace AetherStrand.V2
 {
     // <summary>
     // AetherStrand 2.0 — Universal Hair Mesh Compiler &amp; Modifier Stack (AET-27 + AET-18).
-    // Bit-matched with `universalCompiler.ts`. Compiles a portable `HairPresetV2` JSON into
+    // Mirrors `universalCompiler.ts` within float32 tolerance. Compiles a portable `HairPresetV2` JSON into
     // canonical AET-24 `CompiledHairMeshData` via:
     //   Scalp-UV root spawn -> Flow/Length/Lift synthesis -> Modifier Stack ->
     //   Guide-Shell clamp -> Analytical Head SDF push-out -> Bishop ribbon mesh ->

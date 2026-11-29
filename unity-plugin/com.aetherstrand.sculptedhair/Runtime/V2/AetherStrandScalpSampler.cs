@@ -3,7 +3,7 @@
 // Variable-Radius Poisson-Disk Scalp Root Sampler, and Ear-Anchored Sideburn
 // Root Placement for Unity 6 (URP 17+ / Forward+).
 //
-// Clean-room, deterministic (Mulberry32 PRNG), bit-exact parity with scalpSampler.ts.
+// Clean-room, deterministic (Mulberry32 PRNG); mirrors scalpSampler.ts within float32 tolerance.
 
 using System;
 using System.Collections.Generic;

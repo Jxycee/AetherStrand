@@ -9,7 +9,7 @@ ________________
 
 
 1. Files Delivered in This Drive Folder (AetherStrand 2.0/)
-All files below are 100% clean-room, IP-free, deterministic, and bit-matched between TypeScript (Web) and C# (Unity 6 URP):
+All files below are 100% clean-room, IP-free, and deterministic. TypeScript (Web) and C# (Unity 6 URP) mirror each other within float32 tolerance (not bit for bit; see CLOUD_PASS.md):
 
 
 Drive File

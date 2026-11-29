@@ -5,7 +5,7 @@ namespace AetherStrand.V2
 {
     /// <summary>
     /// AetherStrand 2.0 — Analytical Head / Jaw / Neck / Ear SDF (AET-23).
-    /// Bit-matched with `headSdf.ts`. Pushes spline control points smoothly outside
+    /// Mirrors `headSdf.ts` within float32 tolerance. Pushes spline control points smoothly outside
     /// the head, steep forehead (AET-22), jaw, neck, and ears before meshing.
     /// </summary>
     [Serializable]

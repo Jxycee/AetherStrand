@@ -5,7 +5,7 @@ namespace AetherStrand.V2
 {
     /// <summary>
     /// AetherStrand 2.0 — Smooth-Dome Dual Normal Transfer (AET-26).
-    /// Bit-matched with `domeNormalTransfer.ts`. Keeps real geometric card normals
+    /// Mirrors `domeNormalTransfer.ts` within float32 tolerance. Keeps real geometric card normals
     /// in `Normals` and root-to-tip flow in `Tangents`, while packing the blended
     /// smooth outer-dome normal into UV2.xy (octahedral) and angel-ring UVs into UV2.zw.
     /// </summary>

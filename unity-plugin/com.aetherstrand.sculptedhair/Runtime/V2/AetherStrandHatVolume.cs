@@ -1,5 +1,5 @@
 // AetherStrand 2.0 — M5 Analytical Hat / Helmet Exclusion Volume (Unity C#)
-// Issue: AET-34 | Bit-matched with hatExclusionVolume.ts | Clean-room, deterministic.
+// Issue: AET-34 | Mirrors hatExclusionVolume.ts within float32 tolerance | Clean-room, deterministic.
 
 using System;
 using UnityEngine;
@@ -19,7 +19,7 @@ namespace AetherStrand.V2.Physics
 
     /// <summary>
     /// Serializable parameter block for analytical hat / helmet exclusion volumes.
-    /// Bit-matched with HatExclusionVolumeParams in hatExclusionVolume.ts.
+    /// Mirrors HatExclusionVolumeParams in hatExclusionVolume.ts.
     /// </summary>
     [Serializable]
     public struct HatExclusionVolumeParams
@@ -87,7 +87,7 @@ namespace AetherStrand.V2.Physics
 
     /// <summary>
     /// Unity component and static math kernel for analytical Hat / Helmet Exclusion Volumes.
-    /// Bit-matched with hatExclusionVolume.ts.
+    /// Mirrors hatExclusionVolume.ts within float32 tolerance.
     /// </summary>
     public sealed class AetherStrandHatVolume : MonoBehaviour
     {
@@ -218,7 +218,7 @@ namespace AetherStrand.V2.Physics
 
         /// <summary>
         /// Evaluates hatMask and radial shrink-wrap displacement for a single head-local vertex.
-        /// Bit-matched with evaluateHatExclusionVertex in hatExclusionVolume.ts.
+        /// Mirrors evaluateHatExclusionVertex in hatExclusionVolume.ts within float32 tolerance.
         /// </summary>
         public static HatVertexEvaluation EvaluateVertex(Vector3 headLocalPos, in HatExclusionVolumeParams p)
         {

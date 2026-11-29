@@ -5,7 +5,7 @@ namespace AetherStrand.V2
 {
     /// <summary>
     /// AetherStrand 2.0 — Canonical 2D Scalp-UV Parameterization &amp; Guide-Shell (AET-27).
-    /// Bit-matched with `scalpFields.ts`. Replaces hard-coded zone boundaries with continuous
+    /// Mirrors `scalpFields.ts` within float32 tolerance. Replaces hard-coded zone boundaries with continuous
     /// bilinear-sampled 2D fields over (u, v) in [0, 1]^2 and a smooth macro Guide-Shell constraint.
     /// Clean-room, IP-free, deterministic.
     /// </summary>

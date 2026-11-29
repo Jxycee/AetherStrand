@@ -5,7 +5,7 @@ namespace AetherStrand.V2
 {
     /// <summary>
     /// AetherStrand 2.0 — M3 L1 SH Self-Shadow Baker & 3-Layer RGBA8 Deep Opacity Map Helper (AET-33).
-    /// Bit-matched with `l1ShShadowBaker.ts`.
+    /// Mirrors `l1ShShadowBaker.ts` within float32 tolerance.
     ///
     /// Canonical V2 Vertex Schema Contract (AET-24):
     ///   - UV1.z  : shL0, L0 DC spherical visibility [0, 1] (direct light only)

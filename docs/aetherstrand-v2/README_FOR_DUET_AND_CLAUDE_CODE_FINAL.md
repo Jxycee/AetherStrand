@@ -13,7 +13,7 @@ ________________
 
 
 1. Complete File Manifest in Google Drive (Sleeping Calamity / AetherStrand 2.0/)
-All 19 code/shader/preset files are 100% clean-room, IP-free, deterministic, and bit-matched between TypeScript (Web) and Unity C# / URP HLSL:
+All 19 code/shader/preset files are 100% clean-room, IP-free, and deterministic. TypeScript (Web) and Unity C# / URP HLSL mirror each other within float32 tolerance (not bit for bit; see CLOUD_PASS.md):
 Milestone M1 — Universal Mesh Compiler & Core Geometry (AET-24, AET-23, AET-25, AET-26, AET-27, AET-18)
 Drive File
 	Issue

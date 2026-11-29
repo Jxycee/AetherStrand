@@ -6,7 +6,7 @@
  *
  * Default dimensions match AetherStrandHeadFit web bust landmarks:
  *   headCenter = (0, 0.425, -0.01), width ~0.5432, height ~0.742, depth ~0.6104.
- * Clean-room, deterministic, bit-matched with AetherStrandHeadSdf.cs.
+ * Clean-room, deterministic, mirrors AetherStrandHeadSdf.cs within float32 tolerance.
  */
 
 import { Vec3 } from "./meshSchema";

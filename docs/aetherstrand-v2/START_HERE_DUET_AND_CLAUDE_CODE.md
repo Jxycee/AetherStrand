@@ -1,5 +1,5 @@
 START HERE — AetherStrand 2.0 Master Handoff & Sunday Playbook (Duet & Claude Code)
-Status: All hair research in Linear is 100% complete (13 docs). All clean-room V2 code, shaders, configs, and verification renders across M1, M2, M3, M5, and M6 (32 files + 3 PNGs) are uploaded in this Google Drive folder (Sleeping Calamity / AetherStrand 2.0/).
+Status: All hair research in Linear is 100% complete (13 docs). All clean-room V2 code, shaders, configs, and verification renders across M1, M2, M3, M5, and M6 (33 files + 3 PNGs; the original note said 32) are uploaded in this Google Drive folder (Sleeping Calamity / AetherStrand 2.0/).
 Linear Project: AetherStrand 2.0 — Universal Hair Studio (P-AET-1)
 Mandatory Audit File: Read REDTEAM_AUDIT_AND_FIXES.md in this folder before writing code.
 

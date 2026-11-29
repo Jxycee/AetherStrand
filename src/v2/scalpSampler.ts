@@ -195,7 +195,7 @@ export const DEFAULT_SCALP_SAMPLER_CONFIG: Readonly<ScalpSamplerConfig> = {
 };
 
 // ---------------------------------------------------------------------------
-// Deterministic PRNG (Mulberry32 — bit-exact parity with C# and Python)
+// Deterministic PRNG (Mulberry32: same 32-bit integer stream as C#; floats agree after float32 rounding)
 // ---------------------------------------------------------------------------
 
 export class DeterministicRng {
