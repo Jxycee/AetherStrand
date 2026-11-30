@@ -39,6 +39,12 @@ namespace AetherStrand.V2
 
     public static class AetherStrandRibbonGeometry
     {
+        /// <summary>Mesher defaults for omitted card fields (same values as TS buildRibbonMesh).</summary>
+        public const double DefaultScalpAlignBias = 0.18;
+        public const double DefaultRootTaper = 0.85;
+        public const double DefaultTipTaper = 0.05;
+        public const double DefaultBluntTipTaper = 0.55;
+
         private struct ProfileSample
         {
             public double Bx, Ny, Nbx, Nny, U;
@@ -56,7 +62,7 @@ namespace AetherStrand.V2
         public static RibbonFrame[] ComputeBishopFrames(
             Vector3d[] points,
             Vector3d rootScalpNormal,
-            double scalpAlignBias = 0.18,
+            double scalpAlignBias = DefaultScalpAlignBias,
             Vector3d[] pointScalpNormals = null)
         {
             int n = points.Length;
@@ -176,10 +182,10 @@ namespace AetherStrand.V2
                 ProfileSample[] profile = GetProfile(card.CrossSection, card.ArchRatio);
                 int cols = profile.Length;
                 RibbonFrame[] frames = card.Frames ??
-                    ComputeBishopFrames(card.Points, card.RootScalpNormal, card.ScalpAlignBias ?? 0.18, card.PointScalpNormals);
+                    ComputeBishopFrames(card.Points, card.RootScalpNormal, card.ScalpAlignBias ?? DefaultScalpAlignBias, card.PointScalpNormals);
 
-                double rootTaper = card.RootTaper ?? 0.85;
-                double tipTaper = card.TipTaper ?? (card.BluntTip ? 0.55 : 0.05);
+                double rootTaper = card.RootTaper ?? DefaultRootTaper;
+                double tipTaper = card.TipTaper ?? (card.BluntTip ? DefaultBluntTipTaper : DefaultTipTaper);
                 double uMin = card.AtlasURange?.x ?? 0.0;
                 double uMax = card.AtlasURange?.y ?? 1.0;
 

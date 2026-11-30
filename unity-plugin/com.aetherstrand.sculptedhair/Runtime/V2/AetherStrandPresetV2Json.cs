@@ -18,6 +18,7 @@ namespace AetherStrand.V2
         private static readonly Regex s_Key = new Regex("\"([a-z])([A-Za-z0-9_]*)\"\\s*:", RegexOptions.Compiled);
         private static readonly Regex s_TipTrimNull = new Regex("\"TipTrimPlaneY\"\\s*:\\s*null", RegexOptions.Compiled);
         private static readonly Regex s_TipTrim = new Regex("\"TipTrimPlaneY\"\\s*:\\s*(-?[0-9.eE+-]+)", RegexOptions.Compiled);
+        private static readonly Regex s_RibbonStyle = new Regex("\"RibbonStyle\"\\s*:\\s*\\{[^{}]*\\}", RegexOptions.Compiled);
 
         public static HairPresetV2 FromJson(string json)
         {
@@ -41,6 +42,18 @@ namespace AetherStrand.V2
             if (!pascal.Contains("\"UseCustomScalpSurface\"")) preset.UseCustomScalpSurface = pascal.Contains("\"ScalpSurface\"");
             if (!pascal.Contains("\"UseCustomHeadSdf\"")) preset.UseCustomHeadSdf = pascal.Contains("\"HeadSdf\"");
             if (!pascal.Contains("\"UseCustomDomeNormals\"")) preset.UseCustomDomeNormals = pascal.Contains("\"DomeNormals\"");
+
+            // TS leaves omitted ribbon-style tapers/bias undefined and the mesher falls back to its
+            // defaults; JsonUtility reads 0, which the mesher would take as authored. Resolve them here.
+            // Scoped to the RibbonStyle block (InnerMass also has a TipTaper key). Authored zeroes stay.
+            Match rs = s_RibbonStyle.Match(pascal);
+            string rsText = rs.Success ? rs.Value : "";
+            if (!rsText.Contains("\"RootTaper\"")) preset.RibbonStyle.RootTaper = AetherStrandRibbonGeometry.DefaultRootTaper;
+            if (!rsText.Contains("\"TipTaper\""))
+                preset.RibbonStyle.TipTaper = preset.RibbonStyle.BluntTip
+                    ? AetherStrandRibbonGeometry.DefaultBluntTipTaper
+                    : AetherStrandRibbonGeometry.DefaultTipTaper;
+            if (!rsText.Contains("\"ScalpAlignBias\"")) preset.RibbonStyle.ScalpAlignBias = AetherStrandRibbonGeometry.DefaultScalpAlignBias;
             return preset;
         }
     }
