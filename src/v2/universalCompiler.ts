@@ -1111,10 +1111,18 @@ const INNER_MASS_MIN_SHARE = 0.1;
  * main-lock zone. 20 steps put the edge within half width / 2^20 (about 3e-8 web), below float32
  * position noise, so TS and C# agree where a midpoint test flips on rounding at the zone edge. */
 const INNER_MASS_SIDE_STEPS = 20;
-/** Largest outward step (preset units) when searching sideways for the first zone exit. 1e-3 is 0.34 mm on
+/** Outward probe spacing (preset units) when searching sideways for the first zone exit. 1e-3 is 0.34 mm on
  * Tobin, under one pixel of the coverage gate's camera (about 0.45 mm), so a fade strip the march can step
- * over is too narrow to show. Testing only the full-width endpoint skipped strips the edge re-enters past. */
+ * over is too narrow to show. Testing only the full-width endpoint skipped strips the edge re-enters past.
+ * Probes sit at fixed distances from the centre line (not a share of the width), so a small width change
+ * only adds or drops the last probe and the cap moves continuously. */
 const INNER_MASS_SIDE_MARCH = 1e-3;
+/** Fine probes per side: 256 x 1e-3 = 0.256 web (87 mm on Tobin), 7x the shipped InnerMass half width
+ * (0.036). Past that, probes grow geometrically so work stays logarithmic in width for oversized presets. */
+const INNER_MASS_SIDE_FINE = 256;
+/** Each coarse probe is 5 % further out: reaching 1.1 web takes 30 more probes. A plain multiply, so TS and
+ * C# hit the same distances bit for bit. */
+const INNER_MASS_SIDE_GROWTH = 1.05;
 
 /** True where main locks grow: a valid root and a length field at or above the layer threshold. */
 function pointInMainLockZone(preset: HairPresetV2, surface: ScalpSurfaceConfig, p: Vec3): boolean {
@@ -1128,8 +1136,8 @@ function pointInMainLockZone(preset: HairPresetV2, surface: ScalpSurfaceConfig, 
 /**
  * Largest full width an InnerMass ribbon may have at each point so both edges (point +- binormal *
  * width / 2) stay in the main-lock zone. The binormals are the meshed frames', so the cap holds for
- * the emitted vertices. Each side marches outward up to maxWidth / 2 to the first sample outside the zone,
- * then bisects between it and the last sample inside.
+ * the emitted vertices. Each side probes outward at fixed distances, then the full half width, to the first
+ * sample outside the zone, then bisects between it and the last sample inside.
  */
 function innerMassWidthCaps(
   preset: HairPresetV2,
@@ -1146,18 +1154,22 @@ function innerMassWidthCaps(
     for (const sign of [1, -1]) {
       const b = binormals[i];
       const at = (t: number): Vec3 => ({ x: p.x + b.x * sign * t, y: p.y + b.y * sign * t, z: p.z + b.z * sign * t });
-      const marchSteps = Math.max(1, Math.ceil(half / INNER_MASS_SIDE_MARCH));
       let lo = 0;
       let hi = -1;
-      for (let k = 1; k <= marchSteps; k++) {
-        const t = (half * k) / marchSteps;
+      let t = 0;
+      for (let k = 1; ; k++) {
+        t = k <= INNER_MASS_SIDE_FINE ? k * INNER_MASS_SIDE_MARCH : t * INNER_MASS_SIDE_GROWTH;
+        if (t >= half) break;
         if (!pointInMainLockZone(preset, surface, at(t))) {
           hi = t;
           break;
         }
         lo = t;
       }
-      if (hi < 0) continue;
+      if (hi < 0) {
+        if (pointInMainLockZone(preset, surface, at(half))) continue;
+        hi = half;
+      }
       for (let it = 0; it < INNER_MASS_SIDE_STEPS; it++) {
         const t = 0.5 * (lo + hi);
         if (pointInMainLockZone(preset, surface, at(t))) lo = t;

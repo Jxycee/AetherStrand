@@ -958,17 +958,26 @@ namespace AetherStrand.V2
         /// below the precision of the packed vertex position.</summary>
         private const int InnerMassSideSteps = 20;
 
-        /// <summary>Largest outward step (preset units) when searching sideways for the first zone exit. 1e-3 is
+        /// <summary>Outward probe spacing (preset units) when searching sideways for the first zone exit. 1e-3 is
         /// 0.34 mm on Tobin, under one pixel of the coverage gate's camera (about 0.45 mm), so a fade strip the
         /// march can step over is too narrow to show. Testing only the full-width endpoint skipped strips the
-        /// edge re-enters past.</summary>
+        /// edge re-enters past. Probes sit at fixed distances from the centre line (not a share of the width), so
+        /// a small width change only adds or drops the last probe and the cap moves continuously.</summary>
         private const double InnerMassSideMarch = 1e-3;
+
+        /// <summary>Fine probes per side: 256 x 1e-3 = 0.256 web (87 mm on Tobin), 7x the shipped InnerMass half
+        /// width (0.036). Past that, probes grow geometrically so work stays logarithmic in width.</summary>
+        private const int InnerMassSideFine = 256;
+
+        /// <summary>Each coarse probe is 5 % further out (1.1 web in 30 more probes). A plain multiply, so TS and
+        /// C# hit the same distances bit for bit.</summary>
+        private const double InnerMassSideGrowth = 1.05;
 
         /// <summary>
         /// Largest full width an InnerMass ribbon may have at each point so both edges (point +- binormal *
         /// width / 2) stay in the main-lock zone. The binormals are the meshed frames', so the cap holds for
-        /// the emitted vertices. Each side marches outward up to maxWidth / 2 to the first sample outside the
-        /// zone, then bisects between it and the last sample inside.
+        /// the emitted vertices. Each side probes outward at fixed distances, then the full half width, to the
+        /// first sample outside the zone, then bisects between it and the last sample inside.
         /// </summary>
         private static double[] InnerMassWidthCaps(
             HairPresetV2 preset, in ScalpSurfaceConfig surface, Vector3d[] points, RibbonFrame[] frames, double maxWidth)
@@ -983,11 +992,11 @@ namespace AetherStrand.V2
                 for (int side = 0; side < 2; side++)
                 {
                     Vector3d b = frames[i].Binormal * (side == 0 ? 1.0 : -1.0);
-                    int marchSteps = Math.Max(1, (int)Math.Ceiling(half / InnerMassSideMarch));
-                    double lo = 0.0, hi = -1.0;
-                    for (int k = 1; k <= marchSteps; k++)
+                    double lo = 0.0, hi = -1.0, t = 0.0;
+                    for (int k = 1; ; k++)
                     {
-                        double t = half * k / marchSteps;
+                        t = k <= InnerMassSideFine ? k * InnerMassSideMarch : t * InnerMassSideGrowth;
+                        if (t >= half) break;
                         if (!PointInMainZone(preset, p + b * t, surface, threshold))
                         {
                             hi = t;
@@ -995,12 +1004,16 @@ namespace AetherStrand.V2
                         }
                         lo = t;
                     }
-                    if (hi < 0.0) continue;
+                    if (hi < 0.0)
+                    {
+                        if (PointInMainZone(preset, p + b * half, surface, threshold)) continue;
+                        hi = half;
+                    }
                     for (int it = 0; it < InnerMassSideSteps; it++)
                     {
-                        double t = 0.5 * (lo + hi);
-                        if (PointInMainZone(preset, p + b * t, surface, threshold)) lo = t;
-                        else hi = t;
+                        double mid = 0.5 * (lo + hi);
+                        if (PointInMainZone(preset, p + b * mid, surface, threshold)) lo = mid;
+                        else hi = mid;
                     }
                     reach = Math.Min(reach, lo);
                 }

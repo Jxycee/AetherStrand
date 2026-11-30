@@ -51,7 +51,10 @@ public static class V2LookRender
         string presetPath = ParityRender.Env("SC_V2_PRESET", "Packages/com.aetherstrand.sculptedhair/Presets/V2/undercutFadeV2Preset.json");
         string tag = ParityRender.Env("SC_V2_TAG", "v2look");
         // A layer-only diagnostic run writes under its own tag so it never replaces the full-look outputs.
-        string onlyLayer = ParityRender.Env("SC_V2_ONLY_LAYER", "");
+        // Parsed once: the tag and the JSON use the invariant integer, so "00" or "+0" cannot break the report.
+        string onlyLayerEnv = ParityRender.Env("SC_V2_ONLY_LAYER", "");
+        string onlyLayer = onlyLayerEnv.Length > 0
+            ? int.Parse(onlyLayerEnv, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) : "";
         if (onlyLayer.Length > 0) tag += "_layer" + onlyLayer;
         string outDir = ParityRender.Env("SC_PARITY_OUT", "<scratch>/parity_out");
         float margin = float.Parse(ParityRender.Env("SC_V2_MARGIN", "0.003"), CultureInfo.InvariantCulture);
