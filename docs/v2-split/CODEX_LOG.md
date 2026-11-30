@@ -25,3 +25,9 @@ Done check: ran an offline .NET check against Unity 6000.6.5f1 managed math asse
 BuildHeadSurface now bakes the supplied neutral rig pose through the same skinning path used for drift. It keeps the head-weighted triangle selection and vertex remap. TryComputeFit uses the baked points from that selected surface for landmarks, and the Tobin harness uses the new entry point. V1 calls the same point fitter with its original sample selection and arithmetic.
 
 Done check: compiled the production sources against the installed Unity managed assemblies and verified the neutral-surface fit on a known point set plus the CX-1.1 checks. Claude needs to run the actual skinned bake and V1 comparison on Tobin. A neutral bake can correct the fitted shape and the root's starting location. Pose-dependent motion from neck weights still needs to be measured.
+
+### 2026-11-29 · CX-1.3 · this commit
+
+Calibrates winding at the crown with head-local +Y probes. The upper quarter excludes lower face and neck hits. Four probes offset by a tenth of the head span supplement the centre probe so a seam or hole under one ray does not decide the sign. Grazing hits with less than a quarter of the face normal along +Y cannot orient the crown. Opposing votes, including near-coincident hits within 10 um, or the absence of a confident hit reject the candidate surface.
+
+Done check: offline .NET check against Unity's managed math assemblies passed outward and flipped crown winding, inconsistent votes and no usable crown. Claude needs to verify that Tobin yields a confident crown in its neutral pose and compare penetration before and after.

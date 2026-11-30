@@ -28,9 +28,7 @@ namespace AetherStrand.V2.Editor
             public Vector3[] RestVertices;  // head-bone space, baked neutral pose
             public int[] Triangles;         // indices into RestVertices
             public Vector3 BoundsMin, BoundsMax;
-            /// <summary>+1 or -1: makes Cross(b-a, c-a) point out of the head. Taken from the winding of
-            /// the whole mesh (majority vote against the centre), so concave areas such as the temples and
-            /// behind the ears keep correct normals, which a per-face "away from centre" test would not.</summary>
+            /// <summary>+1 or -1: makes Cross(b-a, c-a) point out of the head. Calibrated at the crown.</summary>
             public float WindingSign = 1f;
         }
 
@@ -124,17 +122,75 @@ namespace AetherStrand.V2.Editor
                 bmin = Vector3.Min(bmin, p);
                 bmax = Vector3.Max(bmax, p);
             }
-            Vector3 centre = (bmin + bmax) * 0.5f;
-            double vote = 0.0;
-            for (int t = 0; t + 2 < outTris.Count; t += 3)
-            {
-                Vector3 a = rest[outTris[t]], b = rest[outTris[t + 1]], c = rest[outTris[t + 2]];
-                vote += Vector3.Dot(Vector3.Cross(b - a, c - a), (a + b + c) / 3f - centre);
-            }
-            surface.WindingSign = vote >= 0.0 ? 1f : -1f;
             surface.BoundsMin = bmin;
             surface.BoundsMax = bmax;
+            if (!TryGetCrownWinding(surface, out surface.WindingSign)) return null;
             return surface;
+        }
+
+        // The head-local crown is exposed to +Y. Probe around the horizontal
+        // midpoint so a ray through a seam or a small hole need not be the only vote.
+        internal static bool TryGetCrownWinding(HeadSurface surface, out float sign)
+        {
+            sign = 0f;
+            Vector3 span = surface.BoundsMax - surface.BoundsMin;
+            if (!(span.x > 0f && span.y > 0f && span.z > 0f)) return false;
+
+            Vector3 centre = surface.BoundsMin + span * 0.5f;
+            float crownY = surface.BoundsMax.y - 0.25f * span.y;
+            var probes = new[]
+            {
+                new Vector2(centre.x, centre.z),
+                new Vector2(centre.x - 0.1f * span.x, centre.z),
+                new Vector2(centre.x + 0.1f * span.x, centre.z),
+                new Vector2(centre.x, centre.z - 0.1f * span.z),
+                new Vector2(centre.x, centre.z + 0.1f * span.z)
+            };
+            var hits = new (double grazing, double positive, double negative)[probes.Length];
+            Array.Fill(hits, (double.NegativeInfinity, double.NegativeInfinity, double.NegativeInfinity));
+
+            int[] triangles = surface.Triangles;
+            Vector3[] vertices = surface.RestVertices;
+            // 10 um in head space, the same feature scale used for degenerate areas.
+            const double heightTie = 1e-5;
+            for (int i = 0; i + 2 < triangles.Length; i += 3)
+            {
+                Vector3 a = vertices[triangles[i]], b = vertices[triangles[i + 1]], c = vertices[triangles[i + 2]];
+                Vector3 cross = Vector3.Cross(b - a, c - a);
+                float area2 = cross.sqrMagnitude;
+                if (!(area2 > MinTriangleArea2) || !IsFinite(area2) || cross.y == 0f) continue;
+
+                double abx = (double)b.x - a.x, abz = (double)b.z - a.z;
+                double acx = (double)c.x - a.x, acz = (double)c.z - a.z;
+                double denom = abx * acz - abz * acx;
+                if (denom == 0.0) continue;
+                // Grazing faces can occlude a probe but are too close to vertical to orient it.
+                bool grazing = Mathf.Abs(cross.y) < 0.25f * Mathf.Sqrt(area2);
+                for (int p = 0; p < probes.Length; p++)
+                {
+                    double dx = (double)probes[p].x - a.x, dz = (double)probes[p].y - a.z;
+                    double u = (dx * acz - dz * acx) / denom;
+                    double v = (abx * dz - abz * dx) / denom;
+                    if (!(u >= 0 && v >= 0 && u + v <= 1)) continue;
+                    double y = a.y + u * ((double)b.y - a.y) + v * ((double)c.y - a.y);
+                    if (y < crownY) continue;
+                    ref var hit = ref hits[p];
+                    if (grazing) hit.grazing = Math.Max(hit.grazing, y);
+                    else if (cross.y > 0f) hit.positive = Math.Max(hit.positive, y);
+                    else hit.negative = Math.Max(hit.negative, y);
+                }
+            }
+            int combined = 0;
+            foreach (var hit in hits)
+            {
+                double highest = Math.Max(hit.grazing, Math.Max(hit.positive, hit.negative));
+                if (double.IsNegativeInfinity(highest)) continue;
+                if (hit.positive >= highest - heightTie) combined |= 1;
+                if (hit.negative >= highest - heightTie) combined |= 2;
+            }
+            if (combined != 1 && combined != 2) return false;
+            sign = combined == 1 ? 1f : -1f;
+            return true;
         }
 
         // ------------------------------------------------------------------ closest point queries
