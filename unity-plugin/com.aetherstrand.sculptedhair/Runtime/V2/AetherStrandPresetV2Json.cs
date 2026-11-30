@@ -19,7 +19,6 @@ namespace AetherStrand.V2
         private static readonly Regex s_Key = new Regex("\"([a-z])([A-Za-z0-9_]*)\"\\s*:", RegexOptions.Compiled);
         private static readonly Regex s_TipTrimNull = new Regex("\"TipTrimPlaneY\"\\s*:\\s*null", RegexOptions.Compiled);
         private static readonly Regex s_TipTrim = new Regex("\"TipTrimPlaneY\"\\s*:\\s*(-?[0-9.eE+-]+)", RegexOptions.Compiled);
-        private static readonly Regex s_RibbonStyle = new Regex("\"RibbonStyle\"\\s*:\\s*\\{", RegexOptions.Compiled);
 
         public static HairPresetV2 FromJson(string json)
         {
@@ -48,29 +47,44 @@ namespace AetherStrand.V2
             // defaults; JsonUtility reads 0, which the mesher would take as authored. Resolve them here.
             // Only keys written directly in the RibbonStyle object count (InnerMass also has a TipTaper key, and
             // a nested object inside RibbonStyle must not hide or fake one). Authored zeroes stay.
-            Match rs = s_RibbonStyle.Match(pascal);
-            HashSet<string> rsKeys = rs.Success ? DirectKeys(pascal, rs.Index + rs.Length - 1) : new HashSet<string>();
-            if (!rsKeys.Contains("RootTaper")) preset.RibbonStyle.RootTaper = AetherStrandRibbonGeometry.DefaultRootTaper;
-            if (!rsKeys.Contains("TipTaper"))
+            // The preset root's own ribbonStyle (a copy under metadata or elsewhere must not stand in for it).
+            int root = pascal.IndexOf('{');
+            Dictionary<string, int> rootKeys = root >= 0 ? DirectKeys(pascal, root) : new Dictionary<string, int>();
+            int rsOpen;
+            Dictionary<string, int> rsKeys = rootKeys.TryGetValue("RibbonStyle", out rsOpen) && pascal[rsOpen] == '{'
+                ? DirectKeys(pascal, rsOpen)
+                : new Dictionary<string, int>();
+            if (!rsKeys.ContainsKey("RootTaper")) preset.RibbonStyle.RootTaper = AetherStrandRibbonGeometry.DefaultRootTaper;
+            if (!rsKeys.ContainsKey("TipTaper"))
                 preset.RibbonStyle.TipTaper = preset.RibbonStyle.BluntTip
                     ? AetherStrandRibbonGeometry.DefaultBluntTipTaper
                     : AetherStrandRibbonGeometry.DefaultTipTaper;
-            if (!rsKeys.Contains("ScalpAlignBias")) preset.RibbonStyle.ScalpAlignBias = AetherStrandRibbonGeometry.DefaultScalpAlignBias;
+            if (!rsKeys.ContainsKey("ScalpAlignBias")) preset.RibbonStyle.ScalpAlignBias = AetherStrandRibbonGeometry.DefaultScalpAlignBias;
             return preset;
         }
 
         /// <summary>
         /// Keys written directly in the JSON object whose '{' is at <paramref name="open"/> (depth 1 only, so a
-        /// nested object's keys do not count). Strings and escapes are skipped; the JSON is already valid.
+        /// nested object's keys do not count), each mapped to the index of its value's first character.
+        /// Strings and escapes are skipped; the JSON is already valid.
         /// </summary>
-        private static HashSet<string> DirectKeys(string json, int open)
+        private static Dictionary<string, int> DirectKeys(string json, int open)
         {
-            var keys = new HashSet<string>();
+            var keys = new Dictionary<string, int>();
             int depth = 0;
             bool expectKey = false;
+            string pending = null;
             for (int i = open; i < json.Length; i++)
             {
                 char c = json[i];
+                if (pending != null && c == ':' && depth == 1)
+                {
+                    int v = i + 1;
+                    while (v < json.Length && char.IsWhiteSpace(json[v])) v++;
+                    keys[pending] = v;
+                    pending = null;
+                    continue;
+                }
                 if (c == '"')
                 {
                     int start = i + 1;
@@ -78,7 +92,7 @@ namespace AetherStrand.V2
                     while (i < json.Length && json[i] != '"') i += json[i] == '\\' ? 2 : 1;
                     if (depth == 1 && expectKey)
                     {
-                        keys.Add(json.Substring(start, i - start));
+                        pending = json.Substring(start, i - start);
                         expectKey = false;
                     }
                 }
