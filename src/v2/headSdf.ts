@@ -216,6 +216,7 @@ export function pushSplineOutsideHeadSdf(
         continue;
       }
       const authored = scale(delta, 1 / rest);
+      const hasPrevious = dot(previous, previous) > 0;
       // Reflect a reversing tangent into the forward hemisphere before searching.
       const dir = sub(authored, scale(previous, 2 * Math.min(0, dot(authored, previous))));
       const end = (d: Vec3) => add(pivot, scale(d, rest));
@@ -232,6 +233,9 @@ export function pushSplineOutsideHeadSdf(
       };
       const forward = (d: Vec3) => normalize(add(d, scale(previous, Math.max(0, 1e-4 - dot(d, previous)))));
       const clears = (p: Vec3) => evalHeadSdfDistance(p, cfg) >= margin;
+      let sampledDistances: number[] | undefined;
+      const sampleDistance = (index: number, endpoint: Vec3) =>
+        (sampledDistances ??= [])[index] ??= evalHeadSdfDistance(endpoint, cfg);
       const clearHead = (preferred: Vec3) => {
         if (clears(end(preferred))) return preferred;
         const normal = forward(evalHeadSdf(end(preferred), cfg, 0.001).gradient);
@@ -243,9 +247,9 @@ export function pushSplineOutsideHeadSdf(
         let best = normal;
         let bestTurn = Infinity;
         let distance = evalHeadSdfDistance(end(normal), cfg);
-        for (const d of pushDirections) {
+        for (const [index, d] of pushDirections.entries()) {
           if (dot(d, previous) < 0) continue;
-          const sdf = evalHeadSdfDistance(end(d), cfg);
+          const sdf = sampleDistance(index, end(d));
           if (sdf >= margin) {
             const edge = refine(preferred, d, clears);
             const turn = length(sub(edge, preferred));
@@ -255,38 +259,79 @@ export function pushSplineOutsideHeadSdf(
             best = d;
           }
         }
+        if (bestTurn === Infinity && lockRoot && !hasPrevious && !clears(pivot)) {
+          // A narrow cap can lie between all of the sampled directions.
+          const pivotNormal = forward(evalHeadSdf(pivot, cfg, 0.001).gradient);
+          const pivotDistance = evalHeadSdfDistance(end(pivotNormal), cfg);
+          if (pivotDistance >= margin) return refine(preferred, pivotNormal, clears);
+          if (pivotDistance > distance) best = pivotNormal;
+        }
         return best;
       };
       let best = clearHead(dir);
-      if (shellExcess && shellStrength > 0 && shellExcess(end(best)) > 1e-7) {
+      const shellTolerance = 1e-7;
+      const baseExcess = shellExcess && shellStrength > 0 ? shellExcess(end(best)) : 0;
+      if (shellExcess && baseExcess > shellTolerance) {
         const base = best;
         const band = 0.02 * rest; // clearance falloff in endpoint units
-        const hasPrevious = dot(previous, previous) > 0;
-        const inside = (p: Vec3) => shellExcess(p) <= 1e-7;
-        for (let pass = 0; pass < 3; pass++) {
-          const excess = shellExcess(end(best)) - 1e-7;
-          if (excess <= 0) break;
+        const feasible = (p: Vec3) => clears(p) && shellExcess(p) <= shellTolerance;
+        const samples: { direction: Vec3; remaining: number; clearanceWeight: number }[] = [];
+        // The pivot and rest radius are fixed across passes. As excess decreases, a sample
+        // that could not improve the starting endpoint will never contribute.
+        for (const [index, direction] of pushDirections.entries()) {
+          const front = hasPrevious ? dot(previous, direction) : 1;
+          if (front < 0) continue;
+          const endpoint = end(direction);
+          const remaining = Math.max(0, shellExcess(endpoint) - shellTolerance);
+          if (remaining >= baseExcess - shellTolerance) continue;
+          const room = sampleDistance(index, endpoint) - margin;
+          if (room < 0) continue;
+          samples.push({ direction, remaining, clearanceWeight: room / (room + band) * front / (front + 0.1) });
+        }
+        let currentExcess = baseExcess;
+        for (let pass = 0; pass < 3 && currentExcess > shellTolerance; pass++) {
           // Average inward bearings. Each sample loses influence smoothly at
           // the head, the forward equator, and the shell boundary.
           let sum = scale(best, 1e-6);
-          for (const d of pushDirections) {
-            const p = end(d);
-            const remaining = Math.max(0, shellExcess(p) - 1e-7);
-            const gain = excess - remaining;
+          let contributed = false;
+          let fallback: Vec3 | undefined;
+          let fallbackWeight = -Infinity;
+          for (const { direction, remaining, clearanceWeight } of samples) {
+            const gain = currentExcess - shellTolerance - remaining;
             if (gain <= 0) continue;
-            const room = Math.max(0, evalHeadSdfDistance(p, cfg) - margin);
-            const front = !hasPrevious ? 1 : Math.max(0, dot(previous, d));
-            const weight = gain / (gain + band) * room / (room + band) * front / (front + 0.1)
-              * Math.exp(-6 * (1 - dot(best, d)) - remaining / band);
-            sum = add(sum, scale(d, weight));
+            const weight = gain / (gain + band) * clearanceWeight
+              * Math.exp(-6 * (1 - dot(best, direction)) - remaining / band);
+            if (remaining === 0 && weight > fallbackWeight) {
+              fallback = direction;
+              fallbackWeight = weight;
+            }
+            if (weight === 0) continue;
+            contributed = true;
+            sum = add(sum, scale(direction, weight));
           }
+          if (!contributed && !fallback) break;
           const magnitude = length(sum);
-          if (magnitude < 1e-12) break;
-          let goal = scale(sum, 1 / magnitude);
-          if (inside(end(goal))) goal = refine(best, goal, inside);
-          best = clearHead(goal);
+          let candidate = contributed && magnitude >= 1e-12 ? clearHead(scale(sum, 1 / magnitude)) : best;
+          const endpoint = end(candidate);
+          const candidateClears = clears(endpoint);
+          const candidateExcess = shellExcess(endpoint);
+          // The head correction can move the average back out of the shell. Keep a
+          // verified sample in reserve and refine the bracket against both constraints.
+          if (!candidateClears || candidateExcess > shellTolerance) {
+            if (fallback) candidate = fallback;
+            else if (!candidateClears || candidateExcess >= currentExcess) break;
+          }
+          if (feasible(end(candidate))) candidate = refine(best, candidate, feasible);
+          const nextExcess = shellExcess(end(candidate));
+          if (nextExcess >= currentExcess) break;
+          best = candidate;
+          currentExcess = nextExcess;
         }
-        if (shellStrength < 1) best = clearHead(normalize(add(base, scale(sub(best, base), shellStrength))));
+        if (shellStrength < 1 && currentExcess < baseExcess) {
+          const blended = clearHead(normalize(add(base, scale(sub(best, base), shellStrength))));
+          const endpoint = end(blended);
+          best = clears(endpoint) && shellExcess(endpoint) < baseExcess ? blended : base;
+        }
       }
       out[i] = end(best);
       previous = best;

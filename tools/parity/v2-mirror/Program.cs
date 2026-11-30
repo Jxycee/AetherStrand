@@ -11,7 +11,8 @@ var jsonOptions = new JsonSerializerOptions
 };
 
 var preset = AetherStrandPresetV2Json.FromJson(File.ReadAllText(args[0]));
-var cards = JsonSerializer.Deserialize<RibbonCardInput[]>(Console.In.ReadToEnd(), jsonOptions);
+var fixtureInput = JsonSerializer.Deserialize<FixtureInput>(Console.In.ReadToEnd(), jsonOptions);
+var cards = fixtureInput.Cards;
 var surface = preset.UseCustomScalpSurface ? preset.ScalpSurface : ScalpSurfaceConfig.DefaultWebBust();
 var roots = AetherStrandUniversalCompiler.SampleGuideRootsBridson(preset, surface);
 var stageGuides = AetherStrandUniversalCompiler.GenerateBaseGuides(preset, surface);
@@ -38,27 +39,25 @@ AetherStrandMeshSchema.Validate(fixtureMesh, out var fixtureErrors);
 var head = HeadSdfConfig.DefaultWebBust();
 var pushFixtures = new[]
 {
-    (points: new[] { new Vector3d(0.29, 0.415, -0.066), new Vector3d(0.249, 0.373, -0.021) }, margin: 0.008),
-    (points: new[] { new Vector3d(0.0485, 0.7257, -0.1268), new Vector3d(0.0408, 0.7098, -0.1359) }, margin: 0.01)
+    new PushFixture(new[] { new Vector3d(0.29, 0.415, -0.066), new Vector3d(0.249, 0.373, -0.021) }, 0.008, head),
+    new PushFixture(new[] { new Vector3d(0.0485, 0.7257, -0.1268), new Vector3d(0.0408, 0.7098, -0.1359) }, 0.01, head),
+    fixtureInput.NarrowCap
 }.Select(input =>
 {
-    var points = AetherStrandHeadSdf.PushSplineOutside(input.points, head, input.margin);
-    return new { points, distance = AetherStrandHeadSdf.EvalDistance(points[1], head) };
+    var points = AetherStrandHeadSdf.PushSplineOutside(input.Points, input.Head, input.Margin);
+    return new { points, distance = AetherStrandHeadSdf.EvalDistance(points[1], input.Head) };
 });
-// Use one shared curve so upstream sampling drift cannot mask a shell branch change.
-object ShellPushFixture(string shippedPath)
+// Each runtime evaluates the same frozen input curves and head and shell configs.
+var shellPush = fixtureInput.ShellPush.Select(input =>
 {
-    var test = AetherStrandPresetV2Json.FromJson(File.ReadAllText(shippedPath));
-    test.Seed = 99;
-    var guides = AetherStrandUniversalCompiler.GenerateBaseGuides(test, test.ScalpSurface);
-    AetherStrandUniversalCompiler.ApplyModifierStack(guides, test.Modifiers, test.Seed);
-    var input = AetherStrandScalpFields.ClampSplineToGuideShell(guides[245].Points,
-        test.ScalpSurface, test.GuideShell, out _, true);
-    double Excess(Vector3d p) => AetherStrandScalpFields.ClampPointToGuideShell(p, test.ScalpSurface, test.GuideShell).Excess;
-    var tips = new[] { 0.01, 0.0100001 }.Select(m =>
-        AetherStrandHeadSdf.PushSplineOutside(input, test.HeadSdf, m, 4, true, false, Excess)[^1]);
-    return new { input, tips };
-}
+    double Excess(Vector3d p) => AetherStrandScalpFields.ClampPointToGuideShell(p, input.Surface, input.Shell).Excess;
+    return input.Margins.Select(margin =>
+    {
+        var points = AetherStrandHeadSdf.PushSplineOutside(input.Points, input.Head, margin, input.Iterations,
+            true, false, Excess, input.Shell.ClampStrength);
+        return new { points, distance = AetherStrandHeadSdf.EvalDistance(points[^1], input.Head), excess = Excess(points[^1]) };
+    });
+});
 Console.WriteLine(JsonSerializer.Serialize(new
 {
     roots,
@@ -76,7 +75,12 @@ Console.WriteLine(JsonSerializer.Serialize(new
             c.Points, c.RootScalpNormal, c.ScalpAlignBias ?? 0.18, c.PointScalpNormals)),
         mesh = fixtureMesh,
         push = pushFixtures,
-        shellPush = args.Length > 1 ? ShellPushFixture(args[1]) : null,
+        shellPush,
         validationErrors = fixtureErrors
     }
 }, jsonOptions));
+
+sealed record FixtureInput(RibbonCardInput[] Cards, ShellPushFixture[] ShellPush, PushFixture NarrowCap);
+sealed record PushFixture(Vector3d[] Points, double Margin, HeadSdfConfig Head);
+sealed record ShellPushFixture(Vector3d[] Points, HeadSdfConfig Head, ScalpSurfaceConfig Surface,
+    GuideShellGrid Shell, int Iterations, double[] Margins);

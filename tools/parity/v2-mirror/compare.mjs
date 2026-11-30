@@ -40,10 +40,106 @@ const fixtureCards = [
   };
 });
 
+// Frozen pre-push data from 1e1ff21. The shipped preset can change independently of these cases.
+const shellHead = {
+  cranium: { center: vec(0, 0.445, -0.015), radii: vec(0.265, 0.295, 0.3) },
+  jaw: { center: vec(0, 0.205, 0.055), radii: vec(0.175, 0.205, 0.2) },
+  neck: { a: vec(0, 0.24, -0.045), b: vec(0, -0.08, -0.065), radius: 0.135 },
+  earLeft: { a: vec(-0.265, 0.395, -0.025), b: vec(-0.26, 0.305, -0.035), radius: 0.042 },
+  earRight: { a: vec(0.265, 0.395, -0.025), b: vec(0.26, 0.305, -0.035), radius: 0.042 },
+  smoothK: 0.045
+};
+const shellSurface = {
+  center: vec(0, 0.445, -0.015), radii: vec(0.265, 0.295, 0.3),
+  phiMin: -0.565487, phiMax: 1.523672
+};
+const smallerShellSurface = {
+  center: vec(0, 0.445, -0.015), radii: vec(0.23850000000000002, 0.2655, 0.27),
+  phiMin: -0.565487, phiMax: 1.523672
+};
+const guideShell = {
+  width: 16, height: 12, clampStrength: 1,
+  maxOffset: [
+    0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015, 0.015,
+    0.0153, 0.0153, 0.0153, 0.0153, 0.0153, 0.0153, 0.0153, 0.0153, 0.0153, 0.0153, 0.0153, 0.0153, 0.0153, 0.0153, 0.0153, 0.0153,
+    0.0162, 0.0162, 0.0162, 0.0162, 0.0162, 0.0162, 0.0162, 0.0162, 0.0162, 0.0162, 0.0162, 0.0162, 0.0162, 0.0162, 0.0162, 0.0162,
+    0.0184, 0.0184, 0.0184, 0.0184, 0.0184, 0.0184, 0.0184, 0.0184, 0.0184, 0.0184, 0.0184, 0.0184, 0.0184, 0.0184, 0.0184, 0.0184,
+    0.022, 0.022, 0.022, 0.022, 0.022, 0.022, 0.0221, 0.0221, 0.0221, 0.0221, 0.0221, 0.022, 0.022, 0.022, 0.022, 0.022,
+    0.028, 0.028, 0.028, 0.028, 0.0282, 0.0285, 0.0288, 0.029, 0.0291, 0.029, 0.0288, 0.0285, 0.0282, 0.028, 0.028, 0.028,
+    0.0377, 0.0377, 0.0377, 0.0379, 0.0386, 0.0399, 0.0414, 0.0422, 0.0425, 0.0422, 0.0414, 0.0399, 0.0386, 0.0379, 0.0377, 0.0377,
+    0.0494, 0.0494, 0.0494, 0.0498, 0.0514, 0.0547, 0.0582, 0.0603, 0.0609, 0.0603, 0.0582, 0.0547, 0.0514, 0.0498, 0.0494, 0.0494,
+    0.0584, 0.0584, 0.0584, 0.059, 0.0616, 0.0668, 0.0723, 0.0758, 0.0767, 0.0758, 0.0723, 0.0668, 0.0616, 0.059, 0.0584, 0.0584,
+    0.0622, 0.0622, 0.0623, 0.063, 0.0662, 0.0724, 0.0792, 0.0834, 0.0845, 0.0834, 0.0792, 0.0724, 0.0662, 0.063, 0.0623, 0.0622,
+    0.063, 0.063, 0.063, 0.0638, 0.0672, 0.0737, 0.0808, 0.0852, 0.0864, 0.0852, 0.0808, 0.0737, 0.0671, 0.0638, 0.063, 0.063,
+    0.063, 0.063, 0.063, 0.0639, 0.0672, 0.0738, 0.081, 0.0854, 0.0866, 0.0854, 0.081, 0.0738, 0.0672, 0.0638, 0.063, 0.063
+  ]
+};
+const shellPushFixtures = [
+  {
+    id: "seed99", surface: shellSurface, margins: [0.01, 0.0100001],
+    points: [
+      vec(0.2696048924852395, 0.41847485975251086, -0.05523273293542919),
+      vec(0.26949635405951416, 0.4155322550001231, -0.05615967403285524),
+      vec(0.2691817294925683, 0.41251430337841694, -0.056663443186828456),
+      vec(0.2686770928685148, 0.40958092944605484, -0.0573657999596862),
+      vec(0.26782747407114965, 0.4068437042035076, -0.058477877003166145),
+      vec(0.26684687594243794, 0.4042218161275092, -0.05965482944579626),
+      vec(0.2668525880364947, 0.4016142957783171, -0.06129262260533195),
+      vec(0.2669300895960649, 0.3993986302818298, -0.06344016916091032),
+      vec(0.26753245824477456, 0.39648978592265177, -0.0642802284575443),
+      vec(0.26742937352903695, 0.39349405692101475, -0.06497530929203707),
+      vec(0.2670441937615724, 0.39047425716102596, -0.0654677469194483)
+    ]
+  },
+  {
+    id: "adjacentMargin", surface: shellSurface, margins: [0.019999902695417404, 0.019999904558062553],
+    points: [
+      vec(0.10010693670394326, 0.49148735434370083, -0.29763058202669224),
+      vec(0.09964207648764527, 0.487970193051939, -0.2992404146765779),
+      vec(0.09831676212059076, 0.48497732505244906, -0.3013008853564962),
+      vec(0.09806235022502803, 0.4818705135610154, -0.303567498193011),
+      vec(0.09841026910630646, 0.47817742893058546, -0.30473678964269263),
+      vec(0.09870060141994055, 0.4742624267271014, -0.3048891976956994),
+      vec(0.09849919362630219, 0.47037285430721826, -0.30479493473380453),
+      vec(0.09716348165975391, 0.46669286502721247, -0.3051839586565799),
+      vec(0.09551685305150587, 0.46313287296116973, -0.3053921829037005),
+      vec(0.09382630711713194, 0.4598647380689687, -0.30679072300119886),
+      vec(0.09286793756488361, 0.4563046896714696, -0.3081690873513916)
+    ]
+  },
+  {
+    id: "feasibleShell", surface: smallerShellSurface, margins: [0.01], requireShellClearance: true,
+    points: [
+      vec(-0.050483962973167915, 0.6398927500753796, -0.20154875670624278),
+      vec(-0.050259420118580846, 0.6396816296745831, -0.21366377153569457),
+      vec(-0.04751676013119026, 0.6392028101005809, -0.2254114050914635),
+      vec(-0.04436084692190852, 0.6345735931423753, -0.23543553632734426),
+      vec(-0.04336341949983157, 0.6262992837011795, -0.2438100861810896),
+      vec(-0.04632180818114986, 0.6174222539470241, -0.25140016205237886),
+      vec(-0.04977798119720249, 0.6092916887281214, -0.2591767546214535)
+    ]
+  }
+].map(fixture => ({ ...fixture, head: shellHead, shell: guideShell, iterations: 4 }));
+
+// The locked root leaves a feasible cap narrower than the spacing of the sphere samples.
+const far = vec(10, 0, 0);
+const narrowCapFixture = {
+  points: [vec(0, 0, 0.2), vec(0.11001, 0, 0.2)],
+  margin: 0.01,
+  head: {
+    cranium: { center: vec(0, 0, 0), radii: vec(0.3, 0.3, 0.3) },
+    jaw: { center: far, radii: vec(0.1, 0.1, 0.1) },
+    neck: { a: far, b: far, radius: 0.01 },
+    earLeft: { a: far, b: far, radius: 0.01 },
+    earRight: { a: far, b: far, radius: 0.01 },
+    smoothK: 0
+  }
+};
+
 async function runCSharp() {
   const dll = fileURLToPath(new URL("./bin/Debug/net10.0/V2Mirror.dll", import.meta.url));
   return new Promise((resolveResult, reject) => {
-    const child = spawn("dotnet", [dll, presetPath, shippedPath], { stdio: ["pipe", "pipe", "inherit"] });
+    const child = spawn("dotnet", [dll, presetPath], { stdio: ["pipe", "pipe", "inherit"] });
     const chunks = [];
     child.stdout.on("data", chunk => chunks.push(chunk));
     child.stdin.on("error", reject);
@@ -59,7 +155,7 @@ async function runCSharp() {
         reject(error);
       }
     });
-    child.stdin.end(JSON.stringify(fixtureCards));
+    child.stdin.end(JSON.stringify({ cards: fixtureCards, shellPush: shellPushFixtures, narrowCap: narrowCapFixture }));
   });
 }
 
@@ -248,32 +344,48 @@ validate("compile", ts.stats.validationErrors, cs.stats.validationErrors);
 
 console.log("\nShared ribbon input (all cross sections, same curves in both runtimes)");
 const head = defaultWebBustHeadSdf();
-for (const [i, { points, margin }] of [
-  { points: [vec(0.29, 0.415, -0.066), vec(0.249, 0.373, -0.021)], margin: 0.008 },
-  { points: [vec(0.0485, 0.7257, -0.1268), vec(0.0408, 0.7098, -0.1359)], margin: 0.01 },
+for (const [i, { points, margin, head: fixtureHead }] of [
+  { points: [vec(0.29, 0.415, -0.066), vec(0.249, 0.373, -0.021)], margin: 0.008, head },
+  { points: [vec(0.0485, 0.7257, -0.1268), vec(0.0408, 0.7098, -0.1359)], margin: 0.01, head },
+  narrowCapFixture
 ].entries()) {
-  const output = pushSplineOutsideHeadSdf(points, head, margin);
+  const output = pushSplineOutsideHeadSdf(points, fixtureHead, margin);
   const field = `fixture.push[${i}]`;
   const length = ([a, b]) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
   compareVectors(field, output, cs.fixture.push[i].points);
   compare(`${field}.restLength`, [length(points), length(points)], [length(output), length(cs.fixture.push[i].points)]);
-  const distances = [evalHeadSdfDistance(output[1], head), cs.fixture.push[i].distance];
+  const distances = [evalHeadSdfDistance(output[1], fixtureHead), cs.fixture.push[i].distance];
   if (distances.some(d => !Number.isFinite(d) || d < margin - epsilon)) {
     failures.push(`${field}.clearance`);
     console.log(`FAIL ${field}.clearance TS=${distances[0]} C#=${distances[1]}`);
   }
 }
-const shellTest = JSON.parse(readFileSync(shippedPath, "utf8"));
-const shellInput = cs.fixture.shellPush.input;
-const excess = p => clampPointToGuideShell(p, shellTest.scalpSurface, shellTest.guideShell).excess;
-const tips = [0.01, 0.0100001].map(m =>
-  pushSplineOutsideHeadSdf(shellInput, shellTest.headSdf, m, 4, true, false, excess).at(-1));
-const csTips = cs.fixture.shellPush.tips;
-compareVectors("fixture.shellPush.tips", tips, csTips);
 const tipShift = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-if (![tips, csTips].every(pair => tipShift(pair) <= epsilon)) {
-  failures.push("fixture.shellPush.margin");
-  console.log(`FAIL fixture.shellPush.margin TS=${tipShift(tips)} C#=${tipShift(csTips)}`);
+for (const [i, fixture] of shellPushFixtures.entries()) {
+  const { id, points, head, surface, shell, iterations, margins, requireShellClearance } = fixture;
+  const field = `fixture.shellPush.${id}`;
+  const excess = p => clampPointToGuideShell(p, surface, shell).excess;
+  const tsCurves = margins.map(m =>
+    pushSplineOutsideHeadSdf(points, head, m, iterations, true, false, excess, shell.clampStrength));
+  const csRuns = cs.fixture.shellPush[i];
+  compareVectors(`${field}.points`, tsCurves.flat(), csRuns.flatMap(run => run.points));
+  const tsTips = tsCurves.map(p => p.at(-1));
+  const csTips = csRuns.map(run => run.points.at(-1));
+  if (margins.length === 2) {
+    const shifts = [tipShift(tsTips), tipShift(csTips)];
+    if (!shifts.every(shift => shift <= epsilon)) {
+      failures.push(`${field}.margin`);
+      console.log(`FAIL ${field}.margin TS=${shifts[0]} C#=${shifts[1]}`);
+    }
+  }
+  if (requireShellClearance) {
+    const excesses = [excess(tsTips[0]), csRuns[0].excess];
+    const distances = [evalHeadSdfDistance(tsTips[0], head), csRuns[0].distance];
+    if (!excesses.every(value => value <= 1e-7) || !distances.every(value => value >= margins[0])) {
+      failures.push(`${field}.feasible`);
+      console.log(`FAIL ${field}.feasible shell excess TS=${excesses[0]} C#=${excesses[1]}, head distance TS=${distances[0]} C#=${distances[1]}`);
+    }
+  }
 }
 const fixtureFrames = fixtureCards.map(c =>
   computeBishopFrames(c.points, c.rootScalpNormal, c.scalpAlignBias, c.pointScalpNormals));
