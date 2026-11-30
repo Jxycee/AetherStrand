@@ -52,6 +52,8 @@ export interface RibbonCardInput {
   crossSection: CrossSectionType;
   /** Card layer ID stored in UV3.w */
   layerId: CardLayerId;
+  /** Optional per-point cap on the full ribbon width (after taper). Absent = no cap. */
+  pointMaxWidth?: readonly number[];
   /** Canonical scalp RootUV stored in UV1.xy */
   rootUv: Vec2;
   /** Deterministic per-strand seed [0, 1] stored in UV1.w */
@@ -311,7 +313,7 @@ export function buildRibbonMesh(cards: readonly RibbonCardInput[]): CompiledHair
         coordU < 0.15
           ? rootTaper + (1.0 - rootTaper) * (coordU / 0.15)
           : 1.0 + (tipTaper - 1.0) * Math.pow((coordU - 0.15) / 0.85, 1.35);
-      const w = card.width * widthScale;
+      const w = card.pointMaxWidth ? Math.min(card.width * widthScale, card.pointMaxWidth[r]) : card.width * widthScale;
 
       const p = card.points[r];
       const f = frames[r];

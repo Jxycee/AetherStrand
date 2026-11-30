@@ -163,11 +163,24 @@ public static class V2LookRender
         {
             var all = curves;
             float worst = 0f; int wi = -1, wseg = -1;
+            HeadSdfConfig headSdf = preset.UseCustomHeadSdf ? preset.HeadSdf : HeadSdfConfig.DefaultWebBust();
             for (int i = 0; i < all.Count; i++)
             {
-                // Same frame bias the compiler meshes with: InnerMass is fully scalp-aligned.
-                float bias = i >= innerStart ? 1f : preset.RibbonStyle.ScalpAlignBias;
-                var fr = AetherStrandRibbonGeometry.ComputeBishopFrames(all[i].Points, all[i].RootScalpNormal, bias);
+                // Same frame inputs the compiler meshes with: bias and per-point normals (scalp ellipsoid for the
+                // outer layers; head SDF gradient and full alignment for InnerMass).
+                bool inner = i >= innerStart;
+                float bias = inner ? 1f : preset.RibbonStyle.ScalpAlignBias;
+                var pn = new Vector3[all[i].Points.Length];
+                for (int k = 0; k < pn.Length; k++)
+                {
+                    if (inner) pn[k] = AetherStrandHeadSdf.Eval(all[i].Points[k], headSdf, AetherStrandUniversalCompiler.InnerMassLayGradientEps).Gradient;
+                    else
+                    {
+                        Vector2 puv = AetherStrandScalpFields.WorldToScalpUv(all[i].Points[k], surfaceCfg);
+                        pn[k] = AetherStrandScalpFields.EvalScalpSurface(puv.x, puv.y, surfaceCfg).Normal;
+                    }
+                }
+                var fr = AetherStrandRibbonGeometry.ComputeBishopFrames(all[i].Points, all[i].RootScalpNormal, bias, pn);
                 for (int k = 1; k < fr.Length; k++)
                 {
                     float deg = Mathf.Acos(Mathf.Clamp(Vector3.Dot(fr[k - 1].Normal, fr[k].Normal), -1f, 1f)) * Mathf.Rad2Deg;
@@ -184,6 +197,21 @@ public static class V2LookRender
         }
         Debug.Log("V2LOOK arc main p10/p50/p90 " + F(P(arcMain, 0.1f)) + "/" + F(P(arcMain, 0.5f)) + "/" + F(P(arcMain, 0.9f)) +
                   " mm, fade p50 " + F(P(arcFade, 0.5f)) + " mm, InnerMass p50 " + F(P(arcInner, 0.5f)) + " mm");
+
+        // Diagnostic: SC_V2_ONLY_LAYER=<CardLayerId> renders that layer alone (other cards collapse to a point),
+        // so its own coverage can be seen. Metrics above are unaffected; the renders and pixel coverage are not.
+        string onlyLayer = ParityRender.Env("SC_V2_ONLY_LAYER", "");
+        if (onlyLayer.Length > 0)
+        {
+            int keep = int.Parse(onlyLayer, CultureInfo.InvariantCulture);
+            for (int c = 0; c < cardCount; c++)
+            {
+                int b = cardBase[c], e = c + 1 < cardCount ? cardBase[c + 1] : mesh.VertexCount;
+                if (Mathf.RoundToInt(mesh.Uv3[b].w) == keep) continue;
+                for (int v = b; v < e; v++) mesh.Positions[v] = mesh.Positions[b];
+            }
+            Debug.Log("V2LOOK only layer " + keep + " rendered");
+        }
 
         // ---- scene: hair parented to the head bone (positions are head-bone space)
         Mesh unityMesh = mesh.ToUnityMesh("V2_" + tag);
@@ -417,7 +445,7 @@ public static class V2LookRender
     {
         var shader = Shader.Find("Hidden/AetherStrand/ScalpMarker");
         if (shader == null) throw new Exception("Hidden/AetherStrand/ScalpMarker not imported (copy tools/parity/ScalpMarker.shader into Assets/Parity)");
-        var black = new Material(shader); black.SetColor("_Color", Color.black); black.SetFloat("_UseVC", 0f); black.SetFloat("_OffsetUnits", 0f);
+        var black = new Material(shader); black.SetColor("_Color", Color.black); black.SetFloat("_UseVC", 0f); black.SetFloat("_OffsetFactor", 1f); black.SetFloat("_OffsetUnits", 8f);
         var marker = new Material(shader); marker.SetFloat("_UseVC", 1f);
 
         // marker patch: the head surface itself (rest pose, head-bone space), coloured by zone
@@ -547,6 +575,9 @@ public static class V2LookRender
         }
         float threshold = preset.RibbonStyle.LengthLayerThreshold;
         int topHit = 0, fadeHit = 0; topN = 0; fadeN = 0;
+        // Diagnostic (SC_V2_COVMAP=1): top-zone vertices by scalp UV, 48 x 24 cells: '#' all hit, '.' none, '+' mixed.
+        bool covMap = ParityRender.Env("SC_V2_COVMAP", "") == "1";
+        var cellN = new int[48, 24]; var cellHit = new int[48, 24];
         Matrix4x4 l2w = head.localToWorldMatrix;
         for (int i = 0; i < s.RestVertices.Length; i++)
         {
@@ -562,6 +593,22 @@ public static class V2LookRender
             Vector3 pw = l2w.MultiplyPoint3x4(h) + nw * 0.0005f;
             bool hit = Physics.Raycast(pw, nw, 0.2f, 1 << layer);
             if (top) { topN++; if (hit) topHit++; } else { fadeN++; if (hit) fadeHit++; }
+            if (covMap && top)
+            {
+                int cu = Mathf.Clamp((int)(uv.x * 48), 0, 47), cv = Mathf.Clamp((int)(uv.y * 24), 0, 23);
+                cellN[cu, cv]++; if (hit) cellHit[cu, cv]++;
+            }
+        }
+        if (covMap)
+        {
+            var map = new System.Text.StringBuilder("V2LOOK covmap top zone (u 0..1 left to right, 0.5 front; v top row = 1)\n");
+            for (int cv = 23; cv >= 0; cv--)
+            {
+                for (int cu = 0; cu < 48; cu++)
+                    map.Append(cellN[cu, cv] == 0 ? ' ' : cellHit[cu, cv] == cellN[cu, cv] ? '#' : cellHit[cu, cv] == 0 ? '.' : '+');
+                map.Append('\n');
+            }
+            Debug.Log(map.ToString());
         }
         topCov = topN > 0 ? (float)topHit / topN : float.NaN;
         fadeCov = fadeN > 0 ? (float)fadeHit / fadeN : float.NaN;

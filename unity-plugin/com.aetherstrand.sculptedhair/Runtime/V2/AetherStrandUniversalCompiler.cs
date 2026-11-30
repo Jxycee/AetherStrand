@@ -944,7 +944,7 @@ namespace AetherStrand.V2
         /// height along the gradient, so gradient noise is multiplied by that height; the default 1e-4 step
         /// leaves float32 gradients about 5e-4 rad off, 1e-3 cuts that tenfold on a head whose curvature
         /// radius is ~0.3.</summary>
-        private const float InnerMassLayGradientEps = 1e-3f;
+        public const float InnerMassLayGradientEps = 1e-3f;
         /// <summary>Bisection steps that find where an InnerMass card leaves the main-lock zone.</summary>
         private const int InnerMassEdgeSteps = 12;
         /// <summary>An InnerMass card cut shorter than this share of its intended length is dropped: a stub that
@@ -961,6 +961,44 @@ namespace AetherStrand.V2
         {
             Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(p, surface);
             return InMainZone(preset, uv.x, uv.y, threshold);
+        }
+
+        /// <summary>Bisection steps that find how far an InnerMass ribbon edge may reach sideways before it
+        /// leaves the main-lock zone. 20 steps put the edge within half width / 2^20 (about 3e-8 web), below
+        /// float32 position noise, so TS and C# agree where a midpoint test flips on rounding at the zone edge.</summary>
+        private const int InnerMassSideSteps = 20;
+
+        /// <summary>
+        /// Largest full width an InnerMass ribbon may have at each point so both edges (point +- binormal *
+        /// width / 2) stay in the main-lock zone. The binormals are the meshed frames', so the cap holds for
+        /// the emitted vertices. Each side is bisected from the point outward up to maxWidth / 2.
+        /// </summary>
+        private static float[] InnerMassWidthCaps(
+            HairPresetV2 preset, in ScalpSurfaceConfig surface, Vector3[] points, RibbonFrame[] frames, float maxWidth)
+        {
+            float threshold = preset.RibbonStyle.LengthLayerThreshold;
+            float half = 0.5f * maxWidth;
+            var caps = new float[points.Length];
+            for (int i = 0; i < points.Length; i++)
+            {
+                Vector3 p = points[i];
+                float reach = half;
+                for (int side = 0; side < 2; side++)
+                {
+                    Vector3 b = frames[i].Binormal * (side == 0 ? 1f : -1f);
+                    if (PointInMainZone(preset, p + b * half, surface, threshold)) continue;
+                    float lo = 0f, hi = half;
+                    for (int it = 0; it < InnerMassSideSteps; it++)
+                    {
+                        float t = 0.5f * (lo + hi);
+                        if (PointInMainZone(preset, p + b * t, surface, threshold)) lo = t;
+                        else hi = t;
+                    }
+                    reach = Mathf.Min(reach, lo);
+                }
+                caps[i] = 2f * reach;
+            }
+            return caps;
         }
 
         /// <summary>
@@ -991,7 +1029,10 @@ namespace AetherStrand.V2
                 if (g.TargetLength < threshold || n < 2) continue;
 
                 ScalpSurfacePoint gsp = AetherStrandScalpFields.EvalScalpSurface(g.RootUv.x, g.RootUv.y, surface);
-                float parentArc = ArcLength(g.Points);
+                // Length budget from the guide as it is meshed (after its shell clamp); the unclamped curve
+                // stays the flow reference.
+                float parentArc = ArcLength(AetherStrandScalpFields.ClampSplineToGuideShell(
+                    g.Points, surface, preset.GuideShell, out int _, true));
                 float want = lengthScale * parentArc;
                 if (want <= 1e-9f) continue;
 
@@ -1045,18 +1086,20 @@ namespace AetherStrand.V2
                     float target = Mathf.Min(want, limit);
                     if (target < InnerMassMinShare * want) continue;
 
+                    // Laying collapses the lifted part of the copy, so points bunch: cut to the target, then
+                    // space the points evenly so every segment has a stable frame.
+                    Vector3[] points = ResamplePolyline(ArcPrefix(laid, target), n);
                     outCards.Add(new CompiledGuideCurve
                     {
                         RootUv = uv,
-                        RootScalpNormal = csp.Normal,
+                        // Frames follow the surface the card lies on (the head SDF), not the scalp ellipsoid.
+                        RootScalpNormal = AetherStrandHeadSdf.Eval(points[0], headSdf, InnerMassLayGradientEps).Gradient,
                         Seed = g.Seed,
                         TargetLength = g.TargetLength,
                         ClumpDensity = g.ClumpDensity,
                         RootRadius = g.RootRadius,
                         ParentIndex = gi,
-                        // Laying collapses the lifted part of the copy, so points bunch: cut to the target, then
-                        // space the points evenly so every segment has a stable frame.
-                        Points = ResamplePolyline(ArcPrefix(laid, target), n)
+                        Points = points
                     });
                 }
             }
@@ -1139,16 +1182,28 @@ namespace AetherStrand.V2
                         sdfPushedPoints++;
                 }
 
+                // InnerMass lies under the shell by construction, so the outer silhouette constraint must not
+                // reroute it: the push only guards the margin.
                 g.Points = AetherStrandHeadSdf.PushSplineOutside(
-                    shellPts, headSdf, gen.SdfMargin, gen.SdfIterations, true, false, shellExcess, preset.GuideShell.ClampStrength);
+                    shellPts, headSdf, gen.SdfMargin, gen.SdfIterations, true, false,
+                    isInner ? null : shellExcess, preset.GuideShell.ClampStrength);
 
                 var pointScalpNormals = new Vector3[g.Points.Length];
                 for (int i = 0; i < g.Points.Length; i++)
                 {
                     float d = AetherStrandHeadSdf.EvalDistance(g.Points[i], headSdf);
                     if (d < minControlPointSdf) minControlPointSdf = d;
-                    Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(g.Points[i], surface);
-                    pointScalpNormals[i] = AetherStrandScalpFields.EvalScalpSurface(uv.x, uv.y, surface).Normal;
+                    if (isInner)
+                    {
+                        // InnerMass frames follow the head SDF it is laid on, so a wide card does not tilt into
+                        // the head where the SDF and the scalp ellipsoid differ.
+                        pointScalpNormals[i] = AetherStrandHeadSdf.Eval(g.Points[i], headSdf, InnerMassLayGradientEps).Gradient;
+                    }
+                    else
+                    {
+                        Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(g.Points[i], surface);
+                        pointScalpNormals[i] = AetherStrandScalpFields.EvalScalpSurface(uv.x, uv.y, surface).Normal;
+                    }
                 }
 
                 RibbonFrame[] frames = AetherStrandRibbonGeometry.ComputeBishopFrames(
@@ -1164,6 +1219,9 @@ namespace AetherStrand.V2
                 float cardWidth = isFade ? style.BaseWidth * style.ShortWidthScale : style.BaseWidth;
                 if (isInner) cardWidth = style.BaseWidth * im.WidthScale;
                 else if (g.ParentIndex >= 0) cardWidth *= childWidth;
+                // InnerMass edges stay in the main-lock zone: the ribbon narrows where the zone edge is closer
+                // than half its width (the centre line was already cut at the edge).
+                float[] pointMaxWidth = isInner ? InnerMassWidthCaps(preset, surface, g.Points, frames, cardWidth) : null;
 
                 cards.Add(new RibbonCardInput
                 {
@@ -1180,7 +1238,8 @@ namespace AetherStrand.V2
                     LayerId = isInner ? CardLayerId.InnerMass : isFade ? CardLayerId.FadeCaps : CardLayerId.MainLocks,
                     RootUv = g.RootUv,
                     Seed = g.Seed,
-                    AtlasURange = new Vector2(0f, 1f)
+                    AtlasURange = new Vector2(0f, 1f),
+                    PointMaxWidth = pointMaxWidth
                 });
             }
 

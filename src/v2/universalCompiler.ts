@@ -1107,6 +1107,54 @@ const INNER_MASS_EDGE_STEPS = 12;
 /** An InnerMass card cut shorter than this share of its intended length is dropped: a stub that
  * short has near-zero segments and no stable frame. */
 const INNER_MASS_MIN_SHARE = 0.1;
+/** Bisection steps that find how far an InnerMass ribbon edge may reach sideways before it leaves the
+ * main-lock zone. 20 steps put the edge within half width / 2^20 (about 3e-8 web), below float32
+ * position noise, so TS and C# agree where a midpoint test flips on rounding at the zone edge. */
+const INNER_MASS_SIDE_STEPS = 20;
+
+/** True where main locks grow: a valid root and a length field at or above the layer threshold. */
+function pointInMainLockZone(preset: HairPresetV2, surface: ScalpSurfaceConfig, p: Vec3): boolean {
+  const uv = worldToScalpUv(p, surface);
+  return (
+    rootIsValid(preset, uv.x, uv.y) >= 0 &&
+    sampleScalpFields(preset.scalpFields, uv.x, uv.y).length >= preset.ribbonStyle.lengthLayerThreshold
+  );
+}
+
+/**
+ * Largest full width an InnerMass ribbon may have at each point so both edges (point +- binormal *
+ * width / 2) stay in the main-lock zone. The binormals are the meshed frames', so the cap holds for
+ * the emitted vertices. Each side is bisected from the point outward up to maxWidth / 2.
+ */
+function innerMassWidthCaps(
+  preset: HairPresetV2,
+  surface: ScalpSurfaceConfig,
+  points: readonly Vec3[],
+  binormals: readonly Vec3[],
+  maxWidth: number
+): number[] {
+  const half = 0.5 * maxWidth;
+  const caps: number[] = new Array(points.length);
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    let reach = half;
+    for (const sign of [1, -1]) {
+      const b = binormals[i];
+      const at = (t: number): Vec3 => ({ x: p.x + b.x * sign * t, y: p.y + b.y * sign * t, z: p.z + b.z * sign * t });
+      if (pointInMainLockZone(preset, surface, at(half))) continue;
+      let lo = 0;
+      let hi = half;
+      for (let it = 0; it < INNER_MASS_SIDE_STEPS; it++) {
+        const t = 0.5 * (lo + hi);
+        if (pointInMainLockZone(preset, surface, at(t))) lo = t;
+        else hi = t;
+      }
+      reach = Math.min(reach, lo);
+    }
+    caps[i] = 2 * reach;
+  }
+  return caps;
+}
 
 export function generateInnerMassCards(
   preset: HairPresetV2,
@@ -1124,10 +1172,7 @@ export function generateInnerMassCards(
   const lengthScale = Math.max(cfg.lengthScale, 0);
   const inMainZone = (u: number, v: number): boolean =>
     rootIsValid(preset, u, v) >= 0 && sampleScalpFields(preset.scalpFields, u, v).length >= threshold;
-  const pointInMainZone = (p: Vec3): boolean => {
-    const uv = worldToScalpUv(p, surface);
-    return inMainZone(uv.x, uv.y);
-  };
+  const pointInMainZone = (p: Vec3): boolean => pointInMainLockZone(preset, surface, p);
 
   for (let gi = 0; gi < guides.length; gi++) {
     const g = guides[gi];
@@ -1135,7 +1180,9 @@ export function generateInnerMassCards(
     if (g.targetLength < threshold || n < 2) continue;
 
     const gsp = evalScalpSurface(g.rootUv.x, g.rootUv.y, surface);
-    const parentArc = arcLength(g.points);
+    // Length budget from the guide as it is meshed (after its shell clamp); the unclamped curve stays
+    // the flow reference.
+    const parentArc = arcLength(clampSplineToGuideShell(g.points, surface, preset.guideShell, true).points);
     const want = lengthScale * parentArc;
     if (want <= 1e-9) continue;
 
@@ -1197,17 +1244,19 @@ export function generateInnerMassCards(
       const target = Math.min(want, limit);
       if (target < INNER_MASS_MIN_SHARE * want) continue;
 
+      // Laying collapses the lifted part of the copy, so points bunch: cut to the target, then
+      // space the points evenly so every segment has a stable frame.
+      const points = resamplePolyline(arcPrefix(laid, target), n);
       out.push({
         rootUv: { x: uv.x, y: uv.y },
-        rootScalpNormal: csp.normal,
+        // Frames follow the surface the card lies on (the head SDF), not the scalp ellipsoid.
+        rootScalpNormal: evalHeadSdf(points[0], headSdf, INNER_MASS_LAY_GRADIENT_EPS).gradient,
         seed: g.seed,
         targetLength: g.targetLength,
         clumpDensity: g.clumpDensity,
         rootRadius: g.rootRadius,
         parentIndex: gi,
-        // Laying collapses the lifted part of the copy, so points bunch: cut to the target, then
-        // space the points evenly so every segment has a stable frame.
-        points: resamplePolyline(arcPrefix(laid, target), n),
+        points,
       });
     }
   }
@@ -1272,7 +1321,9 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
       }
     }
 
-    // Analytical Head SDF push-out (lockRoot = false guarantees zero root penetration near ears/jaw)
+    // Analytical Head SDF push-out (lockRoot = false guarantees zero root penetration near ears/jaw).
+    // InnerMass lies under the shell by construction, so the outer silhouette constraint must not
+    // reroute it: the push only guards the margin.
     g.points = pushSplineOutsideHeadSdf(
       shellPoints,
       headSdf,
@@ -1280,7 +1331,7 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
       gen.sdfIterations,
       true,
       false,
-      shellExcess,
+      isInner ? undefined : shellExcess,
       preset.guideShell.clampStrength
     );
 
@@ -1289,8 +1340,14 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
     for (let i = 0; i < g.points.length; i++) {
       const d = evalHeadSdfDistance(g.points[i], headSdf);
       if (d < minControlPointSdf) minControlPointSdf = d;
-      const uv = worldToScalpUv(g.points[i], surface);
-      pointScalpNormals[i] = evalScalpSurface(uv.x, uv.y, surface).normal;
+      if (isInner) {
+        // InnerMass frames follow the head SDF it is laid on, so a wide card does not tilt into the head
+        // where the SDF and the scalp ellipsoid differ.
+        pointScalpNormals[i] = evalHeadSdf(g.points[i], headSdf, INNER_MASS_LAY_GRADIENT_EPS).gradient;
+      } else {
+        const uv = worldToScalpUv(g.points[i], surface);
+        pointScalpNormals[i] = evalScalpSurface(uv.x, uv.y, surface).normal;
+      }
     }
 
     // Track Bishop frame continuity (max adjacent normal step angle)
@@ -1312,6 +1369,11 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
     let cardWidth = isFade ? style.baseWidth * style.shortWidthScale : style.baseWidth;
     if (isInner && im) cardWidth = style.baseWidth * im.widthScale;
     else if (g.parentIndex >= 0) cardWidth *= childWidth;
+    // InnerMass edges stay in the main-lock zone: the ribbon narrows where the zone edge is closer than
+    // half its width (the centre line was already cut at the edge).
+    const pointMaxWidth = isInner
+      ? innerMassWidthCaps(preset, surface, g.points, frames.map((f) => f.binormal), cardWidth)
+      : undefined;
 
     cards.push({
       points: g.points,
@@ -1327,6 +1389,7 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
       layerId: isInner ? CardLayerId.InnerMass : isFade ? CardLayerId.FadeCaps : CardLayerId.MainLocks,
       rootUv: g.rootUv,
       seed: g.seed,
+      pointMaxWidth,
     });
   }
 

@@ -31,6 +31,8 @@ namespace AetherStrand.V2
         public Vector2 RootUv;
         public float Seed;
         public Vector2 AtlasURange;
+        /// <summary>Optional per-point cap on the full ribbon width (after taper). Null = no cap.</summary>
+        public float[] PointMaxWidth;
     }
 
     public static class AetherStrandRibbonGeometry
@@ -193,7 +195,7 @@ namespace AetherStrand.V2
                     float widthScale = coordU < 0.15f
                         ? rootTaper + (1f - rootTaper) * (coordU / 0.15f)
                         : 1f + (tipTaper - 1f) * Mathf.Pow((coordU - 0.15f) / 0.85f, 1.35f);
-                    float w = card.Width * widthScale;
+                    float w = card.PointMaxWidth != null ? Mathf.Min(card.Width * widthScale, card.PointMaxWidth[r]) : card.Width * widthScale;
 
                     Vector3 p = card.Points[r];
                     RibbonFrame f = frames[r];
