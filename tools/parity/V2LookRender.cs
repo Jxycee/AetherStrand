@@ -512,6 +512,22 @@ public static class V2LookRender
         Color clearWas = cam.backgroundColor; cam.backgroundColor = Color.black;
 
         string[] names = { "front", "34", "side", "back" }; float[] yaws = { 0f, 35f, 90f, 180f };
+        // SC_V2_UVPROBE=1 (diagnostic): per view, a second marker pass coloured by scalp UV tells where the
+        // top-zone scalp that stays visible sits, binned on the 16x12 scalp-field grid ("V2LOOK uvprobe").
+        bool uvProbe = Environment.GetEnvironmentVariable("SC_V2_UVPROBE") == "1";
+        Color[] uvCols = null;
+        if (uvProbe)
+        {
+            uvCols = new Color[s.RestVertices.Length];
+            for (int i = 0; i < uvCols.Length; i++)
+            {
+                Vector3 h = s.RestVertices[i];
+                Vector3 web = new Vector3((h.x - fit.offset.x) / fit.scale.x, (h.y - fit.offset.y) / fit.scale.y, (h.z - fit.offset.z) / fit.scale.z);
+                web.x = -web.x;
+                Vector2d uv = AetherStrandScalpFields.WorldToScalpUv(web, surfaceCfg);
+                uvCols[i] = new Color((float)uv.x, (float)uv.y, 0f, 1f);
+            }
+        }
         var sb = new StringBuilder("{ ");
         var lg = new StringBuilder();
         long allTopSeen = 0, allTop = 0, allFadeSeen = 0, allFade = 0;
@@ -535,6 +551,23 @@ public static class V2LookRender
                       : z1 == 1 ? new Color32(60, 255, 60, 255)
                       : z1 == 2 ? new Color32(70, 120, 255, 255)
                       : new Color32(90, 20, 20, 255);
+            }
+            if (uvProbe)
+            {
+                mm.SetColors(uvCols);
+                Color[] uvImg = Grab(cam, rt);
+                mm.SetColors(cols);
+                var bins = new Dictionary<string, int>();
+                for (int i = 0; i < with.Length; i++)
+                {
+                    if (MarkerZone(without[i]) != 1 || MarkerZone(with[i]) != 1) continue;
+                    int bu = Mathf.Clamp(Mathf.FloorToInt(uvImg[i].r * 16f), 0, 15), bv = Mathf.Clamp(Mathf.FloorToInt(uvImg[i].g * 12f), 0, 11);
+                    string key = bu + "," + bv; bins[key] = bins.TryGetValue(key, out int n) ? n + 1 : 1;
+                }
+                var top5 = new List<KeyValuePair<string, int>>(bins); top5.Sort((a, b) => b.Value.CompareTo(a.Value));
+                var ub = new StringBuilder("V2LOOK uvprobe " + names[v] + " (u,v bin: px)");
+                for (int k = 0; k < Math.Min(12, top5.Count); k++) ub.Append(' ').Append(top5[k].Key).Append(':').Append(top5[k].Value);
+                Debug.Log(ub.ToString());
             }
             png.SetPixels32(px); png.Apply();
             File.WriteAllBytes(Path.Combine(outDir, tag + "_cov_" + names[v] + ".png"), png.EncodeToPNG());
