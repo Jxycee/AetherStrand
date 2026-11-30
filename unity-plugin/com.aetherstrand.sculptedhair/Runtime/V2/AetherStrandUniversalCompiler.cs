@@ -65,6 +65,22 @@ namespace AetherStrand.V2
         /// 0 means 2 (the slice 1 curve). Lower keeps the lift further up the strand (crown volume); higher
         /// lays it down sooner.</summary>
         public double LiftFalloff;
+        /// <summary>Crown whorl in the growth flow (AET-45). Null or Radius &lt;= 0 = none. Mirrors CrownWhorlConfig in universalCompiler.ts.</summary>
+        public CrownWhorlConfig CrownWhorl;
+    }
+
+    /// <summary>Crown whorl (AET-45): crown hair grows out from (U, V) with a slight spiral (TurnDeg), full inside InnerRadius,
+    /// fading to the plain flow field at Radius (web units); the front side yields to the field; root lift scales toward
+    /// LiftScale. The JSON loader writes LiftScale 1 when omitted.</summary>
+    [Serializable]
+    public sealed class CrownWhorlConfig
+    {
+        public double U;
+        public double V;
+        public double Radius;
+        public double InnerRadius;
+        public double TurnDeg;
+        public double LiftScale = 1.0;
     }
 
     /// <summary>
@@ -533,6 +549,56 @@ namespace AetherStrand.V2
             return best != null ? ThinToCount(best, target) : largest;
         }
 
+        private struct ResolvedCrownWhorl
+        {
+            public Vector3d Center;
+            public double Inner, Outer, CosT, SinT, LiftScale;
+        }
+
+        private static bool ResolveCrownWhorl(GuideGenerationConfig gen, in ScalpSurfaceConfig surface, out ResolvedCrownWhorl w)
+        {
+            w = default;
+            CrownWhorlConfig cw = gen.CrownWhorl;
+            if (cw == null || !(cw.Radius > 0.0)) return false;
+            double turn = cw.TurnDeg * Math.PI / 180.0;
+            w.Center = AetherStrandScalpFields.EvalScalpSurface(cw.U, cw.V, surface).Position;
+            w.Inner = Math.Min(Math.Max(cw.InnerRadius, 0.0), cw.Radius * 0.999);
+            w.Outer = cw.Radius;
+            w.CosT = Math.Cos(turn);
+            w.SinT = Math.Sin(turn);
+            w.LiftScale = cw.LiftScale;
+            return true;
+        }
+
+        private static double CrownWhorlWeight(in ResolvedCrownWhorl w, Vector3d p)
+        {
+            double dx = p.x - w.Center.x, dy = p.y - w.Center.y, dz = p.z - w.Center.z;
+            return 1.0 - Smoothstep(w.Inner, w.Outer, Math.Sqrt(dx * dx + dy * dy + dz * dz));
+        }
+
+        /// <summary>Field direction f (unit, tangent at normal n) turned toward the whorl's outward spiral at p (mirrors crownWhorlFlow).</summary>
+        private static Vector3d CrownWhorlFlow(in ResolvedCrownWhorl w, Vector3d p, Vector3d n, Vector3d f)
+        {
+            double weight = CrownWhorlWeight(w, p);
+            if (!(weight > 0.0)) return f;
+            double dx = p.x - w.Center.x, dy = p.y - w.Center.y, dz = p.z - w.Center.z;
+            double dn = dx * n.x + dy * n.y + dz * n.z;
+            dx -= n.x * dn; dy -= n.y * dn; dz -= n.z * dn;
+            double len = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+            if (len < 1e-9) return f;
+            dx /= len; dy /= len; dz /= len;
+            double rx = dx * w.CosT + (n.y * dz - n.z * dy) * w.SinT;
+            double ry = dy * w.CosT + (n.z * dx - n.x * dz) * w.SinT;
+            double rz = dz * w.CosT + (n.x * dy - n.y * dx) * w.SinT;
+            double align = f.x * rx + f.y * ry + f.z * rz;
+            double pull = weight * Smoothstep(-0.6, 0.0, align); // front side yields (see crownWhorlFlow)
+            if (!(pull > 0.0)) return f;
+            double nfx = n.y * f.z - n.z * f.y, nfy = n.z * f.x - n.x * f.z, nfz = n.x * f.y - n.y * f.x;
+            double theta = Math.Atan2(nfx * rx + nfy * ry + nfz * rz, align) * pull;
+            double c = Math.Cos(theta), s = Math.Sin(theta);
+            return new Vector3d(f.x * c + nfx * s, f.y * c + nfy * s, f.z * c + nfz * s).Normalized;
+        }
+
         public static List<CompiledGuideCurve> GenerateBaseGuides(
             HairPresetV2 preset,
             in ScalpSurfaceConfig surface)
@@ -546,6 +612,7 @@ namespace AetherStrand.V2
             // Blue-noise roots replace the old uniform rejection sampler
             // (random clumps and gaps between neighbouring roots).
             List<GuideRootSample> roots = SampleGuideRootsBridson(preset, surface);
+            bool hasWhorl = ResolveCrownWhorl(gen, surface, out ResolvedCrownWhorl whorl);
 
             foreach (GuideRootSample root in roots)
             {
@@ -561,6 +628,9 @@ namespace AetherStrand.V2
 
                 double ds = field.Length / segs;
                 double gravityFactor = gen.Gravity * (1.0 - Mathd.Clamp01(gen.Stiffness));
+                double rootLift = hasWhorl
+                    ? field.Lift * (1.0 + (whorl.LiftScale - 1.0) * CrownWhorlWeight(whorl, sp.Position))
+                    : field.Lift;
 
                 for (int s = 1; s <= segs; s++)
                 {
@@ -584,10 +654,11 @@ namespace AetherStrand.V2
                     }
 
                     Vector3d tanDir = curSp.TangentU * fx + curSp.TangentV * fy;
+                    if (hasWhorl) tanDir = CrownWhorlFlow(whorl, curr, curSp.Normal, tanDir);
                     double oneMinusT = 1.0 - t;
                     double liftWeight = gen.LiftFalloff > 0.0
-                        ? field.Lift * Math.Pow(oneMinusT, gen.LiftFalloff)
-                        : field.Lift * oneMinusT * oneMinusT;
+                        ? rootLift * Math.Pow(oneMinusT, gen.LiftFalloff)
+                        : rootLift * oneMinusT * oneMinusT;
                     double gravPull = gravityFactor * t;
 
                     Vector3d stepDir = (

@@ -176,6 +176,30 @@ export interface GuideGenerationConfig {
    * volume); higher lays it down sooner.
    */
   liftFalloff?: number;
+  /** Crown whorl in the growth flow (AET-45). Absent or radius <= 0 = none. */
+  crownWhorl?: CrownWhorlConfig;
+}
+
+/**
+ * Crown whorl (AET-45): the point at the back-top of the head that crown hair grows out from, as game grooms place it.
+ * Within radius of the centre each guide step turns the scalp flow field toward the direction away from the centre,
+ * rotated by turnDeg about the scalp normal (a slight spiral), fully inside innerRadius and fading to the plain field
+ * at radius. Where that direction opposes the field (the whorl's front side, under the hair combed back from the
+ * hairline) the turn yields, so the top flows back over the whorl and the crown fans out down and to the sides.
+ * Root lift is scaled toward liftScale by the same weight, so crown locks lie flat and shingle.
+ */
+export interface CrownWhorlConfig {
+  /** Centre in canonical scalp coordinates (u 0/1 = back, 0.5 = front; v 1 = near the crown pole). */
+  u: number;
+  v: number;
+  /** Distance (web units, straight line) where the whorl's pull reaches zero. */
+  radius: number;
+  /** Distance inside which the pull is full. Omitted = 0. */
+  innerRadius?: number;
+  /** Spiral turn of the outward direction about the scalp normal, degrees (+ = counter-clockwise seen from outside). Omitted = 0. */
+  turnDeg?: number;
+  /** Root lift multiplier at the centre (1 = unchanged). Omitted = 1. */
+  liftScale?: number;
 }
 
 /**
@@ -649,6 +673,59 @@ export function sampleGuideRootsBridson(preset: HairPresetV2, surface: ScalpSurf
   return best ? thinToCount(best, target) : largest;
 }
 
+interface ResolvedCrownWhorl {
+  center: Vec3;
+  inner: number;
+  outer: number;
+  cosT: number;
+  sinT: number;
+  liftScale: number;
+}
+
+function resolveCrownWhorl(gen: GuideGenerationConfig, surface: ScalpSurfaceConfig): ResolvedCrownWhorl | null {
+  const cw = gen.crownWhorl;
+  if (!cw || !(cw.radius > 0)) return null;
+  const turn = ((cw.turnDeg ?? 0.0) * Math.PI) / 180.0;
+  return {
+    center: evalScalpSurface(cw.u, cw.v, surface).position,
+    inner: Math.min(Math.max(cw.innerRadius ?? 0.0, 0.0), cw.radius * 0.999),
+    outer: cw.radius,
+    cosT: Math.cos(turn),
+    sinT: Math.sin(turn),
+    liftScale: cw.liftScale ?? 1.0,
+  };
+}
+
+function crownWhorlWeight(w: ResolvedCrownWhorl, p: Vec3): number {
+  const dx = p.x - w.center.x, dy = p.y - w.center.y, dz = p.z - w.center.z;
+  return 1.0 - smoothstep(w.inner, w.outer, Math.sqrt(dx * dx + dy * dy + dz * dz));
+}
+
+/** Field direction f (unit, tangent at normal n) turned toward the whorl's outward spiral at point p. */
+function crownWhorlFlow(w: ResolvedCrownWhorl, p: Vec3, n: Vec3, f: Vec3): Vec3 {
+  const weight = crownWhorlWeight(w, p);
+  if (!(weight > 0.0)) return f;
+  let dx = p.x - w.center.x, dy = p.y - w.center.y, dz = p.z - w.center.z;
+  const dn = dx * n.x + dy * n.y + dz * n.z;
+  dx -= n.x * dn; dy -= n.y * dn; dz -= n.z * dn;
+  const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  if (len < 1e-9) return f;
+  dx /= len; dy /= len; dz /= len;
+  // Outward direction turned about n: r cos + (n x r) sin.
+  const rx = dx * w.cosT + (n.y * dz - n.z * dy) * w.sinT;
+  const ry = dy * w.cosT + (n.z * dx - n.x * dz) * w.sinT;
+  const rz = dz * w.cosT + (n.x * dy - n.y * dx) * w.sinT;
+  const align = f.x * rx + f.y * ry + f.z * rz;
+  // Front side yields: no pull from ~127 degrees apart (outward against the field), full from 90 degrees, so the hair combed back from the hairline passes over the whorl instead of turning sideways across it (a 90-degree band showed at half pull).
+  const pull = weight * smoothstep(-0.6, 0.0, align);
+  if (!(pull > 0.0)) return f;
+  // Rotate f about n toward r by pull * (signed angle f -> r); n x f is the in-plane perpendicular.
+  const nfx = n.y * f.z - n.z * f.y, nfy = n.z * f.x - n.x * f.z, nfz = n.x * f.y - n.y * f.x;
+  const theta = Math.atan2(nfx * rx + nfy * ry + nfz * rz, align) * pull;
+  const c = Math.cos(theta), s = Math.sin(theta);
+  return normalize3({ x: f.x * c + nfx * s, y: f.y * c + nfy * s, z: f.z * c + nfz * s });
+}
+
 export function generateBaseGuides(
   preset: HairPresetV2,
   surface: ScalpSurfaceConfig
@@ -661,6 +738,7 @@ export function generateBaseGuides(
   // Blue-noise roots replace the old uniform rejection sampler, which clumped and left gaps
   // (random clumps and gaps between neighbouring roots).
   const roots = sampleGuideRootsBridson(preset, surface);
+  const whorl = resolveCrownWhorl(gen, surface);
 
   for (const root of roots) {
     const u = root.u;
@@ -681,6 +759,9 @@ export function generateBaseGuides(
 
     const ds = field.length / segs;
     const gravityFactor = gen.gravity * (1.0 - clamp01(gen.stiffness));
+    const rootLift = whorl
+      ? field.lift * (1.0 + (whorl.liftScale - 1.0) * crownWhorlWeight(whorl, sp.position))
+      : field.lift;
 
     for (let s = 1; s <= segs; s++) {
       const t = (s - 1) / segs;
@@ -700,18 +781,19 @@ export function generateBaseGuides(
         flowY = -1.0;
       }
 
-      const tanDir: Vec3 = {
+      let tanDir: Vec3 = {
         x: curSp.tangentU.x * flowX + curSp.tangentV.x * flowY,
         y: curSp.tangentU.y * flowX + curSp.tangentV.y * flowY,
         z: curSp.tangentU.z * flowX + curSp.tangentV.z * flowY,
       };
+      if (whorl) tanDir = crownWhorlFlow(whorl, curr, curSp.normal, tanDir);
 
       // Smoothly decaying root lift (strong near root, relaxes along strand)
       const oneMinusT = 1.0 - t;
       const liftFalloff = gen.liftFalloff ?? 0;
       const liftWeight = liftFalloff > 0
-        ? field.lift * Math.pow(oneMinusT, liftFalloff)
-        : field.lift * oneMinusT * oneMinusT;
+        ? rootLift * Math.pow(oneMinusT, liftFalloff)
+        : rootLift * oneMinusT * oneMinusT;
       const gravPull = gravityFactor * t;
 
       const stepDir = normalize3({

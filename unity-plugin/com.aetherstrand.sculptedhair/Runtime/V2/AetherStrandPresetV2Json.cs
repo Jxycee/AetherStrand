@@ -74,6 +74,19 @@ namespace AetherStrand.V2
             if (!apKeys.ContainsKey("ScalpHairlineSoftness")) preset.Appearance.ScalpHairlineSoftness = -1.0;
             if (!apKeys.ContainsKey("ScalpEdgeBreakup")) preset.Appearance.ScalpEdgeBreakup = -1.0;
             if (!apKeys.ContainsKey("ScalpEdgeOutward")) preset.Appearance.ScalpEdgeOutward = -1.0;
+            // Crown whorl (AET-45): JsonUtility builds the object even when the key is absent and reads an omitted
+            // LiftScale as 0 (fully flat). Absent block = no whorl; omitted LiftScale = 1.
+            int ggOpen, cwOpen; // GuideGeneration is a struct, always present
+            Dictionary<string, int> ggKeys = rootKeys.TryGetValue("GuideGeneration", out ggOpen) && pascal[ggOpen] == '{'
+                ? DirectKeys(pascal, ggOpen)
+                : new Dictionary<string, int>();
+            if (ggKeys.TryGetValue("CrownWhorl", out cwOpen) && pascal[cwOpen] == '{')
+            {
+                Dictionary<string, int> cwKeys = DirectKeys(pascal, cwOpen);
+                if (preset.GuideGeneration.CrownWhorl == null) preset.GuideGeneration.CrownWhorl = new CrownWhorlConfig();
+                if (!cwKeys.ContainsKey("LiftScale")) preset.GuideGeneration.CrownWhorl.LiftScale = 1.0;
+            }
+            else preset.GuideGeneration.CrownWhorl = null;
             if (!rsKeys.ContainsKey("TipTaperPower")) preset.RibbonStyle.TipTaperPower = AetherStrandRibbonGeometry.DefaultTipTaperPower;
             // Fade-cap overrides fall back to the (resolved) main-lock values.
             if (!rsKeys.ContainsKey("FadeTipTaper")) preset.RibbonStyle.FadeTipTaper = preset.RibbonStyle.TipTaper;

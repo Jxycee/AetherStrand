@@ -1476,7 +1476,15 @@
     "stiffness": 0.65,
     "minFollicleMask": 0.25,
     "sdfMargin": 0.01,
-    "sdfIterations": 4
+    "sdfIterations": 4,
+    "crownWhorl": {
+      "u": 0.0,
+      "v": 0.84,
+      "radius": 0.15,
+      "innerRadius": 0.02,
+      "turnDeg": 20,
+      "liftScale": 0.35
+    }
   },
   "modifiers": [
     {
