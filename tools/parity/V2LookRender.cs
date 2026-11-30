@@ -37,7 +37,8 @@ public static class V2LookRender
         catch (Exception e) { Debug.LogError("V2LOOK EXCEPTION " + e); }
     }
 
-    static string F(float v) { return v.ToString("0.###", CultureInfo.InvariantCulture); }
+    // Unavailable metrics (empty sample set) are written as JSON null, not NaN.
+    static string F(float v) { return float.IsNaN(v) || float.IsInfinity(v) ? "null" : v.ToString("0.###", CultureInfo.InvariantCulture); }
 
     static void Inner()
     {
@@ -86,20 +87,26 @@ public static class V2LookRender
         AetherStrandV2HeadBinding.ProjectRoots(surface, roots, out var rootStats);
 
         // ---- lift per card (centre line), by layer
-        var liftMain = new List<float>(); var liftFade = new List<float>();
-        int mid = cols / 2;
+        var liftMain = new List<float>(); var liftFade = new List<float>(); var liftCrown = new List<float>();
+        // Measured on the compiled spline (guide or child points, fitted to the head), not on a ribbon vertex:
+        // Curved4 has no vertex on the spline, so a ribbon vertex moves with card width and arch.
         for (int c = 0; c < cardCount; c++)
         {
             int b = c * vpc;
+            Vector3[] spline = c < result.Guides.Count ? result.Guides[c].Points : result.Children[c - result.Guides.Count].Points;
             float maxH = float.NegativeInfinity;
-            for (int r = 0; r < rows; r++)
+            foreach (Vector3 q in spline)
             {
-                var hit = AetherStrandV2HeadBinding.Closest(surface, mesh.Positions[b + r * cols + mid]);
+                var hit = AetherStrandV2HeadBinding.Closest(surface, AetherStrandV2HeadBinding.WebToHead(fit, q));
                 if (hit.Triangle >= 0 && hit.SignedDistance > maxH) maxH = hit.SignedDistance;
             }
             if (float.IsInfinity(maxH)) continue;
             int layer = Mathf.RoundToInt(mesh.Uv3[b].w);
             (layer == (int)CardLayerId.FadeCaps ? liftFade : liftMain).Add(maxH * 1000f);
+            // Crown zone: the high-lift top of the scalp grid (root v >= 0.7, |u - 0.5| <= 0.2). Cards are meshed
+            // guides first, then children, one card per curve.
+            Vector2 ruv = c < result.Guides.Count ? result.Guides[c].RootUv : result.Children[c - result.Guides.Count].RootUv;
+            if (ruv.y >= 0.7f && Mathf.Abs(ruv.x - 0.5f) <= 0.2f) liftCrown.Add(maxH * 1000f);
         }
 
         // ---- arc length per card (head space, mm) and the curve with the worst Bishop frame step
@@ -107,7 +114,9 @@ public static class V2LookRender
         for (int c = 0; c < cardCount; c++)
         {
             int b = c * vpc; float arc = 0f;
-            for (int r = 1; r < rows; r++) arc += (mesh.Positions[b + r * cols + mid] - mesh.Positions[b + (r - 1) * cols + mid]).magnitude;
+            Vector3[] spline = c < result.Guides.Count ? result.Guides[c].Points : result.Children[c - result.Guides.Count].Points;
+            for (int r = 1; r < spline.Length; r++)
+                arc += (AetherStrandV2HeadBinding.WebToHead(fit, spline[r]) - AetherStrandV2HeadBinding.WebToHead(fit, spline[r - 1])).magnitude;
             (Mathf.RoundToInt(mesh.Uv3[b].w) == (int)CardLayerId.FadeCaps ? arcFade : arcMain).Add(arc * 1000f);
         }
         arcMain.Sort(); arcFade.Sort();
@@ -193,7 +202,7 @@ public static class V2LookRender
         RenderTexture.active = null;
 
         // ---- report
-        liftMain.Sort(); liftFade.Sort();
+        liftMain.Sort(); liftFade.Sort(); liftCrown.Sort();
         var sb = new StringBuilder();
         sb.Append("{\n");
         sb.AppendFormat("  \"tag\": \"{0}\", \"preset\": \"{1}\",\n", tag, preset.PresetId);
@@ -207,11 +216,13 @@ public static class V2LookRender
         sb.AppendFormat("  \"pushOut\": {{ \"moved\": {0}, \"skipped\": {1} }}, \"penetrationAfter\": {2},\n", moved, pushSkipped, after.VerticesInside);
         sb.AppendFormat("  \"liftMainMm\": {{ \"cards\": {0}, \"p50\": {1}, \"p90\": {2}, \"max\": {3} }},\n", liftMain.Count, F(P(liftMain, 0.5f)), F(P(liftMain, 0.9f)), F(P(liftMain, 1f)));
         sb.AppendFormat("  \"liftFadeMm\": {{ \"cards\": {0}, \"p50\": {1}, \"p90\": {2}, \"max\": {3} }},\n", liftFade.Count, F(P(liftFade, 0.5f)), F(P(liftFade, 0.9f)), F(P(liftFade, 1f)));
+        sb.AppendFormat("  \"liftCrownMm\": {{ \"cards\": {0}, \"p50\": {1}, \"p90\": {2}, \"max\": {3} }},\n", liftCrown.Count, F(P(liftCrown, 0.5f)), F(P(liftCrown, 0.9f)), F(P(liftCrown, 1f)));
         sb.AppendFormat("  \"coverage\": {{ \"topSamples\": {0}, \"top\": {1}, \"fadeSamples\": {2}, \"fade\": {3} }}\n", topN, F(topCov), fadeN, F(fadeCov));
         sb.Append("}\n");
         File.WriteAllText(Path.Combine(outDir, tag + "_look.json"), sb.ToString(), new UTF8Encoding(false));
         Debug.Log("V2LOOK " + tag + " guides " + result.Guides.Count + " children " + childCount + " cards " + cardCount + " verts " + mesh.VertexCount +
                   " | lift main p50/p90/max " + F(P(liftMain, 0.5f)) + "/" + F(P(liftMain, 0.9f)) + "/" + F(P(liftMain, 1f)) + " mm" +
+                  " | crown " + F(P(liftCrown, 0.5f)) + "/" + F(P(liftCrown, 0.9f)) + "/" + F(P(liftCrown, 1f)) +
                   " | coverage top " + F(topCov) + " fade " + F(fadeCov) + " | invalid roots " + rootStats.InvalidBindings +
                   " | inside after push " + after.VerticesInside + " | bishop max " + F(result.Stats.MaxBishopNormalStepDeg));
 

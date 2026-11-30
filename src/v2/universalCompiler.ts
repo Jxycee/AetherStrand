@@ -171,7 +171,8 @@ export interface ChildCardConfig {
   fadeCount: number;
   /** Root offset from the guide root, as a fraction of the guide's blue-noise radius. */
   spread: number;
-  /** 0..1: share of the root offset removed at the tip (1 = tips meet the guide). */
+  /** 0..1: share of the root offset removed at the tip (1 = tips meet the guide). Capped per child so a
+   * root offset large against a short guide cannot fold the child back on itself. */
   tipClump: number;
   /** 0..1: child length = guide length * (1 - lengthJitter * random). */
   lengthJitter: number;
@@ -869,13 +870,17 @@ export function applyModifierStack(
  *   Guide-Shell clamp -> Analytical Head SDF push-out -> Bishop ribbon mesh ->
  *   Smooth-Dome dual normal transfer.
  */
-/** Keeps the first `fraction` of the polyline's arc length, resampled to the same point count. */
-function trimToArcFraction(pts: readonly Vec3[], fraction: number): Vec3[] {
-  const n = pts.length;
-  if (n < 2 || fraction >= 1) return pts.map((p) => ({ ...p }));
+function arcLength(pts: readonly Vec3[]): number {
   let total = 0;
-  for (let i = 1; i < n; i++) total += dist3(pts[i - 1], pts[i]);
-  const target = total * Math.max(fraction, 0);
+  for (let i = 1; i < pts.length; i++) total += dist3(pts[i - 1], pts[i]);
+  return total;
+}
+
+/** Keeps the first `target` of the polyline's arc length (all of it when shorter), resampled to the same point count. */
+function trimToArcLength(pts: readonly Vec3[], targetIn: number): Vec3[] {
+  const n = pts.length;
+  if (n < 2 || arcLength(pts) <= targetIn) return pts.map((p) => ({ ...p }));
+  const target = Math.max(targetIn, 0);
   const kept: Vec3[] = [pts[0]];
   let acc = 0;
   for (let i = 1; i < n; i++) {
@@ -925,6 +930,8 @@ export function generateChildCards(
 
     const gsp = evalScalpSurface(g.rootUv.x, g.rootUv.y, surface);
     const phase = g.seed * 2 * Math.PI;
+    const parentFade = g.targetLength < threshold;
+    const parentArc = arcLength(g.points);
 
     for (let k = 0; k < count; k++) {
       const rAngle = rng.nextFloat();
@@ -945,6 +952,10 @@ export function generateChildCards(
       };
       const uv = worldToScalpUv(cand, surface);
       if (rootIsValid(preset, uv.x, uv.y) < 0) continue;
+      // A child takes its parent's layer and width, so it must not root across the main-lock / fade
+      // boundary: that would start a full-width lock inside the authored fade (or a fade cap among the locks).
+      const childFieldLength = sampleScalpFields(preset.scalpFields, uv.x, uv.y).length;
+      if ((childFieldLength < threshold) !== parentFade) continue;
 
       const csp = evalScalpSurface(uv.x, uv.y, surface);
       const childRoot: Vec3 = {
@@ -969,7 +980,8 @@ export function generateChildCards(
       const kx = sinT > 1e-6 ? axis.x / sinT : 0;
       const ky = sinT > 1e-6 ? axis.y / sinT : 0;
       const kz = sinT > 1e-6 ? axis.z / sinT : 0;
-      const pts: Vec3[] = new Array(n);
+      const copy: Vec3[] = new Array(n);
+      let maxOffset = 0;
       for (let i = 0; i < n; i++) {
         let rx = g.points[i].x - g.points[0].x;
         let ry = g.points[i].y - g.points[0].y;
@@ -984,13 +996,23 @@ export function generateChildCards(
           const nz = rz * cosT + cz * sinT + kz * kd * (1 - cosT);
           rx = nx; ry = ny; rz = nz;
         }
-        const t = i / (n - 1);
-        const w = tipClump * smoothstep(0, 1, t);
-        const px = childRoot.x + rx, py = childRoot.y + ry, pz = childRoot.z + rz;
+        copy[i] = { x: childRoot.x + rx, y: childRoot.y + ry, z: childRoot.z + rz };
+        maxOffset = Math.max(maxOffset, dist3(copy[i], g.points[i]));
+      }
+
+      // Convergence must not turn the child back on itself. Along the strand the child moves at about
+      // g' - w' * d (g' = guide arc per unit t, d = child-to-guide offset, w' <= 1.5 x clump for
+      // smoothstep), so a root offset large against a short guide reverses it. Cap the clump per child
+      // so w' * |d| stays at or below half the guide's arc rate.
+      const clump = maxOffset > 1e-8 ? Math.min(tipClump, parentArc / (3 * maxOffset)) : tipClump;
+      const pts: Vec3[] = new Array(n);
+      for (let i = 0; i < n; i++) {
+        const w = clump * smoothstep(0, 1, i / (n - 1));
+        const c = copy[i];
         pts[i] = {
-          x: px + (g.points[i].x - px) * w,
-          y: py + (g.points[i].y - py) * w,
-          z: pz + (g.points[i].z - pz) * w,
+          x: c.x + (g.points[i].x - c.x) * w,
+          y: c.y + (g.points[i].y - c.y) * w,
+          z: c.z + (g.points[i].z - c.z) * w,
         };
       }
 
@@ -1002,7 +1024,9 @@ export function generateChildCards(
         clumpDensity: g.clumpDensity,
         rootRadius: g.rootRadius,
         parentIndex: gi,
-        points: trimToArcFraction(pts, 1 - jitter * rLen),
+        // Length jitter is a share of the parent's arc length; the blended child can be longer than
+        // its parent, so trim to an absolute target.
+        points: trimToArcLength(pts, parentArc * (1 - jitter * rLen)),
       });
     }
   }

@@ -29,9 +29,12 @@ def main():
         labels = args[i + 1].split("|")
         del args[i:i + 2]
     out, work, tags = args[0], args[1], args[2:]
+    if labels is not None and len(labels) != len(tags):
+        sys.exit(f"--labels has {len(labels)} entries for {len(tags)} tags")
     labels = labels or tags
     s1 = Image.open(S1).convert("RGB")
-    heads = ["game reference", "V1", "V2 slice 1"] + labels
+    fixed = ["game reference", "V1", "V2 slice 1"]
+    heads = fixed + labels
     widths = [228 - 10, CELL, CELL] + [CELL] * len(tags)
     sheet = Image.new("RGB", (sum(widths) + 10 * (len(widths) + 1), HEAD + 4 * (CELL + 10) + 10), (34, 35, 40))
     d = ImageDraw.Draw(sheet)
@@ -40,11 +43,12 @@ def main():
         d.text((x, 6), h, fill=(220, 220, 220))
         for ri, (y0, y1) in enumerate(ROWS):
             y = HEAD + ri * (CELL + 10)
-            if h in COLS:
-                x0, x1 = COLS[h]
+            # Source by column position, never by label: a run labelled "V1" still shows that run.
+            if ci < len(fixed):
+                x0, x1 = COLS[fixed[ci]]
                 cell = s1.crop((x0, y0, x1, y1))
             else:
-                cell = Image.open(os.path.join(work, f"{tags[ci - 3]}_{VIEWS[ri]}.png")).convert("RGB").resize((CELL, CELL), Image.LANCZOS)
+                cell = Image.open(os.path.join(work, f"{tags[ci - len(fixed)]}_{VIEWS[ri]}.png")).convert("RGB").resize((CELL, CELL), Image.LANCZOS)
             sheet.paste(cell, (x, y))
         x += w + 10
     sheet.save(out)

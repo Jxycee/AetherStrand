@@ -76,7 +76,8 @@ namespace AetherStrand.V2
         public int FadeCount;
         /// <summary>Root offset from the guide root, as a fraction of the guide's blue-noise radius.</summary>
         public float Spread;
-        /// <summary>0..1: share of the root offset removed at the tip (1 = tips meet the guide).</summary>
+        /// <summary>0..1: share of the root offset removed at the tip (1 = tips meet the guide). Capped per
+        /// child so a root offset large against a short guide cannot fold the child back on itself.</summary>
         public float TipClump;
         /// <summary>0..1: child length = guide length * (1 - LengthJitter * random).</summary>
         public float LengthJitter;
@@ -745,14 +746,20 @@ namespace AetherStrand.V2
             }
         }
 
-        /// <summary>Keeps the first `fraction` of the polyline's arc length, resampled to the same point count.</summary>
-        private static Vector3[] TrimToArcFraction(Vector3[] pts, float fraction)
+        private static float ArcLength(Vector3[] pts)
+        {
+            float total = 0f;
+            for (int i = 1; i < pts.Length; i++) total += Vector3.Distance(pts[i - 1], pts[i]);
+            return total;
+        }
+
+        /// <summary>Keeps the first `target` of the polyline's arc length (all of it when shorter), resampled
+        /// to the same point count.</summary>
+        private static Vector3[] TrimToArcLength(Vector3[] pts, float target)
         {
             int n = pts.Length;
-            if (n < 2 || fraction >= 1f) return (Vector3[])pts.Clone();
-            float total = 0f;
-            for (int i = 1; i < n; i++) total += Vector3.Distance(pts[i - 1], pts[i]);
-            float target = total * Mathf.Max(fraction, 0f);
+            if (n < 2 || ArcLength(pts) <= target) return (Vector3[])pts.Clone();
+            target = Mathf.Max(target, 0f);
             var kept = new List<Vector3>(n) { pts[0] };
             float acc = 0f;
             for (int i = 1; i < n; i++)
@@ -801,6 +808,8 @@ namespace AetherStrand.V2
 
                 ScalpSurfacePoint gsp = AetherStrandScalpFields.EvalScalpSurface(g.RootUv.x, g.RootUv.y, surface);
                 float phase = g.Seed * 2f * Mathf.PI;
+                bool parentFade = g.TargetLength < threshold;
+                float parentArc = ArcLength(g.Points);
 
                 for (int k = 0; k < count; k++)
                 {
@@ -816,6 +825,11 @@ namespace AetherStrand.V2
                     Vector3 cand = gsp.Position + gsp.TangentU * (Mathf.Cos(ang) * dist) + gsp.TangentV * (Mathf.Sin(ang) * dist);
                     Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(cand, surface);
                     if (RootMask(preset, uv.x, uv.y) < 0f) continue;
+                    // A child takes its parent's layer and width, so it must not root across the main-lock / fade
+                    // boundary: that would start a full-width lock inside the authored fade (or a fade cap among
+                    // the locks).
+                    float childFieldLength = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, uv.x, uv.y).Length;
+                    if ((childFieldLength < threshold) != parentFade) continue;
 
                     ScalpSurfacePoint csp = AetherStrandScalpFields.EvalScalpSurface(uv.x, uv.y, surface);
                     Vector3 childRoot = csp.Position + csp.Normal * rootOffset;
@@ -831,14 +845,27 @@ namespace AetherStrand.V2
                     float sinT = axis.magnitude;
                     float cosT = Mathf.Clamp(Vector3.Dot(ng, nc), -1f, 1f);
                     Vector3 kAxis = sinT > 1e-6f ? axis / sinT : axis; // only read when sinT > 1e-6
-                    var pts = new Vector3[n];
+                    var copy = new Vector3[n];
+                    float maxOffset = 0f;
                     for (int i = 0; i < n; i++)
                     {
                         Vector3 rel = g.Points[i] - g.Points[0];
                         if (sinT > 1e-6f)
                             rel = rel * cosT + Vector3.Cross(kAxis, rel) * sinT + kAxis * (Vector3.Dot(kAxis, rel) * (1f - cosT));
+                        copy[i] = childRoot + rel;
+                        maxOffset = Mathf.Max(maxOffset, Vector3.Distance(copy[i], g.Points[i]));
+                    }
+
+                    // Convergence must not turn the child back on itself. Along the strand the child moves at
+                    // about g' - w' * d (g' = guide arc per unit t, d = child-to-guide offset, w' <= 1.5 x clump
+                    // for smoothstep), so a root offset large against a short guide reverses it. Cap the clump
+                    // per child so w' * |d| stays at or below half the guide's arc rate.
+                    float clump = maxOffset > 1e-8f ? Mathf.Min(tipClump, parentArc / (3f * maxOffset)) : tipClump;
+                    var pts = new Vector3[n];
+                    for (int i = 0; i < n; i++)
+                    {
                         float t = (float)i / (n - 1);
-                        pts[i] = Vector3.Lerp(childRoot + rel, g.Points[i], tipClump * Smoothstep(0f, 1f, t));
+                        pts[i] = Vector3.Lerp(copy[i], g.Points[i], clump * Smoothstep(0f, 1f, t));
                     }
 
                     children.Add(new CompiledGuideCurve
@@ -850,7 +877,9 @@ namespace AetherStrand.V2
                         ClumpDensity = g.ClumpDensity,
                         RootRadius = g.RootRadius,
                         ParentIndex = gi,
-                        Points = TrimToArcFraction(pts, 1f - jitter * rLen)
+                        // Length jitter is a share of the parent's arc length; the blended child can be
+                        // longer than its parent, so trim to an absolute target.
+                        Points = TrimToArcLength(pts, parentArc * (1f - jitter * rLen))
                     });
                 }
             }
