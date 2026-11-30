@@ -6,7 +6,9 @@
   "headSurfaceTriangles": 12870,
   "rootProjection": { "roots": 256, "invalid": 0, "minDistanceMm": -7.935, "maxDistanceMm": 10.862 },
   "penetrationBefore": { "verticesInside": 729, "maxInsideMm": 9.515, "templeVerticesInside": 86, "maxTempleInsideMm": 3.594 },
-  "pushOut": { "marginMm": 3, "verticesMoved": 2509 },
+  "pushOut": { "marginMm": 3, "verticesMoved": 2509, "skipped": 0, "p50Mm": 1.503, "maxMm": 12.515 },
+  "degenerateHeadTriangles": 2,
+  "degenerateSelfCheck": "pass (5 cases)",
   "penetrationAfter": { "verticesInside": 0, "maxInsideMm": 0, "templeVerticesInside": 0, "maxTempleInsideMm": 0 },
   "rootDriftMm": [
     { "pose": "neutral", "max": 0, "mean": 0 },

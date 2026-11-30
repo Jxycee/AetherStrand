@@ -143,6 +143,9 @@ namespace AetherStrand.V2.Editor
         /// ~10–30k triangles and slice 1 queries a few hundred roots plus a one-off vertex pass,
         /// so a BVH is not needed yet (measure on the PC before adding one).
         /// </summary>
+        /// <summary>Squared cross-product length below which a head triangle counts as degenerate.</summary>
+        public const float MinTriangleArea2 = 1e-20f;
+
         public static SurfaceHit Closest(HeadSurface s, Vector3 p)
         {
             var best = new SurfaceHit { Triangle = -1, SignedDistance = float.PositiveInfinity };
@@ -152,15 +155,20 @@ namespace AetherStrand.V2.Editor
             for (int i = 0; i + 2 < t.Length; i += 3)
             {
                 Vector3 a = v[t[i]], b = v[t[i + 1]], c = v[t[i + 2]];
+                // Skip zero-area and non-finite triangles before querying: they can return a finite
+                // closest point with a zero normal (or NaN), win the query and break binding/push-out.
+                // 1e-20 m^4 on |cross|^2 only rejects triangles with edges around 10 um.
+                Vector3 cross = Vector3.Cross(b - a, c - a);
+                float area2 = cross.sqrMagnitude;
+                if (!(area2 > MinTriangleArea2) || float.IsInfinity(area2)) continue;
                 Vector3 q = ClosestPointOnTriangle(p, a, b, c, out Vector3 bary);
                 float d2 = (q - p).sqrMagnitude;
-                if (!(d2 < bestD2)) continue; // also rejects NaN from zero-area triangles
+                if (!(d2 < bestD2)) continue; // also rejects NaN
                 bestD2 = d2;
-                Vector3 nrm = Vector3.Cross(b - a, c - a).normalized * s.WindingSign;
                 best.Triangle = i / 3;
                 best.Bary = bary;
                 best.Point = q;
-                best.Normal = nrm;
+                best.Normal = cross / Mathf.Sqrt(area2) * s.WindingSign;
             }
             if (best.Triangle >= 0)
             {
@@ -321,18 +329,35 @@ namespace AetherStrand.V2.Editor
         /// </summary>
         public static int PushOutOfHead(HeadSurface s, CompiledHairMeshData data, float margin)
         {
+            return PushOutOfHead(s, data, margin, out _);
+        }
+
+        /// <summary>
+        /// As <see cref="PushOutOfHead(HeadSurface, CompiledHairMeshData, float)"/>, also reporting
+        /// vertices that needed a push but got no valid triangle or a zero/non-finite normal
+        /// (left in place, not counted as moved).
+        /// </summary>
+        public static int PushOutOfHead(HeadSurface s, CompiledHairMeshData data, float margin, out int skipped)
+        {
             int moved = 0;
+            skipped = 0;
             for (int i = 0; i < data.VertexCount; i++)
             {
                 Vector3 p = data.Positions[i];
                 if (!InsideBounds(s, p, margin + 0.02f)) continue;
                 SurfaceHit hit = Closest(s, p);
-                if (hit.Triangle < 0 || hit.SignedDistance >= margin) continue;
-                data.Positions[i] = p + hit.Normal * (margin - hit.SignedDistance);
+                if (hit.Triangle < 0) { skipped++; continue; }
+                if (hit.SignedDistance >= margin) continue;
+                Vector3 n = hit.Normal;
+                float n2 = n.sqrMagnitude;
+                if (!(n2 > 0.5f) || float.IsInfinity(n2) || !IsFinite(hit.SignedDistance)) { skipped++; continue; }
+                data.Positions[i] = p + n * (margin - hit.SignedDistance);
                 moved++;
             }
             return moved;
         }
+
+        private static bool IsFinite(float f) => !float.IsNaN(f) && !float.IsInfinity(f);
 
         private static bool InsideBounds(HeadSurface s, Vector3 p, float pad)
         {

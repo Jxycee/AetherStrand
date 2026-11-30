@@ -56,7 +56,18 @@ public static class V2HeadBindingTest
 
         AetherStrandV2HeadBinding.FitMeshToHead(mesh, fit);
         var before = AetherStrandV2HeadBinding.MeasurePenetration(surface, mesh.Positions);
-        int moved = AetherStrandV2HeadBinding.PushOutOfHead(surface, mesh, margin);
+        var prePush = (Vector3[])mesh.Positions.Clone();
+        int moved = AetherStrandV2HeadBinding.PushOutOfHead(surface, mesh, margin, out int pushSkipped);
+        var pushMm = new System.Collections.Generic.List<float>();
+        for (int i = 0; i < prePush.Length; i++)
+        {
+            float dmm = (mesh.Positions[i] - prePush[i]).magnitude * 1000f;
+            if (dmm > 0f) pushMm.Add(dmm);
+        }
+        pushMm.Sort();
+        float pushP50 = pushMm.Count > 0 ? pushMm[pushMm.Count / 2] : 0f, pushMax = pushMm.Count > 0 ? pushMm[pushMm.Count - 1] : 0f;
+        int degenerate = CountDegenerate(surface);
+        string selfCheck = DegenerateSelfCheck();
         var after = AetherStrandV2HeadBinding.MeasurePenetration(surface, mesh.Positions);
 
         var roots = new Vector3[result.Guides.Count];
@@ -95,7 +106,10 @@ public static class V2HeadBindingTest
             rootStats.Roots, rootStats.InvalidBindings, F(rootStats.MinDistanceMm), F(rootStats.MaxDistanceMm));
         sb.AppendFormat("  \"penetrationBefore\": {{ \"verticesInside\": {0}, \"maxInsideMm\": {1}, \"templeVerticesInside\": {2}, \"maxTempleInsideMm\": {3} }},\n",
             before.VerticesInside, F(before.MaxInsideMm), before.TempleVerticesInside, F(before.MaxTempleInsideMm));
-        sb.AppendFormat("  \"pushOut\": {{ \"marginMm\": {0}, \"verticesMoved\": {1} }},\n", F(margin * 1000f), moved);
+        sb.AppendFormat("  \"pushOut\": {{ \"marginMm\": {0}, \"verticesMoved\": {1}, \"skipped\": {2}, \"p50Mm\": {3}, \"maxMm\": {4} }},\n",
+            F(margin * 1000f), moved, pushSkipped, F(pushP50), F(pushMax));
+        sb.AppendFormat("  \"degenerateHeadTriangles\": {0},\n", degenerate);
+        sb.AppendFormat("  \"degenerateSelfCheck\": \"{0}\",\n", selfCheck);
         sb.AppendFormat("  \"penetrationAfter\": {{ \"verticesInside\": {0}, \"maxInsideMm\": {1}, \"templeVerticesInside\": {2}, \"maxTempleInsideMm\": {3} }},\n",
             after.VerticesInside, F(after.MaxInsideMm), after.TempleVerticesInside, F(after.MaxTempleInsideMm));
         sb.Append("  \"rootDriftMm\": [\n");
@@ -111,8 +125,50 @@ public static class V2HeadBindingTest
         DriftSampleSummary(drift, out float driftMax, out float driftMean);
         Debug.Log("V2HEAD roots " + rootStats.Roots + " invalid " + rootStats.InvalidBindings +
                   " | temple inside before " + F(before.MaxTempleInsideMm) + " mm, after " + F(after.MaxTempleInsideMm) + " mm" +
+                  " | pushed " + moved + " skipped " + pushSkipped + " p50 " + F(pushP50) + " max " + F(pushMax) + " mm" +
+                  " | degenerate tris " + degenerate + " | selfcheck " + selfCheck +
                   " | drift max " + F(driftMax) + " mm, mean " + F(driftMean) + " mm | report " + reportPath);
         if (rootStats.InvalidBindings > 0) throw new Exception(rootStats.InvalidBindings + " roots have invalid bindings");
+        if (!selfCheck.StartsWith("pass")) throw new Exception("degenerate self-check failed: " + selfCheck);
+    }
+
+    static int CountDegenerate(AetherStrandV2HeadBinding.HeadSurface s)
+    {
+        int n = 0;
+        for (int i = 0; i + 2 < s.Triangles.Length; i += 3)
+        {
+            Vector3 a = s.RestVertices[s.Triangles[i]], b = s.RestVertices[s.Triangles[i + 1]], c = s.RestVertices[s.Triangles[i + 2]];
+            float area2 = Vector3.Cross(b - a, c - a).sqrMagnitude;
+            if (!(area2 > AetherStrandV2HeadBinding.MinTriangleArea2) || float.IsInfinity(area2)) n++;
+        }
+        return n;
+    }
+
+    // Closest() on synthetic meshes: degenerate triangles must never win, and an all-degenerate
+    // surface must return no hit. Returns "pass (...)" or "fail: <case>".
+    static string DegenerateSelfCheck()
+    {
+        Func<Vector3[], int[], AetherStrandV2HeadBinding.HeadSurface> S = (v, t) =>
+            new AetherStrandV2HeadBinding.HeadSurface { RestVertices = v, Triangles = t, WindingSign = 1f, BoundsMin = -Vector3.one, BoundsMax = Vector3.one };
+        var g = new[] { new Vector3(-1, 0, -1), new Vector3(0, 0, 1), new Vector3(1, 0, -1) }; // valid triangle in the y=0 plane
+        Vector3 q = new Vector3(0, 0.1f, 0); // query 0.1 above it; every degenerate triangle passes through or next to q
+        var cases = new (string name, Vector3[] v, int[] t, bool expectHit)[]
+        {
+            ("tiny", new[] { g[0], g[1], g[2], q, q + new Vector3(1e-6f, 0, 0), q + new Vector3(0, 0, 1e-6f) }, new[] { 0, 1, 2, 3, 4, 5 }, true),
+            ("collinear", new[] { g[0], g[1], g[2], new Vector3(-1, 0.1f, 0), q, new Vector3(1, 0.1f, 0) }, new[] { 0, 1, 2, 3, 4, 5 }, true),
+            ("repeated", new[] { g[0], g[1], g[2], q }, new[] { 0, 1, 2, 3, 3, 3 }, true),
+            ("nan", new[] { g[0], g[1], g[2], new Vector3(float.NaN, 0.1f, 0), q, new Vector3(1, 0.1f, 1) }, new[] { 0, 1, 2, 3, 4, 5 }, true),
+            ("allDegenerate", new[] { q, q + new Vector3(1, 0, 0), q + new Vector3(2, 0, 0) }, new[] { 0, 1, 2 }, false),
+        };
+        foreach (var c in cases)
+        {
+            var hit = AetherStrandV2HeadBinding.Closest(S(c.v, c.t), q);
+            if (!c.expectHit) { if (hit.Triangle >= 0) return "fail: " + c.name + " returned triangle " + hit.Triangle; continue; }
+            if (hit.Triangle != 0) return "fail: " + c.name + " picked triangle " + hit.Triangle;
+            if (Mathf.Abs(hit.Normal.sqrMagnitude - 1f) > 1e-4f || Mathf.Abs(Mathf.Abs(hit.SignedDistance) - 0.1f) > 1e-5f)
+                return "fail: " + c.name + " normal " + hit.Normal + " dist " + hit.SignedDistance;
+        }
+        return "pass (" + cases.Length + " cases)";
     }
 
     static void DriftSampleSummary(System.Collections.Generic.List<AetherStrandV2HeadBinding.DriftSample> drift, out float max, out float mean)

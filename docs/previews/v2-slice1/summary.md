@@ -2,7 +2,7 @@
 
 Branch `v2/universal-hair-studio` at 47ac34d. Unity 6000.6.5f1, URP 17.6, RTX 5070, Windows player builds.
 Preset `undercut_fade_textured_v2` (256 guides, 11264 vertices, 15360 triangles) on the Tobin MetaPerson head.
-Plugin source fixes are **not committed**. They are attached as patches: `compile_fixes.patch` and `headbinding_nan_fix.patch`.
+Plugin source fixes are committed on the branch (user OK, 2026-11-29): c0fd19d (compile fixes + NaN guard) and the following commit (stronger degenerate-triangle guard). The patches stay here for reference.
 
 | Step | Result |
 |---|---|
@@ -30,10 +30,11 @@ Plugin source fixes are **not committed**. They are attached as patches: `compil
 | Crown gap (Y offset), roots above skin | median 15.5 mm | p10 3.2, median 4.8 mm |
 | Root drift, head yaw +/-45 | 0 (false: one shared triangle) | max 5.49, mean 0.04 mm |
 | Root drift, head pitch +/-30 | 0 (false) | max 4.68, mean 0.035 mm |
-| Root drift, blendshapes | 0 (false) | max 2.55 mm (CartoonishEyes), all others 1.45 mm or less |
+| Root drift, expression blendshapes | 0 (false) | max 2.55 mm (CartoonishEyes), all others 1.45 mm or less |
+| Root movement, head-shape blendshapes | 0 (false) | Head_Vol 17.5, Head_Height 11.8, Head_Thin/Thick 9.1, Head_Width 6.4 mm max. The scalp itself moves under these morphs, so this is the root following the surface, not error. |
 | Landmark residual | | cranium width 12.1 mm, height and depth 0 |
 
-The shelf is gone (`v2_shelf_before_after.png`). Drift pass line suggestion for AET-36: mean below 0.1 mm and max below 6 mm under +/-45 yaw. The max comes from a few roots near the neck seam, where the skin weights blend into the neck bone.
+The shelf is gone (`v2_shelf_before_after.png`). Re-measured after the stronger guard: identical numbers, 0 push-out vertices skipped, 2 degenerate head triangles now excluded up front, synthetic degenerate-mesh self-check passes (5 cases). Drift pass line suggestion for AET-36: mean below 0.1 mm and max below 6 mm under +/-45 yaw. The max comes from a few roots near the neck seam, where the skin weights blend into the neck bone.
 
 ## Step 8: look against the game reference and V1
 

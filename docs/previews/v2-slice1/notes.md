@@ -1,6 +1,6 @@
 # AetherStrand 2.0 slice 1: PC notes (2026-11-29)
 
-Companion to `summary.md`. Everything here was run on the PC: Unity 6000.6.5f1, URP 17.6, RTX 5070, in a scratch test project that links the package. Nothing was installed and no Unity Hub or Visual Studio settings changed. Nothing was merged and no PR was opened. Only this folder is committed.
+Companion to `summary.md`. Everything here was run on the PC: Unity 6000.6.5f1, URP 17.6, RTX 5070, in a scratch test project that links the package. Nothing was installed and no Unity Hub or Visual Studio settings changed. Nothing was merged and no PR was opened. The first pass committed only this folder; the plugin fixes followed with the user's OK (section 2c).
 
 ## 1. Compile fixes (local only, `compile_fixes.patch`)
 
@@ -36,13 +36,27 @@ The patch is **not committed** to the plugin, per the session rules. Apply it wi
 
 A read-only review of `AetherStrandV2HeadBinding.cs` after the NaN fix. Not acted on; listed for the next code pass, most relevant first:
 
-1. **Line 155-159:** a zero-area triangle can still return a *finite* closest point, win the query and give a zero normal. The root then binds to a degenerate triangle and push-out counts a move without moving. Fix: skip triangles whose cross product is near zero or non-finite before querying (a stronger version of the one-line fix).
+1. **Done (2026-11-29, see 2c).** **Line 155-159:** a zero-area triangle can still return a *finite* closest point, win the query and give a zero normal. The root then binds to a degenerate triangle and push-out counts a move without moving. Fix: skip triangles whose cross product is near zero or non-finite before querying (a stronger version of the one-line fix).
 2. **Line 102 (and HeadFit line 231):** only the head bindpose is applied, so vertices that also carry neck weights do not sit where the skinned mesh puts them. This matches the drift max of 5.5 mm at the neck seam. Fix: bake the neutral pose into head space for both fit and binding, or require rigid head weights.
 3. **Line 116:** winding is chosen by a centre vote over an open head patch. A wrong or near-zero vote would flip every signed distance and push direction. Fix: take orientation from a known outward landmark and reject ambiguous votes.
 4. **Line 168:** sign from the nearest face normal can be wrong at edges and concave spots (already listed in CLOUD_PASS).
 5. **Line 439:** drift uses the current baked pose as its baseline, so an offset already present in the neutral pose is hidden. Report the neutral offset separately.
 6. **Lines 228-235, HeadFit line 60:** a zero or negative fit scale makes normals non-finite or flips handedness against the assumed X-only mirror. Require finite, positive scales, or flip by the transform's determinant.
 7. **Line 370:** with no valid roots, the stats stay at plus and minus infinity. Report "no samples" instead.
+
+## 2c. Stronger degenerate-triangle guard (committed)
+
+With the user's OK the plugin fixes were committed to `v2/universal-hair-studio`: c0fd19d (the three compile fixes plus the one-line NaN guard), then a second commit with Codex's stronger guard:
+
+- `Closest` skips any triangle whose squared cross product is not above `MinTriangleArea2` (1e-20, i.e. edges around 10 um) or is infinite, before the closest-point query. The normal is `cross / sqrt(area2)`, so a winning triangle always has a finite unit normal.
+- `PushOutOfHead(..., out int skipped)` leaves a vertex in place and counts it as skipped when it has no valid triangle or a zero/non-finite normal. The old signature still works.
+- `tools/parity/V2HeadBindingTest.cs` now reports push-out skipped / p50 / max, the number of degenerate head triangles, and a synthetic self-check of `Closest` (tiny, collinear, repeated-index, NaN-vertex and all-degenerate meshes). The run fails if the self-check fails.
+
+PC re-measure (same scratch project, package linked from this worktree): every number in `v2_headbinding_undercut.json` is unchanged; push-out 2509 moved, 0 skipped, p50 1.5 mm, max 12.5 mm; the Tobin head has 2 degenerate triangles; self-check pass (5 cases).
+
+Correction to the first pass: the blendshape drift line only covered expression shapes. Head-shape morphs move roots much more (Head_Vol 17.5 mm max, mean 11.3), which is the scalp itself moving and the root following it. The `ALL` row in the JSON (max 17.5) therefore mixes real error (yaw/pitch) with intended movement; a drift pass line should use the yaw/pitch rows only.
+
+Remaining Codex items, in its order: fit-scale validation (6), neutral-pose skinning for neck-weighted vertices (2), winding from a landmark with ambiguity rejection (3), edge/concavity sign (4), neutral-offset and empty-stat reporting (5, 7). Proper EditMode tests need a test assembly in the package; the harness self-check stands in for now.
 
 ## 3. Camera framing
 
@@ -94,4 +108,4 @@ Step 11 (unpark adapters) was not in scope: slices 1 and 2 have not passed.
 ## 8. Cleanup
 
 - This session's scratch scripts (V2 checks, renders, perf gate, diagnostics, CPU split timer) and the V2 Parity scenes, materials and asset were removed from the scratch test project. The rerun 6 proof assets (`HP_*`, `HybridProof.unity`) were regenerated in place by rerun 6b and left there. The package link, ProjectSettings and packages-lock were restored to their state before the session.
-- Plugin source edits (compile fixes and the NaN fix) stay **uncommitted** in the worktree and are saved here as patches.
+- Plugin source edits are now committed (2c). The re-measure's harness copy and generated scene/mesh/materials were removed from the scratch project again, the package link points back at the parity worktree, and packages-lock.json was restored.
