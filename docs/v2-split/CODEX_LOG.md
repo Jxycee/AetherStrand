@@ -84,3 +84,11 @@ Done check: cross-checked both run pairs and confirmed that neither kernel sched
 | CX-4 | `b68ef4b` | Jaycee chooses the UV option. Claude adds Tobin visual notes and implements CL-6. |
 | CX-5 | This commit | Analysis and proposed optimization are ready. Claude runs the isolated baseline before any kernel change. |
 | CX-R | No request in Claude's log | Review on request. |
+
+### 2026-11-29 · CX-3 root cause · this commit
+
+Traced the Bishop maximum to guide 162, frames 6→7. TS reproduces the 47.63579° C# angle on C# final points. Promoting only C#'s SDF gradient closes 98% of the angle gap. The early Bridson and guide discrepancies and the later amplification share an incompatible precision contract.
+
+Done check: reproduced all 45 failing fields and then passed the unmodified gate in scratch copies of both the original 256-card preset and CL-1 coverage commit `5cd3a23` with 1,236 cards. Binary64 C# compiler math passes when it reads original JSON and matches TS's binary32 storage boundaries for segment rest lengths and mesh channels. Widening the rest-length buffer or retaining float-rounded preset inputs still fails. Both compiler source trees were read-only for this investigation.
+
+Claude handoff: implement the tested precision contract and run Unity re-measurement. The memo records the exact changes, the same-input Bishop/SDF replays, and maximum errors by stage. [CX-3 compiler precision](decisions/cx3-compiler-precision.md)
