@@ -50,6 +50,9 @@ public static class V2LookRender
         ShaderUtil.allowAsyncCompilation = false;
         string presetPath = ParityRender.Env("SC_V2_PRESET", "Packages/com.aetherstrand.sculptedhair/Presets/V2/undercutFadeV2Preset.json");
         string tag = ParityRender.Env("SC_V2_TAG", "v2look");
+        // A layer-only diagnostic run writes under its own tag so it never replaces the full-look outputs.
+        string onlyLayer = ParityRender.Env("SC_V2_ONLY_LAYER", "");
+        if (onlyLayer.Length > 0) tag += "_layer" + onlyLayer;
         string outDir = ParityRender.Env("SC_PARITY_OUT", "<scratch>/parity_out");
         float margin = float.Parse(ParityRender.Env("SC_V2_MARGIN", "0.003"), CultureInfo.InvariantCulture);
         Directory.CreateDirectory(outDir);
@@ -201,7 +204,6 @@ public static class V2LookRender
 
         // Diagnostic: SC_V2_ONLY_LAYER=<CardLayerId> renders that layer alone (other cards collapse to a point),
         // so its own coverage can be seen. Metrics above are unaffected; the renders and pixel coverage are not.
-        string onlyLayer = ParityRender.Env("SC_V2_ONLY_LAYER", "");
         if (onlyLayer.Length > 0)
         {
             int keep = int.Parse(onlyLayer, CultureInfo.InvariantCulture);
@@ -277,7 +279,8 @@ public static class V2LookRender
         liftMain.Sort(); liftFade.Sort(); liftFront.Sort(); liftBack.Sort(); liftInner.Sort();
         var sb = new StringBuilder();
         sb.Append("{\n");
-        sb.AppendFormat("  \"tag\": \"{0}\", \"preset\": \"{1}\",\n", tag, preset.PresetId);
+        sb.AppendFormat("  \"tag\": \"{0}\", \"preset\": \"{1}\", \"onlyLayer\": {2},\n", tag, preset.PresetId,
+            onlyLayer.Length > 0 ? onlyLayer : "null");
         sb.AppendFormat("  \"children\": {0}, \"innerMass\": {1},\n", childCount, innerCount);
         sb.AppendFormat("  \"guides\": {0}, \"cards\": {1}, \"vertices\": {2}, \"triangles\": {3}, \"compileMs\": {4},\n",
             result.Guides.Count, cardCount, mesh.VertexCount, mesh.Indices.Length / 3, F(compileMs));

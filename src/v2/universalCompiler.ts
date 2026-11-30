@@ -1111,6 +1111,10 @@ const INNER_MASS_MIN_SHARE = 0.1;
  * main-lock zone. 20 steps put the edge within half width / 2^20 (about 3e-8 web), below float32
  * position noise, so TS and C# agree where a midpoint test flips on rounding at the zone edge. */
 const INNER_MASS_SIDE_STEPS = 20;
+/** Largest outward step (preset units) when searching sideways for the first zone exit. 1e-3 is 0.34 mm on
+ * Tobin, under one pixel of the coverage gate's camera (about 0.45 mm), so a fade strip the march can step
+ * over is too narrow to show. Testing only the full-width endpoint skipped strips the edge re-enters past. */
+const INNER_MASS_SIDE_MARCH = 1e-3;
 
 /** True where main locks grow: a valid root and a length field at or above the layer threshold. */
 function pointInMainLockZone(preset: HairPresetV2, surface: ScalpSurfaceConfig, p: Vec3): boolean {
@@ -1124,7 +1128,8 @@ function pointInMainLockZone(preset: HairPresetV2, surface: ScalpSurfaceConfig, 
 /**
  * Largest full width an InnerMass ribbon may have at each point so both edges (point +- binormal *
  * width / 2) stay in the main-lock zone. The binormals are the meshed frames', so the cap holds for
- * the emitted vertices. Each side is bisected from the point outward up to maxWidth / 2.
+ * the emitted vertices. Each side marches outward up to maxWidth / 2 to the first sample outside the zone,
+ * then bisects between it and the last sample inside.
  */
 function innerMassWidthCaps(
   preset: HairPresetV2,
@@ -1141,9 +1146,18 @@ function innerMassWidthCaps(
     for (const sign of [1, -1]) {
       const b = binormals[i];
       const at = (t: number): Vec3 => ({ x: p.x + b.x * sign * t, y: p.y + b.y * sign * t, z: p.z + b.z * sign * t });
-      if (pointInMainLockZone(preset, surface, at(half))) continue;
+      const marchSteps = Math.max(1, Math.ceil(half / INNER_MASS_SIDE_MARCH));
       let lo = 0;
-      let hi = half;
+      let hi = -1;
+      for (let k = 1; k <= marchSteps; k++) {
+        const t = (half * k) / marchSteps;
+        if (!pointInMainLockZone(preset, surface, at(t))) {
+          hi = t;
+          break;
+        }
+        lo = t;
+      }
+      if (hi < 0) continue;
       for (let it = 0; it < INNER_MASS_SIDE_STEPS; it++) {
         const t = 0.5 * (lo + hi);
         if (pointInMainLockZone(preset, surface, at(t))) lo = t;

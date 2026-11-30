@@ -958,10 +958,17 @@ namespace AetherStrand.V2
         /// below the precision of the packed vertex position.</summary>
         private const int InnerMassSideSteps = 20;
 
+        /// <summary>Largest outward step (preset units) when searching sideways for the first zone exit. 1e-3 is
+        /// 0.34 mm on Tobin, under one pixel of the coverage gate's camera (about 0.45 mm), so a fade strip the
+        /// march can step over is too narrow to show. Testing only the full-width endpoint skipped strips the
+        /// edge re-enters past.</summary>
+        private const double InnerMassSideMarch = 1e-3;
+
         /// <summary>
         /// Largest full width an InnerMass ribbon may have at each point so both edges (point +- binormal *
         /// width / 2) stay in the main-lock zone. The binormals are the meshed frames', so the cap holds for
-        /// the emitted vertices. Each side is bisected from the point outward up to maxWidth / 2.
+        /// the emitted vertices. Each side marches outward up to maxWidth / 2 to the first sample outside the
+        /// zone, then bisects between it and the last sample inside.
         /// </summary>
         private static double[] InnerMassWidthCaps(
             HairPresetV2 preset, in ScalpSurfaceConfig surface, Vector3d[] points, RibbonFrame[] frames, double maxWidth)
@@ -976,8 +983,19 @@ namespace AetherStrand.V2
                 for (int side = 0; side < 2; side++)
                 {
                     Vector3d b = frames[i].Binormal * (side == 0 ? 1.0 : -1.0);
-                    if (PointInMainZone(preset, p + b * half, surface, threshold)) continue;
-                    double lo = 0.0, hi = half;
+                    int marchSteps = Math.Max(1, (int)Math.Ceiling(half / InnerMassSideMarch));
+                    double lo = 0.0, hi = -1.0;
+                    for (int k = 1; k <= marchSteps; k++)
+                    {
+                        double t = half * k / marchSteps;
+                        if (!PointInMainZone(preset, p + b * t, surface, threshold))
+                        {
+                            hi = t;
+                            break;
+                        }
+                        lo = t;
+                    }
+                    if (hi < 0.0) continue;
                     for (int it = 0; it < InnerMassSideSteps; it++)
                     {
                         double t = 0.5 * (lo + hi);
