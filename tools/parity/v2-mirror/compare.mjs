@@ -7,14 +7,15 @@ import { applySmoothDomeDualNormals, defaultDomeNormalConfig } from "../../../sr
 import { defaultWebBustHeadSdf, evalHeadSdfDistance, pushSplineOutsideHeadSdf } from "../../../src/v2/headSdf.ts";
 import { CardLayerId, CrossSectionType, validateCompiledMesh } from "../../../src/v2/meshSchema.ts";
 import { buildRibbonMesh, computeBishopFrames } from "../../../src/v2/ribbonGeometry.ts";
-import { clampSplineToGuideShell, defaultWebBustScalpSurface, evalScalpSurface, worldToScalpUv } from "../../../src/v2/scalpFields.ts";
+import { clampPointToGuideShell, clampSplineToGuideShell, defaultWebBustScalpSurface, evalScalpSurface, worldToScalpUv } from "../../../src/v2/scalpFields.ts";
 import { applyModifierStack, compileHairPresetV2, estimateWeightedScalpArea, generateBaseGuides,
   sampleGuideRootsBridson } from "../../../src/v2/universalCompiler.ts";
 
 const args = process.argv.slice(2);
 if (args.length > 1) throw new Error("Usage: compare.mjs [preset.json]");
 const defaultPreset = "../../../unity-plugin/com.aetherstrand.sculptedhair/Presets/V2/undercutFadeV2Preset.json";
-const presetPath = args.length ? resolve(args[0]) : fileURLToPath(new URL(defaultPreset, import.meta.url));
+const shippedPath = fileURLToPath(new URL(defaultPreset, import.meta.url));
+const presetPath = args.length ? resolve(args[0]) : shippedPath;
 const preset = JSON.parse(readFileSync(presetPath, "utf8"));
 
 const vec = (x, y, z) => ({ x, y, z });
@@ -42,7 +43,7 @@ const fixtureCards = [
 async function runCSharp() {
   const dll = fileURLToPath(new URL("./bin/Debug/net10.0/V2Mirror.dll", import.meta.url));
   return new Promise((resolveResult, reject) => {
-    const child = spawn("dotnet", [dll, presetPath], { stdio: ["pipe", "pipe", "inherit"] });
+    const child = spawn("dotnet", [dll, presetPath, shippedPath], { stdio: ["pipe", "pipe", "inherit"] });
     const chunks = [];
     child.stdout.on("data", chunk => chunks.push(chunk));
     child.stdin.on("error", reject);
@@ -263,6 +264,18 @@ for (const [i, { points, margin }] of [
     failures.push(`${field}.clearance`);
     console.log(`FAIL ${field}.clearance TS=${distances[0]} C#=${distances[1]}`);
   }
+}
+const shellTest = JSON.parse(readFileSync(shippedPath, "utf8"));
+const shellInput = cs.fixture.shellPush.input.map(p => vec(Math.fround(p.x), Math.fround(p.y), Math.fround(p.z)));
+const excess = p => clampPointToGuideShell(p, shellTest.scalpSurface, shellTest.guideShell).excess;
+const tips = [0.01, 0.0100001].map(m =>
+  pushSplineOutsideHeadSdf(shellInput, shellTest.headSdf, Math.fround(m), 4, true, false, excess).at(-1));
+const csTips = cs.fixture.shellPush.tips;
+compareVectors("fixture.shellPush.tips", tips, csTips);
+const tipShift = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+if (![tips, csTips].every(pair => tipShift(pair) <= epsilon)) {
+  failures.push("fixture.shellPush.margin");
+  console.log(`FAIL fixture.shellPush.margin TS=${tipShift(tips)} C#=${tipShift(csTips)}`);
 }
 const fixtureFrames = fixtureCards.map(c =>
   computeBishopFrames(c.points, c.rootScalpNormal, c.scalpAlignBias, c.pointScalpNormals));

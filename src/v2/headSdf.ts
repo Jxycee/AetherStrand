@@ -157,11 +157,19 @@ export function evalHeadSdf(p: Vec3, cfg: HeadSdfConfig, eps = 1e-4): SdfSample 
   return { distance: d, gradient };
 }
 
+// Fibonacci sphere directions are shared by every segment.
+const pushDirections = Array.from({ length: 128 }, (_, j) => {
+  const y = (2 * j + 1) / 128 - 1;
+  const radius = Math.sqrt(1 - y * y);
+  const angle = j * 2.39996323;
+  return v3(radius * Math.cos(angle), y, radius * Math.sin(angle));
+});
+
 /**
  * Pushes spline control points outside the Head SDF with target clearance margin. With
  * preserveSegmentLengths, a root-to-tip sweep: each segment keeps its rest length and original
- * direction when feasible. Otherwise search on the segment sphere for a clearing, forward endpoint
- * inside the optional shell. Mirrors PushSplineOutside in AetherStrandHeadSdf.cs.
+ * direction when feasible. Correct head clearance on the rest sphere, then steer toward the
+ * optional shell in proportion to its clamp strength. Mirrors PushSplineOutside in AetherStrandHeadSdf.cs.
  *
  * Returns a new array of control points (does not mutate input).
  */
@@ -180,8 +188,8 @@ export function pushSplineOutsideHeadSdf(
 
   const out: Vec3[] = points.map((p) => ({ x: p.x, y: p.y, z: p.z }));
   const startIdx = lockRoot ? 1 : 0;
-  const pushOut = (p: Vec3) => {
-    const sample = evalHeadSdf(p, cfg);
+  const pushOut = (p: Vec3, eps = 1e-4) => {
+    const sample = evalHeadSdf(p, cfg, eps);
     if (sample.distance < margin) {
       const push = margin - sample.distance;
       p.x += sample.gradient.x * push;
@@ -196,7 +204,7 @@ export function pushSplineOutsideHeadSdf(
     // not a true distance (smooth unions, ellipsoids), and a root left inside leaves its first segment
     // no direction that clears the margin, so the final push squashed it (0.5 mm, a 70 deg kink).
     if (!lockRoot) {
-      for (let k = 0; k < steps && evalHeadSdfDistance(out[0], cfg) < margin; k++) pushOut(out[0]);
+      for (let k = 0; k < steps && evalHeadSdfDistance(out[0], cfg) < margin; k++) pushOut(out[0], 0.0005);
     }
     let previous = v3(0, 0, 0);
     for (let i = 1; i < n; i++) {
@@ -211,53 +219,74 @@ export function pushSplineOutsideHeadSdf(
       // Reflect a reversing tangent into the forward hemisphere before searching.
       const dir = sub(authored, scale(previous, 2 * Math.min(0, dot(authored, previous))));
       const end = (d: Vec3) => add(pivot, scale(d, rest));
-      // A partial clamp intentionally leaves some excess. Preserve that allowance.
-      const limit = 1e-6 + (shellExcess && shellStrength < 1 ? shellExcess(points[i]) : 0);
-      const rank = (d: Vec3) => {
-        const p = end(d);
-        if (evalHeadSdfDistance(p, cfg) < margin) return 0;
-        const forward = dot(d, previous) >= 0;
-        const inside = !shellExcess || shellExcess(p) <= limit;
-        return 1 + (forward ? 2 : 0) + (inside ? 1 : 0);
+      // Bisect only verified brackets. Measure convergence at the endpoint so
+      // short segments do not pay for angular precision they cannot use.
+      const refine = (bad: Vec3, good: Vec3, passes: (p: Vec3) => boolean) => {
+        for (let k = 0; k < 32 && rest * length(sub(good, bad)) > 1e-8; k++) {
+          const sum = add(bad, good);
+          if (length(sum) < 1e-6) break;
+          const mid = normalize(sum);
+          if (passes(end(mid))) good = mid; else bad = mid;
+        }
+        return good;
       };
-      let best = dir;
-      const initialRank = rank(dir);
-      let priority = initialRank;
-      if (priority < 4) {
-        const consider = (d: Vec3) => {
-          const r = rank(d);
-          if (r > priority || (r === priority && dot(d, dir) > dot(best, dir))) {
+      const forward = (d: Vec3) => normalize(add(d, scale(previous, Math.max(0, 1e-4 - dot(d, previous)))));
+      const clears = (p: Vec3) => evalHeadSdfDistance(p, cfg) >= margin;
+      const clearHead = (preferred: Vec3) => {
+        if (clears(end(preferred))) return preferred;
+        const normal = forward(evalHeadSdf(end(preferred), cfg, 0.001).gradient);
+        if (clears(end(normal)) && length(add(normal, preferred)) > 1e-6)
+          return refine(preferred, normal, clears);
+
+        // At a concavity (or a locked, embedded root), the normal may not
+        // bracket a crossing. Compare actual boundary points on forward arcs.
+        let best = normal;
+        let bestTurn = Infinity;
+        let distance = evalHeadSdfDistance(end(normal), cfg);
+        for (const d of pushDirections) {
+          if (dot(d, previous) < 0) continue;
+          const sdf = evalHeadSdfDistance(end(d), cfg);
+          if (sdf >= margin) {
+            const edge = refine(preferred, d, clears);
+            const turn = length(sub(edge, preferred));
+            if (turn < bestTurn) { bestTurn = turn; best = edge; }
+          } else if (bestTurn === Infinity && sdf > distance) {
+            distance = sdf;
             best = d;
-            priority = r;
-          }
-        };
-        const g = evalHeadSdf(end(dir), cfg, 0.001).gradient;
-        consider(initialRank === 0 ? g : scale(g, -1));
-        if (priority < 4 && length(previous) > 0) consider(previous);
-        if (priority < 4) {
-          const normal = evalHeadSdf(pivot, cfg, 0.001).gradient;
-          consider(normal);
-          consider(scale(normal, -1));
-        }
-        if (priority < 4) {
-          // The ear union or shell can rule out the local normal directions.
-          for (let j = 0; j < 128; j++) {
-            const y = (2 * j + 1) / 128 - 1;
-            const radius = Math.sqrt(1 - y * y);
-            const angle = j * 2.39996323;
-            consider(v3(radius * Math.cos(angle), y, radius * Math.sin(angle)));
           }
         }
-        if (priority > initialRank) {
-          // Bisect on the sphere with a verified passing end and a positional tolerance.
-          let bad = dir;
-          for (let k = 0; k < 32 && length(sub(best, bad)) * rest > 1e-7; k++) {
-            const sum = add(best, bad);
-            if (length(sum) < 1e-6) break;
-            const mid = normalize(sum);
-            if (rank(mid) >= priority) best = mid; else bad = mid;
+        return best;
+      };
+      let best = clearHead(dir);
+      if (shellExcess && shellStrength > 0 && shellExcess(end(best)) > 1e-7) {
+        const base = best;
+        const band = 0.02 * rest; // clearance falloff in endpoint units
+        const hasPrevious = dot(previous, previous) > 0;
+        const inside = (p: Vec3) => shellExcess(p) <= 1e-7;
+        for (let pass = 0; pass < 3; pass++) {
+          const excess = shellExcess(end(best)) - 1e-7;
+          if (excess <= 0) break;
+          // Average inward bearings. Each sample loses influence smoothly at
+          // the head, the forward equator, and the shell boundary.
+          let sum = scale(best, 1e-6);
+          for (const d of pushDirections) {
+            const p = end(d);
+            const remaining = Math.max(0, shellExcess(p) - 1e-7);
+            const gain = excess - remaining;
+            if (gain <= 0) continue;
+            const room = Math.max(0, evalHeadSdfDistance(p, cfg) - margin);
+            const front = !hasPrevious ? 1 : Math.max(0, dot(previous, d));
+            const weight = gain / (gain + band) * room / (room + band) * front / (front + 0.1)
+              * Math.exp(-6 * (1 - dot(best, d)) - remaining / band);
+            sum = add(sum, scale(d, weight));
           }
+          const magnitude = length(sum);
+          if (magnitude < 1e-12) break;
+          let goal = scale(sum, 1 / magnitude);
+          if (inside(end(goal))) goal = refine(best, goal, inside);
+          best = clearHead(goal);
         }
+        if (shellStrength < 1) best = clearHead(normalize(add(base, scale(sub(best, base), shellStrength))));
       }
       out[i] = end(best);
       previous = best;

@@ -46,6 +46,20 @@ var pushFixtures = new[]
     var points = AetherStrandHeadSdf.PushSplineOutside(input.points, head, input.margin);
     return new { points, distance = AetherStrandHeadSdf.EvalDistance(points[1], head) };
 });
+// Use one shared curve so upstream sampling drift cannot mask a shell branch change.
+object ShellPushFixture(string shippedPath)
+{
+    var test = AetherStrandPresetV2Json.FromJson(File.ReadAllText(shippedPath));
+    test.Seed = 99;
+    var guides = AetherStrandUniversalCompiler.GenerateBaseGuides(test, test.ScalpSurface);
+    AetherStrandUniversalCompiler.ApplyModifierStack(guides, test.Modifiers, test.Seed);
+    var input = AetherStrandScalpFields.ClampSplineToGuideShell(guides[245].Points,
+        test.ScalpSurface, test.GuideShell, out _, true);
+    float Excess(Vector3 p) => AetherStrandScalpFields.ClampPointToGuideShell(p, test.ScalpSurface, test.GuideShell).Excess;
+    var tips = new[] { 0.01f, 0.0100001f }.Select(m =>
+        AetherStrandHeadSdf.PushSplineOutside(input, test.HeadSdf, m, 4, true, false, Excess)[^1]);
+    return new { input, tips };
+}
 Console.WriteLine(JsonSerializer.Serialize(new
 {
     roots,
@@ -63,6 +77,7 @@ Console.WriteLine(JsonSerializer.Serialize(new
             c.Points, c.RootScalpNormal, c.ScalpAlignBias, c.PointScalpNormals)),
         mesh = fixtureMesh,
         push = pushFixtures,
+        shellPush = args.Length > 1 ? ShellPushFixture(args[1]) : null,
         validationErrors = fixtureErrors
     }
 }, jsonOptions));

@@ -109,6 +109,21 @@ namespace AetherStrand.V2
             };
         }
 
+        private static readonly Vector3[] PushDirections = BuildPushDirections();
+
+        private static Vector3[] BuildPushDirections()
+        {
+            var directions = new Vector3[128];
+            for (int j = 0; j < directions.Length; j++)
+            {
+                double y = (2 * j + 1.0) / directions.Length - 1.0;
+                double radius = Math.Sqrt(1.0 - y * y);
+                double angle = j * 2.39996323;
+                directions[j] = new Vector3((float)(radius * Math.Cos(angle)), (float)y, (float)(radius * Math.Sin(angle)));
+            }
+            return directions;
+        }
+
         public static Vector3[] PushSplineOutside(
             Vector3[] points,
             in HeadSdfConfig cfg,
@@ -137,7 +152,7 @@ namespace AetherStrand.V2
                 {
                     for (int k = 0; k < steps; k++)
                     {
-                        SdfSample s0 = Eval(result[0], cfg);
+                        SdfSample s0 = Eval(result[0], cfg, 0.0005f);
                         if (s0.Distance >= margin) break;
                         result[0] += s0.Gradient * (margin - s0.Distance);
                     }
@@ -153,60 +168,83 @@ namespace AetherStrand.V2
                     dir -= previous * (2f * Mathf.Min(0f, Vector3.Dot(dir, previous)));
                     Vector3 pivot = result[i - 1];
                     Vector3 End(Vector3 d) => pivot + d * rest;
-                    float limit = 1e-6f + (shellExcess != null && shellStrength < 1f ? shellExcess(points[i]) : 0f);
-                    int Rank(Vector3 d)
+                    // Refine verified brackets to an endpoint tolerance in preset units.
+                    Vector3 Refine(Vector3 bad, Vector3 good, Func<Vector3, bool> passes)
                     {
-                        Vector3 p = End(d);
-                        if (EvalDistance(p, head) < margin) return 0;
-                        bool forward = Vector3.Dot(d, previous) >= 0f;
-                        bool inside = shellExcess == null || shellExcess(p) <= limit;
-                        return 1 + (forward ? 2 : 0) + (inside ? 1 : 0);
+                        for (int k = 0; k < 32 && (good - bad).magnitude * rest > 1e-8f; k++)
+                        {
+                            Vector3 sum = bad + good;
+                            float len = sum.magnitude;
+                            if (len < 1e-6f) break;
+                            Vector3 mid = sum / len;
+                            if (passes(End(mid))) good = mid; else bad = mid;
+                        }
+                        return good;
                     }
-                    Vector3 best = dir;
-                    int initialRank = Rank(dir);
-                    int priority = initialRank;
-                    if (priority < 4)
+                    Vector3 Forward(Vector3 d) =>
+                        (d + previous * Mathf.Max(0f, 1e-4f - Vector3.Dot(d, previous))).normalized;
+                    bool Clears(Vector3 p) => EvalDistance(p, head) >= margin;
+                    Vector3 ClearHead(Vector3 preferred)
                     {
-                        void Consider(Vector3 d)
+                        if (Clears(End(preferred))) return preferred;
+                        Vector3 normal = Forward(Eval(End(preferred), head, 0.001f).Gradient);
+                        if (Clears(End(normal)) && (normal + preferred).magnitude > 1e-6f)
+                            return Refine(preferred, normal, Clears);
+
+                        // Concavity or locked, embedded root: compare refined forward arcs.
+                        Vector3 closest = normal;
+                        float bestTurn = float.PositiveInfinity;
+                        float distance = EvalDistance(End(normal), head);
+                        foreach (Vector3 d in PushDirections)
                         {
-                            int r = Rank(d);
-                            if (r > priority || (r == priority && Vector3.Dot(d, dir) > Vector3.Dot(best, dir)))
+                            if (Vector3.Dot(d, previous) < 0f) continue;
+                            float sdf = EvalDistance(End(d), head);
+                            if (sdf >= margin)
                             {
-                                best = d;
-                                priority = r;
+                                Vector3 edge = Refine(preferred, d, Clears);
+                                float turn = (edge - preferred).magnitude;
+                                if (turn < bestTurn) { bestTurn = turn; closest = edge; }
+                            }
+                            else if (float.IsPositiveInfinity(bestTurn) && sdf > distance)
+                            {
+                                distance = sdf;
+                                closest = d;
                             }
                         }
-                        Vector3 grad = Eval(End(dir), head, 0.001f).Gradient;
-                        Consider(initialRank == 0 ? grad : grad * -1f);
-                        if (priority < 4 && previous.sqrMagnitude > 0f) Consider(previous);
-                        if (priority < 4)
+                        return closest;
+                    }
+                    Vector3 best = ClearHead(dir);
+                    if (shellExcess != null && shellStrength > 0f && shellExcess(End(best)) > 1e-7f)
+                    {
+                        Vector3 initial = best;
+                        float band = 0.02f * rest; // clearance falloff in endpoint units
+                        bool hasPrevious = previous.sqrMagnitude > 0f;
+                        bool Inside(Vector3 p) => shellExcess(p) <= 1e-7f;
+                        for (int pass = 0; pass < 3; pass++)
                         {
-                            Vector3 normal = Eval(pivot, head, 0.001f).Gradient;
-                            Consider(normal);
-                            Consider(normal * -1f);
-                        }
-                        if (priority < 4)
-                        {
-                            for (int j = 0; j < 128; j++)
+                            float excess = shellExcess(End(best)) - 1e-7f;
+                            if (excess <= 0f) break;
+                            // Average inward bearings with continuous clearance and turn weights.
+                            Vector3 sum = best * 1e-6f;
+                            foreach (Vector3 d in PushDirections)
                             {
-                                float y = (2 * j + 1) / 128f - 1f;
-                                float radius = Mathf.Sqrt(1f - y * y);
-                                float angle = j * 2.39996323f;
-                                Consider(new Vector3(radius * Mathf.Cos(angle), y, radius * Mathf.Sin(angle)));
+                                Vector3 p = End(d);
+                                float remaining = Mathf.Max(0f, shellExcess(p) - 1e-7f);
+                                float gain = excess - remaining;
+                                if (gain <= 0f) continue;
+                                float room = Mathf.Max(0f, EvalDistance(p, head) - margin);
+                                float front = hasPrevious ? Mathf.Max(0f, Vector3.Dot(previous, d)) : 1f;
+                                float weight = gain / (gain + band) * room / (room + band) * front / (front + 0.1f)
+                                    * (float)Math.Exp(-6f * (1f - Vector3.Dot(best, d)) - remaining / band);
+                                sum += d * weight;
                             }
+                            float magnitude = sum.magnitude;
+                            if (magnitude < 1e-12f) break;
+                            Vector3 goal = sum / magnitude;
+                            if (Inside(End(goal))) goal = Refine(best, goal, Inside);
+                            best = ClearHead(goal);
                         }
-                        if (priority > initialRank)
-                        {
-                            Vector3 bad = dir;
-                            for (int k = 0; k < 32 && (best - bad).magnitude * rest > 1e-7f; k++)
-                            {
-                                Vector3 sum = best + bad;
-                                float sumLength = sum.magnitude;
-                                if (sumLength < 1e-6f) break;
-                                Vector3 mid = sum / sumLength;
-                                if (Rank(mid) >= priority) best = mid; else bad = mid;
-                            }
-                        }
+                        if (shellStrength < 1f) best = ClearHead(Vector3.Lerp(initial, best, shellStrength).normalized);
                     }
                     result[i] = End(best);
                     previous = best;
