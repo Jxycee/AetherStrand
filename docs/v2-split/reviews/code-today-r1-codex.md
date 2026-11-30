@@ -1,0 +1,21 @@
+# Code review: today's compiler, loader and paint-shader commits (round 1)
+
+Command: `codex exec -m gpt-6.2-sol -c model_reasoning_effort="high" -s read-only -C C:/Dev/scratch/AetherStrand-v2 -` (2026-11-30), range 46857a9..a00c4a4. Handoff: `review_today.txt` (goal, folder and branch, files, ruled out, questions, done check, read-only).
+
+Raw answer, unedited:
+
+## Findings
+
+1. **P2 · The guide-area estimate can discard an entire region of meshable roots.** A 2×3 field with length rows `0.020 / 0.050 / 0.020`, a hard fade cutoff at `0.0496`, and a layer threshold of `0.080` leaves a valid band around `v = 0.5`. All 64 midpoint rows miss it, so Bridson exits before trying any seeds. The same fixture produced five cards at `46857a9` and zero at `a00c4a4`. Before returning an empty result, probe the authored field grid for valid seeds and use any hits to initialize sampling. [TS compiler:657](C:/Dev/scratch/AetherStrand-v2/src/v2/universalCompiler.ts:657), [C# compiler:532](C:/Dev/scratch/AetherStrand-v2/unity-plugin/com.aetherstrand.sculptedhair/Runtime/V2/AetherStrandUniversalCompiler.cs:532)
+
+2. **P2 · Breakup can erase paint beneath an accepted root.** With threshold `0.5`, outward `1`, softness `0.065`, and breakup `0.15`, a noise sample of `0.10` moves a root’s mask from `0.50` to `0.38`, below the ramp’s lower bound of `0.435`. That gives zero edge coverage. For a fully outward ramp, taper the noise to zero at the root threshold and apply it only on the feathered side. [Scalp fade shader:239](C:/Dev/scratch/AetherStrand-v2/unity-plugin/com.aetherstrand.sculptedhair/Shaders/V2/AetherStrand_ScalpFadeV2_URP.shader:239)
+
+3. **P2 · Whorl flow can reverse across its centre.** With zero turn, `f = +X`, and `n = +Z`, tangent offsets of `±1e-7` along Y yielded `+Y` and `−Y`, with `+X` at the centre. Nearby guide steps can therefore head in opposite directions. Fade the angular pull to zero over a small centre radius using the projected offset length. Keep the lift weight independent of that fade. [TS compiler:712](C:/Dev/scratch/AetherStrand-v2/src/v2/universalCompiler.ts:712), [C# compiler:588](C:/Dev/scratch/AetherStrand-v2/unity-plugin/com.aetherstrand.sculptedhair/Runtime/V2/AetherStrandUniversalCompiler.cs:588)
+
+4. **P3 · The paint ramp mishandles thresholds at the mask limits.** At threshold `1` with an inward ramp, even mask `1` produces zero coverage. At threshold `0.005` with a fully outward ramp, an accepted root receives about 65% edge coverage because the minimum-width rule pushes `hi` above the threshold. Bound the ramp to `[0,1]` and define the collapsed interval as a hard edge, with mask zero kept bare. [Scalp fade shader:248](C:/Dev/scratch/AetherStrand-v2/unity-plugin/com.aetherstrand.sculptedhair/Shaders/V2/AetherStrand_ScalpFadeV2_URP.shader:248)
+
+5. **P3 · A narrow whorl falloff can extend beyond its configured radius.** With `radius = innerRadius = 0.0001`, the resolver clamps the inner radius to `0.0000999`. The shared smoothstep then floors the span to `1e-6`, leaving about 97% weight at the outer radius. Use the actual resolved span for the whorl falloff and return zero at or beyond the outer radius. [TS compiler:701](C:/Dev/scratch/AetherStrand-v2/src/v2/universalCompiler.ts:701), [C# compiler:576](C:/Dev/scratch/AetherStrand-v2/unity-plugin/com.aetherstrand.sculptedhair/Runtime/V2/AetherStrandUniversalCompiler.cs:576)
+
+The per-root predicate agrees with the card gate for a guide and its children. With a valid scalp frame, whorl output stays unit and tangent within floating-point precision, and `align = -1` returns the base flow. Both noise octaves repeat at `u + 1`. Every Unity pass that samples the mask uses the shared helper.
+
+Unity’s inline serializer can materialize an empty object. The loader explicitly clears an absent `CrownWhorl`, defaults an omitted `LiftScale` to `1`, and preserves an authored zero. I verified that handling by source inspection. Unity deserialization and GPU rendering were outside the execution checks. [Preset loader:83](C:/Dev/scratch/AetherStrand-v2/unity-plugin/com.aetherstrand.sculptedhair/Runtime/V2/AetherStrandPresetV2Json.cs:83), [Unity serialization rules](https://docs.unity.com/en-us/engine/6000.6/manual/programming-environment/code-reload-serialization/script-serialization/rules)
