@@ -85,6 +85,28 @@ namespace AetherStrand.V2
         public float WidthScale;
     }
 
+    /// <summary>
+    /// InnerMass cards (CardLayerId.InnerMass): the flat under-layer of game hair cards. Per main-lock
+    /// guide, wide cards root on the scalp, follow the guide's flow laid onto the head at the push-out
+    /// margin, and stop at the edge of the main-lock zone. They hide the scalp under lifted outer locks,
+    /// so the outer layer keeps its lift. PerGuide 0 = none, so presets without this block compile
+    /// exactly as before.
+    /// </summary>
+    [Serializable]
+    public struct InnerMassConfig
+    {
+        /// <summary>InnerMass cards per main-lock guide. 0 = off.</summary>
+        public int PerGuide;
+        /// <summary>Card length as a share of its guide's arc length (cut shorter at the main-lock zone edge).</summary>
+        public float LengthScale;
+        /// <summary>Card width relative to RibbonStyle.BaseWidth.</summary>
+        public float WidthScale;
+        /// <summary>Root offset from the guide root, as a fraction of the guide's blue-noise radius.</summary>
+        public float Spread;
+        /// <summary>Width at the tip relative to full width. 0 means RibbonStyle.TipTaper.</summary>
+        public float TipTaper;
+    }
+
     [Serializable]
     public struct RibbonStyleConfig
     {
@@ -119,6 +141,7 @@ namespace AetherStrand.V2
         public List<HairModifierConfig> Modifiers = new List<HairModifierConfig>();
         public RibbonStyleConfig RibbonStyle;
         public ChildCardConfig ChildCards;
+        public InnerMassConfig InnerMass;
     }
 
     public sealed class CompiledGuideCurve
@@ -155,6 +178,8 @@ namespace AetherStrand.V2
         public List<CompiledGuideCurve> Guides;
         /// <summary>Child cards (empty when ChildCards is off). Meshed after the guides, in this order.</summary>
         public List<CompiledGuideCurve> Children;
+        /// <summary>InnerMass cards (empty when InnerMass is off). Meshed after the children, in this order.</summary>
+        public List<CompiledGuideCurve> InnerMass;
         public CompilerStats Stats;
     }
 
@@ -764,6 +789,30 @@ namespace AetherStrand.V2
             return result;
         }
 
+        /// <summary>Rigid copy of a guide's shape at a new root, turned by the minimal rotation from the guide's
+        /// scalp normal to the new root's (guide interpolation in the local scalp frame). maxOffset is the
+        /// largest distance between a copied point and the guide point it came from.</summary>
+        private static Vector3[] RigidCopyAtRoot(CompiledGuideCurve g, Vector3 root, Vector3 nc, out float maxOffset)
+        {
+            int n = g.Points.Length;
+            Vector3 ng = g.RootScalpNormal;
+            Vector3 axis = Vector3.Cross(ng, nc);
+            float sinT = axis.magnitude;
+            float cosT = Mathf.Clamp(Vector3.Dot(ng, nc), -1f, 1f);
+            Vector3 kAxis = sinT > 1e-6f ? axis / sinT : axis; // only read when sinT > 1e-6
+            var copy = new Vector3[n];
+            maxOffset = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 rel = g.Points[i] - g.Points[0];
+                if (sinT > 1e-6f)
+                    rel = rel * cosT + Vector3.Cross(kAxis, rel) * sinT + kAxis * (Vector3.Dot(kAxis, rel) * (1f - cosT));
+                copy[i] = root + rel;
+                maxOffset = Mathf.Max(maxOffset, Vector3.Distance(copy[i], g.Points[i]));
+            }
+            return copy;
+        }
+
         /// <summary>
         /// Step 3b: child cards per guide (AET-27 coverage). Runs after the modifier stack, so children
         /// inherit the final guide shape, and before the shell clamp and SDF push-out, so they get the
@@ -829,21 +878,7 @@ namespace AetherStrand.V2
                     // A rigid copy keeps the guide's own bends, so it cannot fold; carrying the offset along the
                     // guide's Bishop frames did fold (133 deg) where a short kinked guide turned faster than
                     // its segment length allows for a root offset of several segments.
-                    Vector3 ng = g.RootScalpNormal, nc = csp.Normal;
-                    Vector3 axis = Vector3.Cross(ng, nc);
-                    float sinT = axis.magnitude;
-                    float cosT = Mathf.Clamp(Vector3.Dot(ng, nc), -1f, 1f);
-                    Vector3 kAxis = sinT > 1e-6f ? axis / sinT : axis; // only read when sinT > 1e-6
-                    var copy = new Vector3[n];
-                    float maxOffset = 0f;
-                    for (int i = 0; i < n; i++)
-                    {
-                        Vector3 rel = g.Points[i] - g.Points[0];
-                        if (sinT > 1e-6f)
-                            rel = rel * cosT + Vector3.Cross(kAxis, rel) * sinT + kAxis * (Vector3.Dot(kAxis, rel) * (1f - cosT));
-                        copy[i] = childRoot + rel;
-                        maxOffset = Mathf.Max(maxOffset, Vector3.Distance(copy[i], g.Points[i]));
-                    }
+                    Vector3[] copy = RigidCopyAtRoot(g, childRoot, csp.Normal, out float maxOffset);
 
                     // Convergence must not turn the child back on itself. Along the strand the child moves at
                     // about g' - w' * d (g' = guide arc per unit t, d = child-to-guide offset, w' <= 1.5 x clump
@@ -873,6 +908,159 @@ namespace AetherStrand.V2
                 }
             }
             return children;
+        }
+
+        /// <summary>The first `target` of a polyline's arc length (all of it when shorter): its points up to that
+        /// arc position plus the interpolated end point, so the cut follows the curve itself. Point count varies;
+        /// callers resample. (TrimToArcLength scales about the root, which suits a lifted child but sinks a curve
+        /// that hugs the head: the scaled chord dips under it.)</summary>
+        private static List<Vector3> ArcPrefix(Vector3[] pts, float target)
+        {
+            var outPts = new List<Vector3>(pts.Length) { pts[0] };
+            float acc = 0f;
+            for (int i = 1; i < pts.Length; i++)
+            {
+                float sl = Vector3.Distance(pts[i - 1], pts[i]);
+                if (acc + sl >= target)
+                {
+                    float a = sl > 1e-12f ? Mathf.Clamp01((target - acc) / sl) : 0f;
+                    outPts.Add(Vector3.Lerp(pts[i - 1], pts[i], a));
+                    return outPts;
+                }
+                outPts.Add(pts[i]);
+                acc += sl;
+            }
+            return outPts;
+        }
+
+        /// <summary>Iterations that lay an InnerMass point onto the head SDF (one linear step falls short where
+        /// the SDF is not a true distance: smooth unions, ellipsoids).</summary>
+        private const int InnerMassLayIterations = 4;
+        /// <summary>Laid InnerMass points sit this far (preset units, 1e-4 = 0.034 mm on Tobin) outside the
+        /// push-out margin, 1000x float32 SDF rounding, so both compilers agree that push-out leaves them alone
+        /// (a point laid exactly on the margin is inside it in one compiler and outside in the other).</summary>
+        private const float InnerMassLayClearance = 1e-4f;
+        /// <summary>Central-difference step for the laying gradient. Laying moves a point up to the full lift
+        /// height along the gradient, so gradient noise is multiplied by that height; the default 1e-4 step
+        /// leaves float32 gradients about 5e-4 rad off, 1e-3 cuts that tenfold on a head whose curvature
+        /// radius is ~0.3.</summary>
+        private const float InnerMassLayGradientEps = 1e-3f;
+        /// <summary>Bisection steps that find where an InnerMass card leaves the main-lock zone.</summary>
+        private const int InnerMassEdgeSteps = 12;
+        /// <summary>An InnerMass card cut shorter than this share of its intended length is dropped: a stub that
+        /// short has near-zero segments and no stable frame.</summary>
+        private const float InnerMassMinShare = 0.1f;
+
+        private static bool InMainZone(HairPresetV2 preset, float u, float v, float threshold)
+        {
+            return RootMask(preset, u, v) >= 0f
+                && AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, u, v).Length >= threshold;
+        }
+
+        private static bool PointInMainZone(HairPresetV2 preset, Vector3 p, in ScalpSurfaceConfig surface, float threshold)
+        {
+            Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(p, surface);
+            return InMainZone(preset, uv.x, uv.y, threshold);
+        }
+
+        /// <summary>
+        /// Step 3c: InnerMass under-layer (see InnerMassConfig). Deterministic without an RNG: roots sit
+        /// evenly around each main-lock guide, starting opposite its phase so they fall between children.
+        /// </summary>
+        public static List<CompiledGuideCurve> GenerateInnerMassCards(
+            HairPresetV2 preset,
+            in ScalpSurfaceConfig surfaceIn,
+            in HeadSdfConfig headSdfIn,
+            List<CompiledGuideCurve> guides)
+        {
+            ScalpSurfaceConfig surface = surfaceIn;
+            HeadSdfConfig headSdf = headSdfIn;
+            InnerMassConfig cfg = preset.InnerMass;
+            var outCards = new List<CompiledGuideCurve>();
+            if (cfg.PerGuide <= 0) return outCards;
+
+            float threshold = preset.RibbonStyle.LengthLayerThreshold;
+            float rootOffset = preset.GuideGeneration.RootOffset;
+            float height = preset.GuideGeneration.SdfMargin + InnerMassLayClearance;
+            float lengthScale = Mathf.Max(cfg.LengthScale, 0f);
+
+            for (int gi = 0; gi < guides.Count; gi++)
+            {
+                CompiledGuideCurve g = guides[gi];
+                int n = g.Points.Length;
+                if (g.TargetLength < threshold || n < 2) continue;
+
+                ScalpSurfacePoint gsp = AetherStrandScalpFields.EvalScalpSurface(g.RootUv.x, g.RootUv.y, surface);
+                float parentArc = ArcLength(g.Points);
+                float want = lengthScale * parentArc;
+                if (want <= 1e-9f) continue;
+
+                for (int k = 0; k < cfg.PerGuide; k++)
+                {
+                    float ang = g.Seed * 2f * Mathf.PI + Mathf.PI + 2f * Mathf.PI * k / cfg.PerGuide;
+                    float dist = cfg.Spread * g.RootRadius;
+                    Vector3 cand = gsp.Position + gsp.TangentU * (Mathf.Cos(ang) * dist) + gsp.TangentV * (Mathf.Sin(ang) * dist);
+                    Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(cand, surface);
+                    if (!InMainZone(preset, uv.x, uv.y, threshold)) continue;
+
+                    ScalpSurfacePoint csp = AetherStrandScalpFields.EvalScalpSurface(uv.x, uv.y, surface);
+                    Vector3 root = csp.Position + csp.Normal * rootOffset;
+                    Vector3[] laid = RigidCopyAtRoot(g, root, csp.Normal, out _);
+
+                    // Lay the copy onto the head at the push-out margin: same flow, no lift.
+                    for (int i = 0; i < n; i++)
+                    {
+                        Vector3 p = laid[i];
+                        for (int it = 0; it < InnerMassLayIterations; it++)
+                        {
+                            SdfSample sm = AetherStrandHeadSdf.Eval(p, headSdf, InnerMassLayGradientEps);
+                            p -= sm.Gradient * (sm.Distance - height);
+                        }
+                        laid[i] = p;
+                    }
+
+                    // Stop at the main-lock zone edge (hairline, fade boundary): bisect the first segment that
+                    // leaves it.
+                    float limit = ArcLength(laid);
+                    float acc = 0f;
+                    for (int i = 1; i < n; i++)
+                    {
+                        Vector3 a = laid[i - 1], b = laid[i];
+                        float segLen = Vector3.Distance(a, b);
+                        if (!PointInMainZone(preset, b, surface, threshold))
+                        {
+                            float lo = 0f, hi = 1f;
+                            for (int it = 0; it < InnerMassEdgeSteps; it++)
+                            {
+                                float t = 0.5f * (lo + hi);
+                                if (PointInMainZone(preset, a + (b - a) * t, surface, threshold)) lo = t;
+                                else hi = t;
+                            }
+                            limit = acc + segLen * lo;
+                            break;
+                        }
+                        acc += segLen;
+                    }
+
+                    float target = Mathf.Min(want, limit);
+                    if (target < InnerMassMinShare * want) continue;
+
+                    outCards.Add(new CompiledGuideCurve
+                    {
+                        RootUv = uv,
+                        RootScalpNormal = csp.Normal,
+                        Seed = g.Seed,
+                        TargetLength = g.TargetLength,
+                        ClumpDensity = g.ClumpDensity,
+                        RootRadius = g.RootRadius,
+                        ParentIndex = gi,
+                        // Laying collapses the lifted part of the copy, so points bunch: cut to the target, then
+                        // space the points evenly so every segment has a stable frame.
+                        Points = ResamplePolyline(ArcPrefix(laid, target), n)
+                    });
+                }
+            }
+            return outCards;
         }
 
         /// <summary>
@@ -909,9 +1097,14 @@ namespace AetherStrand.V2
                 shellClampedPoints += count;
                 return clamped;
             });
-            var allCurves = new List<CompiledGuideCurve>(guides.Count + children.Count);
+            // Step 3c: InnerMass under-layer
+            List<CompiledGuideCurve> innerMass = GenerateInnerMassCards(preset, surface, headSdf, guides);
+            var allCurves = new List<CompiledGuideCurve>(guides.Count + children.Count + innerMass.Count);
             allCurves.AddRange(guides);
             allCurves.AddRange(children);
+            allCurves.AddRange(innerMass);
+            int innerStart = guides.Count + children.Count;
+            InnerMassConfig im = preset.InnerMass;
             float childWidth = preset.ChildCards.WidthScale > 0f ? preset.ChildCards.WidthScale : 1f;
 
             // Steps 4 & 5: Guide-Shell clamp + Analytical Head SDF push-out
@@ -924,8 +1117,14 @@ namespace AetherStrand.V2
             Func<Vector3, float> shellExcess = null;
             if (preset.GuideShell.ClampStrength > 0f)
                 shellExcess = p => AetherStrandScalpFields.ClampPointToGuideShell(p, surface, preset.GuideShell).Excess;
-            foreach (CompiledGuideCurve g in allCurves)
+            for (int ci = 0; ci < allCurves.Count; ci++)
             {
+                CompiledGuideCurve g = allCurves[ci];
+                bool isInner = ci >= innerStart;
+                // InnerMass lies flat on the scalp: flat section, frames fully aligned to the scalp normal.
+                float alignBias = isInner ? 1f : style.ScalpAlignBias;
+                // Guides are clamped here; children were clamped before their trim, and InnerMass lies on the
+                // head, under the shell by construction.
                 Vector3[] shellPts = g.Points;
                 if (g.ParentIndex < 0)
                 {
@@ -953,7 +1152,7 @@ namespace AetherStrand.V2
                 }
 
                 RibbonFrame[] frames = AetherStrandRibbonGeometry.ComputeBishopFrames(
-                    g.Points, g.RootScalpNormal, style.ScalpAlignBias, pointScalpNormals);
+                    g.Points, g.RootScalpNormal, alignBias, pointScalpNormals);
                 for (int i = 1; i < frames.Length; i++)
                 {
                     float cosA = Mathf.Clamp(Vector3.Dot(frames[i - 1].Normal, frames[i].Normal), -1f, 1f);
@@ -963,7 +1162,8 @@ namespace AetherStrand.V2
 
                 bool isFade = g.TargetLength < style.LengthLayerThreshold;
                 float cardWidth = isFade ? style.BaseWidth * style.ShortWidthScale : style.BaseWidth;
-                if (g.ParentIndex >= 0) cardWidth *= childWidth;
+                if (isInner) cardWidth = style.BaseWidth * im.WidthScale;
+                else if (g.ParentIndex >= 0) cardWidth *= childWidth;
 
                 cards.Add(new RibbonCardInput
                 {
@@ -971,13 +1171,13 @@ namespace AetherStrand.V2
                     RootScalpNormal = g.RootScalpNormal,
                     PointScalpNormals = pointScalpNormals,
                     Width = cardWidth,
-                    ArchRatio = style.ArchRatio,
+                    ArchRatio = isInner ? 0f : style.ArchRatio,
                     RootTaper = style.RootTaper,
-                    TipTaper = style.TipTaper,
+                    TipTaper = isInner && im.TipTaper > 0f ? im.TipTaper : style.TipTaper,
                     BluntTip = style.BluntTip,
-                    ScalpAlignBias = style.ScalpAlignBias,
-                    CrossSection = style.CrossSection,
-                    LayerId = isFade ? CardLayerId.FadeCaps : CardLayerId.MainLocks,
+                    ScalpAlignBias = alignBias,
+                    CrossSection = isInner ? CrossSectionType.Flat2 : style.CrossSection,
+                    LayerId = isInner ? CardLayerId.InnerMass : isFade ? CardLayerId.FadeCaps : CardLayerId.MainLocks,
                     RootUv = g.RootUv,
                     Seed = g.Seed,
                     AtlasURange = new Vector2(0f, 1f)
@@ -1005,6 +1205,7 @@ namespace AetherStrand.V2
                 Mesh = mesh,
                 Guides = guides,
                 Children = children,
+                InnerMass = innerMass,
                 Stats = new CompilerStats
                 {
                     GuideCount = guides.Count,

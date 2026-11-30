@@ -79,25 +79,56 @@ public static class V2LookRender
         int moved = AetherStrandV2HeadBinding.PushOutOfHead(surface, mesh, margin, out int pushSkipped);
         var after = AetherStrandV2HeadBinding.MeasurePenetration(surface, mesh.Positions);
 
-        // Roots: every card's first centre-line vertex is bound, so children count too.
-        int cols = CardColumns(mesh);
-        int rows = Mathf.Max(2, preset.GuideGeneration.SegmentsPerGuide) + 1;
-        int vpc = rows * cols;
-        int cardCount = mesh.VertexCount / vpc;
+        // One card per curve, meshed in this order: guides, children, InnerMass. Cards differ in columns (InnerMass
+        // is Flat2), so each card's first vertex is found by walking rows x columns.
         int childCount = result.Children == null ? 0 : result.Children.Count;
-        var roots = new Vector3[result.Guides.Count + childCount];
-        for (int i = 0; i < result.Guides.Count; i++) roots[i] = AetherStrandV2HeadBinding.WebToHead(fit, result.Guides[i].Points[0]);
-        for (int i = 0; i < childCount; i++) roots[result.Guides.Count + i] = AetherStrandV2HeadBinding.WebToHead(fit, result.Children[i].Points[0]);
+        int innerCount = result.InnerMass == null ? 0 : result.InnerMass.Count;
+        var curves = new List<CompiledGuideCurve>(result.Guides);
+        if (result.Children != null) curves.AddRange(result.Children);
+        if (result.InnerMass != null) curves.AddRange(result.InnerMass);
+        int innerStart = result.Guides.Count + childCount;
+        int cardCount = curves.Count;
+        var cardBase = new int[cardCount];
+        {
+            int v = 0;
+            for (int c = 0; c < cardCount; c++)
+            {
+                cardBase[c] = v;
+                int cols = 1;
+                while (v + cols < mesh.VertexCount && mesh.Uv0[v + cols].x > mesh.Uv0[v + cols - 1].x) cols++;
+                v += curves[c].Points.Length * cols;
+            }
+            if (v != mesh.VertexCount) throw new Exception("card walk ended at vertex " + v + " of " + mesh.VertexCount);
+        }
+        // Roots: every card's first centre-line vertex is bound, so children and InnerMass count too.
+        var roots = new Vector3[cardCount];
+        for (int i = 0; i < cardCount; i++) roots[i] = AetherStrandV2HeadBinding.WebToHead(fit, curves[i].Points[0]);
         AetherStrandV2HeadBinding.ProjectRoots(surface, roots, out var rootStats);
+        // Root gap to Tobin's skin by zone (head mm, + = above the skin). The fit is affine, so where the web
+        // head and Tobin's skull differ the whole card hovers or sinks there; push-out only fixes the sinking.
+        var gapFrontTop = new List<float>(); var gapTop = new List<float>(); var gapFade = new List<float>();
+        for (int i = 0; i < cardCount; i++)
+        {
+            var hit = AetherStrandV2HeadBinding.Closest(surface, roots[i]);
+            if (hit.Triangle < 0) continue;
+            float mm = hit.SignedDistance * 1000f; Vector2 ruv = curves[i].RootUv;
+            if (curves[i].TargetLength < preset.RibbonStyle.LengthLayerThreshold) gapFade.Add(mm);
+            else if (ruv.y >= 0.7f && Mathf.Abs(ruv.x - 0.5f) <= 0.2f) gapFrontTop.Add(mm);
+            else gapTop.Add(mm);
+        }
+        gapFrontTop.Sort(); gapTop.Sort(); gapFade.Sort();
+        Func<List<float>, string> Q3 = l => "{ \"n\": " + l.Count + ", \"p10\": " + F(P(l, 0.1f)) + ", \"p50\": " + F(P(l, 0.5f)) + ", \"p90\": " + F(P(l, 0.9f)) + " }";
+        string rootGapJson = "{ \"frontTop\": " + Q3(gapFrontTop) + ", \"otherTop\": " + Q3(gapTop) + ", \"fade\": " + Q3(gapFade) + " }";
+        Debug.Log("V2LOOK root gap to skin mm (before push-out) " + rootGapJson);
 
         // ---- lift per card (centre line), by layer
-        var liftMain = new List<float>(); var liftFade = new List<float>(); var liftFront = new List<float>(); var liftBack = new List<float>();
+        var liftMain = new List<float>(); var liftFade = new List<float>(); var liftFront = new List<float>(); var liftBack = new List<float>(); var liftInner = new List<float>();
         // Measured on the compiled spline (guide or child points, fitted to the head), not on a ribbon vertex:
         // Curved4 has no vertex on the spline, so a ribbon vertex moves with card width and arch.
         for (int c = 0; c < cardCount; c++)
         {
-            int b = c * vpc;
-            Vector3[] spline = c < result.Guides.Count ? result.Guides[c].Points : result.Children[c - result.Guides.Count].Points;
+            int b = cardBase[c];
+            Vector3[] spline = curves[c].Points;
             float maxH = float.NegativeInfinity;
             foreach (Vector3 q in spline)
             {
@@ -106,33 +137,37 @@ public static class V2LookRender
             }
             if (float.IsInfinity(maxH)) continue;
             int layer = Mathf.RoundToInt(mesh.Uv3[b].w);
+            // InnerMass lies on the scalp by design: its own list, kept out of the outer-layer lift numbers.
+            if (layer == (int)CardLayerId.InnerMass) { liftInner.Add(maxH * 1000f); continue; }
             (layer == (int)CardLayerId.FadeCaps ? liftFade : liftMain).Add(maxH * 1000f);
             // Top zones by root UV (u = 0.5 is the front): front-top = the quiff (v >= 0.7, |u - 0.5| <= 0.2),
             // back-top = the anatomical crown (v >= 0.7, u <= 0.15 or u >= 0.85). Cards are meshed guides
             // first, then children, one card per curve.
-            Vector2 ruv = c < result.Guides.Count ? result.Guides[c].RootUv : result.Children[c - result.Guides.Count].RootUv;
+            Vector2 ruv = curves[c].RootUv;
             if (ruv.y >= 0.7f && Mathf.Abs(ruv.x - 0.5f) <= 0.2f) liftFront.Add(maxH * 1000f);
             if (ruv.y >= 0.7f && (ruv.x <= 0.15f || ruv.x >= 0.85f)) liftBack.Add(maxH * 1000f);
         }
 
         // ---- arc length per card (head space, mm) and the curve with the worst Bishop frame step
-        var arcMain = new List<float>(); var arcFade = new List<float>();
+        var arcMain = new List<float>(); var arcFade = new List<float>(); var arcInner = new List<float>();
         for (int c = 0; c < cardCount; c++)
         {
-            int b = c * vpc; float arc = 0f;
-            Vector3[] spline = c < result.Guides.Count ? result.Guides[c].Points : result.Children[c - result.Guides.Count].Points;
+            int b = cardBase[c]; float arc = 0f;
+            Vector3[] spline = curves[c].Points;
             for (int r = 1; r < spline.Length; r++)
                 arc += (AetherStrandV2HeadBinding.WebToHead(fit, spline[r]) - AetherStrandV2HeadBinding.WebToHead(fit, spline[r - 1])).magnitude;
-            (Mathf.RoundToInt(mesh.Uv3[b].w) == (int)CardLayerId.FadeCaps ? arcFade : arcMain).Add(arc * 1000f);
+            int layer = Mathf.RoundToInt(mesh.Uv3[b].w);
+            (layer == (int)CardLayerId.InnerMass ? arcInner : layer == (int)CardLayerId.FadeCaps ? arcFade : arcMain).Add(arc * 1000f);
         }
-        arcMain.Sort(); arcFade.Sort();
+        arcMain.Sort(); arcFade.Sort(); arcInner.Sort();
         {
-            var all = new List<CompiledGuideCurve>(result.Guides);
-            if (result.Children != null) all.AddRange(result.Children);
+            var all = curves;
             float worst = 0f; int wi = -1, wseg = -1;
             for (int i = 0; i < all.Count; i++)
             {
-                var fr = AetherStrandRibbonGeometry.ComputeBishopFrames(all[i].Points, all[i].RootScalpNormal, preset.RibbonStyle.ScalpAlignBias);
+                // Same frame bias the compiler meshes with: InnerMass is fully scalp-aligned.
+                float bias = i >= innerStart ? 1f : preset.RibbonStyle.ScalpAlignBias;
+                var fr = AetherStrandRibbonGeometry.ComputeBishopFrames(all[i].Points, all[i].RootScalpNormal, bias);
                 for (int k = 1; k < fr.Length; k++)
                 {
                     float deg = Mathf.Acos(Mathf.Clamp(Vector3.Dot(fr[k - 1].Normal, fr[k].Normal), -1f, 1f)) * Mathf.Rad2Deg;
@@ -143,12 +178,12 @@ public static class V2LookRender
             {
                 var w = all[wi]; var sbp = new StringBuilder();
                 foreach (var q in w.Points) sbp.Append(q.ToString("F4")).Append(' ');
-                Debug.Log("V2LOOK worst bishop " + F(worst) + " deg at curve " + wi + (w.ParentIndex >= 0 ? " (child of " + w.ParentIndex + ")" : " (guide)") +
+                Debug.Log("V2LOOK worst bishop " + F(worst) + " deg at curve " + wi + (wi >= innerStart ? " (InnerMass of " + w.ParentIndex + ")" : w.ParentIndex >= 0 ? " (child of " + w.ParentIndex + ")" : " (guide)") +
                           " seg " + wseg + " len " + F(w.TargetLength) + " uv " + w.RootUv + " pts " + sbp);
             }
         }
         Debug.Log("V2LOOK arc main p10/p50/p90 " + F(P(arcMain, 0.1f)) + "/" + F(P(arcMain, 0.5f)) + "/" + F(P(arcMain, 0.9f)) +
-                  " mm, fade p50 " + F(P(arcFade, 0.5f)) + " mm");
+                  " mm, fade p50 " + F(P(arcFade, 0.5f)) + " mm, InnerMass p50 " + F(P(arcInner, 0.5f)) + " mm");
 
         // ---- scene: hair parented to the head bone (positions are head-bone space)
         Mesh unityMesh = mesh.ToUnityMesh("V2_" + tag);
@@ -210,27 +245,29 @@ public static class V2LookRender
             new Renderer[0], cam, rt, outDir, tag, out string pixLog);
 
         // ---- report
-        liftMain.Sort(); liftFade.Sort(); liftFront.Sort(); liftBack.Sort();
+        liftMain.Sort(); liftFade.Sort(); liftFront.Sort(); liftBack.Sort(); liftInner.Sort();
         var sb = new StringBuilder();
         sb.Append("{\n");
         sb.AppendFormat("  \"tag\": \"{0}\", \"preset\": \"{1}\",\n", tag, preset.PresetId);
-        sb.AppendFormat("  \"children\": {0},\n", childCount);
+        sb.AppendFormat("  \"children\": {0}, \"innerMass\": {1},\n", childCount, innerCount);
         sb.AppendFormat("  \"guides\": {0}, \"cards\": {1}, \"vertices\": {2}, \"triangles\": {3}, \"compileMs\": {4},\n",
             result.Guides.Count, cardCount, mesh.VertexCount, mesh.Indices.Length / 3, F(compileMs));
         sb.AppendFormat("  \"compiler\": {{ \"shellClampedPoints\": {0}, \"sdfPushedPoints\": {1}, \"maxBishopStepDeg\": {2}, \"schemaErrors\": {3} }},\n",
             result.Stats.ShellClampedPoints, result.Stats.SdfPushedPoints, F(result.Stats.MaxBishopNormalStepDeg),
             result.Stats.ValidationErrors == null ? 0 : result.Stats.ValidationErrors.Count);
         sb.AppendFormat("  \"roots\": {{ \"invalid\": {0}, \"minMm\": {1}, \"maxMm\": {2} }},\n", rootStats.InvalidBindings, F(rootStats.MinDistanceMm), F(rootStats.MaxDistanceMm));
+        sb.Append("  \"rootGapMm\": ").Append(rootGapJson).Append(",\n");
         sb.AppendFormat("  \"pushOut\": {{ \"moved\": {0}, \"skipped\": {1} }}, \"penetrationAfter\": {2},\n", moved, pushSkipped, after.VerticesInside);
         sb.AppendFormat("  \"liftMainMm\": {{ \"cards\": {0}, \"p50\": {1}, \"p90\": {2}, \"max\": {3} }},\n", liftMain.Count, F(P(liftMain, 0.5f)), F(P(liftMain, 0.9f)), F(P(liftMain, 1f)));
         sb.AppendFormat("  \"liftFadeMm\": {{ \"cards\": {0}, \"p50\": {1}, \"p90\": {2}, \"max\": {3} }},\n", liftFade.Count, F(P(liftFade, 0.5f)), F(P(liftFade, 0.9f)), F(P(liftFade, 1f)));
         sb.AppendFormat("  \"liftFrontTopMm\": {{ \"cards\": {0}, \"p50\": {1}, \"p90\": {2}, \"max\": {3} }},\n", liftFront.Count, F(P(liftFront, 0.5f)), F(P(liftFront, 0.9f)), F(P(liftFront, 1f)));
+        sb.AppendFormat("  \"liftInnerMm\": {{ \"cards\": {0}, \"p50\": {1}, \"p90\": {2}, \"max\": {3}, \"arcP50\": {4} }},\n", liftInner.Count, F(P(liftInner, 0.5f)), F(P(liftInner, 0.9f)), F(P(liftInner, 1f)), F(P(arcInner, 0.5f)));
         sb.AppendFormat("  \"liftBackTopMm\": {{ \"cards\": {0}, \"p50\": {1}, \"p90\": {2}, \"max\": {3} }},\n", liftBack.Count, F(P(liftBack, 0.5f)), F(P(liftBack, 0.9f)), F(P(liftBack, 1f)));
         sb.AppendFormat("  \"rayCoverageGeom\": {{ \"topSamples\": {0}, \"top\": {1}, \"fadeSamples\": {2}, \"fade\": {3} }},\n", topN, F(topCov), fadeN, F(fadeCov));
         sb.Append("  \"pixelCoverage\": ").Append(pixJson).Append("\n");
         sb.Append("}\n");
         File.WriteAllText(Path.Combine(outDir, tag + "_look.json"), sb.ToString(), new UTF8Encoding(false));
-        Debug.Log("V2LOOK " + tag + " guides " + result.Guides.Count + " children " + childCount + " cards " + cardCount + " verts " + mesh.VertexCount +
+        Debug.Log("V2LOOK " + tag + " guides " + result.Guides.Count + " children " + childCount + " innerMass " + innerCount + " cards " + cardCount + " verts " + mesh.VertexCount +
                   " | lift main p50/p90/max " + F(P(liftMain, 0.5f)) + "/" + F(P(liftMain, 0.9f)) + "/" + F(P(liftMain, 1f)) + " mm" +
                   " | front-top " + F(P(liftFront, 0.5f)) + "/" + F(P(liftFront, 0.9f)) + "/" + F(P(liftFront, 1f)) +
                   " | back-top " + F(P(liftBack, 0.5f)) + "/" + F(P(liftBack, 0.9f)) + "/" + F(P(liftBack, 1f)) +

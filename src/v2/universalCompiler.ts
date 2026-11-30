@@ -23,6 +23,7 @@ import {
 } from "./meshSchema";
 import {
   defaultWebBustHeadSdf,
+  evalHeadSdf,
   evalHeadSdfDistance,
   HeadSdfConfig,
   pushSplineOutsideHeadSdf,
@@ -181,6 +182,26 @@ export interface ChildCardConfig {
   widthScale: number;
 }
 
+/**
+ * InnerMass cards (CardLayerId.InnerMass): the flat under-layer of game hair cards. Per main-lock
+ * guide, wide cards root on the scalp, follow the guide's flow laid onto the head at the push-out
+ * margin, and stop at the edge of the main-lock zone. They hide the scalp under lifted outer locks,
+ * so the outer layer keeps its lift. Absent or perGuide 0 = none, so presets without this block
+ * compile exactly as before.
+ */
+export interface InnerMassConfig {
+  /** InnerMass cards per main-lock guide. 0 = off. */
+  perGuide: number;
+  /** Card length as a share of its guide's arc length (cut shorter at the main-lock zone edge). */
+  lengthScale: number;
+  /** Card width relative to ribbonStyle.baseWidth. */
+  widthScale: number;
+  /** Root offset from the guide root, as a fraction of the guide's blue-noise radius. */
+  spread: number;
+  /** Width at the tip relative to full width. 0 means ribbonStyle.tipTaper. */
+  tipTaper: number;
+}
+
 export interface RibbonStyleConfig {
   baseWidth: number;
   shortWidthScale: number;
@@ -218,6 +239,7 @@ export interface HairPresetV2 {
   modifiers: HairModifierConfig[];
   ribbonStyle: RibbonStyleConfig;
   childCards?: ChildCardConfig;
+  innerMass?: InnerMassConfig;
 }
 
 export interface CompiledGuideCurve {
@@ -251,6 +273,8 @@ export interface HairCompileResult {
   guides: CompiledGuideCurve[];
   /** Child cards (empty when childCards is off). Meshed after the guides, in this order. */
   children: CompiledGuideCurve[];
+  /** InnerMass cards (empty when innerMass is off). Meshed after the children, in this order. */
+  innerMass: CompiledGuideCurve[];
   stats: CompilerStats;
 }
 
@@ -900,6 +924,50 @@ function trimToArcLength(pts: readonly Vec3[], target: number): Vec3[] {
  * guides are identical with or without children. Every child draws 4 numbers whether or not its
  * root is accepted, so one rejection never shifts the others.
  */
+/**
+ * Rigid copy of a guide's shape at a new root, turned by the minimal rotation from the guide's scalp
+ * normal to the new root's (guide interpolation in the local scalp frame). Also returns the largest
+ * distance between a copied point and the guide point it came from.
+ */
+function rigidCopyAtRoot(
+  g: CompiledGuideCurve,
+  root: Vec3,
+  nc: Vec3
+): { copy: Vec3[]; maxOffset: number } {
+  const n = g.points.length;
+  const ng = g.rootScalpNormal;
+  const axis: Vec3 = {
+    x: ng.y * nc.z - ng.z * nc.y,
+    y: ng.z * nc.x - ng.x * nc.z,
+    z: ng.x * nc.y - ng.y * nc.x,
+  };
+  const sinT = Math.hypot(axis.x, axis.y, axis.z);
+  const cosT = Math.max(-1, Math.min(1, ng.x * nc.x + ng.y * nc.y + ng.z * nc.z));
+  const kx = sinT > 1e-6 ? axis.x / sinT : 0;
+  const ky = sinT > 1e-6 ? axis.y / sinT : 0;
+  const kz = sinT > 1e-6 ? axis.z / sinT : 0;
+  const copy: Vec3[] = new Array(n);
+  let maxOffset = 0;
+  for (let i = 0; i < n; i++) {
+    let rx = g.points[i].x - g.points[0].x;
+    let ry = g.points[i].y - g.points[0].y;
+    let rz = g.points[i].z - g.points[0].z;
+    if (sinT > 1e-6) {
+      const kd = kx * rx + ky * ry + kz * rz;
+      const cx = ky * rz - kz * ry;
+      const cy = kz * rx - kx * rz;
+      const cz = kx * ry - ky * rx;
+      const nx = rx * cosT + cx * sinT + kx * kd * (1 - cosT);
+      const ny = ry * cosT + cy * sinT + ky * kd * (1 - cosT);
+      const nz = rz * cosT + cz * sinT + kz * kd * (1 - cosT);
+      rx = nx; ry = ny; rz = nz;
+    }
+    copy[i] = { x: root.x + rx, y: root.y + ry, z: root.z + rz };
+    maxOffset = Math.max(maxOffset, dist3(copy[i], g.points[i]));
+  }
+  return { copy, maxOffset };
+}
+
 export function generateChildCards(
   preset: HairPresetV2,
   surface: ScalpSurfaceConfig,
@@ -962,37 +1030,7 @@ export function generateChildCards(
       // guide's scalp normal to the child's (guide interpolation in the local scalp frame), then
       // blended toward the guide toward the tip (smoothstep: no kink at either end). A rigid copy
       // keeps the guide's own bends, so it cannot fold (carrying the offset along Bishop frames did).
-      const ng = g.rootScalpNormal;
-      const nc = csp.normal;
-      const axis: Vec3 = {
-        x: ng.y * nc.z - ng.z * nc.y,
-        y: ng.z * nc.x - ng.x * nc.z,
-        z: ng.x * nc.y - ng.y * nc.x,
-      };
-      const sinT = Math.hypot(axis.x, axis.y, axis.z);
-      const cosT = Math.max(-1, Math.min(1, ng.x * nc.x + ng.y * nc.y + ng.z * nc.z));
-      const kx = sinT > 1e-6 ? axis.x / sinT : 0;
-      const ky = sinT > 1e-6 ? axis.y / sinT : 0;
-      const kz = sinT > 1e-6 ? axis.z / sinT : 0;
-      const copy: Vec3[] = new Array(n);
-      let maxOffset = 0;
-      for (let i = 0; i < n; i++) {
-        let rx = g.points[i].x - g.points[0].x;
-        let ry = g.points[i].y - g.points[0].y;
-        let rz = g.points[i].z - g.points[0].z;
-        if (sinT > 1e-6) {
-          const kd = kx * rx + ky * ry + kz * rz;
-          const cx = ky * rz - kz * ry;
-          const cy = kz * rx - kx * rz;
-          const cz = kx * ry - ky * rx;
-          const nx = rx * cosT + cx * sinT + kx * kd * (1 - cosT);
-          const ny = ry * cosT + cy * sinT + ky * kd * (1 - cosT);
-          const nz = rz * cosT + cz * sinT + kz * kd * (1 - cosT);
-          rx = nx; ry = ny; rz = nz;
-        }
-        copy[i] = { x: childRoot.x + rx, y: childRoot.y + ry, z: childRoot.z + rz };
-        maxOffset = Math.max(maxOffset, dist3(copy[i], g.points[i]));
-      }
+      const { copy, maxOffset } = rigidCopyAtRoot(g, childRoot, csp.normal);
 
       // Convergence must not turn the child back on itself. Along the strand the child moves at about
       // g' - w' * d (g' = guide arc per unit t, d = child-to-guide offset, w' <= 1.5 x clump for
@@ -1027,6 +1065,155 @@ export function generateChildCards(
   return children;
 }
 
+/**
+ * The first `target` of a polyline's arc length (all of it when shorter): its points up to that arc
+ * position plus the interpolated end point, so the cut follows the curve itself. Point count varies;
+ * callers resample. (trimToArcLength scales about the root, which suits a lifted child but sinks a
+ * curve that hugs the head: the scaled chord dips under it.)
+ */
+function arcPrefix(pts: readonly Vec3[], target: number): Vec3[] {
+  const out: Vec3[] = [{ ...pts[0] }];
+  let acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const sl = dist3(pts[i - 1], pts[i]);
+    if (acc + sl >= target) {
+      const a = sl > 1e-12 ? clamp01((target - acc) / sl) : 0;
+      out.push({
+        x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * a,
+        y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * a,
+        z: pts[i - 1].z + (pts[i].z - pts[i - 1].z) * a,
+      });
+      return out;
+    }
+    out.push({ ...pts[i] });
+    acc += sl;
+  }
+  return out;
+}
+
+/** Iterations that lay an InnerMass point onto the head SDF (one linear step falls short where the
+ * SDF is not a true distance: smooth unions, ellipsoids). */
+const INNER_MASS_LAY_ITERATIONS = 4;
+/** Laid InnerMass points sit this far (preset units, 1e-4 = 0.034 mm on Tobin) outside the push-out
+ * margin, 1000x float32 SDF rounding, so both compilers agree that push-out leaves them alone (a point laid
+ * exactly on the margin is inside it in one compiler and outside in the other). */
+const INNER_MASS_LAY_CLEARANCE = 1e-4;
+/** Central-difference step for the laying gradient. Laying moves a point up to the full lift height along
+ * the gradient, so gradient noise is multiplied by that height; the default 1e-4 step leaves float32
+ * gradients about 5e-4 rad off, 1e-3 cuts that tenfold on a head whose curvature radius is ~0.3. */
+const INNER_MASS_LAY_GRADIENT_EPS = 1e-3;
+/** Bisection steps that find where an InnerMass card leaves the main-lock zone. */
+const INNER_MASS_EDGE_STEPS = 12;
+/** An InnerMass card cut shorter than this share of its intended length is dropped: a stub that
+ * short has near-zero segments and no stable frame. */
+const INNER_MASS_MIN_SHARE = 0.1;
+
+export function generateInnerMassCards(
+  preset: HairPresetV2,
+  surface: ScalpSurfaceConfig,
+  headSdf: HeadSdfConfig,
+  guides: readonly CompiledGuideCurve[]
+): CompiledGuideCurve[] {
+  const cfg = preset.innerMass;
+  const out: CompiledGuideCurve[] = [];
+  if (!cfg || cfg.perGuide <= 0) return out;
+
+  const threshold = preset.ribbonStyle.lengthLayerThreshold;
+  const rootOffset = preset.guideGeneration.rootOffset;
+  const height = preset.guideGeneration.sdfMargin + INNER_MASS_LAY_CLEARANCE;
+  const lengthScale = Math.max(cfg.lengthScale, 0);
+  const inMainZone = (u: number, v: number): boolean =>
+    rootIsValid(preset, u, v) >= 0 && sampleScalpFields(preset.scalpFields, u, v).length >= threshold;
+  const pointInMainZone = (p: Vec3): boolean => {
+    const uv = worldToScalpUv(p, surface);
+    return inMainZone(uv.x, uv.y);
+  };
+
+  for (let gi = 0; gi < guides.length; gi++) {
+    const g = guides[gi];
+    const n = g.points.length;
+    if (g.targetLength < threshold || n < 2) continue;
+
+    const gsp = evalScalpSurface(g.rootUv.x, g.rootUv.y, surface);
+    const parentArc = arcLength(g.points);
+    const want = lengthScale * parentArc;
+    if (want <= 1e-9) continue;
+
+    for (let k = 0; k < cfg.perGuide; k++) {
+      // Roots spread evenly around the guide, starting opposite its phase so they fall between children.
+      const ang = g.seed * 2 * Math.PI + Math.PI + (2 * Math.PI * k) / cfg.perGuide;
+      const dist = cfg.spread * g.rootRadius;
+      const ca = Math.cos(ang) * dist;
+      const sa = Math.sin(ang) * dist;
+      const cand: Vec3 = {
+        x: gsp.position.x + gsp.tangentU.x * ca + gsp.tangentV.x * sa,
+        y: gsp.position.y + gsp.tangentU.y * ca + gsp.tangentV.y * sa,
+        z: gsp.position.z + gsp.tangentU.z * ca + gsp.tangentV.z * sa,
+      };
+      const uv = worldToScalpUv(cand, surface);
+      if (!inMainZone(uv.x, uv.y)) continue;
+
+      const csp = evalScalpSurface(uv.x, uv.y, surface);
+      const root: Vec3 = {
+        x: csp.position.x + csp.normal.x * rootOffset,
+        y: csp.position.y + csp.normal.y * rootOffset,
+        z: csp.position.z + csp.normal.z * rootOffset,
+      };
+      const { copy } = rigidCopyAtRoot(g, root, csp.normal);
+
+      // Lay the copy onto the head at the push-out margin: same flow, no lift.
+      const laid: Vec3[] = copy.map((q) => {
+        let p = { x: q.x, y: q.y, z: q.z };
+        for (let it = 0; it < INNER_MASS_LAY_ITERATIONS; it++) {
+          const s = evalHeadSdf(p, headSdf, INNER_MASS_LAY_GRADIENT_EPS);
+          const d = s.distance - height;
+          p = { x: p.x - s.gradient.x * d, y: p.y - s.gradient.y * d, z: p.z - s.gradient.z * d };
+        }
+        return p;
+      });
+
+      // Stop at the main-lock zone edge (hairline, fade boundary): bisect the first segment that leaves it.
+      let limit = arcLength(laid);
+      let acc = 0;
+      for (let i = 1; i < n; i++) {
+        const a = laid[i - 1];
+        const b = laid[i];
+        const segLen = dist3(a, b);
+        if (!pointInMainZone(b)) {
+          let lo = 0;
+          let hi = 1;
+          for (let it = 0; it < INNER_MASS_EDGE_STEPS; it++) {
+            const t = 0.5 * (lo + hi);
+            const q = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t };
+            if (pointInMainZone(q)) lo = t;
+            else hi = t;
+          }
+          limit = acc + segLen * lo;
+          break;
+        }
+        acc += segLen;
+      }
+
+      const target = Math.min(want, limit);
+      if (target < INNER_MASS_MIN_SHARE * want) continue;
+
+      out.push({
+        rootUv: { x: uv.x, y: uv.y },
+        rootScalpNormal: csp.normal,
+        seed: g.seed,
+        targetLength: g.targetLength,
+        clumpDensity: g.clumpDensity,
+        rootRadius: g.rootRadius,
+        parentIndex: gi,
+        // Laying collapses the lifted part of the copy, so points bunch: cut to the target, then
+        // space the points evenly so every segment has a stable frame.
+        points: resamplePolyline(arcPrefix(laid, target), n),
+      });
+    }
+  }
+  return out;
+}
+
 export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
   const surface = resolveCustomBlock(preset.useCustomScalpSurface, preset.scalpSurface, defaultWebBustScalpSurface);
   const headSdf = resolveCustomBlock(preset.useCustomHeadSdf, preset.headSdf, defaultWebBustHeadSdf);
@@ -1048,7 +1235,11 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
     shellClampedPoints += result.clampedCount;
     return result.points;
   });
-  const allCurves = guides.concat(children);
+  // Step 3c: InnerMass under-layer
+  const innerMass = generateInnerMassCards(preset, surface, headSdf, guides);
+  const allCurves = guides.concat(children, innerMass);
+  const innerStart = guides.length + children.length;
+  const im = preset.innerMass;
   const childWidth = preset.childCards && preset.childCards.widthScale > 0 ? preset.childCards.widthScale : 1;
 
   // Step 4 & 5: Guide-Shell silhouette clamp + Analytical Head SDF push-out
@@ -1060,7 +1251,13 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
 
   const shellExcess = preset.guideShell.clampStrength > 0
     ? (p: Vec3) => clampPointToGuideShell(p, surface, preset.guideShell).excess : undefined;
-  for (const g of allCurves) {
+  for (let ci = 0; ci < allCurves.length; ci++) {
+    const g = allCurves[ci];
+    const isInner = ci >= innerStart;
+    // InnerMass lies flat on the scalp: flat section, frames fully aligned to the scalp normal.
+    const alignBias = isInner ? 1 : style.scalpAlignBias;
+    // Guides are clamped here; children were clamped before their trim, and InnerMass lies on the
+    // head, under the shell by construction.
     let shellPoints = g.points;
     if (g.parentIndex < 0) {
       const result = clampSplineToGuideShell(g.points, surface, preset.guideShell, true);
@@ -1100,7 +1297,7 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
     const frames = computeBishopFrames(
       g.points,
       g.rootScalpNormal,
-      style.scalpAlignBias,
+      alignBias,
       pointScalpNormals
     );
     for (let i = 1; i < frames.length; i++) {
@@ -1113,20 +1310,21 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
 
     const isFade = g.targetLength < style.lengthLayerThreshold;
     let cardWidth = isFade ? style.baseWidth * style.shortWidthScale : style.baseWidth;
-    if (g.parentIndex >= 0) cardWidth *= childWidth;
+    if (isInner && im) cardWidth = style.baseWidth * im.widthScale;
+    else if (g.parentIndex >= 0) cardWidth *= childWidth;
 
     cards.push({
       points: g.points,
       rootScalpNormal: g.rootScalpNormal,
       pointScalpNormals,
       width: cardWidth,
-      archRatio: style.archRatio,
+      archRatio: isInner ? 0 : style.archRatio,
       rootTaper: style.rootTaper,
-      tipTaper: style.tipTaper,
+      tipTaper: isInner && im && im.tipTaper > 0 ? im.tipTaper : style.tipTaper,
       bluntTip: style.bluntTip,
-      scalpAlignBias: style.scalpAlignBias,
-      crossSection: style.crossSection,
-      layerId: isFade ? CardLayerId.FadeCaps : CardLayerId.MainLocks,
+      scalpAlignBias: alignBias,
+      crossSection: isInner ? CrossSectionType.Flat2 : style.crossSection,
+      layerId: isInner ? CardLayerId.InnerMass : isFade ? CardLayerId.FadeCaps : CardLayerId.MainLocks,
       rootUv: g.rootUv,
       seed: g.seed,
     });
@@ -1155,6 +1353,7 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
     mesh,
     guides,
     children,
+    innerMass,
     stats: {
       guideCount: guides.length,
       childCount: children.length,
