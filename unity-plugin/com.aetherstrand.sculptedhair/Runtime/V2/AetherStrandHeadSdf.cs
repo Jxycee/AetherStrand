@@ -115,10 +115,10 @@ namespace AetherStrand.V2
 
         private static readonly Vector3d[] PushDirections = BuildPushDirections();
 
-        private static Vector3d NormalizePushDirection(Vector3d direction)
+        private static Vector3d NormalizePushDirection(Vector3d direction, Vector3d? fallback = null)
         {
             double length = direction.Length;
-            return length <= 1e-8 ? new Vector3d(0, -1, 0) : direction * (1.0 / length);
+            return length <= 1e-8 ? fallback ?? new Vector3d(0, -1, 0) : direction * (1.0 / length);
         }
 
         private static Vector3d[] BuildPushDirections()
@@ -245,8 +245,8 @@ namespace AetherStrand.V2
                     {
                         Vector3d initial = best;
                         double band = 0.02 * rest; // clearance falloff in endpoint units
-                        bool Feasible(Vector3d p) => Clears(p) && shellExcess(p) <= shellTolerance;
-                        var samples = new List<(Vector3d Direction, double Remaining, double ClearanceWeight)>();
+                        double fallbackBand = band / 20.0;
+                        var samples = new List<(Vector3d Direction, double Excess, double ClearanceWeight)>();
                         // The pivot and rest radius are fixed across passes. As excess decreases, a sample
                         // that could not improve the starting endpoint will never contribute.
                         for (int index = 0; index < PushDirections.Length; index++)
@@ -255,11 +255,11 @@ namespace AetherStrand.V2
                             double front = hasPrevious ? Vector3d.Dot(previous, direction) : 1.0;
                             if (front < 0.0) continue;
                             Vector3d endpoint = End(direction);
-                            double remaining = Math.Max(0.0, shellExcess(endpoint) - shellTolerance);
-                            if (remaining >= baseExcess - shellTolerance) continue;
+                            double excess = shellExcess(endpoint);
+                            if (excess >= baseExcess) continue;
                             double room = SampleDistance(index, endpoint) - margin;
                             if (room < 0.0) continue;
-                            samples.Add((direction, remaining, room / (room + band) * front / (front + 0.1)));
+                            samples.Add((direction, excess, room / (room + band) * front / (front + 0.1)));
                         }
                         double currentExcess = baseExcess;
                         for (int pass = 0; pass < 3 && currentExcess > shellTolerance; pass++)
@@ -268,17 +268,25 @@ namespace AetherStrand.V2
                             Vector3d sum = best * 1e-6;
                             bool contributed = false;
                             Vector3d? fallback = null;
-                            double fallbackWeight = double.NegativeInfinity;
-                            foreach (var (direction, remaining, clearanceWeight) in samples)
+                            double fallbackExcess = double.PositiveInfinity;
+                            double fallbackScore = double.NegativeInfinity;
+                            foreach (var (direction, excess, clearanceWeight) in samples)
                             {
-                                double gain = currentExcess - shellTolerance - remaining;
+                                double remaining = Math.Max(0.0, excess - shellTolerance);
+                                double gain = currentExcess - Math.Max(shellTolerance, excess);
                                 if (gain <= 0.0) continue;
                                 double weight = gain / (gain + band) * clearanceWeight
                                     * Math.Exp(-6.0 * (1.0 - Vector3d.Dot(best, direction)) - remaining / band);
-                                if (remaining == 0.0 && weight > fallbackWeight)
+                                // Prefer near-shell bearings with a smooth falloff beyond the tolerance.
+                                if (weight > fallbackScore)
                                 {
-                                    fallback = direction;
-                                    fallbackWeight = weight;
+                                    double score = weight * Math.Exp(-remaining / fallbackBand);
+                                    if (score > fallbackScore)
+                                    {
+                                        fallback = direction;
+                                        fallbackExcess = excess;
+                                        fallbackScore = score;
+                                    }
                                 }
                                 if (weight == 0.0) continue;
                                 contributed = true;
@@ -290,18 +298,47 @@ namespace AetherStrand.V2
                             Vector3d candidateEndpoint = End(candidate);
                             bool candidateClears = Clears(candidateEndpoint);
                             double candidateExcess = shellExcess(candidateEndpoint);
-                            // The head correction can move the average back out of the shell. Keep a
-                            // verified sample in reserve and refine the bracket against both constraints.
-                            if (!candidateClears || candidateExcess > shellTolerance)
+                            bool refineCandidate = candidateClears && candidateExcess <= shellTolerance;
+                            if (fallback.HasValue && (!candidateClears || candidateExcess > Math.Max(shellTolerance, fallbackExcess)))
                             {
-                                if (fallback.HasValue) candidate = fallback.Value;
-                                else if (!candidateClears || candidateExcess >= currentExcess) break;
+                                // A sample that barely improves the current endpoint can only steer it locally.
+                                double amount = Math.Min(1.0, (currentExcess - Math.Max(shellTolerance, fallbackExcess)) / band);
+                                Vector3d step = fallback.Value;
+                                double stepExcess = fallbackExcess;
+                                bool stepClears = true; // The full sample was already verified.
+                                if (amount < 1.0)
+                                {
+                                    step = NormalizePushDirection(Vector3d.Lerp(best, step, amount), best);
+                                    Vector3d stepEndpoint = End(step);
+                                    stepClears = Clears(stepEndpoint);
+                                    stepExcess = shellExcess(stepEndpoint);
+                                }
+                                if (stepClears && stepExcess < currentExcess && (!candidateClears || stepExcess < candidateExcess))
+                                {
+                                    candidate = step;
+                                    candidateExcess = stepExcess;
+                                    candidateClears = true;
+                                    refineCandidate = true;
+                                }
                             }
-                            if (Feasible(End(candidate))) candidate = Refine(best, candidate, Feasible);
-                            double nextExcess = shellExcess(End(candidate));
-                            if (nextExcess >= currentExcess) break;
+                            if (!candidateClears || candidateExcess >= currentExcess) break;
+                            if (refineCandidate)
+                            {
+                                // Keep the same bracket when its sample crosses the shell tolerance.
+                                double target = Math.Max(shellTolerance, candidateExcess);
+                                double start = (target - shellTolerance) / fallbackBand;
+                                // As the residual grows, shrink the arc searched toward the verified endpoint.
+                                if (start < 1.0)
+                                {
+                                    bool Passes(Vector3d p) => Clears(p) && shellExcess(p) <= target;
+                                    Vector3d nearer = start == 0.0 ? best
+                                        : NormalizePushDirection(Vector3d.Lerp(best, candidate, start), best);
+                                    candidate = start > 0.0 && Passes(End(nearer)) ? nearer : Refine(nearer, candidate, Passes);
+                                    candidateExcess = shellExcess(End(candidate));
+                                }
+                            }
                             best = candidate;
-                            currentExcess = nextExcess;
+                            currentExcess = candidateExcess;
                         }
                         if (shellStrength < 1.0 && currentExcess < baseExcess)
                         {

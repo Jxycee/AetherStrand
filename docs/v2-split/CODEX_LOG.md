@@ -110,3 +110,23 @@ Claude needs to run `AetherStrand.V2.Editor.Tests.NeutralHeadBindingTests` in th
 All six Unity-free test groups passed. The head-binding Editor source, unchanged `NeutralHeadBindingTests`, and Tobin harness compiled offline against Unity 6000.6.5f1 managed assemblies and the scratch project's NUnit DLL with zero errors. A synthetic report parsed as strict JSON and covered the top-five cutoff, ties, the strict 1 mm threshold, escaped bone names and an empty pose.
 
 On Tobin, compare the guide yaw and pitch maxima with the CL-4 measurements of 5.485 and 4.681 mm. A concentration of the worst roots at the nape on `FadeCaps` triangles with appreciable neck weight supports skin deformation as the cause. Millimetre-scale drift on essentially rigid head-weighted triangles warrants checking the selected triangle and the posed-surface transform.
+
+### 2026-11-30 · CL-1 push-out round 4
+
+The TS and C# shell solvers score head-clearing fallback samples continuously across the shell tolerance. When the averaged endpoint fails to clear the head or leaves more shell excess than a useful fallback, the solver tries the verified sample. Small gains shorten the step toward that sample. Near the shell, bracket refinement checks both head clearance and shell excess. Each segment reuses its sampled geometry across passes.
+
+CX-3 now replays frozen pre-push points for guide 143 at margins `0.03488081321120262` and `0.03488081693649292`, and the first segment of guide 140 at margin `0.03`. Both runtimes must pass the existing adjacent-margin tip-shift budget for guide 143. The guide 140 endpoint must clear the head margin and leave at most `0.0004` shell excess. The TS/C# tolerances and the older fixtures' limits are unchanged.
+
+| TS check | Before at `23e0ebd` | Round 4 |
+|---|---:|---:|
+| Guide 143 adjacent-margin tip shift | 0.11330569 | 7.50e-8 |
+| Guide 140 first-segment shell excess at margin 0.03 | 0.00265110 | 0.00037240 |
+| Guide 210 adjacent-margin tip shift | 2.31e-7 | 2.29e-7 |
+| Guide 156 segment 6 shell excess at scalp −10% | 9.80e-8 | 9.80e-8 |
+| Scalp −15% compile median on the round 3 preset | 438.9 ms | 456.0 ms |
+| Scalp −15% compile median on the shipped preset | 490.6 ms | 512.7 ms |
+| Narrow-cap locked-root segment length | 0.110010 | 0.110010 |
+
+Distances are in preset units. Guide 140's final head clearance was `0.03036373`. The timing run used three warmups and nine paired measurements per version and preset, alternating execution order in a single Node process. The median rose about 4% on each preset.
+
+The standalone mirror built with zero warnings and errors. CX-3 reported zero failures on shipped, `p_inner`, `p_seed99`, `p_clamp6`, `p_flow56`, `p_im_shell`, `p_col006`, and `p_notaper`. Across TS guide, child and InnerMass curves, both shipped and `p_seed99` had zero turns over 90°. Their maxima were 83.75° and 77.42°, respectively, before and after the change.

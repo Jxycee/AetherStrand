@@ -40,7 +40,7 @@ const fixtureCards = [
   };
 });
 
-// Frozen pre-push data from 1e1ff21. The shipped preset can change independently of these cases.
+// Frozen pre-push data from the CL-1 reviews. The shipped preset can change independently.
 const shellHead = {
   cranium: { center: vec(0, 0.445, -0.015), radii: vec(0.265, 0.295, 0.3) },
   jaw: { center: vec(0, 0.205, 0.055), radii: vec(0.175, 0.205, 0.2) },
@@ -108,7 +108,7 @@ const shellPushFixtures = [
     ]
   },
   {
-    id: "feasibleShell", surface: smallerShellSurface, margins: [0.01], requireShellClearance: true,
+    id: "feasibleShell", surface: smallerShellSurface, margins: [0.01], maxTipExcess: 1e-7,
     points: [
       vec(-0.050483962973167915, 0.6398927500753796, -0.20154875670624278),
       vec(-0.050259420118580846, 0.6396816296745831, -0.21366377153569457),
@@ -117,6 +117,30 @@ const shellPushFixtures = [
       vec(-0.04336341949983157, 0.6262992837011795, -0.2438100861810896),
       vec(-0.04632180818114986, 0.6174222539470241, -0.25140016205237886),
       vec(-0.04977798119720249, 0.6092916887281214, -0.2591767546214535)
+    ]
+  },
+  {
+    id: "fallbackAcrossTolerance", surface: shellSurface, margins: [0.03488081321120262, 0.03488081693649292],
+    points: [
+      vec(0.04817808675895089, 0.5966292998041534, -0.2760638819511885),
+      vec(0.04875993566988111, 0.5924327584260598, -0.28109294221067627),
+      vec(0.04831545189194702, 0.5895420270055196, -0.2869526082170165),
+      vec(0.049047655824676586, 0.585101565567586, -0.29176640176325835),
+      vec(0.0502166809289109, 0.5801993400008623, -0.29601635534585785),
+      vec(0.05235977251406733, 0.5742866102112644, -0.297717641692596),
+      vec(0.05223701458012143, 0.5680682441717009, -0.2993885134554039),
+      vec(0.05115143271346136, 0.5618107882435199, -0.301152993211843),
+      vec(0.05001958256346394, 0.5556944501658576, -0.3033038901267953),
+      vec(0.049144941632794335, 0.5501138970171616, -0.30653718441694094),
+      vec(0.049244543769572206, 0.5450156470511414, -0.3105529980620558)
+    ]
+  },
+  {
+    // Only the first segment is needed for the improving-sample regression.
+    id: "improvingSample", surface: shellSurface, margins: [0.03], maxTipExcess: 0.0004,
+    points: [
+      vec(0.12864393524516976, 0.5658828141893987, -0.2572955093882064),
+      vec(0.12985240848799895, 0.5623830088138843, -0.2598925645535258)
     ]
   }
 ].map(fixture => ({ ...fixture, head: shellHead, shell: guideShell, iterations: 4 }));
@@ -362,7 +386,7 @@ for (const [i, { points, margin, head: fixtureHead }] of [
 }
 const tipShift = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 for (const [i, fixture] of shellPushFixtures.entries()) {
-  const { id, points, head, surface, shell, iterations, margins, requireShellClearance } = fixture;
+  const { id, points, head, surface, shell, iterations, margins, maxTipExcess } = fixture;
   const field = `fixture.shellPush.${id}`;
   const excess = p => clampPointToGuideShell(p, surface, shell).excess;
   const tsCurves = margins.map(m =>
@@ -378,10 +402,10 @@ for (const [i, fixture] of shellPushFixtures.entries()) {
       console.log(`FAIL ${field}.margin TS=${shifts[0]} C#=${shifts[1]}`);
     }
   }
-  if (requireShellClearance) {
+  if (maxTipExcess !== undefined) {
     const excesses = [excess(tsTips[0]), csRuns[0].excess];
     const distances = [evalHeadSdfDistance(tsTips[0], head), csRuns[0].distance];
-    if (!excesses.every(value => value <= 1e-7) || !distances.every(value => value >= margins[0])) {
+    if (!excesses.every(value => value <= maxTipExcess) || !distances.every(value => value >= margins[0])) {
       failures.push(`${field}.feasible`);
       console.log(`FAIL ${field}.feasible shell excess TS=${excesses[0]} C#=${excesses[1]}, head distance TS=${distances[0]} C#=${distances[1]}`);
     }
