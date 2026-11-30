@@ -68,3 +68,15 @@ CX-3 on this commit: same 46 FAIL fields as the pre-CL-1 baseline, exact counts 
 ## 2026-11-30 CL-1 continuous child trim
 
 - Codex review of 2579ea5 (`reviews/CL-1-trim2-codex.md`), P2: the strict cutoff still flipped between "keep" and "uniform resample", so rounding near it moved interior points by up to 0.001 between compilers (tipClump 0.9, lengthJitter 0.04999269). Root cause: the uniform resample is discontinuous at the cutoff. Fix (this commit): each point moves to arc position s_i * target / total along the original polyline. Equal to the input at no trim, continuous in target, so no special cases; the rigid-copy bypass from 2579ea5 is removed. CX-3 on the shipped preset and the three Codex variations (0.88/0.62, 0.9/0.04999269, 0/0): no new failing fields, max mesh position delta 2.5e-5 (rigid case was 1.1e-4). 0 curves over 45 deg Bishop on the shipped preset and 0.88/0.62.
+
+## 2026-11-30 CL-1 pixel coverage gate and gap root cause
+
+- `tools/parity/V2LookRender.cs` + `tools/parity/ScalpMarker.shader`: pixel coverage. Head patch drawn unlit in marker colours exactly on the skin (green top zone, blue fade zone; zones from the V2 preset's follicle and length fields), the rest of Tobin unlit black, hair with its real materials; per view one render with hair and one without, raw half-float. Masks `<tag>_cov_<view>.png` checked by eye against the beauty renders: they agree. The old ray number is renamed `rayCoverageGeom` (reference only). `RunV1` puts a V1 web export on Tobin through ApplyLive with the same cameras and metric.
+- Numbers (all-view pixel-weighted, top/fade; per view front/3-4/side/back):
+  - V2 now (6e55d99 geometry): top 0.945, fade 0.766. Top 0.832/0.912/0.973/0.997, fade 0.684/0.722/0.760/0.796.
+  - V1 `ref_undercut-fade` ("Undercut Rogue", exported with tools/parity/web_export.ts; no scalp paint in that export): top 0.918, fade 0.525. Top 0.895/0.902/0.890/0.967.
+  - The V1 column on the slice-1 sheet has a fade shell and its export is not recorded, so V1-with-paint is not measured yet.
+- So by visible-scalp share V2 already matches or beats V1. What reads worse is the shape: V2 is small separate chips with holes everywhere, V1 is long locks lying down as one mass.
+- Root cause from per-card numbers (Tobin mm; scratch `carddiag.mjs`):
+  - Fade zone: cards are 12 mm long, 9.4 mm wide, pointed (tipTaper 0.14), so length:width about 1.3, a triangle. Card area / zone scalp area = 1.44; random placement then gives 1 - e^-1.44 = 0.763 coverage, and the render measures 0.766. The fade gaps are entirely too little card area for the root spacing.
+  - Top zone: card area / scalp area = 9.8, yet coverage is 0.945 (0.83 from the front). Not area: every root sits 3.4 mm off the skin (compiler sdfMargin 0.01 web), cards rise a median 14 deg, mid-card 12 mm and tips 13-22 mm above the head. Scalp shows between roots, mostly at the front hairline.

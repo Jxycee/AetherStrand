@@ -8,9 +8,13 @@
 //    yaw 0 / 35 / 90 / 180 (front, 3/4, side, back); proof close camera r 0.408 m, target + up 0.06, yaw 0 / 35;
 //  - measures lift: per card, max signed distance of its centre line above the head surface (mm),
 //    split by layer (main locks vs fade caps), p50 / p90 / max;
-//  - measures coverage: head-surface vertices in the hair zone (follicle mask >= 0.5) cast a ray
-//    outward along the vertex normal; the fraction that hits hair, split into top zone (main-lock
-//    length) and fade zone. This is "how much bare scalp is there", as a number.
+//  - pixel coverage (the CL-1 gate, PixelCoverage): share of the hair zone's visible scalp pixels that hair hides
+//    at front / 3/4 / side / back, top zone (main-lock length) and fade zone; masks in <tag>_cov_<view>.png.
+//    Needs tools/parity/ScalpMarker.shader in the project (Assets/Parity).
+//  - rayCoverageGeom (reference only, not a gate): outward rays from hair-zone head vertices against the card
+//    quads. It reads high: per vertex not per visible area, counts the cards' transparent parts, and counts any
+//    card up to 20 cm out.
+// RunV1: V1 (web export through ApplyLive) on the same cameras and pixel coverage, zones from the V2 preset.
 // Output: <out>/<tag>_{front,34,side,back}.png, <tag>_close_{front,34}.png, <tag>_look.json, "V2LOOK ..." log lines.
 using System;
 using System.Collections.Generic;
@@ -87,7 +91,7 @@ public static class V2LookRender
         AetherStrandV2HeadBinding.ProjectRoots(surface, roots, out var rootStats);
 
         // ---- lift per card (centre line), by layer
-        var liftMain = new List<float>(); var liftFade = new List<float>(); var liftCrown = new List<float>();
+        var liftMain = new List<float>(); var liftFade = new List<float>(); var liftFront = new List<float>(); var liftBack = new List<float>();
         // Measured on the compiled spline (guide or child points, fitted to the head), not on a ribbon vertex:
         // Curved4 has no vertex on the spline, so a ribbon vertex moves with card width and arch.
         for (int c = 0; c < cardCount; c++)
@@ -103,10 +107,12 @@ public static class V2LookRender
             if (float.IsInfinity(maxH)) continue;
             int layer = Mathf.RoundToInt(mesh.Uv3[b].w);
             (layer == (int)CardLayerId.FadeCaps ? liftFade : liftMain).Add(maxH * 1000f);
-            // Crown zone: the high-lift top of the scalp grid (root v >= 0.7, |u - 0.5| <= 0.2). Cards are meshed
-            // guides first, then children, one card per curve.
+            // Top zones by root UV (u = 0.5 is the front): front-top = the quiff (v >= 0.7, |u - 0.5| <= 0.2),
+            // back-top = the anatomical crown (v >= 0.7, u <= 0.15 or u >= 0.85). Cards are meshed guides
+            // first, then children, one card per curve.
             Vector2 ruv = c < result.Guides.Count ? result.Guides[c].RootUv : result.Children[c - result.Guides.Count].RootUv;
-            if (ruv.y >= 0.7f && Mathf.Abs(ruv.x - 0.5f) <= 0.2f) liftCrown.Add(maxH * 1000f);
+            if (ruv.y >= 0.7f && Mathf.Abs(ruv.x - 0.5f) <= 0.2f) liftFront.Add(maxH * 1000f);
+            if (ruv.y >= 0.7f && (ruv.x <= 0.15f || ruv.x >= 0.85f)) liftBack.Add(maxH * 1000f);
         }
 
         // ---- arc length per card (head space, mm) and the curve with the worst Bishop frame step
@@ -156,7 +162,7 @@ public static class V2LookRender
         hairGo.AddComponent<MeshFilter>().sharedMesh = unityMesh;
         hairGo.AddComponent<MeshRenderer>().sharedMaterials = new[] { core, tips };
 
-        // ---- coverage: outward rays from head vertices in the hair zone against a double-sided copy of the hair
+        // ---- geometric ray coverage (kept for reference only, not a gate: see PixelCoverage)
         Coverage(surface, head, fit, preset, surfaceCfg, mesh, out int topN, out float topCov, out int fadeN, out float fadeCov);
 
         // ---- lights and renders (TobinFitTest's web studio rig)
@@ -200,9 +206,11 @@ public static class V2LookRender
         Shot("front", 0.68f, 0.08f, 0f); Shot("34", 0.68f, 0.08f, 35f); Shot("side", 0.68f, 0.08f, 90f); Shot("back", 0.68f, 0.08f, 180f);
         Shot("close_front", 0.408f, 0.06f, 0f); Shot("close_34", 0.408f, 0.06f, 35f);
         RenderTexture.active = null;
+        string pixJson = PixelCoverage(tobin, head, surface, fit, preset, surfaceCfg, new Renderer[] { hairGo.GetComponent<Renderer>() },
+            new Renderer[0], cam, rt, outDir, tag, out string pixLog);
 
         // ---- report
-        liftMain.Sort(); liftFade.Sort(); liftCrown.Sort();
+        liftMain.Sort(); liftFade.Sort(); liftFront.Sort(); liftBack.Sort();
         var sb = new StringBuilder();
         sb.Append("{\n");
         sb.AppendFormat("  \"tag\": \"{0}\", \"preset\": \"{1}\",\n", tag, preset.PresetId);
@@ -216,20 +224,120 @@ public static class V2LookRender
         sb.AppendFormat("  \"pushOut\": {{ \"moved\": {0}, \"skipped\": {1} }}, \"penetrationAfter\": {2},\n", moved, pushSkipped, after.VerticesInside);
         sb.AppendFormat("  \"liftMainMm\": {{ \"cards\": {0}, \"p50\": {1}, \"p90\": {2}, \"max\": {3} }},\n", liftMain.Count, F(P(liftMain, 0.5f)), F(P(liftMain, 0.9f)), F(P(liftMain, 1f)));
         sb.AppendFormat("  \"liftFadeMm\": {{ \"cards\": {0}, \"p50\": {1}, \"p90\": {2}, \"max\": {3} }},\n", liftFade.Count, F(P(liftFade, 0.5f)), F(P(liftFade, 0.9f)), F(P(liftFade, 1f)));
-        sb.AppendFormat("  \"liftCrownMm\": {{ \"cards\": {0}, \"p50\": {1}, \"p90\": {2}, \"max\": {3} }},\n", liftCrown.Count, F(P(liftCrown, 0.5f)), F(P(liftCrown, 0.9f)), F(P(liftCrown, 1f)));
-        sb.AppendFormat("  \"coverage\": {{ \"topSamples\": {0}, \"top\": {1}, \"fadeSamples\": {2}, \"fade\": {3} }}\n", topN, F(topCov), fadeN, F(fadeCov));
+        sb.AppendFormat("  \"liftFrontTopMm\": {{ \"cards\": {0}, \"p50\": {1}, \"p90\": {2}, \"max\": {3} }},\n", liftFront.Count, F(P(liftFront, 0.5f)), F(P(liftFront, 0.9f)), F(P(liftFront, 1f)));
+        sb.AppendFormat("  \"liftBackTopMm\": {{ \"cards\": {0}, \"p50\": {1}, \"p90\": {2}, \"max\": {3} }},\n", liftBack.Count, F(P(liftBack, 0.5f)), F(P(liftBack, 0.9f)), F(P(liftBack, 1f)));
+        sb.AppendFormat("  \"rayCoverageGeom\": {{ \"topSamples\": {0}, \"top\": {1}, \"fadeSamples\": {2}, \"fade\": {3} }},\n", topN, F(topCov), fadeN, F(fadeCov));
+        sb.Append("  \"pixelCoverage\": ").Append(pixJson).Append("\n");
         sb.Append("}\n");
         File.WriteAllText(Path.Combine(outDir, tag + "_look.json"), sb.ToString(), new UTF8Encoding(false));
         Debug.Log("V2LOOK " + tag + " guides " + result.Guides.Count + " children " + childCount + " cards " + cardCount + " verts " + mesh.VertexCount +
                   " | lift main p50/p90/max " + F(P(liftMain, 0.5f)) + "/" + F(P(liftMain, 0.9f)) + "/" + F(P(liftMain, 1f)) + " mm" +
-                  " | crown " + F(P(liftCrown, 0.5f)) + "/" + F(P(liftCrown, 0.9f)) + "/" + F(P(liftCrown, 1f)) +
-                  " | coverage top " + F(topCov) + " fade " + F(fadeCov) + " | invalid roots " + rootStats.InvalidBindings +
+                  " | front-top " + F(P(liftFront, 0.5f)) + "/" + F(P(liftFront, 0.9f)) + "/" + F(P(liftFront, 1f)) +
+                  " | back-top " + F(P(liftBack, 0.5f)) + "/" + F(P(liftBack, 0.9f)) + "/" + F(P(liftBack, 1f)) +
+                  " | pixel coverage " + pixLog + " | ray (geom) top " + F(topCov) + " fade " + F(fadeCov) + " | invalid roots " + rootStats.InvalidBindings +
                   " | inside after push " + after.VerticesInside + " | bishop max " + F(result.Stats.MaxBishopNormalStepDeg));
 
         // Clean the generated assets so the scratch project stays as it was.
         AssetDatabase.DeleteAsset("Assets/Parity/V2Look_" + tag + ".asset");
         AssetDatabase.DeleteAsset("Assets/Parity/V2Look_" + tag + "_Core.mat");
         AssetDatabase.DeleteAsset("Assets/Parity/V2Look_" + tag + "_Tips.mat");
+    }
+
+    // V1 on the same cameras and the same pixel coverage, for the CL-1 comparison. Hair goes on through the live
+    // import (AetherStrandWebImport.ApplyLive, which also builds the scalp paint), hair material on the web rig as
+    // HybridProofTest. Zones come from the V2 preset (SC_V2_PRESET), so V1 and V2 are scored on the same scalp area.
+    // Env: SC_V1_GEO (PresetGeometry.json), SC_V1_RECIPE, SC_V1_PAINT (1 = scalp paint on, default; 0 = off),
+    //      SC_V2_PRESET, SC_V2_TAG, SC_PARITY_OUT, SC_PARITY_RIG.
+    public static void RunV1()
+    {
+        try { InnerV1(); Debug.Log("V2LOOK RESULT PASS"); }
+        catch (Exception e) { Debug.LogError("V2LOOK EXCEPTION " + e); }
+    }
+
+    static void InnerV1()
+    {
+        if (GraphicsSettings.currentRenderPipeline == null) throw new Exception("no URP asset active");
+        ShaderUtil.allowAsyncCompilation = false;
+        string presetPath = ParityRender.Env("SC_V2_PRESET", "Packages/com.aetherstrand.sculptedhair/Presets/V2/undercutFadeV2Preset.json");
+        string tag = ParityRender.Env("SC_V2_TAG", "v1look");
+        string outDir = ParityRender.Env("SC_PARITY_OUT", "<scratch>/parity_out");
+        string geo = ParityRender.Env("SC_V1_GEO", "");
+        string recipe = ParityRender.Env("SC_V1_RECIPE", "");
+        bool paint = ParityRender.Env("SC_V1_PAINT", "1") == "1";
+        if (!File.Exists(geo) || !File.Exists(recipe)) throw new Exception("SC_V1_GEO / SC_V1_RECIPE missing: " + geo + " | " + recipe);
+        Directory.CreateDirectory(outDir);
+        Directory.CreateDirectory("Assets/Parity");
+        HairPresetV2 preset = AetherStrandPresetV2Json.FromJson(File.ReadAllText(presetPath));
+        if (preset == null) throw new Exception("preset failed to load: " + presetPath);
+        ScalpSurfaceConfig surfaceCfg = preset.UseCustomScalpSurface ? preset.ScalpSurface : ScalpSurfaceConfig.DefaultWebBust();
+
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var tobin = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Tobin/TobinBase.fbx"));
+        tobin.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        Transform head = null;
+        foreach (var t in tobin.GetComponentsInChildren<Transform>(true)) if (t.name == "Head") head = t;
+        if (head == null) throw new Exception("no Head bone");
+        var anim = tobin.GetComponent<Animator>(); if (anim != null) anim.enabled = false;
+        if (!HeadFit.TryCompute(tobin, head, out HeadFit.Fit fit)) throw new Exception("HeadFit.TryCompute failed");
+        var surface = AetherStrandV2HeadBinding.BuildHeadSurface(tobin, head);
+        if (surface == null) throw new Exception("no head surface");
+        var before = new HashSet<Renderer>(tobin.GetComponentsInChildren<Renderer>(true));
+
+        var hair = global::AetherStrand.Editor.AetherStrandWebImport.ApplyLive(tobin, geo, recipe, "Assets/Parity", "V1Look_" + tag, true);
+        if (hair == null) throw new Exception("ApplyLive failed");
+        var rig = JsonUtility.FromJson<Rig>(File.ReadAllText(ParityRender.Env("SC_PARITY_RIG", "<scratch>/web_out/rig_studio.json")));
+        Func<string, float, Vector4> LinC = (h, k) => { Color c; ColorUtility.TryParseHtmlString(h, out c); c = c.linear * k; return new Vector4(c.r, c.g, c.b, 0); };
+        Func<V3, Vector4> MDir = d => { var v = new Vector3(-d.x, d.y, d.z).normalized; return new Vector4(v.x, v.y, v.z, 0); };
+        var m = hair.material;
+        m.SetFloat("_UseWebRig", 1f);
+        m.SetVector("_KeyDirW", MDir(rig.keyD)); m.SetVector("_KeyColW", LinC(rig.keyC, rig.keyI * 0.42f));
+        m.SetVector("_FillDirW", MDir(rig.fillD)); m.SetVector("_FillColW", LinC(rig.fillC, rig.fillI * 0.38f));
+        m.SetVector("_RimDirW", MDir(rig.rimD)); m.SetVector("_RimColW", LinC(rig.rimC, rig.rimI * 0.42f));
+        m.SetVector("_AmbColW", LinC(rig.skyC, rig.hemiI * 0.48f));
+        hair.Rebuild(); // the live hair builds its mesh in Start (play mode only); build it now, at the rest pose
+
+        // everything ApplyLive added (hair, mass, paint) keeps its materials; paint off = its renderer disabled
+        var added = new List<Renderer>();
+        foreach (var r in tobin.GetComponentsInChildren<Renderer>(true)) if (!before.Contains(r)) added.Add(r);
+        var paintT = head.Find(global::AetherStrand.Editor.AetherStrandScalpPaint.ObjectName);
+        Renderer paintR = paintT != null ? paintT.GetComponent<Renderer>() : null;
+        if (paintR != null && !paint) { paintR.enabled = false; added.Remove(paintR); }
+
+        Color bg; ColorUtility.TryParseHtmlString(rig.bg, out bg);
+        Action<string, V3, string, float> Dir = (n, d, col, inten) =>
+        {
+            var g = new GameObject(n); var l = g.AddComponent<Light>(); l.type = LightType.Directional;
+            Color c; ColorUtility.TryParseHtmlString(col, out c); l.color = c; l.intensity = inten / Mathf.PI; l.shadows = LightShadows.None;
+            var dd = new Vector3(-d.x, d.y, d.z); g.transform.rotation = Quaternion.LookRotation(-dd.normalized);
+        };
+        Dir("key", rig.keyD, rig.keyC, rig.keyI); Dir("fill", rig.fillD, rig.fillC, rig.fillI); Dir("rim", rig.rimD, rig.rimC, rig.rimI);
+        RenderSettings.ambientMode = AmbientMode.Trilight;
+        Color sky, gnd; ColorUtility.TryParseHtmlString(rig.skyC, out sky); ColorUtility.TryParseHtmlString(rig.gndC, out gnd);
+        float hi = rig.hemiI / Mathf.PI;
+        RenderSettings.ambientSkyColor = sky.linear * hi; RenderSettings.ambientEquatorColor = Color.Lerp(sky.linear, gnd.linear, 0.5f) * hi; RenderSettings.ambientGroundColor = gnd.linear * hi;
+        RenderSettings.fog = false;
+
+        var camGo = new GameObject("cam"); var cam = camGo.AddComponent<Camera>();
+        cam.fieldOfView = 33; cam.aspect = 1; cam.nearClipPlane = 0.02f; cam.farClipPlane = 20;
+        cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = ParityRender.InverseBg(bg).gamma; cam.allowHDR = true; cam.allowMSAA = false;
+        camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = false;
+        var rt = new RenderTexture(1024, 1024, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+        Action<string, float, float, float> Shot = (name, radius, up, yawDeg) =>
+        {
+            Place(cam, head, tobin, radius, up, yawDeg);
+            cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt;
+            var th = new Texture2D(1024, 1024, TextureFormat.RGBAHalf, false); th.ReadPixels(new Rect(0, 0, 1024, 1024), 0, 0); th.Apply();
+            File.WriteAllBytes(Path.Combine(outDir, tag + "_" + name + ".png"), ParityRender.ToneMapDownsample(th, bg).EncodeToPNG());
+        };
+        Shot("warmup", 0.68f, 0.08f, 0f); File.Delete(Path.Combine(outDir, tag + "_warmup.png"));
+        Shot("front", 0.68f, 0.08f, 0f); Shot("34", 0.68f, 0.08f, 35f); Shot("side", 0.68f, 0.08f, 90f); Shot("back", 0.68f, 0.08f, 180f);
+        RenderTexture.active = null;
+
+        string pixJson = PixelCoverage(tobin, head, surface, fit, preset, surfaceCfg, added.ToArray(), new Renderer[0], cam, rt, outDir, tag, out string pixLog);
+        File.WriteAllText(Path.Combine(outDir, tag + "_look.json"),
+            "{\n  \"tag\": \"" + tag + "\", \"v1Geo\": \"" + Path.GetFileName(Path.GetDirectoryName(geo)) + "\", \"scalpPaint\": " + (paint && paintR != null ? "true" : "false") +
+            ",\n  \"pixelCoverage\": " + pixJson + "\n}\n", new UTF8Encoding(false));
+        Debug.Log("V2LOOK " + tag + " V1 " + geo + " paint " + (paint && paintR != null) + " | pixel coverage " + pixLog);
     }
 
     static float P(List<float> sorted, float q)
@@ -244,6 +352,131 @@ public static class V2LookRender
     {
         int c = 1;
         while (c < m.VertexCount && m.Uv0[c].x > m.Uv0[c - 1].x) c++;
+        return c;
+    }
+
+    // Hair zone of a head-bone-space rest vertex, from the zone preset's scalp fields: 0 none, 1 top (main-lock
+    // length), 2 fade. Same rule as the ray coverage: follicle mask >= 0.5, split at lengthLayerThreshold.
+    static int Zone(Vector3 h, HeadFit.Fit fit, HairPresetV2 preset, ScalpSurfaceConfig surfaceCfg)
+    {
+        Vector3 web = new Vector3((h.x - fit.offset.x) / fit.scale.x, (h.y - fit.offset.y) / fit.scale.y, (h.z - fit.offset.z) / fit.scale.z);
+        web.x = -web.x; // undo the V1 X mirror
+        Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(web, surfaceCfg);
+        ScalpFieldSample f = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, uv.x, uv.y);
+        if (f.FollicleMask < 0.5f) return 0;
+        return f.Length >= preset.RibbonStyle.LengthLayerThreshold ? 1 : 2;
+    }
+
+    // Visible-scalp coverage from the picture (the CL-1 gate). The head patch is drawn unlit in marker colours
+    // (green = top zone, blue = fade zone) exactly on the skin; every other character renderer is unlit black;
+    // the hair keeps its real materials, so alpha clip and blended tips count as they render. Per view: one render
+    // with the hair, one without; raw half-float read before tone mapping. A pixel is scalp in a zone when that
+    // marker channel is > 0.5 and over twice the other two (hair colours never pass). Coverage = 1 - visible scalp
+    // pixels with hair / scalp pixels without hair. `keep` renderers keep their materials (hair, V1 scalp paint);
+    // `hide` renderers are switched off. Writes <tag>_cov_<view>.png: bright = scalp seen, dark red = covered.
+    static string PixelCoverage(GameObject tobin, Transform head, AetherStrandV2HeadBinding.HeadSurface s, HeadFit.Fit fit,
+        HairPresetV2 zonePreset, ScalpSurfaceConfig surfaceCfg, Renderer[] keep, Renderer[] hide, Camera cam, RenderTexture rt,
+        string outDir, string tag, out string log)
+    {
+        var shader = Shader.Find("Hidden/AetherStrand/ScalpMarker");
+        if (shader == null) throw new Exception("Hidden/AetherStrand/ScalpMarker not imported (copy tools/parity/ScalpMarker.shader into Assets/Parity)");
+        var black = new Material(shader); black.SetColor("_Color", Color.black); black.SetFloat("_UseVC", 0f); black.SetFloat("_OffsetUnits", 0f);
+        var marker = new Material(shader); marker.SetFloat("_UseVC", 1f);
+
+        // marker patch: the head surface itself (rest pose, head-bone space), coloured by zone
+        var cols = new Color[s.RestVertices.Length];
+        for (int i = 0; i < cols.Length; i++)
+        {
+            int z = Zone(s.RestVertices[i], fit, zonePreset, surfaceCfg);
+            cols[i] = z == 1 ? Color.green : z == 2 ? Color.blue : Color.black;
+        }
+        var mm = new Mesh { indexFormat = IndexFormat.UInt32 };
+        mm.SetVertices(s.RestVertices); mm.SetColors(cols); mm.SetTriangles(s.Triangles, 0);
+        var mgo = new GameObject("scalpMarker");
+        mgo.transform.SetParent(head, false);
+        mgo.AddComponent<MeshFilter>().sharedMesh = mm;
+        mgo.AddComponent<MeshRenderer>().sharedMaterial = marker;
+
+        var keepSet = new HashSet<Renderer>(keep);
+        var saved = new List<KeyValuePair<Renderer, Material[]>>();
+        foreach (var r in tobin.GetComponentsInChildren<Renderer>(true))
+        {
+            if (keepSet.Contains(r) || r.gameObject == mgo) continue;
+            saved.Add(new KeyValuePair<Renderer, Material[]>(r, r.sharedMaterials));
+            var arr = new Material[r.sharedMaterials.Length]; for (int k = 0; k < arr.Length; k++) arr[k] = black;
+            r.sharedMaterials = arr;
+        }
+        var hideWas = new bool[hide.Length];
+        for (int k = 0; k < hide.Length; k++) { hideWas[k] = hide[k].enabled; hide[k].enabled = false; }
+        Color clearWas = cam.backgroundColor; cam.backgroundColor = Color.black;
+
+        string[] names = { "front", "34", "side", "back" }; float[] yaws = { 0f, 35f, 90f, 180f };
+        var sb = new StringBuilder("{ ");
+        var lg = new StringBuilder();
+        long allTopSeen = 0, allTop = 0, allFadeSeen = 0, allFade = 0;
+        for (int v = 0; v < 4; v++)
+        {
+            Place(cam, head, tobin, 0.68f, 0.08f, yaws[v]);
+            Color[] with = Grab(cam, rt);
+            foreach (var r in keep) r.enabled = false;
+            Color[] without = Grab(cam, rt);
+            foreach (var r in keep) r.enabled = true;
+            long topSeen = 0, top = 0, fadeSeen = 0, fade = 0;
+            var png = new Texture2D(1024, 1024, TextureFormat.RGB24, false);
+            var px = new Color32[with.Length];
+            for (int i = 0; i < with.Length; i++)
+            {
+                int z0 = MarkerZone(without[i]);
+                int z1 = MarkerZone(with[i]);
+                if (z0 == 1) { top++; if (z1 == 1) topSeen++; }
+                else if (z0 == 2) { fade++; if (z1 == 2) fadeSeen++; }
+                px[i] = z0 == 0 ? new Color32(0, 0, 0, 255)
+                      : z1 == 1 ? new Color32(60, 255, 60, 255)
+                      : z1 == 2 ? new Color32(70, 120, 255, 255)
+                      : new Color32(90, 20, 20, 255);
+            }
+            png.SetPixels32(px); png.Apply();
+            File.WriteAllBytes(Path.Combine(outDir, tag + "_cov_" + names[v] + ".png"), png.EncodeToPNG());
+            float ct = top > 0 ? 1f - (float)topSeen / top : float.NaN, cf = fade > 0 ? 1f - (float)fadeSeen / fade : float.NaN;
+            sb.AppendFormat("\"{0}\": {{ \"topPx\": {1}, \"top\": {2}, \"fadePx\": {3}, \"fade\": {4} }}, ", names[v], top, F(ct), fade, F(cf));
+            lg.Append(names[v]).Append(' ').Append(F(ct)).Append('/').Append(F(cf)).Append(' ');
+            allTopSeen += topSeen; allTop += top; allFadeSeen += fadeSeen; allFade += fade;
+        }
+        float at = allTop > 0 ? 1f - (float)allTopSeen / allTop : float.NaN, af = allFade > 0 ? 1f - (float)allFadeSeen / allFade : float.NaN;
+        sb.AppendFormat("\"all\": {{ \"top\": {0}, \"fade\": {1} }} }}", F(at), F(af));
+        log = "top/fade " + lg + "| all " + F(at) + "/" + F(af);
+
+        cam.backgroundColor = clearWas;
+        for (int k = 0; k < hide.Length; k++) hide[k].enabled = hideWas[k];
+        foreach (var kv in saved) kv.Key.sharedMaterials = kv.Value;
+        UnityEngine.Object.DestroyImmediate(mgo);
+        return sb.ToString();
+    }
+
+    static int MarkerZone(Color c)
+    {
+        if (c.g > 0.5f && c.g > 2f * Mathf.Max(c.r, c.b)) return 1;
+        if (c.b > 0.5f && c.b > 2f * Mathf.Max(c.r, c.g)) return 2;
+        return 0;
+    }
+
+    static void Place(Camera cam, Transform head, GameObject tobin, float radius, float up, float yawDeg)
+    {
+        Vector3 target = head.position + head.up * up;
+        Vector3 dir = Quaternion.AngleAxis(yawDeg, Vector3.up) * tobin.transform.forward;
+        float pitch = 8f * Mathf.Deg2Rad;
+        cam.transform.position = target + (dir * Mathf.Cos(pitch) + Vector3.up * Mathf.Sin(pitch)) * radius;
+        cam.transform.LookAt(target);
+    }
+
+    static Color[] Grab(Camera cam, RenderTexture rt)
+    {
+        cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt;
+        var th = new Texture2D(rt.width, rt.height, TextureFormat.RGBAHalf, false);
+        th.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); th.Apply();
+        RenderTexture.active = null;
+        Color[] c = th.GetPixels();
+        UnityEngine.Object.DestroyImmediate(th);
         return c;
     }
 
