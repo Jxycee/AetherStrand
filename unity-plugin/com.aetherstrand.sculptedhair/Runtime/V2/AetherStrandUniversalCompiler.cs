@@ -42,6 +42,12 @@ namespace AetherStrand.V2
         public double SpatialFrequency = 8.0;
         public double RootFade = 0.25;
         public double TipFade = 0.15;
+        /// <summary>
+        /// 0..1: share of the coil/frizz/noise displacement along the guide's root scalp normal that is removed
+        /// (0 = full 3D wobble, as before; 1 = waves only sideways along the scalp). Out-of-scalp wobble makes
+        /// neighbouring shingled cards swap depth order along their length, cutting each visible card into flakes.
+        /// </summary>
+        public double FlattenToScalp;
     }
 
     [Serializable]
@@ -672,6 +678,14 @@ namespace AetherStrand.V2
             }
         }
 
+        /// <summary>Removes <paramref name="k"/> of the part of <paramref name="d"/> along unit normal <paramref name="n"/>. k = 0 returns d.</summary>
+        private static Vector3d FlattenAlong(Vector3d d, Vector3d n, double k)
+        {
+            if (!(k > 0.0)) return d;
+            double s = Vector3d.Dot(d, n) * Math.Min(k, 1.0);
+            return d - n * s;
+        }
+
         private static void ApplyCoilModifier(
             List<CompiledGuideCurve> guides,
             HairModifierConfig mod,
@@ -692,7 +706,7 @@ namespace AetherStrand.V2
                     double ang = 2.0 * Math.PI * mod.Frequency * t + phase;
                     double cn = Math.Cos(ang) * mod.Amplitude * env;
                     double sn = Math.Sin(ang) * mod.Amplitude * env;
-                    g.Points[i] = g.Points[i] + frames[i].Normal * cn + frames[i].Binormal * sn;
+                    g.Points[i] = g.Points[i] + FlattenAlong(frames[i].Normal * cn + frames[i].Binormal * sn, g.RootScalpNormal, mod.FlattenToScalp);
                 }
             }
         }
@@ -716,7 +730,7 @@ namespace AetherStrand.V2
                     double env = Smoothstep(0.0, Math.Max(mod.RootFade, 1e-4), t) * lenScale;
                     double jn = (rng.NextDouble() * 2.0 - 1.0) * Math.Sin(t * mod.Frequency * Math.PI + phase);
                     double jb = (rng.NextDouble() * 2.0 - 1.0) * Math.Cos(t * mod.Frequency * Math.PI + phase);
-                    g.Points[i] += (frames[i].Normal * jn + frames[i].Binormal * jb) * mod.Amplitude * env;
+                    g.Points[i] += FlattenAlong((frames[i].Normal * jn + frames[i].Binormal * jb) * mod.Amplitude * env, g.RootScalpNormal, mod.FlattenToScalp);
                 }
             }
         }
@@ -742,7 +756,7 @@ namespace AetherStrand.V2
                     double dx = Math.Sin(p.y * freq + p.z * freq * 0.73 + phaseOffset) * Math.Cos(p.x * freq * 0.61 + 1.1);
                     double dy = Math.Sin(p.z * freq * 0.89 + p.x * freq * 0.67 + phaseOffset + 2.3) * Math.Cos(p.y * freq * 0.53 + 0.7);
                     double dz = Math.Sin(p.x * freq * 0.97 + p.y * freq * 0.59 + phaseOffset + 4.1) * Math.Cos(p.z * freq * 0.71 + 1.9);
-                    g.Points[i] = p + new Vector3d(dx, dy, dz) * (mod.Amplitude * env);
+                    g.Points[i] = p + FlattenAlong(new Vector3d(dx, dy, dz) * (mod.Amplitude * env), g.RootScalpNormal, mod.FlattenToScalp);
                 }
             }
         }

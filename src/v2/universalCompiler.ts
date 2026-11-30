@@ -107,6 +107,12 @@ export interface CoilModifierConfig {
   frequency: number;
   rootFade: number;
   tipFade: number;
+  /**
+   * 0..1: share of the displacement along the guide's root scalp normal that is removed (0 = full 3D
+   * wobble, as before; 1 = waves only sideways along the scalp). Out-of-scalp wobble makes neighbouring
+   * shingled cards swap depth order along their length, which cuts each visible card into flakes.
+   */
+  flattenToScalp?: number;
   seedOffset?: number;
 }
 
@@ -116,6 +122,12 @@ export interface FrizzModifierConfig {
   amplitude: number;
   frequency: number;
   rootFade: number;
+  /**
+   * 0..1: share of the displacement along the guide's root scalp normal that is removed (0 = full 3D
+   * wobble, as before; 1 = waves only sideways along the scalp). Out-of-scalp wobble makes neighbouring
+   * shingled cards swap depth order along their length, which cuts each visible card into flakes.
+   */
+  flattenToScalp?: number;
   seedOffset?: number;
 }
 
@@ -125,6 +137,12 @@ export interface NoiseModifierConfig {
   amplitude: number;
   spatialFrequency: number;
   rootFade: number;
+  /**
+   * 0..1: share of the displacement along the guide's root scalp normal that is removed (0 = full 3D
+   * wobble, as before; 1 = waves only sideways along the scalp). Out-of-scalp wobble makes neighbouring
+   * shingled cards swap depth order along their length, which cuts each visible card into flakes.
+   */
+  flattenToScalp?: number;
   seedOffset?: number;
 }
 
@@ -782,6 +800,13 @@ function applyCutModifier(
   }
 }
 
+/** Removes `k` of the part of `d` along unit normal `n` (flattenToScalp). k = 0 returns d unchanged. */
+function flattenAlong(d: Vec3, n: Vec3, k: number): Vec3 {
+  if (!(k > 0)) return d;
+  const s = (d.x * n.x + d.y * n.y + d.z * n.z) * Math.min(k, 1);
+  return { x: d.x - n.x * s, y: d.y - n.y * s, z: d.z - n.z * s };
+}
+
 function applyCoilModifier(
   guides: CompiledGuideCurve[],
   mod: CoilModifierConfig,
@@ -801,11 +826,16 @@ function applyCoilModifier(
       const cn = Math.cos(ang) * mod.amplitude * env;
       const sn = Math.sin(ang) * mod.amplitude * env;
       const f = frames[i];
-      g.points[i] = {
-        x: g.points[i].x + f.normal.x * cn + f.binormal.x * sn,
-        y: g.points[i].y + f.normal.y * cn + f.binormal.y * sn,
-        z: g.points[i].z + f.normal.z * cn + f.binormal.z * sn,
-      };
+      const d = flattenAlong(
+        {
+          x: f.normal.x * cn + f.binormal.x * sn,
+          y: f.normal.y * cn + f.binormal.y * sn,
+          z: f.normal.z * cn + f.binormal.z * sn,
+        },
+        g.rootScalpNormal,
+        mod.flattenToScalp ?? 0
+      );
+      g.points[i] = { x: g.points[i].x + d.x, y: g.points[i].y + d.y, z: g.points[i].z + d.z };
     }
   }
 }
@@ -828,11 +858,16 @@ function applyFrizzModifier(
       const jn = (rng.nextFloat() * 2.0 - 1.0) * Math.sin(t * mod.frequency * Math.PI + phase);
       const jb = (rng.nextFloat() * 2.0 - 1.0) * Math.cos(t * mod.frequency * Math.PI + phase);
       const f = frames[i];
-      g.points[i] = {
-        x: g.points[i].x + (f.normal.x * jn + f.binormal.x * jb) * mod.amplitude * env,
-        y: g.points[i].y + (f.normal.y * jn + f.binormal.y * jb) * mod.amplitude * env,
-        z: g.points[i].z + (f.normal.z * jn + f.binormal.z * jb) * mod.amplitude * env,
-      };
+      const d = flattenAlong(
+        {
+          x: (f.normal.x * jn + f.binormal.x * jb) * mod.amplitude * env,
+          y: (f.normal.y * jn + f.binormal.y * jb) * mod.amplitude * env,
+          z: (f.normal.z * jn + f.binormal.z * jb) * mod.amplitude * env,
+        },
+        g.rootScalpNormal,
+        mod.flattenToScalp ?? 0
+      );
+      g.points[i] = { x: g.points[i].x + d.x, y: g.points[i].y + d.y, z: g.points[i].z + d.z };
     }
   }
 }
@@ -857,11 +892,8 @@ function applyNoiseModifier(
       const dy = Math.sin(p.z * freq * 0.89 + p.x * freq * 0.67 + phaseOffset + 2.3) * Math.cos(p.y * freq * 0.53 + 0.7);
       const dz = Math.sin(p.x * freq * 0.97 + p.y * freq * 0.59 + phaseOffset + 4.1) * Math.cos(p.z * freq * 0.71 + 1.9);
       const amp = mod.amplitude * env;
-      g.points[i] = {
-        x: p.x + dx * amp,
-        y: p.y + dy * amp,
-        z: p.z + dz * amp,
-      };
+      const d = flattenAlong({ x: dx * amp, y: dy * amp, z: dz * amp }, g.rootScalpNormal, mod.flattenToScalp ?? 0);
+      g.points[i] = { x: p.x + d.x, y: p.y + d.y, z: p.z + d.z };
     }
   }
 }
