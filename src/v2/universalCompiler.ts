@@ -236,6 +236,13 @@ export interface HairAppearanceConfig {
   scalpFadeEdgeSoftness?: number;
   /** Paint edge width where the hair is long (front hairline), follicle-mask units. Omitted = shader default (0.065). */
   scalpHairlineSoftness?: number;
+  /** Feathered paint edge: how far value noise moves the follicle-mask edge, mask units. Omitted = 0 (a smooth edge). */
+  scalpEdgeBreakup?: number;
+  /**
+   * Where the paint edge ramp sits against the root threshold (guideGeneration.minFollicleMask): 1 = paint full at every
+   * root and fading out beyond them, 0 = paint starting at the threshold and full only further in. Omitted = 1.
+   */
+  scalpEdgeOutward?: number;
 }
 
 export interface InnerMassConfig {

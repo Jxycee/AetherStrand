@@ -352,7 +352,8 @@ namespace AetherStrand.V2
         /// Linear RGBAHalf follicle mask in scalp-UV space, sampled from the preset's own scalp fields (the grid the compiler roots
         /// cards from), for AetherStrand/ScalpFadeV2_URP. Repeat in U, clamp in V, mipmapped. Half floats, not RGBA8: the fade ramp
         /// spans a few mm of length, and 8-bit length (0.47 mm steps at 120 mm) showed as bands across the fade.
-        /// R = follicle mask as stored (0.5 = the edge the compiler roots cards at; _HairlineSoftness is then in mask units),
+        /// R = follicle mask as stored (the paint edge sits at the preset's minFollicleMask, where the compiler roots cards;
+        /// _HairlineSoftness is in mask units),
         /// G = hair length / maxLengthMm, B = density (1), A = sideburn weight (0).
         /// </summary>
         public static Texture2D BakeFieldMaskTexture(ScalpFieldGrid2D grid, int width, int height, double webToMm, double maxLengthMm)
@@ -431,6 +432,11 @@ namespace AetherStrand.V2
             mat.SetFloat("_FadeCurve", (float)(ap.ScalpFadeCurve >= 0.0 ? ap.ScalpFadeCurve : 1.0));
             mat.SetFloat("_FadeEdgeSoftness", (float)(ap.ScalpFadeEdgeSoftness >= 0.0 ? ap.ScalpFadeEdgeSoftness : 0.0));
             if (ap.ScalpHairlineSoftness >= 0.0) mat.SetFloat("_HairlineSoftness", (float)ap.ScalpHairlineSoftness);
+            // The paint edge sits where the compiler roots cards (minFollicleMask). By default it ramps outward from it, so
+            // every card root stands on full paint; a root between the threshold and an inward-ramped edge stood on bare skin.
+            mat.SetFloat("_FollicleEdge", (float)Mathd.Clamp01(preset.GuideGeneration.MinFollicleMask));
+            mat.SetFloat("_EdgeOutward", (float)(ap.ScalpEdgeOutward >= 0.0 ? Mathd.Clamp01(ap.ScalpEdgeOutward) : 1.0));
+            mat.SetFloat("_EdgeBreakup", (float)(ap.ScalpEdgeBreakup > 0.0 ? ap.ScalpEdgeBreakup : 0.0));
             mat.SetFloat("_HairlinePorosity", 0f);
             mat.SetFloat("_MaxHairTintCoverage", 1f);
             string hex = !string.IsNullOrEmpty(ap.ScalpColor) ? ap.ScalpColor : ap.BaseColor;

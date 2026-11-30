@@ -72,6 +72,8 @@ namespace AetherStrand.V2
             if (!apKeys.ContainsKey("ScalpFadeCurve")) preset.Appearance.ScalpFadeCurve = -1.0;
             if (!apKeys.ContainsKey("ScalpFadeEdgeSoftness")) preset.Appearance.ScalpFadeEdgeSoftness = -1.0;
             if (!apKeys.ContainsKey("ScalpHairlineSoftness")) preset.Appearance.ScalpHairlineSoftness = -1.0;
+            if (!apKeys.ContainsKey("ScalpEdgeBreakup")) preset.Appearance.ScalpEdgeBreakup = -1.0;
+            if (!apKeys.ContainsKey("ScalpEdgeOutward")) preset.Appearance.ScalpEdgeOutward = -1.0;
             if (!rsKeys.ContainsKey("TipTaperPower")) preset.RibbonStyle.TipTaperPower = AetherStrandRibbonGeometry.DefaultTipTaperPower;
             // Fade-cap overrides fall back to the (resolved) main-lock values.
             if (!rsKeys.ContainsKey("FadeTipTaper")) preset.RibbonStyle.FadeTipTaper = preset.RibbonStyle.TipTaper;

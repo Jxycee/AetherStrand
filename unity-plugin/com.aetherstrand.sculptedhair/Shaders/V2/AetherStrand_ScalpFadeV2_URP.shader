@@ -21,6 +21,16 @@ Shader "AetherStrand/ScalpFadeV2_URP"
         [KeywordEnum(UV1, UV2, UV3, UV4, UV5, UV6, UV7)] _ScalpUv ("Scalp UV Channel", Float) = 0
         _MaxLengthMm ("Max Hair Length (mm)", Range(2.0, 120.0)) = 48.0
         _HairlineSoftness ("Hairline SDF Softness", Range(0.005, 0.25)) = 0.065
+        // Mask value where hair roots begin (the compiler's minFollicleMask) and which way the edge ramp runs from it:
+        // 0 = inward (paint starts at the edge, full _HairlineSoftness inside it), 1 = outward (paint is full at every root
+        // and fades out over the softness beyond them, never below mask 0).
+        _FollicleEdge ("Follicle Mask Edge (roots at or above)", Range(0.0, 1.0)) = 0.5
+        _EdgeOutward ("Edge Ramp Outward", Range(0.0, 1.0)) = 0.0
+        // Feathered hairline: two octaves of value noise in scalp UV move the mask edge by up to this much (mask units). Only
+        // the edge moves (weight mask*(1-mask)), so full scalp stays full and bare skin stays bare. Cells: x around the head
+        // (an integer, so the noise wraps at the back seam), y from nape to crown.
+        _EdgeBreakup ("Edge Breakup (mask units)", Range(0.0, 0.5)) = 0.0
+        _EdgeBreakupCells ("Edge Breakup Cells (X around, Y nape to crown)", Vector) = (64.0, 24.0, 0.0, 0.0)
         _HairlinePorosity ("Hairline Porosity (Prevents Dark Band)", Range(0.0, 1.0)) = 0.58
         _MaxHairTintCoverage ("Max Scalp Hair Tint Coverage", Range(0.1, 1.0)) = 0.86
         _SideburnDensityBoost ("Sideburn Stubble Density Scale", Range(0.2, 1.5)) = 0.92
@@ -118,6 +128,10 @@ Shader "AetherStrand/ScalpFadeV2_URP"
 
             float _MaxLengthMm;
             float _HairlineSoftness;
+            float _FollicleEdge;
+            float _EdgeOutward;
+            float _EdgeBreakup;
+            float4 _EdgeBreakupCells;
             float _HairlinePorosity;
             float _MaxHairTintCoverage;
             float _SideburnDensityBoost;
@@ -194,23 +208,57 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             return combined;
         }
 
+        // Value noise on a lattice that repeats every periodX cells in x (scalp u wraps at 1; seam-shifted u past 1 stays
+        // continuous because the lattice index is wrapped, not the coordinate).
+        float WrappedValueNoise(float2 p, float periodX)
+        {
+            float2 i = floor(p);
+            float2 f = frac(p);
+            f = f * f * (3.0 - 2.0 * f);
+            float x0 = i.x - periodX * floor(i.x / periodX);
+            float x1 = (x0 + 1.0) - periodX * floor((x0 + 1.0) / periodX);
+            float a = Hash21(float2(x0, i.y));
+            float b = Hash21(float2(x1, i.y));
+            float c = Hash21(float2(x0, i.y + 1.0));
+            float d = Hash21(float2(x1, i.y + 1.0));
+            return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+        }
+
         // Follicle mask from the scalp UV channel (repeat in U across the unwrapped seam, clamp in V), with its own transform.
+        // R carries the feathered edge (_EdgeBreakup) so every pass sees the same hairline.
         half4 SampleFollicleMask(float3 scalpUv)
         {
             float2 maskUV = TRANSFORM_TEX(scalpUv.xy, _FollicleMaskTex);
-            return SAMPLE_TEXTURE2D(_FollicleMaskTex, sampler_FollicleMaskTex, maskUV);
+            half4 m = SAMPLE_TEXTURE2D(_FollicleMaskTex, sampler_FollicleMaskTex, maskUV);
+            if (_EdgeBreakup > 0.0)
+            {
+                float cellsX = max(round(_EdgeBreakupCells.x), 1.0);
+                float2 p = scalpUv.xy * float2(cellsX, max(_EdgeBreakupCells.y, 1.0));
+                float n = WrappedValueNoise(p, cellsX) * 0.65 + WrappedValueNoise(p * 2.0 + 17.0, cellsX * 2.0) * 0.35;
+                float edge = saturate(m.r * (1.0 - m.r) * 4.0);
+                m.r = half(saturate(m.r + (n - 0.5) * 2.0 * _EdgeBreakup * edge));
+            }
+            return m;
+        }
+
+        // Hairline edge weight from the stored follicle mask: a ramp of width softness (mask units) placed at _FollicleEdge,
+        // inward or outward by _EdgeOutward. The low end never drops below mask 0, so bare scalp stays bare.
+        half HairlineEdgeWeight(half mask, float softness)
+        {
+            float lo = max(_FollicleEdge - softness * _EdgeOutward, 0.002);
+            float hi = max(_FollicleEdge + softness * (1.0 - _EdgeOutward), lo + 0.005);
+            return half(smoothstep(lo, hi, mask));
         }
 
         // Evaluates shell clip alpha when _AETHER_SHELL_LAYER is active (1-10 mm buzz/fade shells)
         half EvaluateShellAlpha(half4 maskSample, half stubbleDensity, half scalpWeight)
         {
-            float sdfVal = maskSample.r - 0.5;
             float hairLengthMm = maskSample.g * _MaxLengthMm;
             float currentShellMm = _ShellIndexNorm * _ShellMaxHeightMm;
 
             // Only render shell where local length reaches this shell's height
             float heightMask = smoothstep(currentShellMm - 0.85, currentShellMm + 0.65, hairLengthMm);
-            float hairlineMask = smoothstep(-0.02, _HairlineSoftness, sdfVal);
+            float hairlineMask = HairlineEdgeWeight(maskSample.r, _HairlineSoftness);
 
             // Taper follicle strands as shell index approaches tip (0 -> 1)
             float radialTaper = pow(saturate(1.0 - _ShellIndexNorm * 0.82), _ShellOpacityFalloff);
@@ -332,7 +380,6 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 half  scalpWeight = half(saturate(IN.scalpUv.z));
 
                 // Unpack shared Follicle Distance-Field + Length Mask
-                float sdfSigned = maskSample.r - 0.5;
                 half  lengthNorm = maskSample.g;
                 half  densityMask = maskSample.b;
                 half  sideburnWeight = maskSample.a;
@@ -354,7 +401,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 // Porous hairline blending: crisp where the hair is long (front hairline), tapered into the skin over
                 // _FadeEdgeSoftness where it is short (around the ears and nape), as a barber blends a fade.
                 float edgeSoftness = _FadeEdgeSoftness > 0.0 ? lerp(_FadeEdgeSoftness, _HairlineSoftness, fadeLen) : _HairlineSoftness;
-                half hairlineEdge = half(smoothstep(0.0, max(edgeSoftness, 0.005), sdfSigned));
+                half hairlineEdge = HairlineEdgeWeight(maskSample.r, max(edgeSoftness, 0.005));
                 half effectiveDensity = saturate(densityMask * lerp(half(1.0), half(_SideburnDensityBoost), sideburnWeight));
 
                 // Fade gradient combines length-driven density with crisp dual-tiling stubble texture

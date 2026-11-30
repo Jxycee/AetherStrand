@@ -189,6 +189,10 @@ namespace AetherStrand.V2
         public double ScalpFadeEdgeSoftness = -1.0;
         /// <summary>Paint edge width where the hair is long (front hairline), follicle-mask units. Negative = shader default (set by the loader when omitted).</summary>
         public double ScalpHairlineSoftness = -1.0;
+        /// <summary>Feathered paint edge: how far value noise moves the follicle-mask edge, mask units. -1 = omitted (0).</summary>
+        public double ScalpEdgeBreakup = -1.0;
+        /// <summary>Paint edge ramp against the root threshold: 1 outward (full at every root), 0 inward. -1 = omitted (1).</summary>
+        public double ScalpEdgeOutward = -1.0;
     }
 
     public sealed class CompiledGuideCurve
