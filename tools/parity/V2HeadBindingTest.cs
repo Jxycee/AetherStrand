@@ -6,6 +6,7 @@
 // Output: <out>/v2_headbinding_<tag>.json, "V2HEAD ..." log lines, and a scene
 // Assets/Parity/V2HeadBinding_<tag>.unity with the fitted hair on Tobin for front and 3/4 checks.
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -14,7 +15,9 @@ using AetherStrand.V2.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using DriftSample = AetherStrand.V2.Editor.AetherStrandV2HeadBinding.DriftSample;
 using HeadFit = global::AetherStrand.Editor.AetherStrandHeadFit;
+using RootProjectionStats = AetherStrand.V2.Editor.AetherStrandV2HeadBinding.RootProjectionStats;
 
 public static class V2HeadBindingTest
 {
@@ -27,7 +30,7 @@ public static class V2HeadBindingTest
     static string F(float v) { return v.ToString("0.###", CultureInfo.InvariantCulture); }
     static string SampleNumber(int count, float v) { return count > 0 ? F(v) : "null"; }
 
-    static string DriftText(AetherStrandV2HeadBinding.DriftSample sample)
+    static string DriftText(DriftSample sample)
     {
         return sample.Samples > 0 ? "max " + F(sample.MaxMm) + " mm, mean " + F(sample.MeanMm) + " mm" : "no samples";
     }
@@ -64,7 +67,7 @@ public static class V2HeadBindingTest
         var before = AetherStrandV2HeadBinding.MeasurePenetration(surface, mesh.Positions);
         var prePush = (Vector3[])mesh.Positions.Clone();
         int moved = AetherStrandV2HeadBinding.PushOutOfHead(surface, mesh, margin, out int pushSkipped);
-        var pushMm = new System.Collections.Generic.List<float>();
+        var pushMm = new List<float>();
         for (int i = 0; i < prePush.Length; i++)
         {
             float dmm = (mesh.Positions[i] - prePush[i]).magnitude * 1000f;
@@ -76,11 +79,9 @@ public static class V2HeadBindingTest
         string selfCheck = DegenerateSelfCheck();
         var after = AetherStrandV2HeadBinding.MeasurePenetration(surface, mesh.Positions);
 
-        var roots = new Vector3[result.Guides.Count];
-        for (int i = 0; i < roots.Length; i++)
-            roots[i] = AetherStrandV2HeadBinding.WebToHead(fit, result.Guides[i].Points[0].ToUnityVector());
-        var bindings = AetherStrandV2HeadBinding.ProjectRoots(surface, roots, out var rootStats);
-        var drift = AetherStrandV2HeadBinding.MeasureRootDrift(surface, head, bindings, out var neutralOffset);
+        var (rootStats, neutralOffset, drift) = MeasureRoots(surface, head, fit, result.Guides);
+        var (childStats, childNeutralOffset, childDrift) = MeasureRoots(surface, head, fit, result.Children);
+        var (innerMassStats, innerMassNeutralOffset, innerMassDrift) = MeasureRoots(surface, head, fit, result.InnerMass);
         var residuals = AetherStrandV2HeadBinding.LandmarkResiduals(fit);
         AetherStrandMeshSchema.Validate(mesh, out var schemaErrors);
 
@@ -108,9 +109,7 @@ public static class V2HeadBindingTest
             sb.AppendFormat("{0}\"{1}\": {2}", i > 0 ? ", " : " ", residuals[i].Name, F(residuals[i].ResidualMm));
         sb.Append(" },\n");
         sb.AppendFormat("  \"headSurfaceTriangles\": {0},\n", surface.Triangles.Length / 3);
-        sb.AppendFormat("  \"rootProjection\": {{ \"roots\": {0}, \"invalid\": {1}, \"minDistanceMm\": {2}, \"maxDistanceMm\": {3}, \"samples\": {4} }},\n",
-            rootStats.Roots, rootStats.InvalidBindings, SampleNumber(rootStats.Samples, rootStats.MinDistanceMm),
-            SampleNumber(rootStats.Samples, rootStats.MaxDistanceMm), rootStats.Samples);
+        AppendRootProjection(sb, "rootProjection", rootStats);
         sb.AppendFormat("  \"penetrationBefore\": {{ \"verticesInside\": {0}, \"maxInsideMm\": {1}, \"templeVerticesInside\": {2}, \"maxTempleInsideMm\": {3} }},\n",
             before.VerticesInside, F(before.MaxInsideMm), before.TempleVerticesInside, F(before.MaxTempleInsideMm));
         sb.AppendFormat("  \"pushOut\": {{ \"marginMm\": {0}, \"verticesMoved\": {1}, \"skipped\": {2}, \"p50Mm\": {3}, \"maxMm\": {4} }},\n",
@@ -119,16 +118,11 @@ public static class V2HeadBindingTest
         sb.AppendFormat("  \"degenerateSelfCheck\": \"{0}\",\n", selfCheck);
         sb.AppendFormat("  \"penetrationAfter\": {{ \"verticesInside\": {0}, \"maxInsideMm\": {1}, \"templeVerticesInside\": {2}, \"maxTempleInsideMm\": {3} }},\n",
             after.VerticesInside, F(after.MaxInsideMm), after.TempleVerticesInside, F(after.MaxTempleInsideMm));
-        sb.AppendFormat("  \"neutralOffsetMm\": {{ \"max\": {0}, \"mean\": {1}, \"samples\": {2} }},\n",
-            SampleNumber(neutralOffset.Samples, neutralOffset.MaxMm), SampleNumber(neutralOffset.Samples, neutralOffset.MeanMm),
-            neutralOffset.Samples);
-        sb.Append("  \"rootDriftMm\": [\n");
-        for (int i = 0; i < drift.Count; i++)
-            var sample = drift[i];
-            sb.AppendFormat("    {{ \"pose\": \"{0}\", \"max\": {1}, \"mean\": {2}, \"samples\": {3} }}{4}\n",
-                sample.Pose.Replace("\"", "'"), SampleNumber(sample.Samples, sample.MaxMm),
-                SampleNumber(sample.Samples, sample.MeanMm), sample.Samples, i + 1 < drift.Count ? "," : "");
-        sb.Append("  ],\n");
+        AppendDrift(sb, "neutralOffsetMm", "rootDriftMm", neutralOffset, drift);
+        AppendRootProjection(sb, "childRootProjection", childStats);
+        AppendDrift(sb, "childNeutralOffsetMm", "childRootDriftMm", childNeutralOffset, childDrift);
+        AppendRootProjection(sb, "innerMassRootProjection", innerMassStats);
+        AppendDrift(sb, "innerMassNeutralOffsetMm", "innerMassRootDriftMm", innerMassNeutralOffset, innerMassDrift);
         sb.AppendFormat("  \"schemaErrors\": {0}\n", schemaErrors == null ? 0 : schemaErrors.Count);
         sb.Append("}\n");
         string reportPath = Path.Combine(outDir, "v2_headbinding_" + tag + ".json");
@@ -141,8 +135,53 @@ public static class V2HeadBindingTest
                   " | degenerate tris " + degenerate + " | selfcheck " + selfCheck +
                   " | neutral offset " + DriftText(neutralOffset) +
                   " | drift " + DriftText(drift[drift.Count - 1]) + " | report " + reportPath);
+        LogRootMeasurements("child", childStats, childNeutralOffset, childDrift[childDrift.Count - 1]);
+        LogRootMeasurements("inner mass", innerMassStats, innerMassNeutralOffset, innerMassDrift[innerMassDrift.Count - 1]);
         if (rootStats.InvalidBindings > 0) throw new Exception(rootStats.InvalidBindings + " roots have invalid bindings");
+        if (childStats.InvalidBindings > 0) throw new Exception(childStats.InvalidBindings + " child roots have invalid bindings");
+        if (innerMassStats.InvalidBindings > 0) throw new Exception(innerMassStats.InvalidBindings + " inner mass roots have invalid bindings");
         if (!selfCheck.StartsWith("pass")) throw new Exception("degenerate self-check failed: " + selfCheck);
+    }
+
+    static (RootProjectionStats projection, DriftSample neutralOffset, List<DriftSample> drift) MeasureRoots(
+        AetherStrandV2HeadBinding.HeadSurface surface, Transform head, HeadFit.Fit fit, IReadOnlyList<CompiledGuideCurve> curves)
+    {
+        var roots = new Vector3[curves.Count];
+        for (int i = 0; i < roots.Length; i++)
+            roots[i] = AetherStrandV2HeadBinding.WebToHead(fit, curves[i].Points[0].ToUnityVector());
+        var bindings = AetherStrandV2HeadBinding.ProjectRoots(surface, roots, out var projection);
+        var drift = AetherStrandV2HeadBinding.MeasureRootDrift(surface, head, bindings, out var neutralOffset);
+        return (projection, neutralOffset, drift);
+    }
+
+    static void AppendRootProjection(StringBuilder sb, string key, RootProjectionStats projection)
+    {
+        sb.AppendFormat("  \"{0}\": {{ \"roots\": {1}, \"invalid\": {2}, \"minDistanceMm\": {3}, \"maxDistanceMm\": {4}, \"samples\": {5} }},\n",
+            key, projection.Roots, projection.InvalidBindings, SampleNumber(projection.Samples, projection.MinDistanceMm),
+            SampleNumber(projection.Samples, projection.MaxDistanceMm), projection.Samples);
+    }
+
+    static void AppendDrift(StringBuilder sb, string neutralKey, string driftKey, DriftSample neutralOffset, IReadOnlyList<DriftSample> drift)
+    {
+        sb.AppendFormat("  \"{0}\": {{ \"max\": {1}, \"mean\": {2}, \"samples\": {3} }},\n",
+            neutralKey, SampleNumber(neutralOffset.Samples, neutralOffset.MaxMm),
+            SampleNumber(neutralOffset.Samples, neutralOffset.MeanMm), neutralOffset.Samples);
+        sb.AppendFormat("  \"{0}\": [\n", driftKey);
+        for (int i = 0; i < drift.Count; i++)
+        {
+            var sample = drift[i];
+            sb.AppendFormat("    {{ \"pose\": \"{0}\", \"max\": {1}, \"mean\": {2}, \"samples\": {3} }}{4}\n",
+                sample.Pose.Replace("\"", "'"), SampleNumber(sample.Samples, sample.MaxMm),
+                SampleNumber(sample.Samples, sample.MeanMm), sample.Samples, i + 1 < drift.Count ? "," : "");
+        }
+        sb.Append("  ],\n");
+    }
+
+    static void LogRootMeasurements(string group, RootProjectionStats projection, DriftSample neutralOffset, DriftSample drift)
+    {
+        Debug.Log("V2HEAD " + group + " roots " + projection.Roots + " invalid " + projection.InvalidBindings +
+                  (projection.Samples == 0 ? " (no samples)" : "") +
+                  " | neutral offset " + DriftText(neutralOffset) + " | drift " + DriftText(drift));
     }
 
     static int CountDegenerate(AetherStrandV2HeadBinding.HeadSurface s)
