@@ -61,3 +61,26 @@ Done check: dotnet run passed all five test groups. The EditMode source compiled
 Wrote the follicle-mask UV decision memo with head UV0 re-baking, a dedicated scalp UV channel, and shader projection. It specifies the inverse head fit and the mask baker's angular range, records the current double UV transform, and compares costs, texture and mesh seams, deformation stability, and the documented Square Enix authoring pattern.
 
 Done check: traced the TS and C# baker mapping and each Unity mask lookup, and checked the comparison against the Square Enix SIGGRAPH workflow. Jaycee picks an option. Claude adds the Tobin visual comparison and owns CL-6.
+
+### 2026-11-29 · CX-5 · this commit
+
+Read the rerun 6b raw split logs and the checked-in call sites. The commonly quoted **2.151 vs 1.621 ms** is the [baseline hairstyle row](../previews/v2-slice1/rerun6b/split_il2cpp_burst.txt). The hybrid row is **2.228 vs 1.765 ms** in run 1 and **2.211 vs 1.663 ms** in run 2 with Burst on versus off. The hybrid solver gains 0.268 and 0.213 ms respectively. Upload medians stay within 0.05 ms across these comparisons. The slowdown is logged in the mesh build bucket. [No-Burst run 1](../previews/v2-slice1/rerun6b/split_il2cpp_noburst.txt) · [Burst run 2](../previews/v2-slice1/rerun6b/split_il2cpp_burst_r2.txt) · [No-Burst run 2](../previews/v2-slice1/rerun6b/split_il2cpp_noburst_r2.txt)
+
+`AetherStrandWebMesh.Update` flattens lock descriptors, pins existing arrays, calls `AetherStrandMeshKernel.Build` once synchronously, and uploads afterward. There is no job scheduling, completion or batch-size tuning in this path. `AetherStrandInterLock.Pairs` likewise runs synchronously. Its symmetric scatter updates both nodes in a fixed order, so job partitioning would change accumulation unless the reduction order were preserved.
+
+The likely remaining difference is generated code in the ring kernel. The smoothed path repeats strict double-precision `Sin` and `Pow` for values determined solely by the smoothing and ring index. The outer loop carries frame state across rings. The innermost seven-vertex loop is short, writes three interleaved output streams and reads profile tables through raw pointers with no explicit aliasing contract. These traits limit likely SIMD gains. C++ from IL2CPP can also be optimized, but vectorization, inlining, spills and transcendental lowering in the measured build require compiler output or a narrower timing. The current logs cannot attribute 0.46–0.55 ms to a specific instruction sequence. A single direct-call boundary per frame does not explain a per-lock scheduling cost. Keep strict semantics because NaN is a sentinel for tip parameters and fast math may change results. [Burst FloatMode](https://docs.unity3d.com/Packages/com.unity.burst@1.8/api/Unity.Burst.FloatMode.html) · [Burst alias annotations](https://docs.unity3d.com/Packages/com.unity.burst@1.8/api/Unity.Burst.NoAliasAttribute.html)
+
+Proposed first change after Claude's isolated baseline is to tabulate the smoothing-only root/tip factors for each supported smoothing level and ring index, using the existing formulas and precision. Leave per-style tip parameters live, keep mesh order and separate the kernel clock from descriptor flattening and upload. Only consider a documented no-alias contract for proven-disjoint buffers if generated code or a separate A/B identifies the seven-vertex write loop as the bottleneck.
+
+Done check: cross-checked both run pairs and confirmed that neither kernel schedules jobs. Claude needs to compare IL2CPP with the solver Burst setting fixed and the mesh kernel switched independently, using the same hairstyle, pose sequence, architecture, frame count and build flags. Time flattening, the kernel and upload separately. Compare median and p95, and check positions, normals and tangents against the existing parity tolerances before accepting a kernel change.
+
+## Lane handoff · 2026-11-29
+
+| Item | Codex commit | Remaining handoff |
+|---|---|---|
+| CX-3 | `c267581` | Claude can run the compiler gate now. Shared-input ribbon and empty-mask checks pass. Shipped undercut reports 45 out-of-budget fields that need compiler-side work before the gate is green. |
+| CX-1.1–CX-1.6 | `6e135ee`, `6f0a85e`, `69ae5fa`, `0488640`, `76f1ff2`, `b985f34` | Claude runs V2HeadBindingTest and TobinFitTest, checks neutral and neck drift, penetration and winding on Tobin, and renders the binding views for CL-4. |
+| CX-2 | `c6bc1f0` | Unity-free tests pass and EditMode source compiled offline. Claude runs EditMode in the scratch project. |
+| CX-4 | `b68ef4b` | Jaycee chooses the UV option. Claude adds Tobin visual notes and implements CL-6. |
+| CX-5 | This commit | Analysis and proposed optimization are ready. Claude runs the isolated baseline before any kernel change. |
+| CX-R | No request in Claude's log | Review on request. |
