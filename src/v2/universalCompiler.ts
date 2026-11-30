@@ -303,6 +303,12 @@ export interface RibbonStyleConfig {
    */
   fadeCardKeepStart?: number;
   fadeCardKeepFull?: number;
+  /**
+   * Fade-cap cards lie flat on the head like InnerMass: flat section, no arch, frames fully aligned to the
+   * head SDF normal. Short hair in a fade lies against the skin; an arched card standing off the head reads as a
+   * separate chip over the scalp paint (AET-46). Omitted = false (fade caps keep the main-lock section).
+   */
+  fadeLayFlat?: boolean;
   bluntTip: boolean;
   scalpAlignBias: number;
   crossSection: CrossSectionType;
@@ -1535,8 +1541,10 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
     const isInner = ci >= innerStart;
     // Fade-cap thinning where the scalp paint carries the fade: dropped before the clamp and push-out.
     if (!curveMeshesCard(style, g, isInner)) continue;
-    // InnerMass lies flat on the scalp: flat section, frames fully aligned to the scalp normal.
-    const alignBias = isInner ? 1 : style.scalpAlignBias;
+    // InnerMass lies flat on the scalp: flat section, frames fully aligned to the scalp normal. Fade caps do
+    // the same when ribbonStyle.fadeLayFlat is set.
+    const layFlat = isInner || (style.fadeLayFlat === true && g.targetLength < style.lengthLayerThreshold);
+    const alignBias = layFlat ? 1 : style.scalpAlignBias;
     // Guides are clamped here; children were clamped before their trim, and InnerMass lies on the
     // head, under the shell by construction.
     let shellPoints = g.points;
@@ -1572,8 +1580,8 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
     for (let i = 0; i < g.points.length; i++) {
       const d = evalHeadSdfDistance(g.points[i], headSdf);
       if (d < minControlPointSdf) minControlPointSdf = d;
-      if (isInner) {
-        // InnerMass frames follow the head SDF it is laid on, so a wide card does not tilt into the head
+      if (layFlat) {
+        // Flat-laid frames (InnerMass, flat fade caps) follow the head SDF they are laid on, so a wide card does not tilt into the head
         // where the SDF and the scalp ellipsoid differ.
         pointScalpNormals[i] = evalHeadSdf(g.points[i], headSdf, INNER_MASS_LAY_GRADIENT_EPS).gradient;
       } else {
@@ -1582,10 +1590,14 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
       }
     }
 
+    // Flat fade caps seed their frames from the head SDF at the root, like their other points (InnerMass already
+    // carries an SDF root normal from generation); the ellipsoid normal would roll the first segment.
+    const rootNormal = layFlat && !isInner ? pointScalpNormals[0] : g.rootScalpNormal;
+
     // Track Bishop frame continuity (max adjacent normal step angle)
     const frames = computeBishopFrames(
       g.points,
-      g.rootScalpNormal,
+      rootNormal,
       alignBias,
       pointScalpNormals
     );
@@ -1609,10 +1621,10 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
 
     cards.push({
       points: g.points,
-      rootScalpNormal: g.rootScalpNormal,
+      rootScalpNormal: rootNormal,
       pointScalpNormals,
       width: cardWidth,
-      archRatio: isInner ? 0 : style.archRatio,
+      archRatio: layFlat ? 0 : style.archRatio,
       rootTaper: style.rootTaper,
       tipTaper: isInner && im && im.tipTaper > 0
         ? im.tipTaper
@@ -1620,7 +1632,7 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
       tipTaperPower: isFade && !isInner ? style.fadeTipTaperPower ?? style.tipTaperPower : style.tipTaperPower,
       bluntTip: style.bluntTip,
       scalpAlignBias: alignBias,
-      crossSection: isInner ? CrossSectionType.Flat2 : style.crossSection,
+      crossSection: layFlat ? CrossSectionType.Flat2 : style.crossSection,
       layerId: isInner ? CardLayerId.InnerMass : isFade ? CardLayerId.FadeCaps : CardLayerId.MainLocks,
       rootUv: g.rootUv,
       seed: g.seed,

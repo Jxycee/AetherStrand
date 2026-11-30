@@ -1,0 +1,15 @@
+# AET-46 fadeLayFlat diff: Codex code review (round 1)
+
+Command: `codex exec -m gpt-6.2-sol -c model_reasoning_effort="high" -s read-only -C C:/Dev/scratch/AetherStrand-v2 -` (2026-11-30), uncommitted diff on a00c4a4+. Handoff: goal, folder and branch, files, intent, ruled out, questions, done check, read-only.
+
+Claude's disposition: P2 fixed (flat fade caps seed frames from pointScalpNormals[0] in TS and C#; CX-3 passes on shipped and on fadeLayFlat true). P3 (diagnostic frame traces rebuild the old frames) queued on AET-49 for the Codex lane.
+
+Raw answer, unedited:
+
+1. **P2 — Flat FadeCaps can twist across the first segment.** Both compilers seed the root frame from `g.rootScalpNormal`, which comes from the scalp ellipsoid. Bishop alignment starts at row 1, so it skips the SDF gradient already sampled at row 0. On the checked-in undercut, the projected root normals differed by at most 0.0013°. In a read-only TypeScript probe with the SDF cranium shifted 0.04 preset units along X, one child rolled 11.1° across the first segment. Seeding from the root SDF gradient reduced that roll to 1.5°. InnerMass avoids this particular mismatch because it takes its root normal from the SDF during generation. **Fix:** use the post-push-out `pointScalpNormals[0]` as the mesh root normal for flat fades in both compilers, for both the continuity metric and the ribbon input. [TypeScript](/C:/Dev/scratch/AetherStrand-v2/src/v2/universalCompiler.ts:1594) · [C#](/C:/Dev/scratch/AetherStrand-v2/unity-plugin/com.aetherstrand.sculptedhair/Runtime/V2/AetherStrandUniversalCompiler.cs:1400) · [InnerMass generation](/C:/Dev/scratch/AetherStrand-v2/src/v2/universalCompiler.ts:1489)
+
+2. **P3 — Frame diagnostics reconstruct the old FadeCaps frames.** With the flag on, the Unity look tool’s `worst bishop` log and both sides of CX-3’s `compile.frames` check still use ellipsoid normals and the preset bias for fade guides. The look log can identify the wrong card or segment, and the frame traces can agree while exercising the old path. CX-3 also compares the emitted mesh. **Fix:** have the diagnostics consume the compiler’s actual frames or share its frame-input selection. [Unity look tool](/C:/Dev/scratch/AetherStrand-v2/tools/parity/V2LookRender.cs:187) · [TS parity trace](/C:/Dev/scratch/AetherStrand-v2/tools/parity/v2-mirror/compare.mjs:358) · [C# parity trace](/C:/Dev/scratch/AetherStrand-v2/tools/parity/v2-mirror/Program.cs:25)
+
+Both compilers use the same strict `<` cutoff for flattening and tagging, with InnerMass taking precedence. The loader maps `fadeLayFlat` to `FadeLayFlat`. An omitted field defaults to `false`, and a literal `true` deserializes as `true`. I verified that path by inspection. [JSON loader](/C:/Dev/scratch/AetherStrand-v2/unity-plugin/com.aetherstrand.sculptedhair/Runtime/V2/AetherStrandPresetV2Json.cs:27)
+
+The InnerMass width cap enforces its main-lock coverage boundary. FadeCaps retain their guide-shell and push-out path, and toggling the flag produced identical centerlines in the TypeScript probe. I found no cross-section dependency in the V2 shaders or layer counts. I did not run Unity.

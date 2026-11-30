@@ -148,6 +148,10 @@ namespace AetherStrand.V2
         /// FadeCardKeepFull &lt;= 0 keeps every card (the JSON loader writes -1 when omitted); start &gt;= full is a hard cut.</summary>
         public double FadeCardKeepStart;
         public double FadeCardKeepFull;
+        /// <summary>Fade-cap cards lie flat on the head like InnerMass (flat section, no arch, frames aligned to the
+        /// head SDF normal), so short fade hair lies against the skin instead of standing off as a chip (AET-46).
+        /// Omitted in JSON = false.</summary>
+        public bool FadeLayFlat;
         public bool BluntTip;
         public double ScalpAlignBias;
         public CrossSectionType CrossSection;
@@ -1349,8 +1353,10 @@ namespace AetherStrand.V2
                 bool isInner = ci >= innerStart;
                 // Fade-cap thinning where the scalp paint carries the fade: dropped before the clamp and push-out.
                 if (!CurveMeshesCard(style, g, isInner)) continue;
-                // InnerMass lies flat on the scalp: flat section, frames fully aligned to the scalp normal.
-                double alignBias = isInner ? 1.0 : style.ScalpAlignBias;
+                // InnerMass lies flat on the scalp: flat section, frames fully aligned to the scalp normal. Fade caps
+                // do the same when RibbonStyle.FadeLayFlat is set.
+                bool layFlat = isInner || (style.FadeLayFlat && g.TargetLength < style.LengthLayerThreshold);
+                double alignBias = layFlat ? 1.0 : style.ScalpAlignBias;
                 // Guides are clamped here; children were clamped before their trim, and InnerMass lies on the
                 // head, under the shell by construction.
                 Vector3d[] shellPts = g.Points;
@@ -1378,9 +1384,9 @@ namespace AetherStrand.V2
                 {
                     double d = AetherStrandHeadSdf.EvalDistance(g.Points[i], headSdf);
                     if (d < minControlPointSdf) minControlPointSdf = d;
-                    if (isInner)
+                    if (layFlat)
                     {
-                        // InnerMass frames follow the head SDF it is laid on, so a wide card does not tilt into
+                        // Flat-laid frames (InnerMass, flat fade caps) follow the head SDF they are laid on, so a wide card does not tilt into
                         // the head where the SDF and the scalp ellipsoid differ.
                         pointScalpNormals[i] = AetherStrandHeadSdf.Eval(g.Points[i], headSdf, InnerMassLayGradientEps).Gradient;
                     }
@@ -1391,8 +1397,11 @@ namespace AetherStrand.V2
                     }
                 }
 
+                // Flat fade caps seed their frames from the head SDF at the root, like their other points (InnerMass
+                // already carries an SDF root normal from generation); the ellipsoid normal would roll the first segment.
+                Vector3d rootNormal = layFlat && !isInner ? pointScalpNormals[0] : g.RootScalpNormal;
                 RibbonFrame[] frames = AetherStrandRibbonGeometry.ComputeBishopFrames(
-                    g.Points, g.RootScalpNormal, alignBias, pointScalpNormals);
+                    g.Points, rootNormal, alignBias, pointScalpNormals);
                 for (int i = 1; i < frames.Length; i++)
                 {
                     double cosA = Math.Clamp(Vector3d.Dot(frames[i - 1].Normal, frames[i].Normal), -1.0, 1.0);
@@ -1411,16 +1420,16 @@ namespace AetherStrand.V2
                 cards.Add(new RibbonCardInput
                 {
                     Points = g.Points,
-                    RootScalpNormal = g.RootScalpNormal,
+                    RootScalpNormal = rootNormal,
                     PointScalpNormals = pointScalpNormals,
                     Width = cardWidth,
-                    ArchRatio = isInner ? 0.0 : style.ArchRatio,
+                    ArchRatio = layFlat ? 0.0 : style.ArchRatio,
                     RootTaper = style.RootTaper,
                     TipTaper = isInner && im.TipTaper > 0.0 ? im.TipTaper : isFade && !isInner ? style.FadeTipTaper : style.TipTaper,
                     TipTaperPower = isFade && !isInner ? style.FadeTipTaperPower : style.TipTaperPower,
                     BluntTip = style.BluntTip,
                     ScalpAlignBias = alignBias,
-                    CrossSection = isInner ? CrossSectionType.Flat2 : style.CrossSection,
+                    CrossSection = layFlat ? CrossSectionType.Flat2 : style.CrossSection,
                     LayerId = isInner ? CardLayerId.InnerMass : isFade ? CardLayerId.FadeCaps : CardLayerId.MainLocks,
                     RootUv = g.RootUv,
                     Seed = g.Seed,
