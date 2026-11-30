@@ -9,6 +9,7 @@
     <Compile Include="../parity/v2-mirror/UnityShim.cs;
                       $(Plugin)/Editor/AetherStrandHeadFit.cs;
                       $(Plugin)/Editor/V2/AetherStrandV2HeadBinding.cs;
+                      $(Plugin)/Runtime/V2/AetherStrandDoubleMath.cs;
                       $(Plugin)/Runtime/V2/AetherStrandMeshSchema.cs" />
   </ItemGroup>
 </Project>
