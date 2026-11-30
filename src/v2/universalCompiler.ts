@@ -879,9 +879,7 @@ function arcLength(pts: readonly Vec3[]): number {
 /** Keeps the first `target` of the polyline's arc length (all of it when shorter), resampled to the same point count. */
 function trimToArcLength(pts: readonly Vec3[], targetIn: number): Vec3[] {
   const n = pts.length;
-  // Relative tolerance: a rigid copy has its parent's arc length up to rounding, and resampling it would
-  // move interior points for nothing (and differently in each compiler).
-  if (n < 2 || arcLength(pts) <= targetIn * (1 + 1e-5)) return pts.map((p) => ({ ...p }));
+  if (n < 2 || arcLength(pts) <= targetIn) return pts.map((p) => ({ ...p }));
   const target = Math.max(targetIn, 0);
   const kept: Vec3[] = [pts[0]];
   let acc = 0;
@@ -1027,8 +1025,10 @@ export function generateChildCards(
         rootRadius: g.rootRadius,
         parentIndex: gi,
         // Length jitter is a share of the parent's arc length; the blended child can be longer than
-        // its parent, so trim to an absolute target.
-        points: trimToArcLength(pts, parentArc * (1 - jitter * rLen)),
+        // its parent, so trim to an absolute target. A rigid, unshortened copy (tipClump 0 and
+        // lengthJitter 0) keeps its points: its arc equals the parent's up to rounding, and resampling it
+        // would move points differently in each compiler.
+        points: tipClump <= 0 && jitter <= 0 ? pts.map((p) => ({ ...p })) : trimToArcLength(pts, parentArc * (1 - jitter * rLen)),
       });
     }
   }

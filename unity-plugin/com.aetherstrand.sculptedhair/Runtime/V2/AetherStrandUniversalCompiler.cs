@@ -758,9 +758,7 @@ namespace AetherStrand.V2
         private static Vector3[] TrimToArcLength(Vector3[] pts, float target)
         {
             int n = pts.Length;
-            // Relative tolerance: a rigid copy has its parent's arc length up to rounding, and resampling it
-            // would move interior points for nothing (and differently in each compiler).
-            if (n < 2 || ArcLength(pts) <= target * (1f + 1e-5f)) return (Vector3[])pts.Clone();
+            if (n < 2 || ArcLength(pts) <= target) return (Vector3[])pts.Clone();
             target = Mathf.Max(target, 0f);
             var kept = new List<Vector3>(n) { pts[0] };
             float acc = 0f;
@@ -880,8 +878,10 @@ namespace AetherStrand.V2
                         RootRadius = g.RootRadius,
                         ParentIndex = gi,
                         // Length jitter is a share of the parent's arc length; the blended child can be
-                        // longer than its parent, so trim to an absolute target.
-                        Points = TrimToArcLength(pts, parentArc * (1f - jitter * rLen))
+                        // longer than its parent, so trim to an absolute target. A rigid, unshortened copy
+                        // (tipClump 0 and lengthJitter 0) keeps its points: its arc equals the parent's up to
+                        // rounding, and resampling it would move points differently in each compiler.
+                        Points = (tipClump <= 0f && jitter <= 0f) ? (Vector3[])pts.Clone() : TrimToArcLength(pts, parentArc * (1f - jitter * rLen))
                     });
                 }
             }
