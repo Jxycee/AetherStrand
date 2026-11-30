@@ -219,6 +219,14 @@ export interface HairAppearanceConfig {
   secondaryHighlightColor?: string;
   /** Procedural angel-ring weight (shader default 0.55). Omitted or negative = shader default. */
   angelRingWeight?: number;
+  /** CL-6 scalp fade paint colour, sRGB hex. Omitted = baseColor. */
+  scalpColor?: string;
+  /** Hair length (preset units, like scalpFields.length) where the scalp paint starts. Omitted = 0. */
+  scalpFadeStart?: number;
+  /** Hair length at full scalp paint. Omitted = ribbonStyle.lengthLayerThreshold. */
+  scalpFadeFull?: number;
+  /** Exponent on the paint ramp (below 1 keeps the fade darker for longer). Omitted = 1. */
+  scalpFadeCurve?: number;
 }
 
 export interface InnerMassConfig {

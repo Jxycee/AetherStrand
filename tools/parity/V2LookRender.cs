@@ -14,6 +14,10 @@
 //  - rayCoverageGeom (reference only, not a gate): outward rays from hair-zone head vertices against the card
 //    quads. It reads high: per vertex not per visible area, counts the cards' transparent parts, and counts any
 //    card up to 20 cm out.
+//  - CL-6 scalp fade paint (option B, default on; SC_V2_PAINT=0 = off): after the fit and the head surface, the head
+//    renderer's mesh gets the scalp UV channel (AetherStrandScalpUvChannel) and its material becomes ScalpFadeV2 with a mask
+//    baked from the preset's scalp fields. SC_V2_PAINTMAT="_Prop=v;_Color=#rrggbb" overrides paint material values,
+//    SC_V2_PAINTW="radiusFull,radiusZero,normalDotFull,normalDotZero" the on-scalp weight, SC_V2_HAIR=0 hides the hair.
 // RunV1: V1 (web export through ApplyLive) on the same cameras and pixel coverage, zones from the V2 preset.
 // Output: <out>/<tag>_{front,34,side,back}.png, <tag>_close_{front,34}.png, <tag>_look.json, "V2LOOK ..." log lines.
 using System;
@@ -219,6 +223,10 @@ public static class V2LookRender
             Debug.Log("V2LOOK only layer " + keep + " rendered");
         }
 
+        // ---- CL-6 scalp fade paint on the head (after the fit and the surface, so neither sees the split vertices)
+        string paintJson = "null";
+        if (ParityRender.Env("SC_V2_PAINT", "1") != "0") paintJson = PaintHead(surface.Renderer, head, fit, preset, surfaceCfg, tag);
+
         // ---- scene: hair parented to the head bone (positions are head-bone space)
         Mesh unityMesh = mesh.ToUnityMesh("V2_" + tag);
         AssetDatabase.CreateAsset(unityMesh, "Assets/Parity/V2Look_" + tag + ".asset");
@@ -259,6 +267,8 @@ public static class V2LookRender
         hairGo.transform.SetParent(head, false);
         hairGo.AddComponent<MeshFilter>().sharedMesh = unityMesh;
         hairGo.AddComponent<MeshRenderer>().sharedMaterials = new[] { core, tips };
+        bool hairHidden = ParityRender.Env("SC_V2_HAIR", "1") == "0";
+        if (hairHidden) { hairGo.GetComponent<MeshRenderer>().enabled = false; Debug.Log("V2LOOK hair hidden (paint only)"); }
 
         // ---- geometric ray coverage (kept for reference only, not a gate: see PixelCoverage)
         Coverage(surface, head, fit, preset, surfaceCfg, mesh, out int topN, out float topCov, out int fadeN, out float fadeCov);
@@ -328,6 +338,7 @@ public static class V2LookRender
         sb.AppendFormat("  \"liftInnerMm\": {{ \"cards\": {0}, \"p50\": {1}, \"p90\": {2}, \"max\": {3}, \"arcP50\": {4} }},\n", liftInner.Count, F(P(liftInner, 0.5f)), F(P(liftInner, 0.9f)), F(P(liftInner, 1f)), F(P(arcInner, 0.5f)));
         sb.AppendFormat("  \"liftBackTopMm\": {{ \"cards\": {0}, \"p50\": {1}, \"p90\": {2}, \"max\": {3} }},\n", liftBack.Count, F(P(liftBack, 0.5f)), F(P(liftBack, 0.9f)), F(P(liftBack, 1f)));
         sb.AppendFormat("  \"rayCoverageGeom\": {{ \"topSamples\": {0}, \"top\": {1}, \"fadeSamples\": {2}, \"fade\": {3} }},\n", topN, F(topCov), fadeN, F(fadeCov));
+        sb.Append("  \"paint\": ").Append(paintJson).Append(",\n");
         sb.Append("  \"pixelCoverage\": ").Append(pixJson).Append("\n");
         sb.Append("}\n");
         File.WriteAllText(Path.Combine(outDir, tag + "_look.json"), sb.ToString(), new UTF8Encoding(false));
@@ -342,6 +353,87 @@ public static class V2LookRender
         AssetDatabase.DeleteAsset("Assets/Parity/V2Look_" + tag + ".asset");
         AssetDatabase.DeleteAsset("Assets/Parity/V2Look_" + tag + "_Core.mat");
         AssetDatabase.DeleteAsset("Assets/Parity/V2Look_" + tag + "_Tips.mat");
+        AssetDatabase.DeleteAsset("Assets/Parity/V2Look_" + tag + "_Head.asset");
+        AssetDatabase.DeleteAsset("Assets/Parity/V2Look_" + tag + "_Paint.mat");
+    }
+
+    // CL-6: scalp UV channel on the head mesh + ScalpFadeV2 material (mask from the preset's own scalp fields, so the paint
+    // and the card roots read one field). Returns the report JSON.
+    static string PaintHead(SkinnedMeshRenderer smr, Transform head, HeadFit.Fit fit, HairPresetV2 preset, ScalpSurfaceConfig cfg, string tag)
+    {
+        Mesh src = smr.sharedMesh;
+        int ch = AetherStrandScalpUvChannel.FindFreeUvChannel(src, 1);
+        if (ch < 0) throw new Exception("no free UV channel on " + src.name);
+        var ws = ScalpUvWeightSettings.Default;
+        string wEnv = ParityRender.Env("SC_V2_PAINTW", "");
+        if (wEnv.Length > 0)
+        {
+            string[] w = wEnv.Split(',');
+            ws.RadiusFull = double.Parse(w[0], CultureInfo.InvariantCulture); ws.RadiusZero = double.Parse(w[1], CultureInfo.InvariantCulture);
+            ws.NormalDotFull = double.Parse(w[2], CultureInfo.InvariantCulture); ws.NormalDotZero = double.Parse(w[3], CultureInfo.InvariantCulture);
+        }
+        AetherStrandScalpUvChannel.BakeRest(smr, head, out Vector3[] rp, out Vector3[] rn);
+        Mesh baked = AetherStrandScalpUvChannel.Bake(src, rp, rn, fit.offset, fit.scale, cfg, ws, ch, out ScalpUvBakeStats st);
+        AssetDatabase.CreateAsset(baked, "Assets/Parity/V2Look_" + tag + "_Head.asset");
+        smr.sharedMesh = baked;
+
+        // Split check: every duplicate must sit on its source vertex in the neutral pose and with the strongest blendshapes on.
+        var scratch = new Mesh();
+        float splitNeutral = 0f, splitShapes = 0f;
+        smr.BakeMesh(scratch, true);
+        Vector3[] bv = scratch.vertices;
+        for (int k = 0; k < st.DuplicateOf.Length; k++) splitNeutral = Mathf.Max(splitNeutral, (bv[st.SourceVertices + k] - bv[st.DuplicateOf[k]]).magnitude);
+        int shapes = Mathf.Min(baked.blendShapeCount, 149);
+        for (int b = 0; b < shapes; b++) smr.SetBlendShapeWeight(b, 100f);
+        smr.BakeMesh(scratch, true);
+        bv = scratch.vertices;
+        for (int k = 0; k < st.DuplicateOf.Length; k++) splitShapes = Mathf.Max(splitShapes, (bv[st.SourceVertices + k] - bv[st.DuplicateOf[k]]).magnitude);
+        for (int b = 0; b < shapes; b++) smr.SetBlendShapeWeight(b, 0f);
+        UnityEngine.Object.DestroyImmediate(scratch);
+
+        // On-scalp weight percentiles where the mask says hair (diagnostic for the ear threshold).
+        var zHair = new List<float>();
+        var uvs = new List<Vector3>(); baked.GetUVs(ch, uvs);
+        for (int i = 0; i < st.SourceVertices; i++)
+        {
+            ScalpFieldSample f = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, uvs[i].x, uvs[i].y);
+            if (f.FollicleMask >= 0.5) zHair.Add(uvs[i].z);
+        }
+        zHair.Sort();
+
+        // Web units to mm on this head: mean fit scale (head-bone units per web unit) times the head bone's world scale.
+        Vector3 ls = head.lossyScale;
+        double webToMm = 1000.0 * (fit.scale.x * ls.x + fit.scale.y * ls.y + fit.scale.z * ls.z) / 3.0;
+        const double maxLenMm = 120.0;
+        Texture2D mask = AetherStrandScalpUvChannel.BakeFieldMaskTexture(preset.ScalpFields, 256, 128, webToMm, maxLenMm);
+
+        Material mat = AetherStrandScalpUvChannel.CreatePaintMaterial(Shader.Find("AetherStrand/ScalpFadeV2_URP"), smr.sharedMaterial, null,
+            preset, webToMm, maxLenMm, ch);
+        foreach (string kv in ParityRender.Env("SC_V2_PAINTMAT", "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] p = kv.Split('=');
+            if (p.Length != 2) continue;
+            Color mc;
+            if (p[1].StartsWith("#") && ColorUtility.TryParseHtmlString(p[1], out mc)) mat.SetColor(p[0], mc);
+            else mat.SetFloat(p[0], float.Parse(p[1], CultureInfo.InvariantCulture));
+            Debug.Log("V2LOOK paint override " + p[0] + " = " + p[1]);
+        }
+        AssetDatabase.CreateAsset(mat, "Assets/Parity/V2Look_" + tag + "_Paint.mat");
+        // The mask goes into the material asset first; a texture reference set before CreateAsset was dropped (null at render).
+        AssetDatabase.AddObjectToAsset(mask, mat);
+        mat.SetTexture("_FollicleMaskTex", mask);
+        smr.sharedMaterial = mat;
+
+        string json = string.Format(CultureInfo.InvariantCulture,
+            "{{ \"channel\": {0}, \"vertices\": {1}, \"out\": {2}, \"split\": {3}, \"shifted\": {4}, \"seamTris\": {5}, \"onScalp\": {6}, " +
+            "\"maxUSpread\": {7}, \"maxUSpreadPole\": {8}, \"splitGapMm\": {9}, \"splitGapShapesMm\": {10}, \"webToMm\": {11}, " +
+            "\"fadeStartMm\": {17}, \"fadeFullMm\": {12}, \"fadeCurve\": {18}, \"zHair\": {{ \"n\": {13}, \"p05\": {14}, \"p25\": {15}, \"p50\": {16} }} }}",
+            ch, st.SourceVertices, st.OutputVertices, st.SplitVertices, st.ShiftedVertices, st.SeamTriangles, st.OnScalpVertices,
+            F(st.MaxUSpread), F(st.MaxUSpreadNearPole), F(splitNeutral * 1000f), F(splitShapes * 1000f), F(webToMm),
+            F(mat.GetFloat("_FadeFullMm")), zHair.Count, F(P(zHair, 0.05f)), F(P(zHair, 0.25f)), F(P(zHair, 0.5f)),
+            F(mat.GetFloat("_FadeStartMm")), F(mat.GetFloat("_FadeCurve")));
+        Debug.Log("V2LOOK paint " + json);
+        return json;
     }
 
     // V1 on the same cameras and the same pixel coverage, for the CL-1 comparison. Hair goes on through the live

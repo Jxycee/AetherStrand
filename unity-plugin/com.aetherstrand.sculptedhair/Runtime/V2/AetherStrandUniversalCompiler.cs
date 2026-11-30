@@ -171,6 +171,14 @@ namespace AetherStrand.V2
         public string SecondaryHighlightColor;
         /// <summary>Procedural angel-ring weight (shader default 0.55). Negative = shader default (set by the loader when omitted).</summary>
         public double AngelRingWeight = -1.0;
+        /// <summary>CL-6 scalp fade paint colour, sRGB hex. Empty = BaseColor.</summary>
+        public string ScalpColor;
+        /// <summary>Hair length (preset units, like scalpFields.length) where the scalp paint starts. Negative = 0 (set by the loader when omitted).</summary>
+        public double ScalpFadeStart = -1.0;
+        /// <summary>Hair length at full scalp paint. Negative = ribbonStyle.lengthLayerThreshold (set by the loader when omitted).</summary>
+        public double ScalpFadeFull = -1.0;
+        /// <summary>Exponent on the paint ramp (below 1 keeps the fade darker for longer). Negative = 1 (set by the loader when omitted).</summary>
+        public double ScalpFadeCurve = -1.0;
     }
 
     public sealed class CompiledGuideCurve

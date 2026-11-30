@@ -16,11 +16,17 @@ Shader "AetherStrand/ScalpFadeV2_URP"
         [Header(Shared Follicle Distance Field and Length Mask)]
         // R = SDF encoded (0.5 = hairline edge), G = LengthNorm, B = Density, A = SideburnWeight
         _FollicleMaskTex ("Shared Follicle Mask (RGBA)", 2D) = "gray" {}
+        // CL-6 option B: the head mesh carries scalp UV in its own channel (x = u unwrapped across the back seam, y = v,
+        // z = on-scalp weight); the mask is sampled from it, never from the skin UV. AetherStrandScalpUvChannel bakes it.
+        [KeywordEnum(UV1, UV2, UV3, UV4, UV5, UV6, UV7)] _ScalpUv ("Scalp UV Channel", Float) = 0
         _MaxLengthMm ("Max Hair Length (mm)", Range(2.0, 120.0)) = 48.0
         _HairlineSoftness ("Hairline SDF Softness", Range(0.005, 0.25)) = 0.065
         _HairlinePorosity ("Hairline Porosity (Prevents Dark Band)", Range(0.0, 1.0)) = 0.58
         _MaxHairTintCoverage ("Max Scalp Hair Tint Coverage", Range(0.1, 1.0)) = 0.86
         _SideburnDensityBoost ("Sideburn Stubble Density Scale", Range(0.2, 1.5)) = 0.92
+        _FadeStartMm ("Fade: Length Where Paint Starts (mm)", Range(0.0, 60.0)) = 0.0
+        _FadeFullMm ("Fade: Length At Full Paint (mm)", Range(0.5, 120.0)) = 48.0
+        _FadeCurve ("Fade: Ramp Exponent", Range(0.2, 4.0)) = 1.0
 
         [Header(Dual Tiling Follicle and Stubble Patterns)]
         _FollicleDetailTexA ("Follicle Stubble Pattern A (R=Density G=MicroAO)", 2D) = "gray" {}
@@ -69,6 +75,23 @@ Shader "AetherStrand/ScalpFadeV2_URP"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
+        // Vertex input semantic of the scalp UV channel (material keyword from _ScalpUv; UV1 when none is set).
+        #if defined(_SCALPUV_UV2)
+            #define AETHER_SCALPUV_SEMANTIC TEXCOORD2
+        #elif defined(_SCALPUV_UV3)
+            #define AETHER_SCALPUV_SEMANTIC TEXCOORD3
+        #elif defined(_SCALPUV_UV4)
+            #define AETHER_SCALPUV_SEMANTIC TEXCOORD4
+        #elif defined(_SCALPUV_UV5)
+            #define AETHER_SCALPUV_SEMANTIC TEXCOORD5
+        #elif defined(_SCALPUV_UV6)
+            #define AETHER_SCALPUV_SEMANTIC TEXCOORD6
+        #elif defined(_SCALPUV_UV7)
+            #define AETHER_SCALPUV_SEMANTIC TEXCOORD7
+        #else
+            #define AETHER_SCALPUV_SEMANTIC TEXCOORD1
+        #endif
+
         TEXTURE2D(_SkinBaseMap);            SAMPLER(sampler_SkinBaseMap);
         TEXTURE2D(_FollicleMaskTex);        SAMPLER(sampler_FollicleMaskTex);
         TEXTURE2D(_FollicleDetailTexA);     SAMPLER(sampler_FollicleDetailTexA);
@@ -93,6 +116,10 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             float _HairlinePorosity;
             float _MaxHairTintCoverage;
             float _SideburnDensityBoost;
+            float _ScalpUv;
+            float _FadeStartMm;
+            float _FadeFullMm;
+            float _FadeCurve;
 
             float _StubbleContrast;
             float _FadeTextureStrength;
@@ -160,8 +187,15 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             return combined;
         }
 
+        // Follicle mask from the scalp UV channel (repeat in U across the unwrapped seam, clamp in V), with its own transform.
+        half4 SampleFollicleMask(float3 scalpUv)
+        {
+            float2 maskUV = TRANSFORM_TEX(scalpUv.xy, _FollicleMaskTex);
+            return SAMPLE_TEXTURE2D(_FollicleMaskTex, sampler_FollicleMaskTex, maskUV);
+        }
+
         // Evaluates shell clip alpha when _AETHER_SHELL_LAYER is active (1-10 mm buzz/fade shells)
-        half EvaluateShellAlpha(float2 uv, half4 maskSample, half stubbleDensity)
+        half EvaluateShellAlpha(half4 maskSample, half stubbleDensity, half scalpWeight)
         {
             float sdfVal = maskSample.r - 0.5;
             float hairLengthMm = maskSample.g * _MaxLengthMm;
@@ -173,7 +207,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
 
             // Taper follicle strands as shell index approaches tip (0 -> 1)
             float radialTaper = pow(saturate(1.0 - _ShellIndexNorm * 0.82), _ShellOpacityFalloff);
-            float shellCoverage = stubbleDensity * maskSample.b * heightMask * hairlineMask * radialTaper;
+            float shellCoverage = stubbleDensity * maskSample.b * heightMask * hairlineMask * radialTaper * scalpWeight;
             return half(saturate(shellCoverage));
         }
         ENDHLSL
@@ -195,6 +229,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             #pragma fragment FragForward
 
             #pragma shader_feature_local _AETHER_SHELL_LAYER
+            #pragma shader_feature_local _SCALPUV_UV1 _SCALPUV_UV2 _SCALPUV_UV3 _SCALPUV_UV4 _SCALPUV_UV5 _SCALPUV_UV6 _SCALPUV_UV7
 
             // Unity 6 URP Forward+ & Shadow keywords
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
@@ -214,6 +249,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 float3 normalOS   : NORMAL;
                 float4 tangentOS  : TANGENT;
                 float2 uv         : TEXCOORD0;
+                float3 scalpUv    : AETHER_SCALPUV_SEMANTIC;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -226,6 +262,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 float3 tangentWS   : TEXCOORD3;
                 float3 bitangentWS : TEXCOORD4;
                 float  fogFactor   : TEXCOORD5;
+                float3 scalpUv     : TEXCOORD6;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -251,6 +288,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 OUT.tangentWS = normInputs.tangentWS;
                 OUT.bitangentWS = normInputs.bitangentWS;
                 OUT.uv = TRANSFORM_TEX(IN.uv, _SkinBaseMap);
+                OUT.scalpUv = IN.scalpUv;
                 OUT.fogFactor = ComputeFogFactor(posInputs.positionCS.z);
                 return OUT;
             }
@@ -281,8 +319,8 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 UNITY_SETUP_INSTANCE_ID(IN);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
 
-                float2 maskUV = TRANSFORM_TEX(IN.uv, _FollicleMaskTex);
-                half4 maskSample = SAMPLE_TEXTURE2D(_FollicleMaskTex, sampler_FollicleMaskTex, maskUV);
+                half4 maskSample = SampleFollicleMask(IN.scalpUv);
+                half  scalpWeight = half(saturate(IN.scalpUv.z));
 
                 // Unpack shared Follicle Distance-Field + Length Mask
                 float sdfSigned = maskSample.r - 0.5;
@@ -296,7 +334,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 half  microAO = dualStubble.g;
 
                 #if defined(_AETHER_SHELL_LAYER)
-                    half shellAlpha = EvaluateShellAlpha(IN.uv, maskSample, stubblePattern);
+                    half shellAlpha = EvaluateShellAlpha(maskSample, stubblePattern, scalpWeight);
                     clip(shellAlpha - half(_ShellAlphaCutoff));
                 #endif
 
@@ -308,8 +346,11 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 half stubbleWeight = lerp(half(0.45), half(1.0), saturate(stubblePattern * half(_FadeTextureStrength)));
                 half porousMask = saturate(hairlineEdge * effectiveDensity * lerp(half(1.0), stubbleWeight, half(_HairlinePorosity)));
 
-                // Scale coverage smoothly from skin-fade stubble into fuller crown coverage
-                half coverage = saturate(porousMask * lerp(half(0.42), half(_MaxHairTintCoverage), sqrt(lengthNorm)));
+                // Fade ramp by hair length: skin below _FadeStartMm, full paint from _FadeFullMm up (constant under the top-zone
+                // locks, so the paint there never depends on u near the crown pole). Off the scalp (ears, face, neck) z is 0.
+                float hairLengthMm = lengthNorm * _MaxLengthMm;
+                half fadeRamp = half(pow(smoothstep(_FadeStartMm, max(_FadeFullMm, _FadeStartMm + 0.01), hairLengthMm), max(_FadeCurve, 0.01)));
+                half coverage = saturate(porousMask * half(_MaxHairTintCoverage) * fadeRamp * scalpWeight);
 
                 // Skin base albedo + hair color tint (porous blend lets skin breathe at hairlines)
                 half3 skinAlbedo = SAMPLE_TEXTURE2D(_SkinBaseMap, sampler_SkinBaseMap, IN.uv).rgb * _SkinTint.rgb;
@@ -345,8 +386,13 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(IN.positionCS);
                 inputData.shadowMask = half4(1.0, 1.0, 1.0, 1.0);
 
-                // Hair strand flow tangent (bitangent runs downward from crown toward hairline/sideburn)
-                half3 strandFlowWS = normalize(-IN.bitangentWS);
+                // Hair strand flow: down the scalp, i.e. against the world direction of increasing scalp v, from the scalp UV
+                // channel's screen-space derivatives (cotangent frame); the skin UV0 tangent says nothing about hair flow.
+                float3 dp1 = ddx(IN.positionWS), dp2 = ddy(IN.positionWS);
+                float2 duv1 = ddx(IN.scalpUv.xy), duv2 = ddy(IN.scalpUv.xy);
+                float3 dp2perp = cross(dp2, inputData.normalWS), dp1perp = cross(inputData.normalWS, dp1);
+                float3 upScalp = dp2perp * duv1.y + dp1perp * duv2.y;
+                half3 strandFlowWS = dot(upScalp, upScalp) > 1e-20 ? half3(normalize(-upScalp)) : normalize(-IN.bitangentWS);
                 half  roughness = half(1.0) - half(_Smoothness);
                 half  anisoPresence = coverage * (half(1.0) - lodBlend * half(0.75));
 
@@ -411,6 +457,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             #pragma vertex VertShadow
             #pragma fragment FragShadow
             #pragma shader_feature_local _AETHER_SHELL_LAYER
+            #pragma shader_feature_local _SCALPUV_UV1 _SCALPUV_UV2 _SCALPUV_UV3 _SCALPUV_UV4 _SCALPUV_UV5 _SCALPUV_UV6 _SCALPUV_UV7
             #pragma multi_compile_instancing
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 
@@ -424,6 +471,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
                 float2 uv         : TEXCOORD0;
+                float3 scalpUv    : AETHER_SCALPUV_SEMANTIC;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -431,6 +479,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             {
                 float4 positionCS : SV_POSITION;
                 float2 uv         : TEXCOORD0;
+                float3 scalpUv    : TEXCOORD1;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -461,16 +510,16 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                     OUT.positionCS.z = max(OUT.positionCS.z, UNITY_NEAR_CLIP_VALUE);
                 #endif
                 OUT.uv = TRANSFORM_TEX(IN.uv, _SkinBaseMap);
+                OUT.scalpUv = IN.scalpUv;
                 return OUT;
             }
 
             half4 FragShadow(Varyings IN) : SV_Target
             {
                 #if defined(_AETHER_SHELL_LAYER)
-                    float2 maskUV = TRANSFORM_TEX(IN.uv, _FollicleMaskTex);
-                    half4 maskSample = SAMPLE_TEXTURE2D(_FollicleMaskTex, sampler_FollicleMaskTex, maskUV);
+                    half4 maskSample = SampleFollicleMask(IN.scalpUv);
                     half2 dualStubble = SampleDualTilingFollicle(IN.uv);
-                    half shellAlpha = EvaluateShellAlpha(IN.uv, maskSample, dualStubble.r);
+                    half shellAlpha = EvaluateShellAlpha(maskSample, dualStubble.r, half(saturate(IN.scalpUv.z)));
                     clip(shellAlpha - half(_ShellAlphaCutoff));
                 #endif
                 return 0;
@@ -495,6 +544,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             #pragma vertex VertDepth
             #pragma fragment FragDepth
             #pragma shader_feature_local _AETHER_SHELL_LAYER
+            #pragma shader_feature_local _SCALPUV_UV1 _SCALPUV_UV2 _SCALPUV_UV3 _SCALPUV_UV4 _SCALPUV_UV5 _SCALPUV_UV6 _SCALPUV_UV7
             #pragma multi_compile_instancing
 
             struct Attributes
@@ -502,6 +552,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
                 float2 uv         : TEXCOORD0;
+                float3 scalpUv    : AETHER_SCALPUV_SEMANTIC;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -509,6 +560,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             {
                 float4 positionCS : SV_POSITION;
                 float2 uv         : TEXCOORD0;
+                float3 scalpUv    : TEXCOORD1;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -523,16 +575,16 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 #endif
                 OUT.positionCS = TransformObjectToHClip(posOS);
                 OUT.uv = TRANSFORM_TEX(IN.uv, _SkinBaseMap);
+                OUT.scalpUv = IN.scalpUv;
                 return OUT;
             }
 
             half FragDepth(Varyings IN) : SV_Target
             {
                 #if defined(_AETHER_SHELL_LAYER)
-                    float2 maskUV = TRANSFORM_TEX(IN.uv, _FollicleMaskTex);
-                    half4 maskSample = SAMPLE_TEXTURE2D(_FollicleMaskTex, sampler_FollicleMaskTex, maskUV);
+                    half4 maskSample = SampleFollicleMask(IN.scalpUv);
                     half2 dualStubble = SampleDualTilingFollicle(IN.uv);
-                    half shellAlpha = EvaluateShellAlpha(IN.uv, maskSample, dualStubble.r);
+                    half shellAlpha = EvaluateShellAlpha(maskSample, dualStubble.r, half(saturate(IN.scalpUv.z)));
                     clip(shellAlpha - half(_ShellAlphaCutoff));
                 #endif
                 return IN.positionCS.z;
@@ -556,6 +608,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             #pragma vertex VertDepthNormals
             #pragma fragment FragDepthNormals
             #pragma shader_feature_local _AETHER_SHELL_LAYER
+            #pragma shader_feature_local _SCALPUV_UV1 _SCALPUV_UV2 _SCALPUV_UV3 _SCALPUV_UV4 _SCALPUV_UV5 _SCALPUV_UV6 _SCALPUV_UV7
             #pragma multi_compile_instancing
 
             struct Attributes
@@ -563,6 +616,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
                 float2 uv         : TEXCOORD0;
+                float3 scalpUv    : AETHER_SCALPUV_SEMANTIC;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -571,6 +625,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 float4 positionCS : SV_POSITION;
                 float3 normalWS   : TEXCOORD0;
                 float2 uv         : TEXCOORD1;
+                float3 scalpUv    : TEXCOORD2;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -586,16 +641,16 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 OUT.positionCS = TransformObjectToHClip(posOS);
                 OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
                 OUT.uv = TRANSFORM_TEX(IN.uv, _SkinBaseMap);
+                OUT.scalpUv = IN.scalpUv;
                 return OUT;
             }
 
             half4 FragDepthNormals(Varyings IN) : SV_Target
             {
                 #if defined(_AETHER_SHELL_LAYER)
-                    float2 maskUV = TRANSFORM_TEX(IN.uv, _FollicleMaskTex);
-                    half4 maskSample = SAMPLE_TEXTURE2D(_FollicleMaskTex, sampler_FollicleMaskTex, maskUV);
+                    half4 maskSample = SampleFollicleMask(IN.scalpUv);
                     half2 dualStubble = SampleDualTilingFollicle(IN.uv);
-                    half shellAlpha = EvaluateShellAlpha(IN.uv, maskSample, dualStubble.r);
+                    half shellAlpha = EvaluateShellAlpha(maskSample, dualStubble.r, half(saturate(IN.scalpUv.z)));
                     clip(shellAlpha - half(_ShellAlphaCutoff));
                 #endif
                 return half4(NormalizeNormalPerPixel(IN.normalWS), 0.0);

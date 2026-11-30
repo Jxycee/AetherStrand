@@ -1555,6 +1555,9 @@
     "baseColor": "#222020",
     "highlightColor": "#8a8a8a",
     "secondaryHighlightColor": "#5a524c",
-    "angelRingWeight": 0.35
+    "angelRingWeight": 0.35,
+    "scalpFadeStart": 0.028,
+    "scalpFadeFull": 0.05,
+    "scalpFadeCurve": 0.5
   }
 }

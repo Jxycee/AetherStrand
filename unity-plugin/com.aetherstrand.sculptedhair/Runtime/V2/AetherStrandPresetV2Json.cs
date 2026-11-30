@@ -64,7 +64,12 @@ namespace AetherStrand.V2
             int apOpen;
             bool hasAppearance = rootKeys.TryGetValue("Appearance", out apOpen) && pascal[apOpen] == '{';
             if (preset.Appearance == null) preset.Appearance = new HairAppearanceConfig();
-            if (!hasAppearance || !DirectKeys(pascal, apOpen).ContainsKey("AngelRingWeight")) preset.Appearance.AngelRingWeight = -1.0;
+            Dictionary<string, int> apKeys = hasAppearance ? DirectKeys(pascal, apOpen) : new Dictionary<string, int>();
+            if (!apKeys.ContainsKey("AngelRingWeight")) preset.Appearance.AngelRingWeight = -1.0;
+            // Scalp paint (CL-6): omitted means "default" (negative), not 0.
+            if (!apKeys.ContainsKey("ScalpFadeStart")) preset.Appearance.ScalpFadeStart = -1.0;
+            if (!apKeys.ContainsKey("ScalpFadeFull")) preset.Appearance.ScalpFadeFull = -1.0;
+            if (!apKeys.ContainsKey("ScalpFadeCurve")) preset.Appearance.ScalpFadeCurve = -1.0;
             if (!rsKeys.ContainsKey("TipTaperPower")) preset.RibbonStyle.TipTaperPower = AetherStrandRibbonGeometry.DefaultTipTaperPower;
             // Fade-cap overrides fall back to the (resolved) main-lock values.
             if (!rsKeys.ContainsKey("FadeTipTaper")) preset.RibbonStyle.FadeTipTaper = preset.RibbonStyle.TipTaper;
