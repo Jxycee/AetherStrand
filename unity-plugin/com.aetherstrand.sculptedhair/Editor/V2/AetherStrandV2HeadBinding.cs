@@ -154,7 +154,7 @@ namespace AetherStrand.V2.Editor
                 Vector3 a = v[t[i]], b = v[t[i + 1]], c = v[t[i + 2]];
                 Vector3 q = ClosestPointOnTriangle(p, a, b, c, out Vector3 bary);
                 float d2 = (q - p).sqrMagnitude;
-                if (d2 >= bestD2) continue;
+                if (!(d2 < bestD2)) continue; // also rejects NaN from zero-area triangles
                 bestD2 = d2;
                 Vector3 nrm = Vector3.Cross(b - a, c - a).normalized * s.WindingSign;
                 best.Triangle = i / 3;
