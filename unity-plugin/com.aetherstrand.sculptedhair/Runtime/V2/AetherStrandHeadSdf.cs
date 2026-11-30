@@ -122,34 +122,80 @@ namespace AetherStrand.V2
             Array.Copy(points, result, n);
             if (n == 0) return result;
 
-            var restLengths = new float[Mathf.Max(0, n - 1)];
-            for (int i = 0; i < n - 1; i++)
-                restLengths[i] = Vector3.Distance(result[i], result[i + 1]);
-
             int startIdx = lockRoot ? 1 : 0;
 
-            for (int iter = 0; iter < iterations; iter++)
+            if (preserveSegmentLengths && n > 1)
             {
-                for (int i = startIdx; i < n; i++)
+                // Root-to-tip sweep. Each segment keeps its rest length and its original direction from the
+                // already-corrected previous point. A segment whose end would come within the margin is turned
+                // toward the outward SDF gradient by the smallest angle that clears the margin (bisection on
+                // the angle; `iterations` sets the step count, 8 at least), so it never overshoots and the
+                // strand bends smoothly around the head. Pushing points one by one along their own gradients
+                // and restoring lengths afterwards folded short strands that hug the head (11 fade cards over
+                // 90 deg on the undercut); removing the whole inward part and then pushing out overshot and
+                // zigzagged.
+                int steps = Mathf.Max(8, iterations * 2);
+                // The root is pushed until it clears the margin: one linear step can stop short where the
+                // SDF is not a true distance (smooth unions, ellipsoids), and a root left inside leaves its
+                // first segment no direction that clears the margin, so the final push squashed it
+                // (0.5 mm, a 70 deg kink).
+                if (!lockRoot)
                 {
-                    SdfSample s = Eval(result[i], cfg);
-                    if (s.Distance < margin)
-                        result[i] += s.Gradient * (margin - s.Distance);
-                }
-
-                if (preserveSegmentLengths && n > 1)
-                {
-                    for (int i = 0; i < n - 1; i++)
+                    for (int k = 0; k < steps; k++)
                     {
-                        Vector3 delta = result[i + 1] - result[i];
-                        float dist = delta.magnitude;
-                        if (dist > 1e-8f)
-                            result[i + 1] = result[i] + delta * (restLengths[i] / dist);
+                        SdfSample s0 = Eval(result[0], cfg);
+                        if (s0.Distance >= margin) break;
+                        result[0] += s0.Gradient * (margin - s0.Distance);
+                    }
+                }
+                for (int i = 1; i < n; i++)
+                {
+                    Vector3 dir = points[i] - points[i - 1];
+                    float rest = dir.magnitude;
+                    if (rest <= 1e-8f) { result[i] = result[i - 1]; continue; }
+                    dir /= rest;
+                    Vector3 prevPt = result[i - 1];
+                    Vector3 cand = prevPt + dir * rest;
+                    SdfSample s = Eval(cand, cfg);
+                    if (s.Distance >= margin) { result[i] = cand; continue; }
+
+                    // Rotation plane: the outward gradient and the part of the segment direction across it
+                    // (for a segment aimed straight in, the way the strand already runs on the surface).
+                    Vector3 grad = s.Gradient;
+                    Vector3 across = dir - grad * Vector3.Dot(dir, grad);
+                    if (across.magnitude < 1e-4f && i >= 2)
+                    {
+                        Vector3 prev = result[i - 1] - result[i - 2];
+                        across = prev - grad * Vector3.Dot(prev, grad);
+                    }
+                    if (across.magnitude < 1e-4f)
+                        across = Mathf.Abs(grad.y) < 0.9f ? new Vector3(-grad.z, 0f, grad.x) : new Vector3(0f, grad.z, -grad.y);
+                    across /= across.magnitude;
+                    float lo = Mathf.Atan2(Vector3.Dot(dir, across), Vector3.Dot(dir, grad)); // inside the margin
+                    float hi = 0f; // straight out along the gradient
+                    for (int k = 0; k < steps; k++)
+                    {
+                        float mid = 0.5f * (lo + hi);
+                        Vector3 p = prevPt + (grad * Mathf.Cos(mid) + across * Mathf.Sin(mid)) * rest;
+                        if (EvalDistance(p, cfg) >= margin) hi = mid; else lo = mid;
+                    }
+                    result[i] = prevPt + (grad * Mathf.Cos(hi) + across * Mathf.Sin(hi)) * rest;
+                }
+            }
+            else
+            {
+                for (int iter = 0; iter < iterations; iter++)
+                {
+                    for (int i = startIdx; i < n; i++)
+                    {
+                        SdfSample s = Eval(result[i], cfg);
+                        if (s.Distance < margin)
+                            result[i] += s.Gradient * (margin - s.Distance);
                     }
                 }
             }
 
-            // Final safety push
+            // Final safety push for any residual (a few iterations of the sweep can stop just short)
             for (int i = startIdx; i < n; i++)
             {
                 SdfSample s = Eval(result[i], cfg);

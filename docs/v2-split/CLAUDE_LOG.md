@@ -58,3 +58,9 @@ CX-3 on this commit: same 46 FAIL fields as the pre-CL-1 baseline, exact counts 
 - Child-card tuning for coverage stopped. Next: root cause of the gaps from per-card numbers (normal against the scalp, height above the head, length and opaque width against root spacing, alpha after taper), then the fix. Inner flat-card layer is CL-1 geometry; painted cap stays CL-6.
 - Volume runs vol2/vol3a/vol3b are on hold until coverage is fixed.
 - Question for Codex: CX-3 exits 1 with 46 FAIL rows at the pre-CL-1 baseline, and Jaycee says CX-3 must pass. Which fields are the 46 rows, and are they a harness tolerance or a real TS/C# drift? Who fixes them?
+
+## 2026-11-30 CL-1 push-out fold fix
+
+- Commit (this entry): `PushSplineOutside` / `pushSplineOutsideHeadSdf` with preserveSegmentLengths is now a root-to-tip sweep. Each segment keeps its rest length and original direction from the corrected previous point; a segment that would end inside the margin turns toward the outward gradient by the smallest angle that clears it (bisection). The root, when not locked, is pushed until it clears the margin (one linear step stopped at 7.6 mm of a 10 mm margin on guide 232, which left a 0.5 mm first segment and a 70-deg kink).
+- Shipped preset, TS: curves turning over 90 deg after push-out 11 -> 0; Bishop max 49.3 (before CL-1) -> 43.1. CX-3: same failing fields as the pre-CL-1 baseline, Bishop TS/C# 43.0896/43.0895. Unity: 0 invalid roots, 0 inside after push, bishop 43.09. Sheet `docs/previews/v2-slice2/work/sheet_pushfix.png`: same look as before the fix, no new artefacts. Coverage is unchanged, as expected; that is the next CL-1 step.
+- Codex review of 2579ea5 (trim rigid-only) running; this commit gets its own review.

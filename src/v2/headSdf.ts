@@ -156,8 +156,12 @@ export function evalHeadSdf(p: Vec3, cfg: HeadSdfConfig, eps = 1e-4): SdfSample 
 }
 
 /**
- * Pushes spline control points smoothly outside the Head SDF with target clearance margin,
- * optionally preserving segment rest lengths via a fast Follow-The-Leader pass.
+ * Pushes spline control points outside the Head SDF with target clearance margin. With
+ * preserveSegmentLengths, a root-to-tip sweep: each segment keeps its rest length and original
+ * direction from the already-corrected previous point, and a segment whose end would come within the
+ * margin is turned toward the outward gradient by the smallest angle that clears it (bisection,
+ * max(8, 2 x iterations) steps). Mirrors PushSplineOutside in AetherStrandHeadSdf.cs. (Pushing points
+ * one by one and restoring lengths afterwards folded short strands that hug the head.)
  *
  * Returns a new array of control points (does not mutate input).
  */
@@ -173,54 +177,80 @@ export function pushSplineOutsideHeadSdf(
   if (n === 0) return [];
 
   const out: Vec3[] = points.map((p) => ({ x: p.x, y: p.y, z: p.z }));
-  const restLengths = new Float32Array(Math.max(0, n - 1));
-  for (let i = 0; i < n - 1; i++) {
-    restLengths[i] = Math.hypot(
-      out[i + 1].x - out[i].x,
-      out[i + 1].y - out[i].y,
-      out[i + 1].z - out[i].z
-    );
-  }
-
   const startIdx = lockRoot ? 1 : 0;
-
-  for (let iter = 0; iter < iterations; iter++) {
-    for (let i = startIdx; i < n; i++) {
-      const sample = evalHeadSdf(out[i], cfg);
-      if (sample.distance < margin) {
-        const push = margin - sample.distance;
-        out[i].x += sample.gradient.x * push;
-        out[i].y += sample.gradient.y * push;
-        out[i].z += sample.gradient.z * push;
-      }
-    }
-
-    if (preserveSegmentLengths && n > 1) {
-      for (let i = 0; i < n - 1; i++) {
-        const dx = out[i + 1].x - out[i].x;
-        const dy = out[i + 1].y - out[i].y;
-        const dz = out[i + 1].z - out[i].z;
-        const dist = Math.hypot(dx, dy, dz);
-        if (dist > 1e-8) {
-          const scale = restLengths[i] / dist;
-          out[i + 1].x = out[i].x + dx * scale;
-          out[i + 1].y = out[i].y + dy * scale;
-          out[i + 1].z = out[i].z + dz * scale;
-        }
-      }
-    }
-  }
-
-  // Final safety push so length preservation never pulls a point back inside the skull
-  for (let i = startIdx; i < n; i++) {
-    const sample = evalHeadSdf(out[i], cfg);
+  const pushOut = (p: Vec3) => {
+    const sample = evalHeadSdf(p, cfg);
     if (sample.distance < margin) {
       const push = margin - sample.distance;
-      out[i].x += sample.gradient.x * push;
-      out[i].y += sample.gradient.y * push;
-      out[i].z += sample.gradient.z * push;
+      p.x += sample.gradient.x * push;
+      p.y += sample.gradient.y * push;
+      p.z += sample.gradient.z * push;
+    }
+  };
+
+  if (preserveSegmentLengths && n > 1) {
+    const steps = Math.max(8, iterations * 2);
+    // The root is pushed until it clears the margin: one linear step can stop short where the SDF is
+    // not a true distance (smooth unions, ellipsoids), and a root left inside leaves its first segment
+    // no direction that clears the margin, so the final push squashed it (0.5 mm, a 70 deg kink).
+    if (!lockRoot) {
+      for (let k = 0; k < steps && evalHeadSdfDistance(out[0], cfg) < margin; k++) pushOut(out[0]);
+    }
+    for (let i = 1; i < n; i++) {
+      let dx = points[i].x - points[i - 1].x;
+      let dy = points[i].y - points[i - 1].y;
+      let dz = points[i].z - points[i - 1].z;
+      const rest = Math.hypot(dx, dy, dz);
+      if (rest <= 1e-8) {
+        out[i] = { ...out[i - 1] };
+        continue;
+      }
+      dx /= rest; dy /= rest; dz /= rest;
+      const prevPt = out[i - 1];
+      const cand: Vec3 = { x: prevPt.x + dx * rest, y: prevPt.y + dy * rest, z: prevPt.z + dz * rest };
+      const s = evalHeadSdf(cand, cfg);
+      if (s.distance >= margin) {
+        out[i] = cand;
+        continue;
+      }
+      // Rotation plane: the outward gradient and the part of the segment direction across it (for a
+      // segment aimed straight in, the way the strand already runs on the surface).
+      const g = s.gradient;
+      const dg = dx * g.x + dy * g.y + dz * g.z;
+      let ax = dx - g.x * dg, ay = dy - g.y * dg, az = dz - g.z * dg;
+      if (Math.hypot(ax, ay, az) < 1e-4 && i >= 2) {
+        const px = out[i - 1].x - out[i - 2].x, py = out[i - 1].y - out[i - 2].y, pz = out[i - 1].z - out[i - 2].z;
+        const pg = px * g.x + py * g.y + pz * g.z;
+        ax = px - g.x * pg; ay = py - g.y * pg; az = pz - g.z * pg;
+      }
+      if (Math.hypot(ax, ay, az) < 1e-4) {
+        if (Math.abs(g.y) < 0.9) { ax = -g.z; ay = 0; az = g.x; } else { ax = 0; ay = g.z; az = -g.y; }
+      }
+      const al = Math.hypot(ax, ay, az);
+      ax /= al; ay /= al; az /= al;
+      let lo = Math.atan2(dx * ax + dy * ay + dz * az, dg); // inside the margin
+      let hi = 0; // straight out along the gradient
+      const at = (phi: number): Vec3 => {
+        const c = Math.cos(phi), sn = Math.sin(phi);
+        return {
+          x: prevPt.x + (g.x * c + ax * sn) * rest,
+          y: prevPt.y + (g.y * c + ay * sn) * rest,
+          z: prevPt.z + (g.z * c + az * sn) * rest,
+        };
+      };
+      for (let k = 0; k < steps; k++) {
+        const mid = 0.5 * (lo + hi);
+        if (evalHeadSdfDistance(at(mid), cfg) >= margin) hi = mid; else lo = mid;
+      }
+      out[i] = at(hi);
+    }
+  } else {
+    for (let iter = 0; iter < iterations; iter++) {
+      for (let i = startIdx; i < n; i++) pushOut(out[i]);
     }
   }
 
+  // Final safety push for any residual (a few iterations of the sweep can stop just short)
+  for (let i = startIdx; i < n; i++) pushOut(out[i]);
   return out;
 }
