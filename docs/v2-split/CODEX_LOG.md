@@ -92,3 +92,13 @@ Traced the Bishop maximum to guide 162, frames 6→7. TS reproduces the 47.63579
 Done check: reproduced all 45 failing fields and then passed the unmodified gate in scratch copies of both the original 256-card preset and CL-1 coverage commit `5cd3a23` with 1,236 cards. Binary64 C# compiler math passes when it reads original JSON and matches TS's binary32 storage boundaries for segment rest lengths and mesh channels. Widening the rest-length buffer or retaining float-rounded preset inputs still fails. Both compiler source trees were read-only for this investigation.
 
 Claude handoff: implement the tested precision contract and run Unity re-measurement. The memo records the exact changes, the same-input Bishop/SDF replays, and maximum errors by stage. [CX-3 compiler precision](decisions/cx3-compiler-precision.md)
+
+### 2026-11-30 · CX-3, CX-2 and CX-1 catch-up
+
+The shipped undercut passed the CX-3 mirror with zero failing checks. TS and C# agreed on 256 guide roots and 1,205 cards. The maximum Bishop normal step was 43.089618° in both, and the largest reported shipped mesh-channel delta was 2.98e-8. The mirror built with zero warnings or errors using temporary build directories after the default directories denied writes.
+
+Linked `AetherStrandDoubleMath.cs` into `V2MathTests.csproj` alongside the production mesh schema. All five groups passed with `dotnet run`. The head-binding Editor source, `NeutralHeadBindingTests`, and `V2HeadBindingTest` compiled offline with zero errors against Unity 6000.6.5f1 managed assemblies and the scratch project's NUnit DLL. The Tobin harness update also fixes the missing braces in the pose JSON loop.
+
+The Tobin harness now measures child and InnerMass projection, neutral offset and pose drift, and reports invalid bindings for both. Guide measurements retain their slice-1 JSON keys and calculation. The six new fields are `childRootProjection`, `childNeutralOffsetMm`, `childRootDriftMm`, `innerMassRootProjection`, `innerMassNeutralOffsetMm`, and `innerMassRootDriftMm`. A synthetic offline check parsed all six new fields and the three guide measurement fields as strict JSON, including null distances and zero samples for empty InnerMass.
+
+Claude needs to run `AetherStrand.V2.Editor.Tests.NeutralHeadBindingTests` in the Unity scratch project and run `V2HeadBindingTest.Run` and `TobinFitTest` on Tobin. Compare the guide projection, neutral offset and pose drift with the slice-1 baseline, confirm the child and InnerMass counts and invalid bindings, and inspect the saved front and three-quarter views for temple and neck clearance. Capture one report with InnerMass disabled and one with it enabled to exercise both report cases.
