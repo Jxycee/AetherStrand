@@ -25,11 +25,12 @@ namespace AetherStrand.V2.Editor
         {
             public SkinnedMeshRenderer Renderer;
             public int[] SourceVertex;      // head-surface vertex -> SMR mesh vertex
-            public Vector3[] RestVertices;  // head-bone space, baked neutral pose
+            public Vector3[] RestVertices;  // head-bone space, baked neutral pose; replace arrays for topology edits
             public int[] Triangles;         // indices into RestVertices
             public Vector3 BoundsMin, BoundsMax;
             /// <summary>+1 or -1: makes Cross(b-a, c-a) point out of the head. Calibrated at the crown.</summary>
             public float WindingSign = 1f;
+            internal FeatureNormals Normals;
         }
 
         /// <summary>
@@ -200,7 +201,7 @@ namespace AetherStrand.V2.Editor
             public int Triangle;      // index of the triangle's first entry / 3
             public Vector3 Bary;      // weights for (a, b, c); each in [0,1], sum 1
             public Vector3 Point;
-            public Vector3 Normal;    // face normal, pointing out of the head (see WindingSign)
+            public Vector3 Normal;    // outward normal of the closest face, edge or vertex
             public float SignedDistance; // + outside the head, - inside
         }
 
@@ -211,6 +212,83 @@ namespace AetherStrand.V2.Editor
         /// </summary>
         /// <summary>Squared cross-product length below which a head triangle counts as degenerate.</summary>
         public const float MinTriangleArea2 = 1e-20f;
+
+        // Bærentzen and Aanæs, IEEE TVCG (2005). An edge uses its incident face
+        // normals equally; a vertex uses each incident face's corner angle.
+        internal sealed class FeatureNormals
+        {
+            public readonly Vector3[] Vertices;
+            public readonly int[] Triangles;
+            private readonly int[] welded;
+            private readonly Vector3[] cornerNormals;
+            private readonly Dictionary<(int, int), Vector3> edgeNormals = new Dictionary<(int, int), Vector3>();
+
+            public FeatureNormals(Vector3[] vertices, int[] triangles)
+            {
+                Vertices = vertices;
+                Triangles = triangles;
+                welded = new int[vertices.Length];
+                cornerNormals = new Vector3[vertices.Length];
+                var firstByPosition = new Dictionary<Vector3, int>();
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    // Unity can split instances of the same position at UV/normal seams.
+                    if (!firstByPosition.TryGetValue(vertices[i], out int shared))
+                    {
+                        shared = i;
+                        firstByPosition.Add(vertices[i], i);
+                    }
+                    welded[i] = shared;
+                }
+
+                for (int i = 0; i + 2 < triangles.Length; i += 3)
+                {
+                    int ia = triangles[i], ib = triangles[i + 1], ic = triangles[i + 2];
+                    Vector3 a = vertices[ia], b = vertices[ib], c = vertices[ic];
+                    Vector3 cross = Vector3.Cross(b - a, c - a);
+                    float area2 = cross.sqrMagnitude;
+                    if (!(area2 > MinTriangleArea2) || !IsFinite(area2)) continue;
+                    Vector3 normal = cross / Mathf.Sqrt(area2);
+                    AddCorner(ia, b - a, c - a, normal);
+                    AddCorner(ib, c - b, a - b, normal);
+                    AddCorner(ic, a - c, b - c, normal);
+                    AddEdge(ia, ib, normal);
+                    AddEdge(ib, ic, normal);
+                    AddEdge(ic, ia, normal);
+                }
+            }
+
+            private void AddCorner(int index, Vector3 left, Vector3 right, Vector3 normal)
+            {
+                float angle = Mathf.Atan2(Vector3.Cross(left, right).magnitude, Vector3.Dot(left, right));
+                cornerNormals[welded[index]] += normal * angle;
+            }
+
+            private (int, int) EdgeKey(int a, int b)
+            {
+                a = welded[a];
+                b = welded[b];
+                return a < b ? (a, b) : (b, a);
+            }
+
+            private void AddEdge(int a, int b, Vector3 normal)
+            {
+                var key = EdgeKey(a, b);
+                edgeNormals.TryGetValue(key, out Vector3 sum);
+                edgeNormals[key] = sum + normal;
+            }
+
+            public Vector3 AtClosestFeature(int triangle, Vector3 bary)
+            {
+                int a = Triangles[triangle * 3], b = Triangles[triangle * 3 + 1], c = Triangles[triangle * 3 + 2];
+                if (bary.x == 1f) return cornerNormals[welded[a]];
+                if (bary.y == 1f) return cornerNormals[welded[b]];
+                if (bary.z == 1f) return cornerNormals[welded[c]];
+                if (bary.x == 0f) return edgeNormals[EdgeKey(b, c)];
+                if (bary.y == 0f) return edgeNormals[EdgeKey(a, c)];
+                return edgeNormals[EdgeKey(a, b)];
+            }
+        }
 
         public static SurfaceHit Closest(HeadSurface s, Vector3 p)
         {
@@ -238,6 +316,15 @@ namespace AetherStrand.V2.Editor
             }
             if (best.Triangle >= 0)
             {
+                if (best.Bary.x == 0f || best.Bary.y == 0f || best.Bary.z == 0f)
+                {
+                    if (s.Normals == null || s.Normals.Vertices != v || s.Normals.Triangles != t)
+                        s.Normals = new FeatureNormals(v, t);
+                    best.Normal = s.Normals.AtClosestFeature(best.Triangle, best.Bary).normalized * s.WindingSign;
+                    // Opposed incident faces can cancel on inconsistent/open geometry.
+                    if (best.Normal.sqrMagnitude == 0f)
+                        return new SurfaceHit { Triangle = -1, SignedDistance = float.PositiveInfinity };
+                }
                 float d = Mathf.Sqrt(bestD2);
                 best.SignedDistance = Vector3.Dot(p - best.Point, best.Normal) >= 0f ? d : -d;
             }
@@ -420,8 +507,8 @@ namespace AetherStrand.V2.Editor
         }
 
         /// <summary>
-        /// Pushes every vertex closer than <paramref name="margin"/> (metres) to the head surface out to
-        /// that margin along the nearest face normal. Returns the number of vertices moved. Only vertices
+        /// Projects vertices closer than <paramref name="margin"/> (metres) to their nearest surface
+        /// point and offsets them by that margin along the feature normal. Only vertices
         /// inside the padded head bounds are tested, so long hair below the head costs nothing.
         /// </summary>
         public static int PushOutOfHead(HeadSurface s, CompiledHairMeshData data, float margin)
@@ -448,7 +535,7 @@ namespace AetherStrand.V2.Editor
                 Vector3 n = hit.Normal;
                 float n2 = n.sqrMagnitude;
                 if (!(n2 > 0.5f) || float.IsInfinity(n2) || !IsFinite(hit.SignedDistance)) { skipped++; continue; }
-                data.Positions[i] = p + n * (margin - hit.SignedDistance);
+                data.Positions[i] = hit.Point + n * margin;
                 moved++;
             }
             return moved;

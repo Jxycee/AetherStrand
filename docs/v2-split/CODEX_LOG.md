@@ -31,3 +31,9 @@ Done check: compiled the production sources against the installed Unity managed 
 Calibrates winding at the crown with head-local +Y probes. The upper quarter excludes lower face and neck hits. Four probes offset by a tenth of the head span supplement the centre probe so a seam or hole under one ray does not decide the sign. Grazing hits with less than a quarter of the face normal along +Y cannot orient the crown. Opposing votes, including near-coincident hits within 10 um, or the absence of a confident hit reject the candidate surface.
 
 Done check: offline .NET check against Unity's managed math assemblies passed outward and flipped crown winding, inconsistent votes and no usable crown. Claude needs to verify that Tobin yields a confident crown in its neutral pose and compare penetration before and after.
+
+### 2026-11-29 · CX-1.4 · this commit
+
+Signs the closest point with the face normal, the sum of incident edge normals, or the corner-angle-weighted vertex normal. Exact-position UV/normal splits share incident normals. Opposed normals that cancel yield no signed hit. Push-out uses the closest point plus the margin along its outward feature normal so it can cross a concave edge. On the open head patch, signs are local to the sampled surface. Offsetting along the feature normal sets displacement from the hit, while clearance from both faces can be smaller at a sharp concavity. [Bærentzen and Aanæs, 2005](https://orbit.dtu.dk/en/publications/signed-distance-computation-using-the-angle-weighted-pseudonormal/)
+
+Done check: offline .NET tests using the installed Unity managed assemblies passed a concave edge where the first face alone gives a zero dot, a split-vertex corner, an outside face and a concave push-out. Claude needs to re-measure penetration and visually check the temples and neck seam.
