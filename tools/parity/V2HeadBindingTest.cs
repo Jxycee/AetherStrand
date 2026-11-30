@@ -9,18 +9,36 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using AetherStrand.V2;
 using AetherStrand.V2.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using Binding = AetherStrand.V2.Editor.AetherStrandV2HeadBinding;
 using DriftSample = AetherStrand.V2.Editor.AetherStrandV2HeadBinding.DriftSample;
 using HeadFit = global::AetherStrand.Editor.AetherStrandHeadFit;
 using RootProjectionStats = AetherStrand.V2.Editor.AetherStrandV2HeadBinding.RootProjectionStats;
 
 public static class V2HeadBindingTest
 {
+    const int WorstRootsPerGroup = 5;
+    const float DriftThresholdMm = 1f;
+
+    sealed class RootGroup
+    {
+        public string Name;
+        public Vector3[] Positions;
+        public CardLayerId?[] Layers;
+        public List<Binding.RootBinding> Bindings;
+        public RootProjectionStats Projection;
+        public DriftSample NeutralOffset;
+        public List<DriftSample> Drift;
+        public readonly List<(string Pose, (int Index, float Mm)[] Roots)> BonePoses =
+            new List<(string, (int, float)[])>();
+    }
+
     public static void Run()
     {
         try { Inner(); Debug.Log("V2HEAD RESULT PASS"); }
@@ -79,9 +97,14 @@ public static class V2HeadBindingTest
         string selfCheck = DegenerateSelfCheck();
         var after = AetherStrandV2HeadBinding.MeasurePenetration(surface, mesh.Positions);
 
-        var (rootStats, neutralOffset, drift) = MeasureRoots(surface, head, fit, result.Guides);
-        var (childStats, childNeutralOffset, childDrift) = MeasureRoots(surface, head, fit, result.Children);
-        var (innerMassStats, innerMassNeutralOffset, innerMassDrift) = MeasureRoots(surface, head, fit, result.InnerMass);
+        int cardVertex = 0;
+        var guides = MeasureRoots("guide", surface, head, fit, result.Guides, mesh, ref cardVertex);
+        var children = MeasureRoots("child", surface, head, fit, result.Children, mesh, ref cardVertex);
+        var innerMass = MeasureRoots("innerMass", surface, head, fit, result.InnerMass, mesh, ref cardVertex);
+        var groups = new[] { guides, children, innerMass };
+        if (cardVertex != mesh.VertexCount)
+            foreach (var group in groups) Array.Clear(group.Layers, 0, group.Layers.Length);
+        var rootStats = guides.Projection;
         var residuals = AetherStrandV2HeadBinding.LandmarkResiduals(fit);
         AetherStrandMeshSchema.Validate(mesh, out var schemaErrors);
 
@@ -118,11 +141,14 @@ public static class V2HeadBindingTest
         sb.AppendFormat("  \"degenerateSelfCheck\": \"{0}\",\n", selfCheck);
         sb.AppendFormat("  \"penetrationAfter\": {{ \"verticesInside\": {0}, \"maxInsideMm\": {1}, \"templeVerticesInside\": {2}, \"maxTempleInsideMm\": {3} }},\n",
             after.VerticesInside, F(after.MaxInsideMm), after.TempleVerticesInside, F(after.MaxTempleInsideMm));
-        AppendDrift(sb, "neutralOffsetMm", "rootDriftMm", neutralOffset, drift);
-        AppendRootProjection(sb, "childRootProjection", childStats);
-        AppendDrift(sb, "childNeutralOffsetMm", "childRootDriftMm", childNeutralOffset, childDrift);
-        AppendRootProjection(sb, "innerMassRootProjection", innerMassStats);
-        AppendDrift(sb, "innerMassNeutralOffsetMm", "innerMassRootDriftMm", innerMassNeutralOffset, innerMassDrift);
+        AppendDrift(sb, "neutralOffsetMm", "rootDriftMm", guides.NeutralOffset, guides.Drift);
+        AppendRootProjection(sb, "childRootProjection", children.Projection);
+        AppendDrift(sb, "childNeutralOffsetMm", "childRootDriftMm", children.NeutralOffset, children.Drift);
+        AppendRootProjection(sb, "innerMassRootProjection", innerMass.Projection);
+        AppendDrift(sb, "innerMassNeutralOffsetMm", "innerMassRootDriftMm", innerMass.NeutralOffset, innerMass.Drift);
+        var bones = surface.Renderer.bones;
+        AppendBonePoseDiagnostics(sb, groups, Array.IndexOf(bones, head),
+            bones.Select(bone => bone == null ? null : bone.name).ToArray(), ReadTriangleWeights(surface));
         sb.AppendFormat("  \"schemaErrors\": {0}\n", schemaErrors == null ? 0 : schemaErrors.Count);
         sb.Append("}\n");
         string reportPath = Path.Combine(outDir, "v2_headbinding_" + tag + ".json");
@@ -133,25 +159,45 @@ public static class V2HeadBindingTest
                   " | temple inside before " + F(before.MaxTempleInsideMm) + " mm, after " + F(after.MaxTempleInsideMm) + " mm" +
                   " | pushed " + moved + " skipped " + pushSkipped + " p50 " + F(pushP50) + " max " + F(pushMax) + " mm" +
                   " | degenerate tris " + degenerate + " | selfcheck " + selfCheck +
-                  " | neutral offset " + DriftText(neutralOffset) +
-                  " | drift " + DriftText(drift[drift.Count - 1]) + " | report " + reportPath);
-        LogRootMeasurements("child", childStats, childNeutralOffset, childDrift[childDrift.Count - 1]);
-        LogRootMeasurements("inner mass", innerMassStats, innerMassNeutralOffset, innerMassDrift[innerMassDrift.Count - 1]);
+                  " | neutral offset " + DriftText(guides.NeutralOffset) +
+                  " | drift " + DriftText(guides.Drift[guides.Drift.Count - 1]) + " | report " + reportPath);
+        LogRootMeasurements("child", children.Projection, children.NeutralOffset, children.Drift[children.Drift.Count - 1]);
+        LogRootMeasurements("inner mass", innerMass.Projection, innerMass.NeutralOffset, innerMass.Drift[innerMass.Drift.Count - 1]);
+        foreach (var group in groups)
+            Debug.Log("V2HEAD worst " + group.Name + " | " + string.Join(" | ", group.BonePoses.Select(pose =>
+                pose.Pose + (pose.Roots.Length == 0 ? " no samples" :
+                    " #" + pose.Roots[0].Index + " " + F(pose.Roots[0].Mm) + " mm"))));
         if (rootStats.InvalidBindings > 0) throw new Exception(rootStats.InvalidBindings + " roots have invalid bindings");
-        if (childStats.InvalidBindings > 0) throw new Exception(childStats.InvalidBindings + " child roots have invalid bindings");
-        if (innerMassStats.InvalidBindings > 0) throw new Exception(innerMassStats.InvalidBindings + " inner mass roots have invalid bindings");
+        if (children.Projection.InvalidBindings > 0) throw new Exception(children.Projection.InvalidBindings + " child roots have invalid bindings");
+        if (innerMass.Projection.InvalidBindings > 0) throw new Exception(innerMass.Projection.InvalidBindings + " inner mass roots have invalid bindings");
         if (!selfCheck.StartsWith("pass")) throw new Exception("degenerate self-check failed: " + selfCheck);
     }
 
-    static (RootProjectionStats projection, DriftSample neutralOffset, List<DriftSample> drift) MeasureRoots(
-        AetherStrandV2HeadBinding.HeadSurface surface, Transform head, HeadFit.Fit fit, IReadOnlyList<CompiledGuideCurve> curves)
+    static RootGroup MeasureRoots(string name, Binding.HeadSurface surface, Transform head, HeadFit.Fit fit,
+        IReadOnlyList<CompiledGuideCurve> curves, CompiledHairMeshData mesh, ref int cardVertex)
     {
-        var roots = new Vector3[curves.Count];
-        for (int i = 0; i < roots.Length; i++)
-            roots[i] = AetherStrandV2HeadBinding.WebToHead(fit, curves[i].Points[0].ToUnityVector());
-        var bindings = AetherStrandV2HeadBinding.ProjectRoots(surface, roots, out var projection);
-        var drift = AetherStrandV2HeadBinding.MeasureRootDrift(surface, head, bindings, out var neutralOffset);
-        return (projection, neutralOffset, drift);
+        var group = new RootGroup
+        {
+            Name = name,
+            Positions = new Vector3[curves.Count],
+            Layers = new CardLayerId?[curves.Count]
+        };
+        // Ribbons follow compile order: guides, children, InnerMass. UV0.x increases across each row.
+        for (int i = 0; i < curves.Count; i++)
+        {
+            var points = curves[i].Points;
+            group.Positions[i] = Binding.WebToHead(fit, points[0].ToUnityVector());
+            if (points.Length < 2 || cardVertex >= mesh.VertexCount) continue;
+            group.Layers[i] = (CardLayerId)Mathf.RoundToInt(mesh.Uv3[cardVertex].w);
+            int columns = 1;
+            while (cardVertex + columns < mesh.VertexCount && mesh.Uv0[cardVertex + columns].x > mesh.Uv0[cardVertex + columns - 1].x)
+                columns++;
+            cardVertex += points.Length * columns;
+        }
+        group.Bindings = Binding.ProjectRoots(surface, group.Positions, out group.Projection);
+        group.Drift = Binding.MeasureRootDrift(surface, head, group.Bindings, out group.NeutralOffset,
+            (pose, roots) => group.BonePoses.Add((pose, roots.OrderByDescending(root => root.Mm).ThenBy(root => root.Index).ToArray())));
+        return group;
     }
 
     static void AppendRootProjection(StringBuilder sb, string key, RootProjectionStats projection)
@@ -175,6 +221,123 @@ public static class V2HeadBindingTest
                 SampleNumber(sample.Samples, sample.MeanMm), sample.Samples, i + 1 < drift.Count ? "," : "");
         }
         sb.Append("  ],\n");
+    }
+
+    static Func<int, (int BoneIndex, float Min, float Mean)[]> ReadTriangleWeights(Binding.HeadSurface surface)
+    {
+        Mesh mesh = surface.Renderer.sharedMesh;
+        var counts = mesh.GetBonesPerVertex();
+        var weights = mesh.GetAllBoneWeights().ToArray();
+        var offsets = new int[counts.Length + 1];
+        for (int i = 0; i < counts.Length; i++) offsets[i + 1] = offsets[i] + counts[i];
+
+        var cache = new Dictionary<int, (int BoneIndex, float Min, float Mean)[]>();
+        return triangle =>
+        {
+            if (!cache.TryGetValue(triangle, out var shares))
+            {
+                int t = triangle * 3;
+                shares = Binding.MeasureTriangleBoneWeights(VertexWeights(surface.Triangles[t]),
+                    VertexWeights(surface.Triangles[t + 1]), VertexWeights(surface.Triangles[t + 2]));
+                cache.Add(triangle, shares);
+            }
+            return shares;
+        };
+
+        ReadOnlySpan<BoneWeight1> VertexWeights(int vertex)
+        {
+            int source = surface.SourceVertex[vertex];
+            return weights.AsSpan(offsets[source], offsets[source + 1] - offsets[source]);
+        }
+    }
+
+    static void AppendBonePoseDiagnostics(StringBuilder sb, RootGroup[] groups, int headIndex, string[] boneNames,
+        Func<int, (int BoneIndex, float Min, float Mean)[]> triangleWeights)
+    {
+        sb.Append("  \"bonePoseWorstRoots\": [\n");
+        var summary = new StringBuilder("  \"bonePoseDriftSummary\": [\n");
+        for (int p = 0; p < groups[0].BonePoses.Count; p++)
+        {
+            if (p > 0) { sb.Append(",\n"); summary.Append(",\n"); }
+            string pose = groups[0].BonePoses[p].Pose;
+            sb.Append("    { \"pose\": ");
+            AppendJsonString(sb, pose);
+            sb.Append(", \"roots\": [");
+            var headMeansOverThreshold = new List<float>();
+            bool firstRoot = true;
+            foreach (var group in groups)
+            {
+                var roots = group.BonePoses[p].Roots;
+                for (int r = 0; r < roots.Length; r++)
+                {
+                    var (index, mm) = roots[r];
+                    bool show = r < WorstRootsPerGroup;
+                    bool overThreshold = mm > DriftThresholdMm;
+                    if (!show && !overThreshold) break;
+
+                    int triangle = group.Bindings[index].Triangle;
+                    var weights = triangleWeights(triangle);
+                    var headWeight = weights.First(weight => weight.BoneIndex == headIndex);
+                    if (overThreshold) headMeansOverThreshold.Add(headWeight.Mean);
+                    if (!show) continue;
+
+                    sb.Append(firstRoot ? "\n" : ",\n");
+                    firstRoot = false;
+                    Vector3 pos = group.Positions[index] * 1000f;
+                    var layer = group.Layers[index];
+                    sb.AppendFormat("      {{ \"group\": \"{0}\", \"index\": {1}, \"rootHeadMm\": [{2}, {3}, {4}], \"layerId\": ",
+                        group.Name, index, F(pos.x), F(pos.y), F(pos.z));
+                    if (layer.HasValue) AppendJsonString(sb, layer.Value.ToString());
+                    else sb.Append("null");
+                    sb.AppendFormat(", \"driftMm\": {0}, \"triangle\": {1}, \"headBoneWeight\": ", JsonNumber(mm), triangle);
+                    AppendBoneWeight(sb, boneNames, headWeight);
+                    sb.Append(", \"otherBoneWeights\": [");
+                    bool firstBone = true;
+                    foreach (var weight in weights)
+                    {
+                        if (weight.BoneIndex == headIndex) continue;
+                        if (!firstBone) sb.Append(", ");
+                        firstBone = false;
+                        AppendBoneWeight(sb, boneNames, weight);
+                    }
+                    sb.Append("] }");
+                }
+            }
+            sb.Append(firstRoot ? "] }" : "\n    ] }");
+
+            headMeansOverThreshold.Sort();
+            int count = headMeansOverThreshold.Count;
+            float? p50 = count == 0 ? (float?)null :
+                (headMeansOverThreshold[(count - 1) / 2] + headMeansOverThreshold[count / 2]) * 0.5f;
+            summary.Append("    { \"pose\": ");
+            AppendJsonString(summary, pose);
+            summary.AppendFormat(", \"rootsOver1Mm\": {0}, \"headWeightMeanP50\": {1}, \"headWeightMeanMin\": {2} }}",
+                count, JsonNumber(p50), JsonNumber(count == 0 ? (float?)null : headMeansOverThreshold[0]));
+        }
+        sb.Append("\n  ],\n").Append(summary).Append("\n  ],\n");
+    }
+
+    static void AppendBoneWeight(StringBuilder sb, string[] boneNames, (int BoneIndex, float Min, float Mean) weight)
+    {
+        int index = weight.BoneIndex;
+        string name = index >= 0 && index < boneNames.Length ? boneNames[index] : null;
+        sb.Append("{ \"bone\": ");
+        AppendJsonString(sb, name ?? "#" + index);
+        sb.AppendFormat(", \"min\": {0}, \"mean\": {1} }}", JsonNumber(weight.Min), JsonNumber(weight.Mean));
+    }
+
+    static string JsonNumber(float? value) => value?.ToString("R", CultureInfo.InvariantCulture) ?? "null";
+
+    static void AppendJsonString(StringBuilder sb, string value)
+    {
+        sb.Append('"');
+        foreach (char c in value)
+        {
+            if (c == '"' || c == '\\') sb.Append('\\').Append(c);
+            else if (c < ' ') sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+            else sb.Append(c);
+        }
+        sb.Append('"');
     }
 
     static void LogRootMeasurements(string group, RootProjectionStats projection, DriftSample neutralOffset, DriftSample drift)

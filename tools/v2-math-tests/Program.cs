@@ -111,9 +111,30 @@ var captured = concave.RestVertices;
 var neutral = captured.Select(p => p + Vector3.up * 0.005f).ToArray();
 var posed = neutral.Select(p => p + Vector3.up * 0.002f).ToArray();
 var offset = Binding.MeasurePoseOffset(concave, bindings, captured, neutral, "neutral offset");
-var drift = Binding.MeasurePoseOffset(concave, bindings, neutral, posed, "posed");
+var rootDrift = new System.Collections.Generic.List<(int Index, float Mm)>();
+var drift = Binding.MeasurePoseOffset(concave, new[] { new Binding.RootBinding { Triangle = -1 }, bindings[0] },
+    neutral, posed, "posed", rootDrift);
 Check(offset.Samples == 1 && Near(offset.MaxMm, 5f) && drift.Samples == 1 && Near(drift.MeanMm, 2f),
     "Neutral offset and pose drift were not isolated");
+Check(rootDrift.Count == 1 && rootDrift[0].Index == 1 && Near(rootDrift[0].Mm, 2f),
+    "Root drift should retain source indices after skipped bindings");
 Check(Binding.MeasurePoseOffset(concave, Array.Empty<Binding.RootBinding>(), captured, neutral, "empty").Samples == 0,
     "Empty drift reported a sample");
 Console.WriteLine("PASS: empty and invalid reports, signed range, separated neutral offset and pose drift");
+
+static BoneWeight1 Weight(int bone, float weight) => new() { boneIndex = bone, weight = weight };
+var rigid = new[] { Weight(4, 1f) };
+var mixed = Binding.MeasureTriangleBoneWeights(
+    new[] { Weight(4, 0.75f), Weight(2, 0.25f) },
+    new[] { Weight(4, 0.6f), Weight(7, 0.2f), Weight(2, 0.1f), Weight(3, 0.05f), Weight(5, 0.03f), Weight(6, 0.02f) },
+    new[] { Weight(4, 0.95f), Weight(4, 0.05f), Weight(0, 0f) });
+Check(mixed.Select(weight => weight.BoneIndex).SequenceEqual(new[] { 2, 3, 4, 5, 6, 7 }),
+    "Triangle lost a positive influence or retained a zero-weight influence");
+Check(Near(mixed[2].Min, 0.6f) && Near(mixed[2].Mean, (0.75f + 0.6f + 1f) / 3f),
+    "Wrong head weight statistics on the mixed triangle");
+Check(mixed[0].Min == 0f && Near(mixed[0].Mean, 0.35f / 3f) &&
+    mixed[4].Min == 0f && Near(mixed[4].Mean, 0.02f / 3f) && Near(mixed.Sum(weight => weight.Mean), 1f),
+    "Other bones must include zero weight at vertices they do not affect");
+Check(Binding.MeasureTriangleBoneWeights(rigid, rigid, rigid).SequenceEqual(new[] { (4, 1f, 1f) }),
+    "A fully head-weighted triangle should report one bone at full weight");
+Console.WriteLine("PASS: triangle bone weights, sparse and overlapping influences, rigid head weights");

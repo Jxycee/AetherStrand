@@ -654,6 +654,14 @@ namespace AetherStrand.V2.Editor
         public static List<DriftSample> MeasureRootDrift(HeadSurface s, Transform headBone,
             IList<RootBinding> bindings, out DriftSample neutralOffset)
         {
+            return MeasureRootDrift(s, headBone, bindings, out neutralOffset, null);
+        }
+
+        /// <summary>Optionally reports each bone pose's valid measurements with their original binding indices.</summary>
+        public static List<DriftSample> MeasureRootDrift(HeadSurface s, Transform headBone,
+            IList<RootBinding> bindings, out DriftSample neutralOffset,
+            Action<string, IReadOnlyList<(int Index, float Mm)>> onBonePose)
+        {
             var samples = new List<DriftSample>();
             var scratch = new Mesh { name = "AetherStrandDriftScratch" };
             Quaternion headRest = headBone.localRotation;
@@ -669,7 +677,9 @@ namespace AetherStrand.V2.Editor
                 })
                 {
                     headBone.localRotation = headRest * Quaternion.Euler(euler);
-                    samples.Add(MeasurePoseOffset(s, bindings, neutral, BakePosedSurface(s, headBone, scratch), name));
+                    var roots = onBonePose == null ? null : new List<(int Index, float Mm)>(bindings.Count);
+                    samples.Add(MeasurePoseOffset(s, bindings, neutral, BakePosedSurface(s, headBone, scratch), name, roots));
+                    onBonePose?.Invoke(name, roots);
                 }
                 headBone.localRotation = headRest;
 
@@ -711,20 +721,49 @@ namespace AetherStrand.V2.Editor
         }
 
         internal static DriftSample MeasurePoseOffset(HeadSurface surface, IList<RootBinding> bindings,
-            Vector3[] reference, Vector3[] posed, string pose)
+            Vector3[] reference, Vector3[] posed, string pose, List<(int Index, float Mm)> roots = null)
         {
             float max = 0f, sum = 0f;
             int count = 0;
-            foreach (RootBinding binding in bindings)
+            for (int i = 0; i < bindings.Count; i++)
             {
+                RootBinding binding = bindings[i];
                 if (!IsValid(binding) || binding.Triangle >= surface.Triangles.Length / 3) continue;
                 float mm = Vector3.Distance(Evaluate(surface, posed, binding), Evaluate(surface, reference, binding)) * 1000f;
                 if (!IsFinite(mm)) continue;
+                roots?.Add((i, mm));
                 max = Mathf.Max(max, mm);
                 sum += mm;
                 count++;
             }
             return new DriftSample { Pose = pose, Samples = count, MaxMm = max, MeanMm = count > 0 ? sum / count : 0f };
+        }
+
+        /// <summary>Per-bone minimum and mean skin weights across a triangle's three vertices, including zero where absent.</summary>
+        public static (int BoneIndex, float Min, float Mean)[] MeasureTriangleBoneWeights(
+            ReadOnlySpan<BoneWeight1> a, ReadOnlySpan<BoneWeight1> b, ReadOnlySpan<BoneWeight1> c)
+        {
+            var byBone = new SortedDictionary<int, Vector3>();
+            AddVertex(a, Vector3.right);
+            AddVertex(b, Vector3.up);
+            AddVertex(c, Vector3.forward);
+
+            var result = new (int BoneIndex, float Min, float Mean)[byBone.Count];
+            int i = 0;
+            foreach (var (bone, weights) in byBone)
+                result[i++] = (bone, Math.Min(weights.x, Math.Min(weights.y, weights.z)),
+                    (weights.x + weights.y + weights.z) / 3f);
+            return result;
+
+            void AddVertex(ReadOnlySpan<BoneWeight1> influences, Vector3 axis)
+            {
+                foreach (BoneWeight1 influence in influences)
+                {
+                    if (!(influence.weight > 0f)) continue;
+                    byBone.TryGetValue(influence.boneIndex, out Vector3 weights);
+                    byBone[influence.boneIndex] = weights + axis * influence.weight;
+                }
+            }
         }
     }
 }

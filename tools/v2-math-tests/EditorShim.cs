@@ -66,10 +66,10 @@ namespace UnityEngine
         public Vector3 MultiplyPoint3x4(Vector3 p) => throw new System.NotSupportedException();
     }
 
-    public readonly struct BoneWeight1
+    public struct BoneWeight1
     {
-        public int boneIndex => throw new System.NotSupportedException();
-        public float weight => throw new System.NotSupportedException();
+        public int boneIndex { get; set; }
+        public float weight { get; set; }
     }
 
     public class SkinnedMeshRenderer
