@@ -189,6 +189,14 @@ export interface ChildCardConfig {
  * so the outer layer keeps its lift. Absent or perGuide 0 = none, so presets without this block
  * compile exactly as before.
  */
+/**
+ * Optional look settings the compiler ignores: they go to the hair material, not the mesh.
+ * baseColor is an sRGB hex string ("#RRGGBB"). Absent = the material's own default.
+ */
+export interface HairAppearanceConfig {
+  baseColor?: string;
+}
+
 export interface InnerMassConfig {
   /** InnerMass cards per main-lock guide. 0 = off. */
   perGuide: number;
@@ -208,6 +216,8 @@ export interface RibbonStyleConfig {
   archRatio: number;
   rootTaper: number;
   tipTaper: number;
+  /** Exponent of the narrowing toward the tip (see RibbonCardInput.tipTaperPower). Omitted = 1.35. */
+  tipTaperPower?: number;
   bluntTip: boolean;
   scalpAlignBias: number;
   crossSection: CrossSectionType;
@@ -240,6 +250,7 @@ export interface HairPresetV2 {
   ribbonStyle: RibbonStyleConfig;
   childCards?: ChildCardConfig;
   innerMass?: InnerMassConfig;
+  appearance?: HairAppearanceConfig;
 }
 
 export interface CompiledGuideCurve {
@@ -1147,6 +1158,9 @@ function innerMassWidthCaps(
   maxWidth: number
 ): number[] {
   const half = 0.5 * maxWidth;
+  // A preset missing innerMass.widthScale gives NaN here; pass it through (invalid geometry, reported
+  // downstream as before) instead of marching probes that never reach it. C# JSON reads a missing value as 0.
+  if (!Number.isFinite(half)) return points.map(() => half);
   const caps: number[] = new Array(points.length);
   for (let i = 0; i < points.length; i++) {
     const p = points[i];
@@ -1409,6 +1423,7 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
       archRatio: isInner ? 0 : style.archRatio,
       rootTaper: style.rootTaper,
       tipTaper: isInner && im && im.tipTaper > 0 ? im.tipTaper : style.tipTaper,
+      tipTaperPower: style.tipTaperPower,
       bluntTip: style.bluntTip,
       scalpAlignBias: alignBias,
       crossSection: isInner ? CrossSectionType.Flat2 : style.crossSection,

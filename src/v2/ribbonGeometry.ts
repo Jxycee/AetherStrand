@@ -44,6 +44,12 @@ export interface RibbonCardInput {
   rootTaper?: number;
   /** Width multiplier at tip (default 0.05 for pointed, 0.55 for blunt) */
   tipTaper?: number;
+  /**
+   * Shape of the narrowing from full width (15 % of the length) to the tip: width follows
+   * 1 + (tipTaper - 1) * x^tipTaperPower. Above 1 the card stays wide and pinches late (a leaf or
+   * teardrop); 1 is a straight taper; below 1 narrows early to a long point (strand-shaped). Default 1.35.
+   */
+  tipTaperPower?: number;
   /** Blunt-end cap mode (addresses AET-12) */
   bluntTip?: boolean;
   /** 0..1 gentle pull toward scalp normal along the ribbon (default 0.18) */
@@ -288,6 +294,7 @@ export function buildRibbonMesh(cards: readonly RibbonCardInput[]): CompiledHair
 
     const rootTaper = card.rootTaper ?? 0.85;
     const tipTaper = card.bluntTip ? (card.tipTaper ?? 0.55) : (card.tipTaper ?? 0.05);
+    const tipTaperPower = card.tipTaperPower ?? 1.35;
     const uMin = card.atlasU ? card.atlasU[0] : 0.0;
     const uMax = card.atlasU ? card.atlasU[1] : 1.0;
 
@@ -312,7 +319,7 @@ export function buildRibbonMesh(cards: readonly RibbonCardInput[]): CompiledHair
       const widthScale =
         coordU < 0.15
           ? rootTaper + (1.0 - rootTaper) * (coordU / 0.15)
-          : 1.0 + (tipTaper - 1.0) * Math.pow((coordU - 0.15) / 0.85, 1.35);
+          : 1.0 + (tipTaper - 1.0) * Math.pow((coordU - 0.15) / 0.85, tipTaperPower);
       const w = card.pointMaxWidth ? Math.min(card.width * widthScale, card.pointMaxWidth[r]) : card.width * widthScale;
 
       const p = card.points[r];

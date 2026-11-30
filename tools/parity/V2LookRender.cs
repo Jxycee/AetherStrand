@@ -224,6 +224,14 @@ public static class V2LookRender
         AssetDatabase.CreateAsset(unityMesh, "Assets/Parity/V2Look_" + tag + ".asset");
         var core = new Material(Shader.Find("AetherStrand/HairV2_URP"));
         var tips = new Material(Shader.Find("AetherStrand/HairV2Tips_URP"));
+        // Colour is a preset choice (appearance.baseColor); without one the shader default stays.
+        Color baseColor;
+        if (preset.Appearance != null && !string.IsNullOrEmpty(preset.Appearance.BaseColor) &&
+            ColorUtility.TryParseHtmlString(preset.Appearance.BaseColor, out baseColor))
+        {
+            core.SetColor("_BaseColor", baseColor); tips.SetColor("_BaseColor", baseColor);
+            Debug.Log("V2LOOK base colour " + preset.Appearance.BaseColor);
+        }
         AssetDatabase.CreateAsset(core, "Assets/Parity/V2Look_" + tag + "_Core.mat");
         AssetDatabase.CreateAsset(tips, "Assets/Parity/V2Look_" + tag + "_Tips.mat");
         var hairGo = new GameObject("V2Hair_" + tag);

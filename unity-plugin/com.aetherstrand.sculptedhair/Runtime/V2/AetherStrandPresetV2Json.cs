@@ -59,6 +59,7 @@ namespace AetherStrand.V2
                 preset.RibbonStyle.TipTaper = preset.RibbonStyle.BluntTip
                     ? AetherStrandRibbonGeometry.DefaultBluntTipTaper
                     : AetherStrandRibbonGeometry.DefaultTipTaper;
+            if (!rsKeys.ContainsKey("TipTaperPower")) preset.RibbonStyle.TipTaperPower = AetherStrandRibbonGeometry.DefaultTipTaperPower;
             if (!rsKeys.ContainsKey("ScalpAlignBias")) preset.RibbonStyle.ScalpAlignBias = AetherStrandRibbonGeometry.DefaultScalpAlignBias;
             return preset;
         }

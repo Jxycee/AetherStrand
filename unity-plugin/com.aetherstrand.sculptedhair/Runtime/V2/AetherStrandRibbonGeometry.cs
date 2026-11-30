@@ -25,6 +25,12 @@ namespace AetherStrand.V2
         public double ArchRatio;
         public double? RootTaper;
         public double? TipTaper;
+        /// <summary>
+        /// Shape of the narrowing from full width (15 % of the length) to the tip: width follows
+        /// 1 + (TipTaper - 1) * x^TipTaperPower. Above 1 the card pinches late (leaf); 1 is straight; below 1
+        /// narrows early to a long point. Null = DefaultTipTaperPower.
+        /// </summary>
+        public double? TipTaperPower;
         public bool BluntTip;
         public double? ScalpAlignBias;
         public CrossSectionType CrossSection;
@@ -44,6 +50,7 @@ namespace AetherStrand.V2
         public const double DefaultRootTaper = 0.85;
         public const double DefaultTipTaper = 0.05;
         public const double DefaultBluntTipTaper = 0.55;
+        public const double DefaultTipTaperPower = 1.35;
 
         private struct ProfileSample
         {
@@ -186,6 +193,7 @@ namespace AetherStrand.V2
 
                 double rootTaper = card.RootTaper ?? DefaultRootTaper;
                 double tipTaper = card.TipTaper ?? (card.BluntTip ? DefaultBluntTipTaper : DefaultTipTaper);
+                double tipTaperPower = card.TipTaperPower ?? DefaultTipTaperPower;
                 double uMin = card.AtlasURange?.x ?? 0.0;
                 double uMax = card.AtlasURange?.y ?? 1.0;
 
@@ -205,7 +213,7 @@ namespace AetherStrand.V2
                     double coordU = arc[r] * invArc;
                     double widthScale = coordU < 0.15
                         ? rootTaper + (1.0 - rootTaper) * (coordU / 0.15)
-                        : 1.0 + (tipTaper - 1.0) * Math.Pow((coordU - 0.15) / 0.85, 1.35);
+                        : 1.0 + (tipTaper - 1.0) * Math.Pow((coordU - 0.15) / 0.85, tipTaperPower);
                     double w = card.PointMaxWidth != null ? Math.Min(card.Width * widthScale, card.PointMaxWidth[r]) : card.Width * widthScale;
 
                     Vector3d p = card.Points[r];

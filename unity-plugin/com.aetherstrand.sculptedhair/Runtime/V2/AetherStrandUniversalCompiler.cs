@@ -115,6 +115,8 @@ namespace AetherStrand.V2
         public double ArchRatio;
         public double RootTaper;
         public double TipTaper;
+        /// <summary>Exponent of the narrowing toward the tip (see RibbonCardInput.TipTaperPower). The JSON loader fills 1.35 when omitted.</summary>
+        public double TipTaperPower;
         public bool BluntTip;
         public double ScalpAlignBias;
         public CrossSectionType CrossSection;
@@ -142,6 +144,17 @@ namespace AetherStrand.V2
         public RibbonStyleConfig RibbonStyle;
         public ChildCardConfig ChildCards;
         public InnerMassConfig InnerMass;
+        public HairAppearanceConfig Appearance;
+    }
+
+    /// <summary>
+    /// Optional look settings the compiler ignores: they go to the hair material, not the mesh.
+    /// BaseColor is an sRGB hex string ("#RRGGBB"); empty = the material's own default.
+    /// </summary>
+    [Serializable]
+    public sealed class HairAppearanceConfig
+    {
+        public string BaseColor;
     }
 
     public sealed class CompiledGuideCurve
@@ -1253,6 +1266,7 @@ namespace AetherStrand.V2
                     ArchRatio = isInner ? 0.0 : style.ArchRatio,
                     RootTaper = style.RootTaper,
                     TipTaper = isInner && im.TipTaper > 0.0 ? im.TipTaper : style.TipTaper,
+                    TipTaperPower = style.TipTaperPower,
                     BluntTip = style.BluntTip,
                     ScalpAlignBias = alignBias,
                     CrossSection = isInner ? CrossSectionType.Flat2 : style.CrossSection,

@@ -1547,5 +1547,8 @@
     "widthScale": 1.6,
     "spread": 0.5,
     "tipTaper": 0.5
+  },
+  "appearance": {
+    "baseColor": "#222020"
   }
 }
