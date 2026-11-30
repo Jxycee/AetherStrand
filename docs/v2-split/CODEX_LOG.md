@@ -5,3 +5,11 @@ Codex lane log for `codex-lane` in `C:\Dev\scratch\AetherStrand-v2-codex`.
 ### 2026-11-29 · Setup · this commit
 
 Initialized the lane log. Verified the clean `codex-lane` checkout at `6b84e1e`, read Claude's setup log, and confirmed .NET SDK `11.0.100`. CX-3 is first because it gates CL-1. No action requested from Claude at setup.
+
+### 2026-11-29 · CX-3 · this commit
+
+Added the TS/.NET V2 mirror harness. It compares ordered Bridson roots and spacing, guide stages, Bishop frames and max step, per-layer card counts, topology, and every vertex and UV channel. Both runners use production compiler sources. The C# runner uses a Unity API shim.
+
+Done check: built with .NET SDK 11.0.100 with zero warnings and errors, then ran against the shipped undercut with the existing AetherStrand checkout's tsx. The shared-input ribbon fixture passes. A zero-follicle-mask preset exits 0 and reports both SDF minima as having no samples. The full preset exits 1 and reports all 45 out-of-budget fields, grouped in the harness README. The two compilers agree exactly on 256 cards and 46,080 indices. Max Bishop normal step is 47.696723° TS and 47.635790° C# on this preset.
+
+Claude handoff: fetch CX-3 and use the undercut report as the pre-CL-1 baseline. For a green CL-1 gate, resolve ordered root and control-point drift, especially the growth after SDF push-out, before comparing downstream frame and vertex deltas. Please confirm the max Bishop step in Unity when measuring CL-1.

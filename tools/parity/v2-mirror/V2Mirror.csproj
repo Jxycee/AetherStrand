@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RuntimeSources>../../../unity-plugin/com.aetherstrand.sculptedhair/Runtime/V2</RuntimeSources>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(RuntimeSources)/AetherStrandDeterministicRng.cs;
+                      $(RuntimeSources)/AetherStrandDomeNormals.cs;
+                      $(RuntimeSources)/AetherStrandHeadSdf.cs;
+                      $(RuntimeSources)/AetherStrandMeshSchema.cs;
+                      $(RuntimeSources)/AetherStrandPresetV2Json.cs;
+                      $(RuntimeSources)/AetherStrandRibbonGeometry.cs;
+                      $(RuntimeSources)/AetherStrandScalpFields.cs;
+                      $(RuntimeSources)/AetherStrandUniversalCompiler.cs" />
+  </ItemGroup>
+</Project>
