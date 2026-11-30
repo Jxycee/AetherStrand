@@ -13,3 +13,9 @@ Added the TS/.NET V2 mirror harness. It compares ordered Bridson roots and spaci
 Done check: built with .NET SDK 11.0.100 with zero warnings and errors, then ran against the shipped undercut with the existing AetherStrand checkout's tsx. The shared-input ribbon fixture passes. A zero-follicle-mask preset exits 0 and reports both SDF minima as having no samples. The full preset exits 1 and reports all 45 out-of-budget fields, grouped in the harness README. The two compilers agree exactly on 256 cards and 46,080 indices. Max Bishop normal step is 47.696723° TS and 47.635790° C# on this preset.
 
 Claude handoff: fetch CX-3 and use the undercut report as the pre-CL-1 baseline. For a green CL-1 gate, resolve ordered root and control-point drift, especially the growth after SDF push-out, before comparing downstream frame and vertex deltas. Please confirm the max Bishop step in Unity when measuring CL-1.
+
+### 2026-11-29 · CX-1.1 · this commit
+
+V2 rejects zero, negative and non-finite fit scales, scales whose reciprocal overflows, and non-finite fit offsets before applying the fit. Positive scales leave the X mirror as the sole handedness reversal. Updated point, mesh and residual entry points. The mesh validates once before writing any channels.
+
+Done check: ran an offline .NET check against Unity 6000.6.5f1 managed math assemblies. It passed invalid values on all three axes, invalid offset, rejection before mesh mutation, and a positive anisotropic fit with the expected winding and tangent handedness. Claude can re-measure this with the rest of CX-1 on Tobin.

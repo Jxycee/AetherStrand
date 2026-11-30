@@ -219,10 +219,25 @@ namespace AetherStrand.V2.Editor
 
         // ------------------------------------------------------------------ fit
 
+        private static void ValidateFit(HeadFit.Fit fit)
+        {
+            static bool ValidScale(float value) => value > 0f && IsFinite(value) && IsFinite(1f / value);
+            if (!ValidScale(fit.scale.x) || !ValidScale(fit.scale.y) || !ValidScale(fit.scale.z))
+                throw new ArgumentException("V2 head fit requires finite, positive scales with finite reciprocals.", nameof(fit));
+            if (!IsFinite(fit.offset.x) || !IsFinite(fit.offset.y) || !IsFinite(fit.offset.z))
+                throw new ArgumentException("V2 head fit requires a finite offset.", nameof(fit));
+        }
+
+        private static Vector3 ApplyFit(HeadFit.Fit fit, Vector3 web)
+        {
+            return HeadFit.Apply(fit, new Vector3(-web.x, web.y, web.z));
+        }
+
         /// <summary>Web-bust space to Unity head-bone space: mirror X (V1 convention), then the V1 fit.</summary>
         public static Vector3 WebToHead(HeadFit.Fit fit, Vector3 web)
         {
-            return HeadFit.Apply(fit, new Vector3(-web.x, web.y, web.z));
+            ValidateFit(fit);
+            return ApplyFit(fit, web);
         }
 
         /// <summary>
@@ -232,11 +247,12 @@ namespace AetherStrand.V2.Editor
         /// </summary>
         public static void FitMeshToHead(CompiledHairMeshData data, HeadFit.Fit fit)
         {
+            ValidateFit(fit);
             Vector3 mirror = new Vector3(-1f, 1f, 1f);
             Vector3 invScale = new Vector3(1f / fit.scale.x, 1f / fit.scale.y, 1f / fit.scale.z);
             for (int i = 0; i < data.VertexCount; i++)
             {
-                data.Positions[i] = WebToHead(fit, data.Positions[i]);
+                data.Positions[i] = ApplyFit(fit, data.Positions[i]);
                 data.Normals[i] = Vector3.Scale(Vector3.Scale(data.Normals[i], mirror), invScale).normalized;
                 Vector4 t = data.Tangents[i];
                 Vector3 tt = Vector3.Scale(Vector3.Scale(new Vector3(t.x, t.y, t.z), mirror), fit.scale).normalized;
@@ -270,6 +286,7 @@ namespace AetherStrand.V2.Editor
         /// </summary>
         public static List<LandmarkResidual> LandmarkResiduals(HeadFit.Fit fit)
         {
+            ValidateFit(fit);
             return new List<LandmarkResidual>
             {
                 new LandmarkResidual { Name = "chin-to-crown height", FittedMm = HeadFit.WebHeight * fit.scale.y * 1000f, MeasuredMm = fit.height * 1000f },
