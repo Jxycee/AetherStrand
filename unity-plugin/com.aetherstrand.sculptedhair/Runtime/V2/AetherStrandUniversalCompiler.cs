@@ -758,7 +758,9 @@ namespace AetherStrand.V2
         private static Vector3[] TrimToArcLength(Vector3[] pts, float target)
         {
             int n = pts.Length;
-            if (n < 2 || ArcLength(pts) <= target) return (Vector3[])pts.Clone();
+            // Relative tolerance: a rigid copy has its parent's arc length up to rounding, and resampling it
+            // would move interior points for nothing (and differently in each compiler).
+            if (n < 2 || ArcLength(pts) <= target * (1f + 1e-5f)) return (Vector3[])pts.Clone();
             target = Mathf.Max(target, 0f);
             var kept = new List<Vector3>(n) { pts[0] };
             float acc = 0f;
