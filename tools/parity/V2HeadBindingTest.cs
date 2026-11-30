@@ -72,7 +72,7 @@ public static class V2HeadBindingTest
 
         var roots = new Vector3[result.Guides.Count];
         for (int i = 0; i < roots.Length; i++)
-            roots[i] = AetherStrandV2HeadBinding.WebToHead(fit, result.Guides[i].Points[0]);
+            roots[i] = AetherStrandV2HeadBinding.WebToHead(fit, result.Guides[i].Points[0].ToUnityVector());
         var bindings = AetherStrandV2HeadBinding.ProjectRoots(surface, roots, out var rootStats);
         var drift = AetherStrandV2HeadBinding.MeasureRootDrift(surface, head, bindings);
         var residuals = AetherStrandV2HeadBinding.LandmarkResiduals(fit);

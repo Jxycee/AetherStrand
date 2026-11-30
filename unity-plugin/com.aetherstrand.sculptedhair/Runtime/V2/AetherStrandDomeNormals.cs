@@ -12,58 +12,63 @@ namespace AetherStrand.V2
     [Serializable]
     public struct DomeNormalConfig
     {
-        public Vector3 DomeCenter;
-        public Vector3 DomeRadii;
-        [Range(0f, 1f)] public float DomeBlend;
-        [Range(0f, 0.25f)] public float UpwardLift;
+        public Vector3d DomeCenter;
+        public Vector3d DomeRadii;
+        [Range(0.0f, 1.0f)] public double DomeBlend;
+        [Range(0.0f, 0.25f)] public double UpwardLift;
 
         public static DomeNormalConfig Default()
         {
             return new DomeNormalConfig
             {
-                DomeCenter = new Vector3(0f, 0.445f, -0.015f),
-                DomeRadii = new Vector3(0.30f, 0.34f, 0.34f),
-                DomeBlend = 0.75f,
-                UpwardLift = 0.08f
+                DomeCenter = new Vector3d(0.0, 0.445, -0.015),
+                DomeRadii = new Vector3d(0.30, 0.34, 0.34),
+                DomeBlend = 0.75,
+                UpwardLift = 0.08
             };
         }
     }
 
     public static class AetherStrandDomeNormals
     {
-        public static Vector3 SampleDomeNormal(Vector3 p, in DomeNormalConfig cfg)
-        {
-            float rx = Mathf.Max(cfg.DomeRadii.x, 1e-5f);
-            float ry = Mathf.Max(cfg.DomeRadii.y, 1e-5f);
-            float rz = Mathf.Max(cfg.DomeRadii.z, 1e-5f);
+        public static Vector3 SampleDomeNormal(Vector3 p, in DomeNormalConfig cfg) =>
+            SampleDomeNormal((Vector3d)p, cfg).ToUnityVector();
 
-            var g = new Vector3(
+        internal static Vector3d SampleDomeNormal(Vector3d p, in DomeNormalConfig cfg)
+        {
+            double rx = Math.Max(cfg.DomeRadii.x, 1e-5);
+            double ry = Math.Max(cfg.DomeRadii.y, 1e-5);
+            double rz = Math.Max(cfg.DomeRadii.z, 1e-5);
+
+            var g = new Vector3d(
                 (p.x - cfg.DomeCenter.x) / (rx * rx),
                 (p.y - cfg.DomeCenter.y) / (ry * ry) + cfg.UpwardLift / ry,
                 (p.z - cfg.DomeCenter.z) / (rz * rz)
             );
-            return g.sqrMagnitude > 1e-12f ? g.normalized : Vector3.up;
+            return g.Normalized;
         }
 
         public static void ApplySmoothDomeDualNormals(CompiledHairMeshData data, in DomeNormalConfig cfg)
         {
-            float blend = Mathf.Clamp01(cfg.DomeBlend);
-            float invBlend = 1f - blend;
-            float invW = 1f / Mathf.Max(cfg.DomeRadii.x * 2f, 1e-5f);
-            float invH = 1f / Mathf.Max(cfg.DomeRadii.y * 2f, 1e-5f);
+            double blend = Mathd.Clamp01(cfg.DomeBlend);
+            double invBlend = 1.0 - blend;
+            double invW = 1.0 / Math.Max(cfg.DomeRadii.x * 2.0, 1e-5);
+            double invH = 1.0 / Math.Max(cfg.DomeRadii.y * 2.0, 1e-5);
 
             int vc = data.VertexCount;
             for (int i = 0; i < vc; i++)
             {
-                Vector3 pos = data.Positions[i];
-                Vector3 dn = SampleDomeNormal(pos, cfg);
-                Vector3 blended = data.Normals[i] * invBlend + dn * blend;
-                Vector2 oct = AetherStrandMeshSchema.EncodeOctNormal(blended);
+                Vector3d pos = data.Positions[i];
+                Vector3d dn = SampleDomeNormal(pos, cfg);
+                // The transfer starts from the packed position and geometric normal.
+                Vector3d geometricNormal = data.Normals[i];
+                Vector3d blended = geometricNormal * invBlend + dn * blend;
+                Vector2d oct = AetherStrandMeshSchema.EncodeOctNormal64(blended);
 
-                float ringU = Mathf.Clamp01((pos.x - cfg.DomeCenter.x) * invW + 0.5f);
-                float ringV = Mathf.Clamp01((pos.y - cfg.DomeCenter.y) * invH + 0.5f);
+                double ringU = Mathd.Clamp01((pos.x - cfg.DomeCenter.x) * invW + 0.5);
+                double ringV = Mathd.Clamp01((pos.y - cfg.DomeCenter.y) * invH + 0.5);
 
-                data.Uv2[i] = new Vector4(oct.x, oct.y, ringU, ringV);
+                data.Uv2[i] = new Vector4((float)oct.x, (float)oct.y, (float)ringU, (float)ringV);
             }
         }
     }

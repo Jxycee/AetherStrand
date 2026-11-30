@@ -252,13 +252,11 @@ for (const [i, { points, margin }] of [
   { points: [vec(0.29, 0.415, -0.066), vec(0.249, 0.373, -0.021)], margin: 0.008 },
   { points: [vec(0.0485, 0.7257, -0.1268), vec(0.0408, 0.7098, -0.1359)], margin: 0.01 },
 ].entries()) {
-  // Both mirrors start with exactly the same float32 inputs.
-  const input = points.map(p => vec(Math.fround(p.x), Math.fround(p.y), Math.fround(p.z)));
-  const output = pushSplineOutsideHeadSdf(input, head, Math.fround(margin));
+  const output = pushSplineOutsideHeadSdf(points, head, margin);
   const field = `fixture.push[${i}]`;
   const length = ([a, b]) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
   compareVectors(field, output, cs.fixture.push[i].points);
-  compare(`${field}.restLength`, [length(input), length(input)], [length(output), length(cs.fixture.push[i].points)]);
+  compare(`${field}.restLength`, [length(points), length(points)], [length(output), length(cs.fixture.push[i].points)]);
   const distances = [evalHeadSdfDistance(output[1], head), cs.fixture.push[i].distance];
   if (distances.some(d => !Number.isFinite(d) || d < margin - epsilon)) {
     failures.push(`${field}.clearance`);
@@ -266,10 +264,10 @@ for (const [i, { points, margin }] of [
   }
 }
 const shellTest = JSON.parse(readFileSync(shippedPath, "utf8"));
-const shellInput = cs.fixture.shellPush.input.map(p => vec(Math.fround(p.x), Math.fround(p.y), Math.fround(p.z)));
+const shellInput = cs.fixture.shellPush.input;
 const excess = p => clampPointToGuideShell(p, shellTest.scalpSurface, shellTest.guideShell).excess;
 const tips = [0.01, 0.0100001].map(m =>
-  pushSplineOutsideHeadSdf(shellInput, shellTest.headSdf, Math.fround(m), 4, true, false, excess).at(-1));
+  pushSplineOutsideHeadSdf(shellInput, shellTest.headSdf, m, 4, true, false, excess).at(-1));
 const csTips = cs.fixture.shellPush.tips;
 compareVectors("fixture.shellPush.tips", tips, csTips);
 const tipShift = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);

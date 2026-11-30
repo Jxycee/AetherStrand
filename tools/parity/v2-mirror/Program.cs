@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AetherStrand.V2;
-using UnityEngine;
 
 var jsonOptions = new JsonSerializerOptions
 {
@@ -39,8 +38,8 @@ AetherStrandMeshSchema.Validate(fixtureMesh, out var fixtureErrors);
 var head = HeadSdfConfig.DefaultWebBust();
 var pushFixtures = new[]
 {
-    (points: new[] { new Vector3(0.29f, 0.415f, -0.066f), new Vector3(0.249f, 0.373f, -0.021f) }, margin: 0.008f),
-    (points: new[] { new Vector3(0.0485f, 0.7257f, -0.1268f), new Vector3(0.0408f, 0.7098f, -0.1359f) }, margin: 0.01f)
+    (points: new[] { new Vector3d(0.29, 0.415, -0.066), new Vector3d(0.249, 0.373, -0.021) }, margin: 0.008),
+    (points: new[] { new Vector3d(0.0485, 0.7257, -0.1268), new Vector3d(0.0408, 0.7098, -0.1359) }, margin: 0.01)
 }.Select(input =>
 {
     var points = AetherStrandHeadSdf.PushSplineOutside(input.points, head, input.margin);
@@ -55,8 +54,8 @@ object ShellPushFixture(string shippedPath)
     AetherStrandUniversalCompiler.ApplyModifierStack(guides, test.Modifiers, test.Seed);
     var input = AetherStrandScalpFields.ClampSplineToGuideShell(guides[245].Points,
         test.ScalpSurface, test.GuideShell, out _, true);
-    float Excess(Vector3 p) => AetherStrandScalpFields.ClampPointToGuideShell(p, test.ScalpSurface, test.GuideShell).Excess;
-    var tips = new[] { 0.01f, 0.0100001f }.Select(m =>
+    double Excess(Vector3d p) => AetherStrandScalpFields.ClampPointToGuideShell(p, test.ScalpSurface, test.GuideShell).Excess;
+    var tips = new[] { 0.01, 0.0100001 }.Select(m =>
         AetherStrandHeadSdf.PushSplineOutside(input, test.HeadSdf, m, 4, true, false, Excess)[^1]);
     return new { input, tips };
 }
@@ -74,7 +73,7 @@ Console.WriteLine(JsonSerializer.Serialize(new
     fixture = new
     {
         frames = cards.Select(c => AetherStrandRibbonGeometry.ComputeBishopFrames(
-            c.Points, c.RootScalpNormal, c.ScalpAlignBias, c.PointScalpNormals)),
+            c.Points, c.RootScalpNormal, c.ScalpAlignBias ?? 0.18, c.PointScalpNormals)),
         mesh = fixtureMesh,
         push = pushFixtures,
         shellPush = args.Length > 1 ? ShellPushFixture(args[1]) : null,

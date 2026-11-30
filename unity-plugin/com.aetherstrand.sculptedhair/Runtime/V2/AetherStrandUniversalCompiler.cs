@@ -15,7 +15,7 @@ namespace AetherStrand.V2
     // </summary>
     /// <summary>
     /// Unified serializable modifier descriptor supporting "clump", "cut", "coil", "frizz", and "noise".
-    /// Deserializes cleanly from camelCase `HairPresetV2` JSON (e.g., via Newtonsoft.Json).
+    /// Loaded from camelCase `HairPresetV2` JSON by AetherStrandPresetV2Json.
     /// </summary>
     [Serializable]
     public sealed class HairModifierConfig
@@ -26,22 +26,22 @@ namespace AetherStrand.V2
 
         // Clump
         public int ClumpCount = 24;
-        public float Strength = 0.4f;
-        public float TipTightness = 1.4f;
-        public float Radius = 0.14f;
+        public double Strength = 0.4;
+        public double TipTightness = 1.4;
+        public double Radius = 0.14;
 
         // Cut
-        public float MinLengthScale = 0.85f;
-        public float MaxLengthScale = 1.0f;
+        public double MinLengthScale = 0.85;
+        public double MaxLengthScale = 1.0;
         public bool HasTipTrimPlaneY;
-        public float TipTrimPlaneY;
+        public double TipTrimPlaneY;
 
         // Coil / Frizz / Noise
-        public float Amplitude = 0.005f;
-        public float Frequency = 2.0f;
-        public float SpatialFrequency = 8.0f;
-        public float RootFade = 0.25f;
-        public float TipFade = 0.15f;
+        public double Amplitude = 0.005;
+        public double Frequency = 2.0;
+        public double SpatialFrequency = 8.0;
+        public double RootFade = 0.25;
+        public double TipFade = 0.15;
     }
 
     [Serializable]
@@ -49,16 +49,16 @@ namespace AetherStrand.V2
     {
         public int GuideCount;
         public int SegmentsPerGuide;
-        public float RootOffset;
-        public float Gravity;
-        public float Stiffness;
-        public float MinFollicleMask;
-        public float SdfMargin;
+        public double RootOffset;
+        public double Gravity;
+        public double Stiffness;
+        public double MinFollicleMask;
+        public double SdfMargin;
         public int SdfIterations;
         /// <summary>Exponent of the root-lift falloff along the strand: liftWeight = lift * (1 - t)^LiftFalloff.
         /// 0 means 2 (the slice 1 curve). Lower keeps the lift further up the strand (crown volume); higher
         /// lays it down sooner.</summary>
-        public float LiftFalloff;
+        public double LiftFalloff;
     }
 
     /// <summary>
@@ -75,14 +75,14 @@ namespace AetherStrand.V2
         /// <summary>Children per fade-zone guide (shorter than LengthLayerThreshold).</summary>
         public int FadeCount;
         /// <summary>Root offset from the guide root, as a fraction of the guide's blue-noise radius.</summary>
-        public float Spread;
+        public double Spread;
         /// <summary>0..1: share of the root offset removed at the tip (1 = tips meet the guide). Capped per
         /// child so a root offset large against a short guide cannot fold the child back on itself.</summary>
-        public float TipClump;
+        public double TipClump;
         /// <summary>0..1: child length = guide length * (1 - LengthJitter * random).</summary>
-        public float LengthJitter;
+        public double LengthJitter;
         /// <summary>Child card width relative to its guide's card. 0 means 1.</summary>
-        public float WidthScale;
+        public double WidthScale;
     }
 
     /// <summary>
@@ -98,27 +98,27 @@ namespace AetherStrand.V2
         /// <summary>InnerMass cards per main-lock guide. 0 = off.</summary>
         public int PerGuide;
         /// <summary>Card length as a share of its guide's arc length (cut shorter at the main-lock zone edge).</summary>
-        public float LengthScale;
+        public double LengthScale;
         /// <summary>Card width relative to RibbonStyle.BaseWidth.</summary>
-        public float WidthScale;
+        public double WidthScale;
         /// <summary>Root offset from the guide root, as a fraction of the guide's blue-noise radius.</summary>
-        public float Spread;
+        public double Spread;
         /// <summary>Width at the tip relative to full width. 0 means RibbonStyle.TipTaper.</summary>
-        public float TipTaper;
+        public double TipTaper;
     }
 
     [Serializable]
     public struct RibbonStyleConfig
     {
-        public float BaseWidth;
-        public float ShortWidthScale;
-        public float ArchRatio;
-        public float RootTaper;
-        public float TipTaper;
+        public double BaseWidth;
+        public double ShortWidthScale;
+        public double ArchRatio;
+        public double RootTaper;
+        public double TipTaper;
         public bool BluntTip;
-        public float ScalpAlignBias;
+        public double ScalpAlignBias;
         public CrossSectionType CrossSection;
-        public float LengthLayerThreshold;
+        public double LengthLayerThreshold;
     }
 
     [Serializable]
@@ -146,16 +146,16 @@ namespace AetherStrand.V2
 
     public sealed class CompiledGuideCurve
     {
-        public Vector2 RootUv;
-        public Vector3 RootScalpNormal;
-        public float Seed;
-        public float TargetLength;
-        public float ClumpDensity;
+        public Vector2d RootUv;
+        public Vector3d RootScalpNormal;
+        public double Seed;
+        public double TargetLength;
+        public double ClumpDensity;
         /// <summary>Blue-noise radius of the guide root (m, preset space); sizes child offsets.</summary>
-        public float RootRadius;
+        public double RootRadius;
         /// <summary>Index of the parent guide for a child card, -1 for a guide.</summary>
         public int ParentIndex = -1;
-        public Vector3[] Points;
+        public Vector3d[] Points;
     }
 
     public struct CompilerStats
@@ -166,9 +166,9 @@ namespace AetherStrand.V2
         public int TriangleCount;
         public int ShellClampedPoints;
         public int SdfPushedPoints;
-        public float MinControlPointSdf;
-        public float MinVertexSdf;
-        public float MaxBishopNormalStepDeg;
+        public double MinControlPointSdf;
+        public double MinVertexSdf;
+        public double MaxBishopNormalStepDeg;
         public List<string> ValidationErrors;
     }
 
@@ -185,34 +185,28 @@ namespace AetherStrand.V2
 
     public static class AetherStrandUniversalCompiler
     {
-        private static float Smoothstep(float edge0, float edge1, float x)
+        private static double Smoothstep(double edge0, double edge1, double x)
         {
-            float span = Mathf.Max(edge1 - edge0, 1e-6f);
-            float t = Mathf.Clamp01((x - edge0) / span);
-            return t * t * (3f - 2f * t);
+            double span = Math.Max(edge1 - edge0, 1e-6);
+            double t = Mathd.Clamp01((x - edge0) / span);
+            return t * t * (3.0 - 2.0 * t);
         }
 
-        private static Vector3 SafeNormalize(Vector3 v)
-        {
-            float len = v.magnitude;
-            return len > 1e-8f ? v / len : Vector3.up;
-        }
-
-        private static Vector3[] ResamplePolyline(IReadOnlyList<Vector3> points, int targetCount)
+        private static Vector3d[] ResamplePolyline(IReadOnlyList<Vector3d> points, int targetCount)
         {
             int n = points.Count;
-            if (n == 0 || targetCount <= 0) return Array.Empty<Vector3>();
+            if (n == 0 || targetCount <= 0) return Array.Empty<Vector3d>();
             if (n == 1 || targetCount == 1) return new[] { points[0] };
 
             var cum = new double[n];
             double total = 0.0;
             for (int i = 1; i < n; i++)
             {
-                total += Vector3.Distance(points[i - 1], points[i]);
+                total += Vector3d.Distance(points[i - 1], points[i]);
                 cum[i] = total;
             }
 
-            var output = new Vector3[targetCount];
+            var output = new Vector3d[targetCount];
             if (total < 1e-8)
             {
                 for (int k = 0; k < targetCount; k++) output[k] = points[0];
@@ -225,8 +219,8 @@ namespace AetherStrand.V2
                 double targetDist = ((double)k / (targetCount - 1)) * total;
                 while (seg < n - 2 && cum[seg + 1] < targetDist) seg++;
                 double segLen = Math.Max(cum[seg + 1] - cum[seg], 1e-8);
-                float alpha = Mathf.Clamp01((float)((targetDist - cum[seg]) / segLen));
-                output[k] = Vector3.Lerp(points[seg], points[seg + 1], alpha);
+                double alpha = Mathd.Clamp01((targetDist - cum[seg]) / segLen);
+                output[k] = Vector3d.Lerp(points[seg], points[seg + 1], alpha);
             }
             return output;
         }
@@ -239,53 +233,52 @@ namespace AetherStrand.V2
         // Mirrors sampleGuideRootsBridson in src/v2/universalCompiler.ts. Distances are measured
         // in 3D on the scalp, so no cos(elevation) correction is needed. Local radius grows as
         // 1/sqrt(follicleMask). The exact guide count comes from tuning the base radius, then
-        // thinning the closest roots. Parity with TS is statistical (count, spacing): float32 vs
-        // float64 can flip one accept/reject and the sequences then diverge.
+        // thinning the closest roots. Use binary64 throughout to preserve the seeded accept/reject sequence.
         // -----------------------------------------------------------------------------------
 
         public struct GuideRootSample
         {
-            public float U;
-            public float V;
-            public Vector3 Position;
-            public float Radius;
+            public double U;
+            public double V;
+            public Vector3d Position;
+            public double Radius;
         }
 
         private const int k_BridsonAttempts = 24;
         private const int k_BridsonSeedGrid = 16;
         private const int k_BridsonAreaGrid = 64;
         private const int k_BridsonMaxTuningRuns = 8;
-        private const float k_BridsonMinMaskForRadius = 0.05f;
+        private const double k_BridsonMinMaskForRadius = 0.05;
         // Random close packing of Poisson disks: N ≈ 0.891 · A / r² (disk radius r/2, ~70% fill).
-        private const float k_BridsonPacking = 0.891f;
+        private const double k_BridsonPacking = 0.891;
 
-        private static float RootMask(HairPresetV2 preset, float u, float v)
+        private static double RootMask(HairPresetV2 preset, double u, double v)
         {
-            if (v < 0f || v > 1f) return -1f;
+            if (v < 0.0 || v > 1.0) return -1.0;
             ScalpFieldSample field = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, u, v);
-            if (field.FollicleMask < preset.GuideGeneration.MinFollicleMask || field.Length < 0.008f) return -1f;
+            if (field.FollicleMask < preset.GuideGeneration.MinFollicleMask || field.Length < 0.008) return -1.0;
             return field.FollicleMask;
         }
 
         /// <summary>Follicle-mask-weighted scalp area (m²) over the canonical UV square.</summary>
-        public static float EstimateWeightedScalpArea(HairPresetV2 preset, in ScalpSurfaceConfig surface)
+        public static double EstimateWeightedScalpArea(HairPresetV2 preset, in ScalpSurfaceConfig surface)
         {
             const int n = k_BridsonAreaGrid;
-            float du = 1f / n;
-            float area = 0f;
+            double du = 1.0 / n;
+            double area = 0.0;
             for (int j = 0; j < n; j++)
             {
                 for (int i = 0; i < n; i++)
                 {
-                    float u = (i + 0.5f) * du;
-                    float v = (j + 0.5f) * du;
-                    float mask = RootMask(preset, u, v);
-                    if (mask < 0f) continue;
-                    Vector3 p = AetherStrandScalpFields.EvalScalpSurface(u, v, surface).Position;
-                    Vector3 pu = AetherStrandScalpFields.EvalScalpSurface(u + du * 0.5f, v, surface).Position;
-                    Vector3 pv = AetherStrandScalpFields.EvalScalpSurface(u, Mathf.Min(1f, v + du * 0.5f), surface).Position;
-                    Vector3 cross = Vector3.Cross((pu - p) * 2f, (pv - p) * 2f);
-                    area += cross.magnitude * Mathf.Max(mask, k_BridsonMinMaskForRadius);
+                    double u = (i + 0.5) * du;
+                    double v = (j + 0.5) * du;
+                    double mask = RootMask(preset, u, v);
+                    if (mask < 0.0) continue;
+                    Vector3d p = AetherStrandScalpFields.EvalScalpSurface(u, v, surface).Position;
+                    Vector3d pu = AetherStrandScalpFields.EvalScalpSurface(u + du * 0.5, v, surface).Position;
+                    Vector3d pv = AetherStrandScalpFields.EvalScalpSurface(u, Math.Min(1.0, v + du * 0.5), surface).Position;
+                    Vector3d cross = Vector3d.Cross((pu - p) * 2.0, (pv - p) * 2.0);
+                    area += cross.Length * Math.Max(mask, k_BridsonMinMaskForRadius);
                 }
             }
             return area;
@@ -293,15 +286,15 @@ namespace AetherStrand.V2
 
         private sealed class RootHash
         {
-            private readonly float _cell;
+            private readonly double _cell;
             private readonly Dictionary<Vector3Int, List<int>> _cells = new Dictionary<Vector3Int, List<int>>();
 
-            public RootHash(float cell) { _cell = cell; }
+            public RootHash(double cell) { _cell = cell; }
 
-            private Vector3Int Key(Vector3 p) => new Vector3Int(
-                Mathf.FloorToInt(p.x / _cell), Mathf.FloorToInt(p.y / _cell), Mathf.FloorToInt(p.z / _cell));
+            private Vector3Int Key(Vector3d p) => new Vector3Int(
+                (int)Math.Floor(p.x / _cell), (int)Math.Floor(p.y / _cell), (int)Math.Floor(p.z / _cell));
 
-            public void Insert(int idx, Vector3 p)
+            public void Insert(int idx, Vector3d p)
             {
                 Vector3Int k = Key(p);
                 if (!_cells.TryGetValue(k, out List<int> list))
@@ -312,7 +305,7 @@ namespace AetherStrand.V2
                 list.Add(idx);
             }
 
-            public bool AnyConflict(Vector3 p, float radius, List<GuideRootSample> roots)
+            public bool AnyConflict(Vector3d p, double radius, List<GuideRootSample> roots)
             {
                 Vector3Int c = Key(p);
                 for (int dz = -1; dz <= 1; dz++)
@@ -323,30 +316,30 @@ namespace AetherStrand.V2
                     foreach (int i in list)
                     {
                         GuideRootSample q = roots[i];
-                        if (Vector3.Distance(p, q.Position) < 0.5f * (radius + q.Radius)) return true;
+                        if (Vector3d.Distance(p, q.Position) < 0.5 * (radius + q.Radius)) return true;
                     }
                 }
                 return false;
             }
         }
 
-        private static List<GuideRootSample> RunBridson(HairPresetV2 preset, in ScalpSurfaceConfig surfaceIn, float baseRadius)
+        private static List<GuideRootSample> RunBridson(HairPresetV2 preset, in ScalpSurfaceConfig surfaceIn, double baseRadius)
         {
             ScalpSurfaceConfig surface = surfaceIn; // local copy: no 'in' captures in helpers (CS1628)
             var rng = new DeterministicRng(preset.Seed ^ 0x5BD1E995u);
             var roots = new List<GuideRootSample>();
             var active = new List<int>();
-            var hash = new RootHash(baseRadius / Mathf.Sqrt(k_BridsonMinMaskForRadius));
-            int maxRoots = Mathf.Max(64, preset.GuideGeneration.GuideCount * 4);
+            var hash = new RootHash(baseRadius / Math.Sqrt(k_BridsonMinMaskForRadius));
+            int maxRoots = Math.Max(64, preset.GuideGeneration.GuideCount * 4);
 
-            bool TryAccept(float uIn, float v)
+            bool TryAccept(double uIn, double v)
             {
                 if (roots.Count >= maxRoots) return false;
-                float u = uIn - Mathf.Floor(uIn);
-                float mask = RootMask(preset, u, v);
-                if (mask < 0f) return false;
-                Vector3 position = AetherStrandScalpFields.EvalScalpSurface(u, v, surface).Position;
-                float radius = baseRadius / Mathf.Sqrt(Mathf.Max(mask, k_BridsonMinMaskForRadius));
+                double u = uIn - Math.Floor(uIn);
+                double mask = RootMask(preset, u, v);
+                if (mask < 0.0) return false;
+                Vector3d position = AetherStrandScalpFields.EvalScalpSurface(u, v, surface).Position;
+                double radius = baseRadius / Math.Sqrt(Math.Max(mask, k_BridsonMinMaskForRadius));
                 if (hash.AnyConflict(position, radius, roots)) return false;
                 roots.Add(new GuideRootSample { U = u, V = v, Position = position, Radius = radius });
                 hash.Insert(roots.Count - 1, position);
@@ -358,16 +351,16 @@ namespace AetherStrand.V2
             {
                 while (active.Count > 0 && roots.Count < maxRoots)
                 {
-                    int ai = rng.NextInt(active.Count);
+                    int ai = rng.NextIndex(active.Count);
                     GuideRootSample b = roots[active[ai]];
                     ScalpSurfacePoint sp = AetherStrandScalpFields.EvalScalpSurface(b.U, b.V, surface);
                     bool spawned = false;
                     for (int k = 0; k < k_BridsonAttempts; k++)
                     {
-                        float d = rng.NextRange(b.Radius, 2f * b.Radius);
-                        float ang = rng.NextRange(0f, 2f * Mathf.PI);
-                        Vector3 cand = sp.Position + sp.TangentU * (Mathf.Cos(ang) * d) + sp.TangentV * (Mathf.Sin(ang) * d);
-                        Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(cand, surface);
+                        double d = rng.NextRangeDouble(b.Radius, 2.0 * b.Radius);
+                        double ang = rng.NextRangeDouble(0.0, 2.0 * Math.PI);
+                        Vector3d cand = sp.Position + sp.TangentU * (Math.Cos(ang) * d) + sp.TangentV * (Math.Sin(ang) * d);
+                        Vector2d uv = AetherStrandScalpFields.WorldToScalpUv(cand, surface);
                         if (TryAccept(uv.x, uv.y))
                         {
                             spawned = true;
@@ -388,8 +381,8 @@ namespace AetherStrand.V2
             {
                 for (int i = 0; i < g; i++)
                 {
-                    float u = (i + rng.NextFloat()) / g;
-                    float v = (j + rng.NextFloat()) / g;
+                    double u = (i + rng.NextDouble()) / g;
+                    double v = (j + rng.NextDouble()) / g;
                     if (TryAccept(u, v)) Expand();
                 }
             }
@@ -405,16 +398,16 @@ namespace AetherStrand.V2
             while (count > target)
             {
                 int worst = -1;
-                float worstGap = float.PositiveInfinity;
+                double worstGap = double.PositiveInfinity;
                 for (int i = 0; i < roots.Count; i++)
                 {
                     if (!alive[i]) continue;
-                    float gap = float.PositiveInfinity;
+                    double gap = double.PositiveInfinity;
                     for (int j = 0; j < roots.Count; j++)
                     {
                         if (i == j || !alive[j]) continue;
-                        float d = Vector3.Distance(roots[i].Position, roots[j].Position) /
-                                  (0.5f * (roots[i].Radius + roots[j].Radius));
+                        double d = Vector3d.Distance(roots[i].Position, roots[j].Position) /
+                                  (0.5 * (roots[i].Radius + roots[j].Radius));
                         if (d < gap) gap = d;
                     }
                     if (gap < worstGap)
@@ -435,11 +428,11 @@ namespace AetherStrand.V2
 
         public static List<GuideRootSample> SampleGuideRootsBridson(HairPresetV2 preset, in ScalpSurfaceConfig surface)
         {
-            int target = Mathf.Max(1, preset.GuideGeneration.GuideCount);
-            float area = EstimateWeightedScalpArea(preset, surface);
-            if (area <= 0f) return new List<GuideRootSample>();
+            int target = Math.Max(1, preset.GuideGeneration.GuideCount);
+            double area = EstimateWeightedScalpArea(preset, surface);
+            if (area <= 0.0) return new List<GuideRootSample>();
 
-            float radius = Mathf.Sqrt(k_BridsonPacking * area / target);
+            double radius = Math.Sqrt(k_BridsonPacking * area / target);
             List<GuideRootSample> best = null;
             List<GuideRootSample> largest = new List<GuideRootSample>();
 
@@ -448,9 +441,9 @@ namespace AetherStrand.V2
                 List<GuideRootSample> roots = RunBridson(preset, surface, radius);
                 if (roots.Count > largest.Count) largest = roots;
                 if (roots.Count >= target && (best == null || roots.Count < best.Count)) best = roots;
-                if (roots.Count >= target && roots.Count <= Mathf.CeilToInt(target * 1.05f)) break;
-                float ratio = roots.Count > 0 ? roots.Count / (target * 1.02f) : 0.25f;
-                radius *= Mathf.Sqrt(Mathf.Max(ratio, 0.25f));
+                if (roots.Count >= target && roots.Count <= (int)Math.Ceiling(target * 1.05)) break;
+                double ratio = roots.Count > 0 ? roots.Count / (target * 1.02) : 0.25;
+                radius *= Math.Sqrt(Math.Max(ratio, 0.25));
             }
 
             // If tuning never reached the target the mask has too little valid area; return what fits.
@@ -462,8 +455,8 @@ namespace AetherStrand.V2
             in ScalpSurfaceConfig surface)
         {
             GuideGenerationConfig gen = preset.GuideGeneration;
-            int targetCount = Mathf.Max(1, gen.GuideCount);
-            int segs = Mathf.Max(2, gen.SegmentsPerGuide);
+            int targetCount = Math.Max(1, gen.GuideCount);
+            int segs = Math.Max(2, gen.SegmentsPerGuide);
             var rng = new DeterministicRng(preset.Seed);
 
             var guides = new List<CompiledGuideCurve>(targetCount);
@@ -473,52 +466,52 @@ namespace AetherStrand.V2
 
             foreach (GuideRootSample root in roots)
             {
-                float u = root.U;
-                float v = root.V;
+                double u = root.U;
+                double v = root.V;
                 ScalpFieldSample field = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, u, v);
                 ScalpSurfacePoint sp = AetherStrandScalpFields.EvalScalpSurface(u, v, surface);
 
-                float strandSeed = rng.NextFloat();
-                var points = new Vector3[segs + 1];
-                Vector3 curr = sp.Position + sp.Normal * gen.RootOffset;
+                double strandSeed = rng.NextDouble();
+                var points = new Vector3d[segs + 1];
+                Vector3d curr = sp.Position + sp.Normal * gen.RootOffset;
                 points[0] = curr;
 
-                float ds = field.Length / segs;
-                float gravityFactor = gen.Gravity * (1f - Mathf.Clamp01(gen.Stiffness));
+                double ds = field.Length / segs;
+                double gravityFactor = gen.Gravity * (1.0 - Mathd.Clamp01(gen.Stiffness));
 
                 for (int s = 1; s <= segs; s++)
                 {
-                    float t = (float)(s - 1) / segs;
-                    Vector2 curUv = AetherStrandScalpFields.WorldToScalpUv(curr, surface);
+                    double t = (double)(s - 1) / segs;
+                    Vector2d curUv = AetherStrandScalpFields.WorldToScalpUv(curr, surface);
                     ScalpSurfacePoint curSp = AetherStrandScalpFields.EvalScalpSurface(curUv.x, curUv.y, surface);
                     ScalpFieldSample curField = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, curUv.x, curUv.y);
 
-                    float fx = curField.FlowX;
-                    float fy = curField.FlowY;
-                    float fLen = Mathf.Sqrt(fx * fx + fy * fy);
-                    if (fLen > 1e-6f)
+                    double fx = curField.FlowX;
+                    double fy = curField.FlowY;
+                    double fLen = Math.Sqrt(fx * fx + fy * fy);
+                    if (fLen > 1e-6)
                     {
                         fx /= fLen;
                         fy /= fLen;
                     }
                     else
                     {
-                        fx = 0f;
-                        fy = -1f;
+                        fx = 0.0;
+                        fy = -1.0;
                     }
 
-                    Vector3 tanDir = curSp.TangentU * fx + curSp.TangentV * fy;
-                    float oneMinusT = 1f - t;
-                    float liftWeight = gen.LiftFalloff > 0f
-                        ? field.Lift * Mathf.Pow(oneMinusT, gen.LiftFalloff)
+                    Vector3d tanDir = curSp.TangentU * fx + curSp.TangentV * fy;
+                    double oneMinusT = 1.0 - t;
+                    double liftWeight = gen.LiftFalloff > 0.0
+                        ? field.Lift * Math.Pow(oneMinusT, gen.LiftFalloff)
                         : field.Lift * oneMinusT * oneMinusT;
-                    float gravPull = gravityFactor * t;
+                    double gravPull = gravityFactor * t;
 
-                    Vector3 stepDir = SafeNormalize(
-                        tanDir * (1f - liftWeight * 0.5f) +
+                    Vector3d stepDir = (
+                        tanDir * (1.0 - liftWeight * 0.5) +
                         curSp.Normal * liftWeight +
-                        new Vector3(0f, -gravPull, 0f)
-                    );
+                        new Vector3d(0.0, -gravPull, 0.0)
+                    ).Normalized;
 
                     curr += stepDir * ds;
                     points[s] = curr;
@@ -526,7 +519,7 @@ namespace AetherStrand.V2
 
                 guides.Add(new CompiledGuideCurve
                 {
-                    RootUv = new Vector2(u, v),
+                    RootUv = new Vector2d(u, v),
                     RootScalpNormal = sp.Normal,
                     Seed = strandSeed,
                     TargetLength = field.Length,
@@ -545,22 +538,22 @@ namespace AetherStrand.V2
             DeterministicRng rng)
         {
             int nGuides = guides.Count;
-            if (nGuides < 2 || mod.ClumpCount <= 0 || mod.Strength <= 0f) return;
+            if (nGuides < 2 || mod.ClumpCount <= 0 || mod.Strength <= 0.0) return;
 
-            int k = Mathf.Min(nGuides, Mathf.Max(1, mod.ClumpCount));
+            int k = Math.Min(nGuides, Math.Max(1, mod.ClumpCount));
             var leaders = new List<int>(k) { (int)(rng.NextU32() % (uint)nGuides) };
             var minDistSq = new double[nGuides];
             for (int i = 0; i < nGuides; i++) minDistSq[i] = double.PositiveInfinity;
 
             for (int c = 1; c < k; c++)
             {
-                Vector3 lastRoot = guides[leaders[leaders.Count - 1]].Points[0];
+                Vector3d lastRoot = guides[leaders[leaders.Count - 1]].Points[0];
                 int bestIdx = 0;
                 double bestD = -1.0;
                 for (int i = 0; i < nGuides; i++)
                 {
-                    Vector3 d = guides[i].Points[0] - lastRoot;
-                    double dSq = (double)d.x * d.x + (double)d.y * d.y + (double)d.z * d.z;
+                    Vector3d d = guides[i].Points[0] - lastRoot;
+                    double dSq = d.LengthSquared;
                     if (dSq < minDistSq[i]) minDistSq[i] = dSq;
                     if (minDistSq[i] > bestD)
                     {
@@ -572,28 +565,28 @@ namespace AetherStrand.V2
             }
 
             var leaderSet = new HashSet<int>(leaders);
-            var leaderSnapshots = new Dictionary<int, Vector3[]>(k);
+            var leaderSnapshots = new Dictionary<int, Vector3d[]>(k);
             foreach (int li in leaders)
             {
-                var snap = new Vector3[guides[li].Points.Length];
+                var snap = new Vector3d[guides[li].Points.Length];
                 Array.Copy(guides[li].Points, snap, snap.Length);
                 leaderSnapshots[li] = snap;
             }
 
-            float radius = Mathf.Max(mod.Radius, 1e-5f);
-            float tightness = Mathf.Max(mod.TipTightness, 0.1f);
+            double radius = Math.Max(mod.Radius, 1e-5);
+            double tightness = Math.Max(mod.TipTightness, 0.1);
 
             for (int i = 0; i < nGuides; i++)
             {
                 if (leaderSet.Contains(i)) continue;
                 CompiledGuideCurve g = guides[i];
-                Vector3 gRoot = g.Points[0];
+                Vector3d gRoot = g.Points[0];
 
                 int nearestLeader = leaders[0];
-                float nearestDist = float.PositiveInfinity;
+                double nearestDist = double.PositiveInfinity;
                 foreach (int li in leaders)
                 {
-                    float d = Vector3.Distance(gRoot, guides[li].Points[0]);
+                    double d = Vector3d.Distance(gRoot, guides[li].Points[0]);
                     if (d < nearestDist)
                     {
                         nearestDist = d;
@@ -602,15 +595,15 @@ namespace AetherStrand.V2
                 }
 
                 if (nearestDist >= radius) continue;
-                float falloff = 1f - nearestDist / radius;
-                Vector3[] lPts = leaderSnapshots[nearestLeader];
-                int nPts = Mathf.Min(g.Points.Length, lPts.Length);
+                double falloff = 1.0 - nearestDist / radius;
+                Vector3d[] lPts = leaderSnapshots[nearestLeader];
+                int nPts = Math.Min(g.Points.Length, lPts.Length);
 
                 for (int pIdx = 1; pIdx < nPts; pIdx++)
                 {
-                    float t = (float)pIdx / (nPts - 1);
-                    float w = Mathf.Clamp01(mod.Strength * falloff * g.ClumpDensity * Mathf.Pow(t, tightness));
-                    g.Points[pIdx] = Vector3.Lerp(g.Points[pIdx], lPts[pIdx], w);
+                    double t = (double)pIdx / (nPts - 1);
+                    double w = Mathd.Clamp01(mod.Strength * falloff * g.ClumpDensity * Math.Pow(t, tightness));
+                    g.Points[pIdx] = Vector3d.Lerp(g.Points[pIdx], lPts[pIdx], w);
                 }
             }
         }
@@ -620,46 +613,46 @@ namespace AetherStrand.V2
             HairModifierConfig mod,
             DeterministicRng rng)
         {
-            float minS = Mathf.Clamp01(mod.MinLengthScale);
-            float maxS = Mathf.Max(minS, Mathf.Clamp01(mod.MaxLengthScale));
+            double minS = Mathd.Clamp01(mod.MinLengthScale);
+            double maxS = Math.Max(minS, Mathd.Clamp01(mod.MaxLengthScale));
 
             foreach (CompiledGuideCurve g in guides)
             {
-                Vector3[] pts = g.Points;
+                Vector3d[] pts = g.Points;
                 int n = pts.Length;
                 if (n < 2) continue;
 
-                float scale = rng.NextRange(minS, maxS);
-                float totalArc = 0f;
-                var segLens = new float[n - 1];
+                double scale = rng.NextRangeDouble(minS, maxS);
+                double totalArc = 0.0;
+                var segLens = new double[n - 1];
                 for (int i = 0; i < n - 1; i++)
                 {
-                    segLens[i] = Vector3.Distance(pts[i], pts[i + 1]);
+                    segLens[i] = Vector3d.Distance(pts[i], pts[i + 1]);
                     totalArc += segLens[i];
                 }
-                float targetArc = Mathf.Max(totalArc * scale, totalArc * 0.2f);
+                double targetArc = Math.Max(totalArc * scale, totalArc * 0.2);
 
-                var trimmed = new List<Vector3>(n) { pts[0] };
-                float acc = 0f;
+                var trimmed = new List<Vector3d>(n) { pts[0] };
+                double acc = 0.0;
                 for (int i = 0; i < n - 1; i++)
                 {
-                    Vector3 p0 = pts[i];
-                    Vector3 p1 = pts[i + 1];
-                    float sl = segLens[i];
+                    Vector3d p0 = pts[i];
+                    Vector3d p1 = pts[i + 1];
+                    double sl = segLens[i];
 
-                    float frac = 1f;
-                    if (acc + sl > targetArc && sl > 1e-8f)
-                        frac = Mathf.Clamp01((targetArc - acc) / sl);
+                    double frac = 1.0;
+                    if (acc + sl > targetArc && sl > 1e-8)
+                        frac = Mathd.Clamp01((targetArc - acc) / sl);
 
-                    if (mod.HasTipTrimPlaneY && p0.y >= mod.TipTrimPlaneY && p1.y < mod.TipTrimPlaneY && acc > totalArc * 0.2f)
+                    if (mod.HasTipTrimPlaneY && p0.y >= mod.TipTrimPlaneY && p1.y < mod.TipTrimPlaneY && acc > totalArc * 0.2)
                     {
-                        float planeFrac = Mathf.Clamp01((p0.y - mod.TipTrimPlaneY) / Mathf.Max(p0.y - p1.y, 1e-8f));
-                        frac = Mathf.Min(frac, planeFrac);
+                        double planeFrac = Mathd.Clamp01((p0.y - mod.TipTrimPlaneY) / Math.Max(p0.y - p1.y, 1e-8));
+                        frac = Math.Min(frac, planeFrac);
                     }
 
-                    trimmed.Add(Vector3.Lerp(p0, p1, frac));
+                    trimmed.Add(Vector3d.Lerp(p0, p1, frac));
                     acc += sl * frac;
-                    if (frac < 1f) break;
+                    if (frac < 1.0) break;
                 }
 
                 g.Points = ResamplePolyline(trimmed, n);
@@ -671,22 +664,22 @@ namespace AetherStrand.V2
             HairModifierConfig mod,
             DeterministicRng rng)
         {
-            if (Mathf.Abs(mod.Amplitude) < 1e-7f) return;
+            if (Math.Abs(mod.Amplitude) < 1e-7) return;
             foreach (CompiledGuideCurve g in guides)
             {
                 int n = g.Points.Length;
                 if (n < 2) continue;
-                float phase = rng.NextFloat() * 2f * Mathf.PI;
-                RibbonFrame[] frames = AetherStrandRibbonGeometry.ComputeBishopFrames(g.Points, g.RootScalpNormal, 0f);
+                double phase = rng.NextDouble() * 2.0 * Math.PI;
+                RibbonFrame[] frames = AetherStrandRibbonGeometry.ComputeBishopFrames(g.Points, g.RootScalpNormal, 0.0);
                 for (int i = 1; i < n; i++)
                 {
-                    float t = (float)i / (n - 1);
-                    float lenScale = Mathf.Min(1f, g.TargetLength / 0.12f);
-                    float env = Smoothstep(0f, Mathf.Max(mod.RootFade, 1e-4f), t) * (1f - Mathf.Clamp01(mod.TipFade) * t) * lenScale;
-                    float ang = 2f * Mathf.PI * mod.Frequency * t + phase;
-                    float cn = Mathf.Cos(ang) * mod.Amplitude * env;
-                    float sn = Mathf.Sin(ang) * mod.Amplitude * env;
-                    g.Points[i] += frames[i].Normal * cn + frames[i].Binormal * sn;
+                    double t = (double)i / (n - 1);
+                    double lenScale = Math.Min(1.0, g.TargetLength / 0.12);
+                    double env = Smoothstep(0.0, Math.Max(mod.RootFade, 1e-4), t) * (1.0 - Mathd.Clamp01(mod.TipFade) * t) * lenScale;
+                    double ang = 2.0 * Math.PI * mod.Frequency * t + phase;
+                    double cn = Math.Cos(ang) * mod.Amplitude * env;
+                    double sn = Math.Sin(ang) * mod.Amplitude * env;
+                    g.Points[i] = g.Points[i] + frames[i].Normal * cn + frames[i].Binormal * sn;
                 }
             }
         }
@@ -696,21 +689,21 @@ namespace AetherStrand.V2
             HairModifierConfig mod,
             DeterministicRng rng)
         {
-            if (Mathf.Abs(mod.Amplitude) < 1e-7f) return;
+            if (Math.Abs(mod.Amplitude) < 1e-7) return;
             foreach (CompiledGuideCurve g in guides)
             {
                 int n = g.Points.Length;
                 if (n < 2) continue;
-                float phase = rng.NextFloat() * 2f * Mathf.PI;
-                RibbonFrame[] frames = AetherStrandRibbonGeometry.ComputeBishopFrames(g.Points, g.RootScalpNormal, 0f);
+                double phase = rng.NextDouble() * 2.0 * Math.PI;
+                RibbonFrame[] frames = AetherStrandRibbonGeometry.ComputeBishopFrames(g.Points, g.RootScalpNormal, 0.0);
                 for (int i = 1; i < n; i++)
                 {
-                    float t = (float)i / (n - 1);
-                    float lenScale = Mathf.Min(1f, g.TargetLength / 0.12f);
-                    float env = Smoothstep(0f, Mathf.Max(mod.RootFade, 1e-4f), t) * lenScale;
-                    float jn = (rng.NextFloat() * 2f - 1f) * Mathf.Sin(t * mod.Frequency * Mathf.PI + phase);
-                    float jb = (rng.NextFloat() * 2f - 1f) * Mathf.Cos(t * mod.Frequency * Mathf.PI + phase);
-                    g.Points[i] += (frames[i].Normal * jn + frames[i].Binormal * jb) * (mod.Amplitude * env);
+                    double t = (double)i / (n - 1);
+                    double lenScale = Math.Min(1.0, g.TargetLength / 0.12);
+                    double env = Smoothstep(0.0, Math.Max(mod.RootFade, 1e-4), t) * lenScale;
+                    double jn = (rng.NextDouble() * 2.0 - 1.0) * Math.Sin(t * mod.Frequency * Math.PI + phase);
+                    double jb = (rng.NextDouble() * 2.0 - 1.0) * Math.Cos(t * mod.Frequency * Math.PI + phase);
+                    g.Points[i] += (frames[i].Normal * jn + frames[i].Binormal * jb) * mod.Amplitude * env;
                 }
             }
         }
@@ -720,23 +713,23 @@ namespace AetherStrand.V2
             HairModifierConfig mod,
             DeterministicRng rng)
         {
-            if (Mathf.Abs(mod.Amplitude) < 1e-7f) return;
-            float phaseOffset = rng.NextFloat() * 2f * Mathf.PI;
-            float freq = mod.SpatialFrequency;
+            if (Math.Abs(mod.Amplitude) < 1e-7) return;
+            double phaseOffset = rng.NextDouble() * 2.0 * Math.PI;
+            double freq = mod.SpatialFrequency;
 
             foreach (CompiledGuideCurve g in guides)
             {
                 int n = g.Points.Length;
                 for (int i = 1; i < n; i++)
                 {
-                    float t = (float)i / (n - 1);
-                    float lenScale = Mathf.Min(1f, g.TargetLength / 0.12f);
-                    float env = Smoothstep(0f, Mathf.Max(mod.RootFade, 1e-4f), t) * lenScale;
-                    Vector3 p = g.Points[i];
-                    float dx = Mathf.Sin(p.y * freq + p.z * freq * 0.73f + phaseOffset) * Mathf.Cos(p.x * freq * 0.61f + 1.1f);
-                    float dy = Mathf.Sin(p.z * freq * 0.89f + p.x * freq * 0.67f + phaseOffset + 2.3f) * Mathf.Cos(p.y * freq * 0.53f + 0.7f);
-                    float dz = Mathf.Sin(p.x * freq * 0.97f + p.y * freq * 0.59f + phaseOffset + 4.1f) * Mathf.Cos(p.z * freq * 0.71f + 1.9f);
-                    g.Points[i] = p + new Vector3(dx, dy, dz) * (mod.Amplitude * env);
+                    double t = (double)i / (n - 1);
+                    double lenScale = Math.Min(1.0, g.TargetLength / 0.12);
+                    double env = Smoothstep(0.0, Math.Max(mod.RootFade, 1e-4), t) * lenScale;
+                    Vector3d p = g.Points[i];
+                    double dx = Math.Sin(p.y * freq + p.z * freq * 0.73 + phaseOffset) * Math.Cos(p.x * freq * 0.61 + 1.1);
+                    double dy = Math.Sin(p.z * freq * 0.89 + p.x * freq * 0.67 + phaseOffset + 2.3) * Math.Cos(p.y * freq * 0.53 + 0.7);
+                    double dz = Math.Sin(p.x * freq * 0.97 + p.y * freq * 0.59 + phaseOffset + 4.1) * Math.Cos(p.z * freq * 0.71 + 1.9);
+                    g.Points[i] = p + new Vector3d(dx, dy, dz) * (mod.Amplitude * env);
                 }
             }
         }
@@ -771,44 +764,44 @@ namespace AetherStrand.V2
             }
         }
 
-        private static float ArcLength(Vector3[] pts)
+        private static double ArcLength(Vector3d[] pts)
         {
-            float total = 0f;
-            for (int i = 1; i < pts.Length; i++) total += Vector3.Distance(pts[i - 1], pts[i]);
+            double total = 0.0;
+            for (int i = 1; i < pts.Length; i++) total += Vector3d.Distance(pts[i - 1], pts[i]);
             return total;
         }
 
         /// <summary>Shorten about the root, preserving every segment tangent and length ratio.</summary>
-        private static Vector3[] TrimToArcLength(Vector3[] pts, float target)
+        private static Vector3d[] TrimToArcLength(Vector3d[] pts, double target)
         {
-            float total = ArcLength(pts);
-            if (total == 0f || target >= total) return (Vector3[])pts.Clone();
-            float k = Mathf.Max(0f, target) / total;
-            var result = new Vector3[pts.Length];
-            for (int i = 0; i < pts.Length; i++) result[i] = Vector3.Lerp(pts[0], pts[i], k);
+            double total = ArcLength(pts);
+            if (total == 0.0 || target >= total) return (Vector3d[])pts.Clone();
+            double k = Math.Max(0.0, target) / total;
+            var result = new Vector3d[pts.Length];
+            for (int i = 0; i < pts.Length; i++) result[i] = Vector3d.Lerp(pts[0], pts[i], k);
             return result;
         }
 
         /// <summary>Rigid copy of a guide's shape at a new root, turned by the minimal rotation from the guide's
         /// scalp normal to the new root's (guide interpolation in the local scalp frame). maxOffset is the
         /// largest distance between a copied point and the guide point it came from.</summary>
-        private static Vector3[] RigidCopyAtRoot(CompiledGuideCurve g, Vector3 root, Vector3 nc, out float maxOffset)
+        private static Vector3d[] RigidCopyAtRoot(CompiledGuideCurve g, Vector3d root, Vector3d nc, out double maxOffset)
         {
             int n = g.Points.Length;
-            Vector3 ng = g.RootScalpNormal;
-            Vector3 axis = Vector3.Cross(ng, nc);
-            float sinT = axis.magnitude;
-            float cosT = Mathf.Clamp(Vector3.Dot(ng, nc), -1f, 1f);
-            Vector3 kAxis = sinT > 1e-6f ? axis / sinT : axis; // only read when sinT > 1e-6
-            var copy = new Vector3[n];
-            maxOffset = 0f;
+            Vector3d ng = g.RootScalpNormal;
+            Vector3d axis = Vector3d.Cross(ng, nc);
+            double sinT = axis.Length;
+            double cosT = Math.Clamp(Vector3d.Dot(ng, nc), -1.0, 1.0);
+            Vector3d kAxis = sinT > 1e-6 ? axis / sinT : axis; // only read when sinT > 1e-6
+            var copy = new Vector3d[n];
+            maxOffset = 0.0;
             for (int i = 0; i < n; i++)
             {
-                Vector3 rel = g.Points[i] - g.Points[0];
-                if (sinT > 1e-6f)
-                    rel = rel * cosT + Vector3.Cross(kAxis, rel) * sinT + kAxis * (Vector3.Dot(kAxis, rel) * (1f - cosT));
+                Vector3d rel = g.Points[i] - g.Points[0];
+                if (sinT > 1e-6)
+                    rel = AetherStrandRibbonGeometry.RotateAroundAxis(rel, kAxis, cosT, sinT);
                 copy[i] = root + rel;
-                maxOffset = Mathf.Max(maxOffset, Vector3.Distance(copy[i], g.Points[i]));
+                maxOffset = Math.Max(maxOffset, Vector3d.Distance(copy[i], g.Points[i]));
             }
             return copy;
         }
@@ -824,7 +817,7 @@ namespace AetherStrand.V2
             HairPresetV2 preset,
             in ScalpSurfaceConfig surfaceIn,
             List<CompiledGuideCurve> guides,
-            Func<Vector3[], Vector3[]> preparePoints = null)
+            Func<Vector3d[], Vector3d[]> preparePoints = null)
         {
             ScalpSurfaceConfig surface = surfaceIn;
             ChildCardConfig cfg = preset.ChildCards;
@@ -832,10 +825,10 @@ namespace AetherStrand.V2
             if (cfg.MainCount <= 0 && cfg.FadeCount <= 0) return children;
 
             var rng = new DeterministicRng(preset.Seed ^ 0xC417D5EDu);
-            float threshold = preset.RibbonStyle.LengthLayerThreshold;
-            float tipClump = Mathf.Clamp01(cfg.TipClump);
-            float jitter = Mathf.Clamp01(cfg.LengthJitter);
-            float rootOffset = preset.GuideGeneration.RootOffset;
+            double threshold = preset.RibbonStyle.LengthLayerThreshold;
+            double tipClump = Mathd.Clamp01(cfg.TipClump);
+            double jitter = Mathd.Clamp01(cfg.LengthJitter);
+            double rootOffset = preset.GuideGeneration.RootOffset;
 
             for (int gi = 0; gi < guides.Count; gi++)
             {
@@ -845,32 +838,32 @@ namespace AetherStrand.V2
                 if (count <= 0 || n < 2) continue;
 
                 ScalpSurfacePoint gsp = AetherStrandScalpFields.EvalScalpSurface(g.RootUv.x, g.RootUv.y, surface);
-                float phase = g.Seed * 2f * Mathf.PI;
+                double phase = g.Seed * 2.0 * Math.PI;
                 bool parentFade = g.TargetLength < threshold;
-                float parentArc = ArcLength(g.Points);
+                double parentArc = ArcLength(g.Points);
 
                 for (int k = 0; k < count; k++)
                 {
-                    float rAngle = rng.NextFloat();
-                    float rDist = rng.NextFloat();
-                    float rLen = rng.NextFloat();
-                    float childSeed = rng.NextFloat();
+                    double rAngle = rng.NextDouble();
+                    double rDist = rng.NextDouble();
+                    double rLen = rng.NextDouble();
+                    double childSeed = rng.NextDouble();
 
                     // Evenly spread around the guide (jitter within +/-40% of a slot); distance area-uniform
                     // over an annulus from 0.5 to 1 x Spread x radius, so children do not stack on the guide.
-                    float ang = phase + 2f * Mathf.PI * (k + 0.5f + (rAngle - 0.5f) * 0.8f) / count;
-                    float dist = cfg.Spread * g.RootRadius * Mathf.Sqrt(0.25f + 0.75f * rDist);
-                    Vector3 cand = gsp.Position + gsp.TangentU * (Mathf.Cos(ang) * dist) + gsp.TangentV * (Mathf.Sin(ang) * dist);
-                    Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(cand, surface);
-                    if (RootMask(preset, uv.x, uv.y) < 0f) continue;
+                    double ang = phase + 2.0 * Math.PI * (k + 0.5 + (rAngle - 0.5) * 0.8) / count;
+                    double dist = cfg.Spread * g.RootRadius * Math.Sqrt(0.25 + 0.75 * rDist);
+                    Vector3d cand = gsp.Position + gsp.TangentU * (Math.Cos(ang) * dist) + gsp.TangentV * (Math.Sin(ang) * dist);
+                    Vector2d uv = AetherStrandScalpFields.WorldToScalpUv(cand, surface);
+                    if (RootMask(preset, uv.x, uv.y) < 0.0) continue;
                     // A child takes its parent's layer and width, so it must not root across the main-lock / fade
                     // boundary: that would start a full-width lock inside the authored fade (or a fade cap among
                     // the locks).
-                    float childFieldLength = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, uv.x, uv.y).Length;
+                    double childFieldLength = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, uv.x, uv.y).Length;
                     if ((childFieldLength < threshold) != parentFade) continue;
 
                     ScalpSurfacePoint csp = AetherStrandScalpFields.EvalScalpSurface(uv.x, uv.y, surface);
-                    Vector3 childRoot = csp.Position + csp.Normal * rootOffset;
+                    Vector3d childRoot = csp.Position + csp.Normal * rootOffset;
 
                     // Rigid copy of the guide shape at the child root, turned by the minimal rotation from the
                     // guide's scalp normal to the child's (guide interpolation in the local scalp frame), then
@@ -878,18 +871,18 @@ namespace AetherStrand.V2
                     // A rigid copy keeps the guide's own bends, so it cannot fold; carrying the offset along the
                     // guide's Bishop frames did fold (133 deg) where a short kinked guide turned faster than
                     // its segment length allows for a root offset of several segments.
-                    Vector3[] copy = RigidCopyAtRoot(g, childRoot, csp.Normal, out float maxOffset);
+                    Vector3d[] copy = RigidCopyAtRoot(g, childRoot, csp.Normal, out double maxOffset);
 
                     // Convergence must not turn the child back on itself. Along the strand the child moves at
                     // about g' - w' * d (g' = guide arc per unit t, d = child-to-guide offset, w' <= 1.5 x clump
                     // for smoothstep), so a root offset large against a short guide reverses it. Cap the clump
                     // per child so w' * |d| stays at or below half the guide's arc rate.
-                    float clump = maxOffset > 1e-8f ? Mathf.Min(tipClump, parentArc / (3f * maxOffset)) : tipClump;
-                    var pts = new Vector3[n];
+                    double clump = maxOffset > 1e-8 ? Math.Min(tipClump, parentArc / (3.0 * maxOffset)) : tipClump;
+                    var pts = new Vector3d[n];
                     for (int i = 0; i < n; i++)
                     {
-                        float t = (float)i / (n - 1);
-                        pts[i] = Vector3.Lerp(copy[i], g.Points[i], clump * Smoothstep(0f, 1f, t));
+                        double t = (double)i / (n - 1);
+                        pts[i] = Vector3d.Lerp(copy[i], g.Points[i], clump * Smoothstep(0.0, 1.0, t));
                     }
 
                     children.Add(new CompiledGuideCurve
@@ -903,7 +896,7 @@ namespace AetherStrand.V2
                         ParentIndex = gi,
                         // Length jitter is a share of the parent's arc length; the blended child can be
                         // longer than its parent, so trim to an absolute target.
-                        Points = TrimToArcLength(preparePoints != null ? preparePoints(pts) : pts, parentArc * (1f - jitter * rLen))
+                        Points = TrimToArcLength(preparePoints != null ? preparePoints(pts) : pts, parentArc * (1.0 - jitter * rLen))
                     });
                 }
             }
@@ -914,17 +907,17 @@ namespace AetherStrand.V2
         /// arc position plus the interpolated end point, so the cut follows the curve itself. Point count varies;
         /// callers resample. (TrimToArcLength scales about the root, which suits a lifted child but sinks a curve
         /// that hugs the head: the scaled chord dips under it.)</summary>
-        private static List<Vector3> ArcPrefix(Vector3[] pts, float target)
+        private static List<Vector3d> ArcPrefix(Vector3d[] pts, double target)
         {
-            var outPts = new List<Vector3>(pts.Length) { pts[0] };
-            float acc = 0f;
+            var outPts = new List<Vector3d>(pts.Length) { pts[0] };
+            double acc = 0.0;
             for (int i = 1; i < pts.Length; i++)
             {
-                float sl = Vector3.Distance(pts[i - 1], pts[i]);
+                double sl = Vector3d.Distance(pts[i - 1], pts[i]);
                 if (acc + sl >= target)
                 {
-                    float a = sl > 1e-12f ? Mathf.Clamp01((target - acc) / sl) : 0f;
-                    outPts.Add(Vector3.Lerp(pts[i - 1], pts[i], a));
+                    double a = sl > 1e-12 ? Mathd.Clamp01((target - acc) / sl) : 0.0;
+                    outPts.Add(Vector3d.Lerp(pts[i - 1], pts[i], a));
                     return outPts;
                 }
                 outPts.Add(pts[i]);
@@ -937,35 +930,32 @@ namespace AetherStrand.V2
         /// the SDF is not a true distance: smooth unions, ellipsoids).</summary>
         private const int InnerMassLayIterations = 4;
         /// <summary>Laid InnerMass points sit this far (preset units, 1e-4 = 0.034 mm on Tobin) outside the
-        /// push-out margin, 1000x float32 SDF rounding, so both compilers agree that push-out leaves them alone
-        /// (a point laid exactly on the margin is inside it in one compiler and outside in the other).</summary>
-        private const float InnerMassLayClearance = 1e-4f;
+        /// push-out margin, giving both compilers clearance when the laid points are pushed again.</summary>
+        private const double InnerMassLayClearance = 1e-4;
         /// <summary>Central-difference step for the laying gradient. Laying moves a point up to the full lift
-        /// height along the gradient, so gradient noise is multiplied by that height; the default 1e-4 step
-        /// leaves float32 gradients about 5e-4 rad off, 1e-3 cuts that tenfold on a head whose curvature
-        /// radius is ~0.3.</summary>
-        public const float InnerMassLayGradientEps = 1e-3f;
+        /// height along the gradient, amplifying any error in the gradient direction.</summary>
+        public const double InnerMassLayGradientEps = 1e-3;
         /// <summary>Bisection steps that find where an InnerMass card leaves the main-lock zone.</summary>
         private const int InnerMassEdgeSteps = 12;
         /// <summary>An InnerMass card cut shorter than this share of its intended length is dropped: a stub that
         /// short has near-zero segments and no stable frame.</summary>
-        private const float InnerMassMinShare = 0.1f;
+        private const double InnerMassMinShare = 0.1;
 
-        private static bool InMainZone(HairPresetV2 preset, float u, float v, float threshold)
+        private static bool InMainZone(HairPresetV2 preset, double u, double v, double threshold)
         {
-            return RootMask(preset, u, v) >= 0f
+            return RootMask(preset, u, v) >= 0.0
                 && AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, u, v).Length >= threshold;
         }
 
-        private static bool PointInMainZone(HairPresetV2 preset, Vector3 p, in ScalpSurfaceConfig surface, float threshold)
+        private static bool PointInMainZone(HairPresetV2 preset, Vector3d p, in ScalpSurfaceConfig surface, double threshold)
         {
-            Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(p, surface);
+            Vector2d uv = AetherStrandScalpFields.WorldToScalpUv(p, surface);
             return InMainZone(preset, uv.x, uv.y, threshold);
         }
 
         /// <summary>Bisection steps that find how far an InnerMass ribbon edge may reach sideways before it
-        /// leaves the main-lock zone. 20 steps put the edge within half width / 2^20 (about 3e-8 web), below
-        /// float32 position noise, so TS and C# agree where a midpoint test flips on rounding at the zone edge.</summary>
+        /// leaves the main-lock zone. 20 steps put the edge within half width / 2^20 (about 3e-8 web),
+        /// below the precision of the packed vertex position.</summary>
         private const int InnerMassSideSteps = 20;
 
         /// <summary>
@@ -973,30 +963,30 @@ namespace AetherStrand.V2
         /// width / 2) stay in the main-lock zone. The binormals are the meshed frames', so the cap holds for
         /// the emitted vertices. Each side is bisected from the point outward up to maxWidth / 2.
         /// </summary>
-        private static float[] InnerMassWidthCaps(
-            HairPresetV2 preset, in ScalpSurfaceConfig surface, Vector3[] points, RibbonFrame[] frames, float maxWidth)
+        private static double[] InnerMassWidthCaps(
+            HairPresetV2 preset, in ScalpSurfaceConfig surface, Vector3d[] points, RibbonFrame[] frames, double maxWidth)
         {
-            float threshold = preset.RibbonStyle.LengthLayerThreshold;
-            float half = 0.5f * maxWidth;
-            var caps = new float[points.Length];
+            double threshold = preset.RibbonStyle.LengthLayerThreshold;
+            double half = 0.5 * maxWidth;
+            var caps = new double[points.Length];
             for (int i = 0; i < points.Length; i++)
             {
-                Vector3 p = points[i];
-                float reach = half;
+                Vector3d p = points[i];
+                double reach = half;
                 for (int side = 0; side < 2; side++)
                 {
-                    Vector3 b = frames[i].Binormal * (side == 0 ? 1f : -1f);
+                    Vector3d b = frames[i].Binormal * (side == 0 ? 1.0 : -1.0);
                     if (PointInMainZone(preset, p + b * half, surface, threshold)) continue;
-                    float lo = 0f, hi = half;
+                    double lo = 0.0, hi = half;
                     for (int it = 0; it < InnerMassSideSteps; it++)
                     {
-                        float t = 0.5f * (lo + hi);
+                        double t = 0.5 * (lo + hi);
                         if (PointInMainZone(preset, p + b * t, surface, threshold)) lo = t;
                         else hi = t;
                     }
-                    reach = Mathf.Min(reach, lo);
+                    reach = Math.Min(reach, lo);
                 }
-                caps[i] = 2f * reach;
+                caps[i] = 2.0 * reach;
             }
             return caps;
         }
@@ -1017,10 +1007,10 @@ namespace AetherStrand.V2
             var outCards = new List<CompiledGuideCurve>();
             if (cfg.PerGuide <= 0) return outCards;
 
-            float threshold = preset.RibbonStyle.LengthLayerThreshold;
-            float rootOffset = preset.GuideGeneration.RootOffset;
-            float height = preset.GuideGeneration.SdfMargin + InnerMassLayClearance;
-            float lengthScale = Mathf.Max(cfg.LengthScale, 0f);
+            double threshold = preset.RibbonStyle.LengthLayerThreshold;
+            double rootOffset = preset.GuideGeneration.RootOffset;
+            double height = preset.GuideGeneration.SdfMargin + InnerMassLayClearance;
+            double lengthScale = Math.Max(cfg.LengthScale, 0.0);
 
             for (int gi = 0; gi < guides.Count; gi++)
             {
@@ -1031,27 +1021,27 @@ namespace AetherStrand.V2
                 ScalpSurfacePoint gsp = AetherStrandScalpFields.EvalScalpSurface(g.RootUv.x, g.RootUv.y, surface);
                 // Length budget from the guide as it is meshed (after its shell clamp); the unclamped curve
                 // stays the flow reference.
-                float parentArc = ArcLength(AetherStrandScalpFields.ClampSplineToGuideShell(
+                double parentArc = ArcLength(AetherStrandScalpFields.ClampSplineToGuideShell(
                     g.Points, surface, preset.GuideShell, out int _, true));
-                float want = lengthScale * parentArc;
-                if (want <= 1e-9f) continue;
+                double want = lengthScale * parentArc;
+                if (want <= 1e-9) continue;
 
                 for (int k = 0; k < cfg.PerGuide; k++)
                 {
-                    float ang = g.Seed * 2f * Mathf.PI + Mathf.PI + 2f * Mathf.PI * k / cfg.PerGuide;
-                    float dist = cfg.Spread * g.RootRadius;
-                    Vector3 cand = gsp.Position + gsp.TangentU * (Mathf.Cos(ang) * dist) + gsp.TangentV * (Mathf.Sin(ang) * dist);
-                    Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(cand, surface);
+                    double ang = g.Seed * 2.0 * Math.PI + Math.PI + 2.0 * Math.PI * k / cfg.PerGuide;
+                    double dist = cfg.Spread * g.RootRadius;
+                    Vector3d cand = gsp.Position + gsp.TangentU * (Math.Cos(ang) * dist) + gsp.TangentV * (Math.Sin(ang) * dist);
+                    Vector2d uv = AetherStrandScalpFields.WorldToScalpUv(cand, surface);
                     if (!InMainZone(preset, uv.x, uv.y, threshold)) continue;
 
                     ScalpSurfacePoint csp = AetherStrandScalpFields.EvalScalpSurface(uv.x, uv.y, surface);
-                    Vector3 root = csp.Position + csp.Normal * rootOffset;
-                    Vector3[] laid = RigidCopyAtRoot(g, root, csp.Normal, out _);
+                    Vector3d root = csp.Position + csp.Normal * rootOffset;
+                    Vector3d[] laid = RigidCopyAtRoot(g, root, csp.Normal, out _);
 
                     // Lay the copy onto the head at the push-out margin: same flow, no lift.
                     for (int i = 0; i < n; i++)
                     {
-                        Vector3 p = laid[i];
+                        Vector3d p = laid[i];
                         for (int it = 0; it < InnerMassLayIterations; it++)
                         {
                             SdfSample sm = AetherStrandHeadSdf.Eval(p, headSdf, InnerMassLayGradientEps);
@@ -1062,18 +1052,18 @@ namespace AetherStrand.V2
 
                     // Stop at the main-lock zone edge (hairline, fade boundary): bisect the first segment that
                     // leaves it.
-                    float limit = ArcLength(laid);
-                    float acc = 0f;
+                    double limit = ArcLength(laid);
+                    double acc = 0.0;
                     for (int i = 1; i < n; i++)
                     {
-                        Vector3 a = laid[i - 1], b = laid[i];
-                        float segLen = Vector3.Distance(a, b);
+                        Vector3d a = laid[i - 1], b = laid[i];
+                        double segLen = Vector3d.Distance(a, b);
                         if (!PointInMainZone(preset, b, surface, threshold))
                         {
-                            float lo = 0f, hi = 1f;
+                            double lo = 0.0, hi = 1.0;
                             for (int it = 0; it < InnerMassEdgeSteps; it++)
                             {
-                                float t = 0.5f * (lo + hi);
+                                double t = 0.5 * (lo + hi);
                                 if (PointInMainZone(preset, a + (b - a) * t, surface, threshold)) lo = t;
                                 else hi = t;
                             }
@@ -1083,12 +1073,12 @@ namespace AetherStrand.V2
                         acc += segLen;
                     }
 
-                    float target = Mathf.Min(want, limit);
+                    double target = Math.Min(want, limit);
                     if (target < InnerMassMinShare * want) continue;
 
                     // Laying collapses the lifted part of the copy, so points bunch: cut to the target, then
                     // space the points evenly so every segment has a stable frame.
-                    Vector3[] points = ResamplePolyline(ArcPrefix(laid, target), n);
+                    Vector3d[] points = ResamplePolyline(ArcPrefix(laid, target), n);
                     outCards.Add(new CompiledGuideCurve
                     {
                         RootUv = uv,
@@ -1135,7 +1125,7 @@ namespace AetherStrand.V2
             int shellClampedPoints = 0;
             List<CompiledGuideCurve> children = GenerateChildCards(preset, surface, guides, points =>
             {
-                Vector3[] clamped = AetherStrandScalpFields.ClampSplineToGuideShell(
+                Vector3d[] clamped = AetherStrandScalpFields.ClampSplineToGuideShell(
                     points, surface, preset.GuideShell, out int count, true);
                 shellClampedPoints += count;
                 return clamped;
@@ -1148,27 +1138,27 @@ namespace AetherStrand.V2
             allCurves.AddRange(innerMass);
             int innerStart = guides.Count + children.Count;
             InnerMassConfig im = preset.InnerMass;
-            float childWidth = preset.ChildCards.WidthScale > 0f ? preset.ChildCards.WidthScale : 1f;
+            double childWidth = preset.ChildCards.WidthScale > 0.0 ? preset.ChildCards.WidthScale : 1.0;
 
             // Steps 4 & 5: Guide-Shell clamp + Analytical Head SDF push-out
             int sdfPushedPoints = 0;
-            float minControlPointSdf = float.PositiveInfinity;
-            float maxBishopNormalStepDeg = 0f;
+            double minControlPointSdf = double.PositiveInfinity;
+            double maxBishopNormalStepDeg = 0.0;
 
             var cards = new List<RibbonCardInput>(allCurves.Count);
 
-            Func<Vector3, float> shellExcess = null;
-            if (preset.GuideShell.ClampStrength > 0f)
+            Func<Vector3d, double> shellExcess = null;
+            if (preset.GuideShell.ClampStrength > 0.0)
                 shellExcess = p => AetherStrandScalpFields.ClampPointToGuideShell(p, surface, preset.GuideShell).Excess;
             for (int ci = 0; ci < allCurves.Count; ci++)
             {
                 CompiledGuideCurve g = allCurves[ci];
                 bool isInner = ci >= innerStart;
                 // InnerMass lies flat on the scalp: flat section, frames fully aligned to the scalp normal.
-                float alignBias = isInner ? 1f : style.ScalpAlignBias;
+                double alignBias = isInner ? 1.0 : style.ScalpAlignBias;
                 // Guides are clamped here; children were clamped before their trim, and InnerMass lies on the
                 // head, under the shell by construction.
-                Vector3[] shellPts = g.Points;
+                Vector3d[] shellPts = g.Points;
                 if (g.ParentIndex < 0)
                 {
                     shellPts = AetherStrandScalpFields.ClampSplineToGuideShell(
@@ -1188,10 +1178,10 @@ namespace AetherStrand.V2
                     shellPts, headSdf, gen.SdfMargin, gen.SdfIterations, true, false,
                     isInner ? null : shellExcess, preset.GuideShell.ClampStrength);
 
-                var pointScalpNormals = new Vector3[g.Points.Length];
+                var pointScalpNormals = new Vector3d[g.Points.Length];
                 for (int i = 0; i < g.Points.Length; i++)
                 {
-                    float d = AetherStrandHeadSdf.EvalDistance(g.Points[i], headSdf);
+                    double d = AetherStrandHeadSdf.EvalDistance(g.Points[i], headSdf);
                     if (d < minControlPointSdf) minControlPointSdf = d;
                     if (isInner)
                     {
@@ -1201,7 +1191,7 @@ namespace AetherStrand.V2
                     }
                     else
                     {
-                        Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(g.Points[i], surface);
+                        Vector2d uv = AetherStrandScalpFields.WorldToScalpUv(g.Points[i], surface);
                         pointScalpNormals[i] = AetherStrandScalpFields.EvalScalpSurface(uv.x, uv.y, surface).Normal;
                     }
                 }
@@ -1210,18 +1200,18 @@ namespace AetherStrand.V2
                     g.Points, g.RootScalpNormal, alignBias, pointScalpNormals);
                 for (int i = 1; i < frames.Length; i++)
                 {
-                    float cosA = Mathf.Clamp(Vector3.Dot(frames[i - 1].Normal, frames[i].Normal), -1f, 1f);
-                    float deg = Mathf.Acos(cosA) * Mathf.Rad2Deg;
+                    double cosA = Math.Clamp(Vector3d.Dot(frames[i - 1].Normal, frames[i].Normal), -1.0, 1.0);
+                    double deg = Math.Acos(cosA) * 180.0 / Math.PI;
                     if (deg > maxBishopNormalStepDeg) maxBishopNormalStepDeg = deg;
                 }
 
                 bool isFade = g.TargetLength < style.LengthLayerThreshold;
-                float cardWidth = isFade ? style.BaseWidth * style.ShortWidthScale : style.BaseWidth;
+                double cardWidth = isFade ? style.BaseWidth * style.ShortWidthScale : style.BaseWidth;
                 if (isInner) cardWidth = style.BaseWidth * im.WidthScale;
                 else if (g.ParentIndex >= 0) cardWidth *= childWidth;
                 // InnerMass edges stay in the main-lock zone: the ribbon narrows where the zone edge is closer
                 // than half its width (the centre line was already cut at the edge).
-                float[] pointMaxWidth = isInner ? InnerMassWidthCaps(preset, surface, g.Points, frames, cardWidth) : null;
+                double[] pointMaxWidth = isInner ? InnerMassWidthCaps(preset, surface, g.Points, frames, cardWidth) : null;
 
                 cards.Add(new RibbonCardInput
                 {
@@ -1229,17 +1219,18 @@ namespace AetherStrand.V2
                     RootScalpNormal = g.RootScalpNormal,
                     PointScalpNormals = pointScalpNormals,
                     Width = cardWidth,
-                    ArchRatio = isInner ? 0f : style.ArchRatio,
+                    ArchRatio = isInner ? 0.0 : style.ArchRatio,
                     RootTaper = style.RootTaper,
-                    TipTaper = isInner && im.TipTaper > 0f ? im.TipTaper : style.TipTaper,
+                    TipTaper = isInner && im.TipTaper > 0.0 ? im.TipTaper : style.TipTaper,
                     BluntTip = style.BluntTip,
                     ScalpAlignBias = alignBias,
                     CrossSection = isInner ? CrossSectionType.Flat2 : style.CrossSection,
                     LayerId = isInner ? CardLayerId.InnerMass : isFade ? CardLayerId.FadeCaps : CardLayerId.MainLocks,
                     RootUv = g.RootUv,
                     Seed = g.Seed,
-                    AtlasURange = new Vector2(0f, 1f),
-                    PointMaxWidth = pointMaxWidth
+                    AtlasURange = new Vector2d(0.0, 1.0),
+                    PointMaxWidth = pointMaxWidth,
+                    Frames = frames
                 });
             }
 
@@ -1250,10 +1241,10 @@ namespace AetherStrand.V2
             AetherStrandDomeNormals.ApplySmoothDomeDualNormals(mesh, domeNormals);
 
             // Step 8: Validation & metrics
-            float minVertexSdf = float.PositiveInfinity;
+            double minVertexSdf = double.PositiveInfinity;
             for (int i = 0; i < mesh.VertexCount; i++)
             {
-                float d = AetherStrandHeadSdf.EvalDistance(mesh.Positions[i], headSdf);
+                double d = AetherStrandHeadSdf.EvalDistance((Vector3d)mesh.Positions[i], headSdf);
                 if (d < minVertexSdf) minVertexSdf = d;
             }
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -10,141 +11,143 @@ namespace AetherStrand.V2
     /// </summary>
     public struct RibbonFrame
     {
-        public Vector3 Tangent;
-        public Vector3 Normal;
-        public Vector3 Binormal;
+        public Vector3d Tangent;
+        public Vector3d Normal;
+        public Vector3d Binormal;
     }
 
     public struct RibbonCardInput
     {
-        public Vector3[] Points;
-        public Vector3 RootScalpNormal;
-        public Vector3[] PointScalpNormals;
-        public float Width;
-        public float ArchRatio;
-        public float RootTaper;
-        public float TipTaper;
+        public Vector3d[] Points;
+        public Vector3d RootScalpNormal;
+        public Vector3d[] PointScalpNormals;
+        public double Width;
+        public double ArchRatio;
+        public double? RootTaper;
+        public double? TipTaper;
         public bool BluntTip;
-        public float ScalpAlignBias;
+        public double? ScalpAlignBias;
         public CrossSectionType CrossSection;
         public CardLayerId LayerId;
-        public Vector2 RootUv;
-        public float Seed;
-        public Vector2 AtlasURange;
+        public Vector2d RootUv;
+        public double Seed;
+        public Vector2d? AtlasURange;
         /// <summary>Optional per-point cap on the full ribbon width (after taper). Null = no cap.</summary>
-        public float[] PointMaxWidth;
+        public double[] PointMaxWidth;
+        internal RibbonFrame[] Frames;
     }
 
     public static class AetherStrandRibbonGeometry
     {
         private struct ProfileSample
         {
-            public float Bx, Ny, Nbx, Nny, U;
-            public ProfileSample(float bx, float ny, float nbx, float nny, float u)
+            public double Bx, Ny, Nbx, Nny, U;
+            public ProfileSample(double bx, double ny, double nbx, double nny, double u)
             {
                 Bx = bx; Ny = ny; Nbx = nbx; Nny = nny; U = u;
             }
         }
 
-        private static Vector3 RotateAroundAxis(Vector3 v, Vector3 k, float cosT, float sinT)
+        internal static Vector3d RotateAroundAxis(Vector3d v, Vector3d k, double cosT, double sinT)
         {
-            return v * cosT + Vector3.Cross(k, v) * sinT + k * (Vector3.Dot(k, v) * (1f - cosT));
+            return v * cosT + Vector3d.Cross(k, v) * sinT + (k * Vector3d.Dot(k, v)) * (1.0 - cosT);
         }
 
         public static RibbonFrame[] ComputeBishopFrames(
-            Vector3[] points,
-            Vector3 rootScalpNormal,
-            float scalpAlignBias = 0.18f,
-            Vector3[] pointScalpNormals = null)
+            Vector3d[] points,
+            Vector3d rootScalpNormal,
+            double scalpAlignBias = 0.18,
+            Vector3d[] pointScalpNormals = null)
         {
             int n = points.Length;
-            if (n < 2) return new RibbonFrame[0];
+            if (n < 2) return Array.Empty<RibbonFrame>();
 
-            var tangents = new Vector3[n];
+            var tangents = new Vector3d[n];
             for (int i = 0; i < n; i++)
             {
-                Vector3 raw = i == 0 ? (points[1] - points[0])
+                Vector3d raw = i == 0 ? (points[1] - points[0])
                     : (i == n - 1 ? (points[n - 1] - points[n - 2]) : (points[i + 1] - points[i - 1]));
-                tangents[i] = raw.sqrMagnitude > 1e-12f ? raw.normalized : Vector3.up;
+                tangents[i] = raw.Normalized;
             }
 
-            Vector3 t0 = tangents[0];
-            Vector3 refN = rootScalpNormal.sqrMagnitude > 1e-12f ? rootScalpNormal.normalized : Vector3.forward;
-            Vector3 n0 = refN - t0 * Vector3.Dot(refN, t0);
-            if (n0.magnitude < 1e-4f)
+            Vector3d t0 = tangents[0];
+            Vector3d refN = rootScalpNormal.Normalized;
+            Vector3d n0 = refN - t0 * Vector3d.Dot(refN, t0);
+            if (n0.Length < 1e-4)
             {
-                Vector3 fallback = Mathf.Abs(t0.y) < 0.9f ? Vector3.up : Vector3.right;
-                n0 = Vector3.Cross(fallback, t0).normalized;
+                Vector3d fallback = Math.Abs(t0.y) < 0.9 ? Vector3d.Up : Vector3d.Right;
+                n0 = Vector3d.Cross(fallback, t0).Normalized;
             }
             else
             {
-                n0.Normalize();
+                n0 = n0.Normalized;
             }
 
             var frames = new RibbonFrame[n];
-            frames[0] = new RibbonFrame { Tangent = t0, Normal = n0, Binormal = Vector3.Cross(t0, n0).normalized };
+            frames[0] = new RibbonFrame { Tangent = t0, Normal = n0, Binormal = Vector3d.Cross(t0, n0).Normalized };
 
             for (int i = 1; i < n; i++)
             {
-                Vector3 prevT = frames[i - 1].Tangent;
-                Vector3 currT = tangents[i];
-                Vector3 currN = frames[i - 1].Normal;
+                Vector3d prevT = frames[i - 1].Tangent;
+                Vector3d currT = tangents[i];
+                Vector3d currN = frames[i - 1].Normal;
 
-                Vector3 axisRaw = Vector3.Cross(prevT, currT);
-                float sinT = axisRaw.magnitude;
-                float cosT = Mathf.Clamp(Vector3.Dot(prevT, currT), -1f, 1f);
-                if (sinT > 1e-6f)
+                Vector3d axisRaw = Vector3d.Cross(prevT, currT);
+                double sinT = axisRaw.Length;
+                double cosT = Math.Clamp(Vector3d.Dot(prevT, currT), -1.0, 1.0);
+                if (sinT > 1e-6)
                     currN = RotateAroundAxis(currN, axisRaw / sinT, cosT, sinT);
 
-                if (scalpAlignBias > 0f)
+                if (scalpAlignBias > 0.0)
                 {
-                    Vector3 targetScalp = (pointScalpNormals != null && i < pointScalpNormals.Length)
+                    Vector3d targetScalp = (pointScalpNormals != null && i < pointScalpNormals.Length)
                         ? pointScalpNormals[i]
                         : rootScalpNormal;
-                    Vector3 perp = targetScalp - currT * Vector3.Dot(targetScalp, currT);
-                    if (perp.magnitude > 1e-4f)
+                    Vector3d perp = targetScalp - currT * Vector3d.Dot(targetScalp, currT);
+                    double perpLength = perp.Length;
+                    if (perpLength > 1e-4)
                     {
-                        perp.Normalize();
-                        if (Vector3.Dot(currN, perp) > 0f)
-                            currN = (currN * (1f - scalpAlignBias) + perp * scalpAlignBias).normalized;
+                        perp /= perpLength;
+                        if (Vector3d.Dot(currN, perp) > 0.0)
+                            currN = (currN * (1.0 - scalpAlignBias) + perp * scalpAlignBias).Normalized;
                     }
                 }
 
-                currN = (currN - currT * Vector3.Dot(currN, currT)).normalized;
-                frames[i] = new RibbonFrame { Tangent = currT, Normal = currN, Binormal = Vector3.Cross(currT, currN).normalized };
+                currN = (currN - currT * Vector3d.Dot(currN, currT)).Normalized;
+                frames[i] = new RibbonFrame { Tangent = currT, Normal = currN, Binormal = Vector3d.Cross(currT, currN).Normalized };
             }
 
             return frames;
         }
 
-        private static ProfileSample[] GetProfile(CrossSectionType type, float a)
+        private static ProfileSample[] GetProfile(CrossSectionType type, double a)
         {
             switch (type)
             {
                 case CrossSectionType.Flat2:
-                    return new[] { new ProfileSample(-0.5f, 0f, 0f, 1f, 0f), new ProfileSample(0.5f, 0f, 0f, 1f, 1f) };
+                    return new[] { new ProfileSample(-0.5, 0.0, 0.0, 1.0, 0.0), new ProfileSample(0.5, 0.0, 0.0, 1.0, 1.0) };
                 case CrossSectionType.VShape3:
                     return new[]
                     {
-                        new ProfileSample(-0.5f, -a * 0.5f, -0.45f, 0.89f, 0f),
-                        new ProfileSample(0f, a * 0.5f, 0f, 1f, 0.5f),
-                        new ProfileSample(0.5f, -a * 0.5f, 0.45f, 0.89f, 1f)
+                        new ProfileSample(-0.5, -a * 0.5, -0.45, 0.89, 0.0),
+                        new ProfileSample(0.0, a * 0.5, 0.0, 1.0, 0.5),
+                        new ProfileSample(0.5, -a * 0.5, 0.45, 0.89, 1.0)
                     };
                 case CrossSectionType.Curved4:
                     return new[]
                     {
-                        new ProfileSample(-0.5f, -a * 0.5f, -0.60f, 0.80f, 0f),
-                        new ProfileSample(-0.17f, a * 0.45f, -0.20f, 0.98f, 0.3333f),
-                        new ProfileSample(0.17f, a * 0.45f, 0.20f, 0.98f, 0.6667f),
-                        new ProfileSample(0.5f, -a * 0.5f, 0.60f, 0.80f, 1f)
+                        new ProfileSample(-0.5, -a * 0.5, -0.60, 0.80, 0.0),
+                        new ProfileSample(-0.17, a * 0.45, -0.20, 0.98, 0.3333),
+                        new ProfileSample(0.17, a * 0.45, 0.20, 0.98, 0.6667),
+                        new ProfileSample(0.5, -a * 0.5, 0.60, 0.80, 1.0)
                     };
                 default: // TaperedPrism3
                     return new[]
                     {
-                        new ProfileSample(-0.5f, -a * 0.35f, -0.866f, -0.5f, 0f),
-                        new ProfileSample(0f, a * 0.65f, 0f, 1f, 0.3333f),
-                        new ProfileSample(0.5f, -a * 0.35f, 0.866f, -0.5f, 0.6667f),
-                        new ProfileSample(-0.5f, -a * 0.35f, -0.866f, -0.5f, 1f)
+                        new ProfileSample(-0.5, -a * 0.35, -0.866, -0.5, 0.0),
+                        new ProfileSample(0.0, a * 0.65, 0.0, 1.0, 0.3333),
+                        new ProfileSample(0.5, -a * 0.35, 0.866, -0.5, 0.6667),
+                        new ProfileSample(-0.5, -a * 0.35, -0.866, -0.5, 1.0)
                     };
             }
         }
@@ -172,47 +175,49 @@ namespace AetherStrand.V2
 
                 ProfileSample[] profile = GetProfile(card.CrossSection, card.ArchRatio);
                 int cols = profile.Length;
-                RibbonFrame[] frames = ComputeBishopFrames(card.Points, card.RootScalpNormal, card.ScalpAlignBias, card.PointScalpNormals);
+                RibbonFrame[] frames = card.Frames ??
+                    ComputeBishopFrames(card.Points, card.RootScalpNormal, card.ScalpAlignBias ?? 0.18, card.PointScalpNormals);
 
-                float rootTaper = card.RootTaper > 0f ? card.RootTaper : 0.85f;
-                float tipTaper = card.TipTaper > 0f ? card.TipTaper : (card.BluntTip ? 0.55f : 0.05f);
-                float uMin = card.AtlasURange.y > card.AtlasURange.x ? card.AtlasURange.x : 0f;
-                float uMax = card.AtlasURange.y > card.AtlasURange.x ? card.AtlasURange.y : 1f;
+                double rootTaper = card.RootTaper ?? 0.85;
+                double tipTaper = card.TipTaper ?? (card.BluntTip ? 0.55 : 0.05);
+                double uMin = card.AtlasURange?.x ?? 0.0;
+                double uMax = card.AtlasURange?.y ?? 1.0;
 
+                // TS stores the cumulative samples in a Float32Array but keeps the total in binary64.
                 var arc = new float[n];
-                float totalArc = 0f;
+                double totalArc = 0.0;
                 for (int r = 1; r < n; r++)
                 {
-                    totalArc += Vector3.Distance(card.Points[r - 1], card.Points[r]);
-                    arc[r] = totalArc;
+                    totalArc += Vector3d.Distance(card.Points[r - 1], card.Points[r]);
+                    arc[r] = (float)totalArc;
                 }
-                float invArc = totalArc > 1e-8f ? 1f / totalArc : 1f;
+                double invArc = totalArc > 1e-8 ? 1.0 / totalArc : 1.0;
 
                 int baseVertex = vCursor;
                 for (int r = 0; r < n; r++)
                 {
-                    float coordU = arc[r] * invArc;
-                    float widthScale = coordU < 0.15f
-                        ? rootTaper + (1f - rootTaper) * (coordU / 0.15f)
-                        : 1f + (tipTaper - 1f) * Mathf.Pow((coordU - 0.15f) / 0.85f, 1.35f);
-                    float w = card.PointMaxWidth != null ? Mathf.Min(card.Width * widthScale, card.PointMaxWidth[r]) : card.Width * widthScale;
+                    double coordU = arc[r] * invArc;
+                    double widthScale = coordU < 0.15
+                        ? rootTaper + (1.0 - rootTaper) * (coordU / 0.15)
+                        : 1.0 + (tipTaper - 1.0) * Math.Pow((coordU - 0.15) / 0.85, 1.35);
+                    double w = card.PointMaxWidth != null ? Math.Min(card.Width * widthScale, card.PointMaxWidth[r]) : card.Width * widthScale;
 
-                    Vector3 p = card.Points[r];
+                    Vector3d p = card.Points[r];
                     RibbonFrame f = frames[r];
                     // Ambient-only occlusion heuristic (root sits deeper in the mass). Goes to UV0.z, never into direct light.
-                    float bakedAo = 0.35f + 0.65f * Mathf.Sqrt(coordU);
+                    double bakedAo = 0.35 + 0.65 * Math.Sqrt(coordU);
 
                     for (int c = 0; c < cols; c++)
                     {
                         ProfileSample s = profile[c];
-                        data.Positions[vCursor] = p + f.Binormal * (s.Bx * w) + f.Normal * (s.Ny * w);
-                        data.Normals[vCursor] = (f.Binormal * s.Nbx + f.Normal * s.Nny).normalized;
-                        data.Tangents[vCursor] = new Vector4(f.Tangent.x, f.Tangent.y, f.Tangent.z, 1f);
-                        data.Uv0[vCursor] = new Vector4(uMin + (uMax - uMin) * s.U, coordU, bakedAo, 0f);
+                        data.Positions[vCursor] = (p + f.Binormal * (s.Bx * w) + f.Normal * (s.Ny * w)).ToUnityVector();
+                        data.Normals[vCursor] = (f.Binormal * s.Nbx + f.Normal * s.Nny).Normalized.ToUnityVector();
+                        data.Tangents[vCursor] = new Vector4((float)f.Tangent.x, (float)f.Tangent.y, (float)f.Tangent.z, 1f);
+                        data.Uv0[vCursor] = new Vector4((float)(uMin + (uMax - uMin) * s.U), (float)coordU, (float)bakedAo, 0f);
                         // Unbaked L1 SH is neutral: shL0 = 1, shL1 = 0 (red-team fix 2b). The baker overwrites both.
-                        data.Uv1[vCursor] = new Vector4(card.RootUv.x, card.RootUv.y, 1f, card.Seed);
+                        data.Uv1[vCursor] = new Vector4((float)card.RootUv.x, (float)card.RootUv.y, 1f, (float)card.Seed);
                         data.Uv3[vCursor] = new Vector4(0f, 0f, 0f, (float)card.LayerId);
-                        data.Colors[vCursor] = new Color(0.5f, 0.5f, 0.5f, coordU);
+                        data.Colors[vCursor] = new Color(0.5f, 0.5f, 0.5f, (float)coordU);
                         vCursor++;
                     }
                 }

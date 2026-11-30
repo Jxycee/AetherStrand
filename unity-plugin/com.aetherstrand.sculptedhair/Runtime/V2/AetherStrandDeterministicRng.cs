@@ -4,8 +4,7 @@ namespace AetherStrand.V2
 {
     /// <summary>
     /// Mulberry32 PRNG shared by the compiler and the scalp sampler. Matches the TS
-    /// <c>mulberry32</c>: the 32-bit integer is divided in double precision, so NextFloat never
-    /// returns 1.0 and agrees with the JS value before the final float cast.
+    /// <c>mulberry32</c>: the compiler consumes the binary64 fraction directly.
     /// A class (not a struct) so helper methods and local functions share one stream of state.
     /// </summary>
     public sealed class DeterministicRng
@@ -28,7 +27,13 @@ namespace AetherStrand.V2
             }
         }
 
-        public float NextFloat() => (float)(NextU32() / 4294967296.0);
+        internal double NextDouble() => NextU32() / 4294967296.0;
+
+        internal double NextRangeDouble(double min, double max) => min + (max - min) * NextDouble();
+
+        internal int NextIndex(int maxExclusive) => (int)(NextDouble() * maxExclusive);
+
+        public float NextFloat() => (float)NextDouble();
 
         public float NextRange(float min, float max) => min + (max - min) * NextFloat();
 

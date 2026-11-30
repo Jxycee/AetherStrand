@@ -34,6 +34,7 @@ namespace AetherStrand.V2
             // After the flag pass: TS allows null (no plane); JsonUtility needs a number.
             pascal = s_TipTrimNull.Replace(pascal, "\"TipTrimPlaneY\": 0");
 
+            // JsonUtility reads compiler scalars and vector components directly into double fields.
             HairPresetV2 preset = JsonUtility.FromJson<HairPresetV2>(pascal);
             if (preset == null) return null;
 

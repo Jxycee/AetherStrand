@@ -103,23 +103,29 @@ namespace AetherStrand.V2
         /// </summary>
         public static Vector2 EncodeOctNormal(Vector3 n)
         {
-            float len = n.magnitude;
-            if (len < 1e-8f) return Vector2.zero;
+            Vector2d oct = EncodeOctNormal64(n);
+            return new Vector2((float)oct.x, (float)oct.y);
+        }
+
+        internal static Vector2d EncodeOctNormal64(Vector3d n)
+        {
+            double len = n.Length;
+            if (len < 1e-8) return default;
             n /= len;
 
-            float invL1 = 1f / (Mathf.Abs(n.x) + Mathf.Abs(n.y) + Mathf.Abs(n.z));
-            float ox = n.x * invL1;
-            float oy = n.y * invL1;
+            double invL1 = 1.0 / (Math.Abs(n.x) + Math.Abs(n.y) + Math.Abs(n.z));
+            double ox = n.x * invL1;
+            double oy = n.y * invL1;
 
-            if (n.z < 0f)
+            if (n.z < 0.0)
             {
-                float wx = (1f - Mathf.Abs(oy)) * SignNotZero(ox);
-                float wy = (1f - Mathf.Abs(ox)) * SignNotZero(oy);
+                double wx = (1.0 - Math.Abs(oy)) * (ox >= 0.0 ? 1.0 : -1.0);
+                double wy = (1.0 - Math.Abs(ox)) * (oy >= 0.0 ? 1.0 : -1.0);
                 ox = wx;
                 oy = wy;
             }
 
-            return new Vector2(ox, oy);
+            return new Vector2d(ox, oy);
         }
 
         /// <summary>

@@ -42,7 +42,7 @@ public static class V2LookRender
     }
 
     // Unavailable metrics (empty sample set) are written as JSON null, not NaN.
-    static string F(float v) { return float.IsNaN(v) || float.IsInfinity(v) ? "null" : v.ToString("0.###", CultureInfo.InvariantCulture); }
+    static string F(double v) { return double.IsNaN(v) || double.IsInfinity(v) ? "null" : v.ToString("0.###", CultureInfo.InvariantCulture); }
 
     static void Inner()
     {
@@ -102,7 +102,7 @@ public static class V2LookRender
         }
         // Roots: every card's first centre-line vertex is bound, so children and InnerMass count too.
         var roots = new Vector3[cardCount];
-        for (int i = 0; i < cardCount; i++) roots[i] = AetherStrandV2HeadBinding.WebToHead(fit, curves[i].Points[0]);
+        for (int i = 0; i < cardCount; i++) roots[i] = AetherStrandV2HeadBinding.WebToHead(fit, curves[i].Points[0].ToUnityVector());
         AetherStrandV2HeadBinding.ProjectRoots(surface, roots, out var rootStats);
         // Root gap to Tobin's skin by zone (head mm, + = above the skin). The fit is affine, so where the web
         // head and Tobin's skull differ the whole card hovers or sinks there; push-out only fixes the sinking.
@@ -111,9 +111,9 @@ public static class V2LookRender
         {
             var hit = AetherStrandV2HeadBinding.Closest(surface, roots[i]);
             if (hit.Triangle < 0) continue;
-            float mm = hit.SignedDistance * 1000f; Vector2 ruv = curves[i].RootUv;
+            float mm = hit.SignedDistance * 1000f; Vector2d ruv = curves[i].RootUv;
             if (curves[i].TargetLength < preset.RibbonStyle.LengthLayerThreshold) gapFade.Add(mm);
-            else if (ruv.y >= 0.7f && Mathf.Abs(ruv.x - 0.5f) <= 0.2f) gapFrontTop.Add(mm);
+            else if (ruv.y >= 0.7f && Math.Abs(ruv.x - 0.5) <= 0.2f) gapFrontTop.Add(mm);
             else gapTop.Add(mm);
         }
         gapFrontTop.Sort(); gapTop.Sort(); gapFade.Sort();
@@ -128,11 +128,11 @@ public static class V2LookRender
         for (int c = 0; c < cardCount; c++)
         {
             int b = cardBase[c];
-            Vector3[] spline = curves[c].Points;
+            Vector3d[] spline = curves[c].Points;
             float maxH = float.NegativeInfinity;
-            foreach (Vector3 q in spline)
+            foreach (Vector3d q in spline)
             {
-                var hit = AetherStrandV2HeadBinding.Closest(surface, AetherStrandV2HeadBinding.WebToHead(fit, q));
+                var hit = AetherStrandV2HeadBinding.Closest(surface, AetherStrandV2HeadBinding.WebToHead(fit, q.ToUnityVector()));
                 if (hit.Triangle >= 0 && hit.SignedDistance > maxH) maxH = hit.SignedDistance;
             }
             if (float.IsInfinity(maxH)) continue;
@@ -143,8 +143,8 @@ public static class V2LookRender
             // Top zones by root UV (u = 0.5 is the front): front-top = the quiff (v >= 0.7, |u - 0.5| <= 0.2),
             // back-top = the anatomical crown (v >= 0.7, u <= 0.15 or u >= 0.85). Cards are meshed guides
             // first, then children, one card per curve.
-            Vector2 ruv = curves[c].RootUv;
-            if (ruv.y >= 0.7f && Mathf.Abs(ruv.x - 0.5f) <= 0.2f) liftFront.Add(maxH * 1000f);
+            Vector2d ruv = curves[c].RootUv;
+            if (ruv.y >= 0.7f && Math.Abs(ruv.x - 0.5) <= 0.2f) liftFront.Add(maxH * 1000f);
             if (ruv.y >= 0.7f && (ruv.x <= 0.15f || ruv.x >= 0.85f)) liftBack.Add(maxH * 1000f);
         }
 
@@ -153,46 +153,47 @@ public static class V2LookRender
         for (int c = 0; c < cardCount; c++)
         {
             int b = cardBase[c]; float arc = 0f;
-            Vector3[] spline = curves[c].Points;
+            Vector3d[] spline = curves[c].Points;
             for (int r = 1; r < spline.Length; r++)
-                arc += (AetherStrandV2HeadBinding.WebToHead(fit, spline[r]) - AetherStrandV2HeadBinding.WebToHead(fit, spline[r - 1])).magnitude;
+                arc += (AetherStrandV2HeadBinding.WebToHead(fit, spline[r].ToUnityVector()) - AetherStrandV2HeadBinding.WebToHead(fit, spline[r - 1].ToUnityVector())).magnitude;
             int layer = Mathf.RoundToInt(mesh.Uv3[b].w);
             (layer == (int)CardLayerId.InnerMass ? arcInner : layer == (int)CardLayerId.FadeCaps ? arcFade : arcMain).Add(arc * 1000f);
         }
         arcMain.Sort(); arcFade.Sort(); arcInner.Sort();
         {
             var all = curves;
-            float worst = 0f; int wi = -1, wseg = -1;
+            double worst = 0.0; int wi = -1, wseg = -1;
             HeadSdfConfig headSdf = preset.UseCustomHeadSdf ? preset.HeadSdf : HeadSdfConfig.DefaultWebBust();
             for (int i = 0; i < all.Count; i++)
             {
                 // Same frame inputs the compiler meshes with: bias and per-point normals (scalp ellipsoid for the
                 // outer layers; head SDF gradient and full alignment for InnerMass).
                 bool inner = i >= innerStart;
-                float bias = inner ? 1f : preset.RibbonStyle.ScalpAlignBias;
-                var pn = new Vector3[all[i].Points.Length];
+                double bias = inner ? 1.0 : preset.RibbonStyle.ScalpAlignBias;
+                var pn = new Vector3d[all[i].Points.Length];
                 for (int k = 0; k < pn.Length; k++)
                 {
                     if (inner) pn[k] = AetherStrandHeadSdf.Eval(all[i].Points[k], headSdf, AetherStrandUniversalCompiler.InnerMassLayGradientEps).Gradient;
                     else
                     {
-                        Vector2 puv = AetherStrandScalpFields.WorldToScalpUv(all[i].Points[k], surfaceCfg);
+                        Vector2d puv = AetherStrandScalpFields.WorldToScalpUv(all[i].Points[k], surfaceCfg);
                         pn[k] = AetherStrandScalpFields.EvalScalpSurface(puv.x, puv.y, surfaceCfg).Normal;
                     }
                 }
                 var fr = AetherStrandRibbonGeometry.ComputeBishopFrames(all[i].Points, all[i].RootScalpNormal, bias, pn);
                 for (int k = 1; k < fr.Length; k++)
                 {
-                    float deg = Mathf.Acos(Mathf.Clamp(Vector3.Dot(fr[k - 1].Normal, fr[k].Normal), -1f, 1f)) * Mathf.Rad2Deg;
+                    double deg = Math.Acos(Math.Clamp(Vector3d.Dot(fr[k - 1].Normal, fr[k].Normal), -1.0, 1.0)) * 180.0 / Math.PI;
                     if (deg > worst) { worst = deg; wi = i; wseg = k; }
                 }
             }
             if (wi >= 0)
             {
                 var w = all[wi]; var sbp = new StringBuilder();
-                foreach (var q in w.Points) sbp.Append(q.ToString("F4")).Append(' ');
+                foreach (var q in w.Points)
+                    sbp.AppendFormat(CultureInfo.InvariantCulture, "({0:F4}, {1:F4}, {2:F4}) ", q.x, q.y, q.z);
                 Debug.Log("V2LOOK worst bishop " + F(worst) + " deg at curve " + wi + (wi >= innerStart ? " (InnerMass of " + w.ParentIndex + ")" : w.ParentIndex >= 0 ? " (child of " + w.ParentIndex + ")" : " (guide)") +
-                          " seg " + wseg + " len " + F(w.TargetLength) + " uv " + w.RootUv + " pts " + sbp);
+                          " seg " + wseg + " len " + F(w.TargetLength) + " uv (" + F(w.RootUv.x) + ", " + F(w.RootUv.y) + ") pts " + sbp);
             }
         }
         Debug.Log("V2LOOK arc main p10/p50/p90 " + F(P(arcMain, 0.1f)) + "/" + F(P(arcMain, 0.5f)) + "/" + F(P(arcMain, 0.9f)) +
@@ -426,7 +427,7 @@ public static class V2LookRender
     {
         Vector3 web = new Vector3((h.x - fit.offset.x) / fit.scale.x, (h.y - fit.offset.y) / fit.scale.y, (h.z - fit.offset.z) / fit.scale.z);
         web.x = -web.x; // undo the V1 X mirror
-        Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(web, surfaceCfg);
+        Vector2d uv = AetherStrandScalpFields.WorldToScalpUv(web, surfaceCfg);
         ScalpFieldSample f = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, uv.x, uv.y);
         if (f.FollicleMask < 0.5f) return 0;
         return f.Length >= preset.RibbonStyle.LengthLayerThreshold ? 1 : 2;
@@ -573,7 +574,7 @@ public static class V2LookRender
             if (!(cr.sqrMagnitude > 1e-20f) || float.IsInfinity(cr.sqrMagnitude)) continue;
             n[a] += cr; n[b] += cr; n[c] += cr;
         }
-        float threshold = preset.RibbonStyle.LengthLayerThreshold;
+        double threshold = preset.RibbonStyle.LengthLayerThreshold;
         int topHit = 0, fadeHit = 0; topN = 0; fadeN = 0;
         // Diagnostic (SC_V2_COVMAP=1): top-zone vertices by scalp UV, 48 x 24 cells: '#' all hit, '.' none, '+' mixed.
         bool covMap = ParityRender.Env("SC_V2_COVMAP", "") == "1";
@@ -585,7 +586,7 @@ public static class V2LookRender
             Vector3 h = s.RestVertices[i];
             Vector3 web = new Vector3((h.x - fit.offset.x) / fit.scale.x, (h.y - fit.offset.y) / fit.scale.y, (h.z - fit.offset.z) / fit.scale.z);
             web.x = -web.x; // undo the V1 X mirror
-            Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(web, surfaceCfg);
+            Vector2d uv = AetherStrandScalpFields.WorldToScalpUv(web, surfaceCfg);
             ScalpFieldSample f = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, uv.x, uv.y);
             if (f.FollicleMask < 0.5f) continue;
             bool top = f.Length >= threshold;

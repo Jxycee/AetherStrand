@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(RuntimeSources)/AetherStrandDeterministicRng.cs;
+                      $(RuntimeSources)/AetherStrandDoubleMath.cs;
                       $(RuntimeSources)/AetherStrandDomeNormals.cs;
                       $(RuntimeSources)/AetherStrandHeadSdf.cs;
                       $(RuntimeSources)/AetherStrandMeshSchema.cs;

@@ -11,16 +11,16 @@ namespace AetherStrand.V2
     [Serializable]
     public struct EllipsoidPrimitive
     {
-        public Vector3 Center;
-        public Vector3 Radii;
+        public Vector3d Center;
+        public Vector3d Radii;
     }
 
     [Serializable]
     public struct CapsulePrimitive
     {
-        public Vector3 A;
-        public Vector3 B;
-        public float Radius;
+        public Vector3d A;
+        public Vector3d B;
+        public double Radius;
     }
 
     [Serializable]
@@ -31,111 +31,120 @@ namespace AetherStrand.V2
         public CapsulePrimitive Neck;
         public CapsulePrimitive EarLeft;
         public CapsulePrimitive EarRight;
-        public float SmoothK;
+        public double SmoothK;
 
         public static HeadSdfConfig DefaultWebBust()
         {
             return new HeadSdfConfig
             {
-                Cranium = new EllipsoidPrimitive { Center = new Vector3(0f, 0.445f, -0.015f), Radii = new Vector3(0.265f, 0.295f, 0.300f) },
-                Jaw = new EllipsoidPrimitive { Center = new Vector3(0f, 0.205f, 0.055f), Radii = new Vector3(0.175f, 0.205f, 0.200f) },
-                Neck = new CapsulePrimitive { A = new Vector3(0f, 0.240f, -0.045f), B = new Vector3(0f, -0.080f, -0.065f), Radius = 0.135f },
-                EarLeft = new CapsulePrimitive { A = new Vector3(-0.265f, 0.395f, -0.025f), B = new Vector3(-0.260f, 0.305f, -0.035f), Radius = 0.042f },
-                EarRight = new CapsulePrimitive { A = new Vector3(0.265f, 0.395f, -0.025f), B = new Vector3(0.260f, 0.305f, -0.035f), Radius = 0.042f },
-                SmoothK = 0.045f
+                Cranium = new EllipsoidPrimitive { Center = new Vector3d(0.0, 0.445, -0.015), Radii = new Vector3d(0.265, 0.295, 0.300) },
+                Jaw = new EllipsoidPrimitive { Center = new Vector3d(0.0, 0.205, 0.055), Radii = new Vector3d(0.175, 0.205, 0.200) },
+                Neck = new CapsulePrimitive { A = new Vector3d(0.0, 0.240, -0.045), B = new Vector3d(0.0, -0.080, -0.065), Radius = 0.135 },
+                EarLeft = new CapsulePrimitive { A = new Vector3d(-0.265, 0.395, -0.025), B = new Vector3d(-0.260, 0.305, -0.035), Radius = 0.042 },
+                EarRight = new CapsulePrimitive { A = new Vector3d(0.265, 0.395, -0.025), B = new Vector3d(0.260, 0.305, -0.035), Radius = 0.042 },
+                SmoothK = 0.045
             };
         }
     }
 
     public struct SdfSample
     {
-        public float Distance;
-        public Vector3 Gradient;
+        public double Distance;
+        public Vector3d Gradient;
     }
 
     public static class AetherStrandHeadSdf
     {
-        public static float SdfEllipsoid(Vector3 p, EllipsoidPrimitive e)
+        public static double SdfEllipsoid(Vector3d p, EllipsoidPrimitive e)
         {
-            Vector3 q = p - e.Center;
-            float rx = Mathf.Max(e.Radii.x, 1e-5f);
-            float ry = Mathf.Max(e.Radii.y, 1e-5f);
-            float rz = Mathf.Max(e.Radii.z, 1e-5f);
+            Vector3d q = p - e.Center;
+            double rx = Math.Max(e.Radii.x, 1e-5);
+            double ry = Math.Max(e.Radii.y, 1e-5);
+            double rz = Math.Max(e.Radii.z, 1e-5);
 
-            float k0 = new Vector3(q.x / rx, q.y / ry, q.z / rz).magnitude;
-            if (k0 < 1e-8f) return -Mathf.Min(rx, Mathf.Min(ry, rz));
-            float k1 = new Vector3(q.x / (rx * rx), q.y / (ry * ry), q.z / (rz * rz)).magnitude;
-            return (k0 * (k0 - 1f)) / Mathf.Max(k1, 1e-8f);
+            double k0 = new Vector3d(q.x / rx, q.y / ry, q.z / rz).Length;
+            if (k0 < 1e-8) return -Math.Min(rx, Math.Min(ry, rz));
+            double k1 = new Vector3d(q.x / (rx * rx), q.y / (ry * ry), q.z / (rz * rz)).Length;
+            return (k0 * (k0 - 1.0)) / Math.Max(k1, 1e-8);
         }
 
-        public static float SdfCapsule(Vector3 p, CapsulePrimitive c)
+        public static double SdfCapsule(Vector3d p, CapsulePrimitive c)
         {
-            Vector3 pa = p - c.A;
-            Vector3 ba = c.B - c.A;
-            float baDot = Vector3.Dot(ba, ba);
-            float h = baDot > 1e-10f ? Mathf.Clamp01(Vector3.Dot(pa, ba) / baDot) : 0f;
-            return (pa - ba * h).magnitude - c.Radius;
+            Vector3d pa = p - c.A;
+            Vector3d ba = c.B - c.A;
+            double baDot = Vector3d.Dot(ba, ba);
+            double h = baDot > 1e-10 ? Mathd.Clamp01(Vector3d.Dot(pa, ba) / baDot) : 0.0;
+            return (pa - ba * h).Length - c.Radius;
         }
 
-        public static float SminPoly(float a, float b, float k)
+        public static double SminPoly(double a, double b, double k)
         {
-            if (k <= 1e-6f) return Mathf.Min(a, b);
-            float h = Mathf.Max(k - Mathf.Abs(a - b), 0f) / k;
-            return Mathf.Min(a, b) - h * h * k * 0.25f;
+            if (k <= 1e-6) return Math.Min(a, b);
+            double h = Math.Max(k - Math.Abs(a - b), 0.0) / k;
+            return Math.Min(a, b) - h * h * k * 0.25;
         }
 
-        public static float EvalDistance(Vector3 p, in HeadSdfConfig cfg)
+        public static float EvalDistance(Vector3 p, in HeadSdfConfig cfg) =>
+            (float)EvalDistance((Vector3d)p, cfg);
+
+        public static double EvalDistance(Vector3d p, in HeadSdfConfig cfg)
         {
-            float d = SminPoly(SdfEllipsoid(p, cfg.Cranium), SdfEllipsoid(p, cfg.Jaw), cfg.SmoothK);
+            double d = SminPoly(SdfEllipsoid(p, cfg.Cranium), SdfEllipsoid(p, cfg.Jaw), cfg.SmoothK);
             d = SminPoly(d, SdfCapsule(p, cfg.Neck), cfg.SmoothK);
-            d = SminPoly(d, SdfCapsule(p, cfg.EarLeft), cfg.SmoothK * 0.5f);
-            d = SminPoly(d, SdfCapsule(p, cfg.EarRight), cfg.SmoothK * 0.5f);
+            d = SminPoly(d, SdfCapsule(p, cfg.EarLeft), cfg.SmoothK * 0.5);
+            d = SminPoly(d, SdfCapsule(p, cfg.EarRight), cfg.SmoothK * 0.5);
             return d;
         }
 
-        public static SdfSample Eval(Vector3 p, in HeadSdfConfig cfg, float eps = 1e-4f)
+        public static SdfSample Eval(Vector3d p, in HeadSdfConfig cfg, double eps = 1e-4)
         {
-            float d = EvalDistance(p, cfg);
-            float gx = EvalDistance(new Vector3(p.x + eps, p.y, p.z), cfg) - EvalDistance(new Vector3(p.x - eps, p.y, p.z), cfg);
-            float gy = EvalDistance(new Vector3(p.x, p.y + eps, p.z), cfg) - EvalDistance(new Vector3(p.x, p.y - eps, p.z), cfg);
-            float gz = EvalDistance(new Vector3(p.x, p.y, p.z + eps), cfg) - EvalDistance(new Vector3(p.x, p.y, p.z - eps), cfg);
+            double d = EvalDistance(p, cfg);
+            double gx = EvalDistance(new Vector3d(p.x + eps, p.y, p.z), cfg) - EvalDistance(new Vector3d(p.x - eps, p.y, p.z), cfg);
+            double gy = EvalDistance(new Vector3d(p.x, p.y + eps, p.z), cfg) - EvalDistance(new Vector3d(p.x, p.y - eps, p.z), cfg);
+            double gz = EvalDistance(new Vector3d(p.x, p.y, p.z + eps), cfg) - EvalDistance(new Vector3d(p.x, p.y, p.z - eps), cfg);
 
-            var g = new Vector3(gx, gy, gz);
-            float len = g.magnitude;
+            var g = new Vector3d(gx, gy, gz);
+            double len = g.Length;
             return new SdfSample
             {
                 Distance = d,
-                Gradient = len > 1e-8f ? g / len : Vector3.up
+                Gradient = len > 1e-8 ? g / len : Vector3d.Up
             };
         }
 
-        private static readonly Vector3[] PushDirections = BuildPushDirections();
+        private static readonly Vector3d[] PushDirections = BuildPushDirections();
 
-        private static Vector3[] BuildPushDirections()
+        private static Vector3d NormalizePushDirection(Vector3d direction)
         {
-            var directions = new Vector3[128];
+            double length = direction.Length;
+            return length <= 1e-8 ? new Vector3d(0, -1, 0) : direction * (1.0 / length);
+        }
+
+        private static Vector3d[] BuildPushDirections()
+        {
+            var directions = new Vector3d[128];
             for (int j = 0; j < directions.Length; j++)
             {
                 double y = (2 * j + 1.0) / directions.Length - 1.0;
                 double radius = Math.Sqrt(1.0 - y * y);
                 double angle = j * 2.39996323;
-                directions[j] = new Vector3((float)(radius * Math.Cos(angle)), (float)y, (float)(radius * Math.Sin(angle)));
+                directions[j] = new Vector3d(radius * Math.Cos(angle), y, radius * Math.Sin(angle));
             }
             return directions;
         }
 
-        public static Vector3[] PushSplineOutside(
-            Vector3[] points,
+        public static Vector3d[] PushSplineOutside(
+            Vector3d[] points,
             in HeadSdfConfig cfg,
-            float margin = 0.008f,
+            double margin = 0.008,
             int iterations = 3,
             bool preserveSegmentLengths = true,
             bool lockRoot = true,
-            Func<Vector3, float> shellExcess = null,
-            float shellStrength = 1f)
+            Func<Vector3d, double> shellExcess = null,
+            double shellStrength = 1.0)
         {
             int n = points.Length;
-            var result = new Vector3[n];
+            var result = new Vector3d[n];
             Array.Copy(points, result, n);
             if (n == 0) return result;
 
@@ -143,7 +152,7 @@ namespace AetherStrand.V2
 
             if (preserveSegmentLengths && n > 1)
             {
-                int steps = Mathf.Max(8, iterations * 2);
+                int steps = Math.Max(8, iterations * 2);
                 // The root is pushed until it clears the margin: one linear step can stop short where the
                 // SDF is not a true distance (smooth unions, ellipsoids), and a root left inside leaves its
                 // first segment no direction that clears the margin, so the final push squashed it
@@ -152,60 +161,61 @@ namespace AetherStrand.V2
                 {
                     for (int k = 0; k < steps; k++)
                     {
-                        SdfSample s0 = Eval(result[0], cfg, 0.0005f);
+                        SdfSample s0 = Eval(result[0], cfg, 0.0005);
                         if (s0.Distance >= margin) break;
                         result[0] += s0.Gradient * (margin - s0.Distance);
                     }
                 }
                 HeadSdfConfig head = cfg;
-                Vector3 previous = default;
+                Vector3d previous = default;
                 for (int i = 1; i < n; i++)
                 {
-                    Vector3 dir = points[i] - points[i - 1];
-                    float rest = dir.magnitude;
-                    if (rest <= 1e-8f) { result[i] = result[i - 1]; continue; }
-                    dir /= rest;
-                    dir -= previous * (2f * Mathf.Min(0f, Vector3.Dot(dir, previous)));
-                    Vector3 pivot = result[i - 1];
-                    Vector3 End(Vector3 d) => pivot + d * rest;
+                    Vector3d dir = points[i] - points[i - 1];
+                    // This sweep uses the original segment length for its endpoint sphere.
+                    double rest = dir.Length;
+                    if (rest <= 1e-8) { result[i] = result[i - 1]; continue; }
+                    dir *= 1.0 / rest;
+                    dir -= previous * (2.0 * Math.Min(0.0, Vector3d.Dot(dir, previous)));
+                    Vector3d pivot = result[i - 1];
+                    Vector3d End(Vector3d d) => pivot + d * rest;
                     // Refine verified brackets to an endpoint tolerance in preset units.
-                    Vector3 Refine(Vector3 bad, Vector3 good, Func<Vector3, bool> passes)
+                    Vector3d Refine(Vector3d bad, Vector3d good, Func<Vector3d, bool> passes)
                     {
-                        for (int k = 0; k < 32 && (good - bad).magnitude * rest > 1e-8f; k++)
+                        for (int k = 0; k < 32 && (good - bad).Length * rest > 1e-8; k++)
                         {
-                            Vector3 sum = bad + good;
-                            float len = sum.magnitude;
-                            if (len < 1e-6f) break;
-                            Vector3 mid = sum / len;
+                            Vector3d sum = bad + good;
+                            double len = sum.Length;
+                            if (len < 1e-6) break;
+                            Vector3d mid = sum * (1.0 / len);
                             if (passes(End(mid))) good = mid; else bad = mid;
                         }
                         return good;
                     }
-                    Vector3 Forward(Vector3 d) =>
-                        (d + previous * Mathf.Max(0f, 1e-4f - Vector3.Dot(d, previous))).normalized;
-                    bool Clears(Vector3 p) => EvalDistance(p, head) >= margin;
-                    Vector3 ClearHead(Vector3 preferred)
+                    Vector3d Forward(Vector3d d) =>
+                        NormalizePushDirection(d + previous * Math.Max(0.0, 1e-4 - Vector3d.Dot(d, previous)));
+                    bool Clears(Vector3d p) => EvalDistance(p, head) >= margin;
+                    Vector3d ClearHead(Vector3d preferred)
                     {
                         if (Clears(End(preferred))) return preferred;
-                        Vector3 normal = Forward(Eval(End(preferred), head, 0.001f).Gradient);
-                        if (Clears(End(normal)) && (normal + preferred).magnitude > 1e-6f)
+                        Vector3d normal = Forward(Eval(End(preferred), head, 0.001).Gradient);
+                        if (Clears(End(normal)) && (normal + preferred).Length > 1e-6)
                             return Refine(preferred, normal, Clears);
 
                         // Concavity or locked, embedded root: compare refined forward arcs.
-                        Vector3 closest = normal;
-                        float bestTurn = float.PositiveInfinity;
-                        float distance = EvalDistance(End(normal), head);
-                        foreach (Vector3 d in PushDirections)
+                        Vector3d closest = normal;
+                        double bestTurn = double.PositiveInfinity;
+                        double distance = EvalDistance(End(normal), head);
+                        foreach (Vector3d d in PushDirections)
                         {
-                            if (Vector3.Dot(d, previous) < 0f) continue;
-                            float sdf = EvalDistance(End(d), head);
+                            if (Vector3d.Dot(d, previous) < 0.0) continue;
+                            double sdf = EvalDistance(End(d), head);
                             if (sdf >= margin)
                             {
-                                Vector3 edge = Refine(preferred, d, Clears);
-                                float turn = (edge - preferred).magnitude;
+                                Vector3d edge = Refine(preferred, d, Clears);
+                                double turn = (edge - preferred).Length;
                                 if (turn < bestTurn) { bestTurn = turn; closest = edge; }
                             }
-                            else if (float.IsPositiveInfinity(bestTurn) && sdf > distance)
+                            else if (double.IsPositiveInfinity(bestTurn) && sdf > distance)
                             {
                                 distance = sdf;
                                 closest = d;
@@ -213,38 +223,39 @@ namespace AetherStrand.V2
                         }
                         return closest;
                     }
-                    Vector3 best = ClearHead(dir);
-                    if (shellExcess != null && shellStrength > 0f && shellExcess(End(best)) > 1e-7f)
+                    Vector3d best = ClearHead(dir);
+                    if (shellExcess != null && shellStrength > 0.0 && shellExcess(End(best)) > 1e-7)
                     {
-                        Vector3 initial = best;
-                        float band = 0.02f * rest; // clearance falloff in endpoint units
-                        bool hasPrevious = previous.sqrMagnitude > 0f;
-                        bool Inside(Vector3 p) => shellExcess(p) <= 1e-7f;
+                        Vector3d initial = best;
+                        double band = 0.02 * rest; // clearance falloff in endpoint units
+                        bool hasPrevious = previous.LengthSquared > 0.0;
+                        bool Inside(Vector3d p) => shellExcess(p) <= 1e-7;
                         for (int pass = 0; pass < 3; pass++)
                         {
-                            float excess = shellExcess(End(best)) - 1e-7f;
-                            if (excess <= 0f) break;
+                            double excess = shellExcess(End(best)) - 1e-7;
+                            if (excess <= 0.0) break;
                             // Average inward bearings with continuous clearance and turn weights.
-                            Vector3 sum = best * 1e-6f;
-                            foreach (Vector3 d in PushDirections)
+                            Vector3d sum = best * 1e-6;
+                            foreach (Vector3d d in PushDirections)
                             {
-                                Vector3 p = End(d);
-                                float remaining = Mathf.Max(0f, shellExcess(p) - 1e-7f);
-                                float gain = excess - remaining;
-                                if (gain <= 0f) continue;
-                                float room = Mathf.Max(0f, EvalDistance(p, head) - margin);
-                                float front = hasPrevious ? Mathf.Max(0f, Vector3.Dot(previous, d)) : 1f;
-                                float weight = gain / (gain + band) * room / (room + band) * front / (front + 0.1f)
-                                    * (float)Math.Exp(-6f * (1f - Vector3.Dot(best, d)) - remaining / band);
+                                Vector3d p = End(d);
+                                double remaining = Math.Max(0.0, shellExcess(p) - 1e-7);
+                                double gain = excess - remaining;
+                                if (gain <= 0.0) continue;
+                                double room = Math.Max(0.0, EvalDistance(p, head) - margin);
+                                double front = hasPrevious ? Math.Max(0.0, Vector3d.Dot(previous, d)) : 1.0;
+                                double weight = gain / (gain + band) * room / (room + band) * front / (front + 0.1)
+                                    * Math.Exp(-6.0 * (1.0 - Vector3d.Dot(best, d)) - remaining / band);
                                 sum += d * weight;
                             }
-                            float magnitude = sum.magnitude;
-                            if (magnitude < 1e-12f) break;
-                            Vector3 goal = sum / magnitude;
+                            double magnitude = sum.Length;
+                            if (magnitude < 1e-12) break;
+                            Vector3d goal = sum * (1.0 / magnitude);
                             if (Inside(End(goal))) goal = Refine(best, goal, Inside);
                             best = ClearHead(goal);
                         }
-                        if (shellStrength < 1f) best = ClearHead(Vector3.Lerp(initial, best, shellStrength).normalized);
+                        if (shellStrength < 1.0)
+                            best = ClearHead(NormalizePushDirection(Vector3d.Lerp(initial, best, shellStrength)));
                     }
                     result[i] = End(best);
                     previous = best;
