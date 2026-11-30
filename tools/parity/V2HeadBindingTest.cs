@@ -50,9 +50,9 @@ public static class V2HeadBindingTest
         foreach (var t in tobin.GetComponentsInChildren<Transform>(true)) if (t.name == "Head") head = t;
         if (head == null) throw new Exception("no Head bone");
 
-        if (!HeadFit.TryCompute(tobin, head, out HeadFit.Fit fit)) throw new Exception("HeadFit.TryCompute failed");
         var surface = AetherStrandV2HeadBinding.BuildHeadSurface(tobin, head);
         if (surface == null) throw new Exception("no head surface (no head-weighted triangles)");
+        if (!AetherStrandV2HeadBinding.TryComputeFit(surface, out HeadFit.Fit fit)) throw new Exception("V2 neutral head fit failed");
 
         AetherStrandV2HeadBinding.FitMeshToHead(mesh, fit);
         var before = AetherStrandV2HeadBinding.MeasurePenetration(surface, mesh.Positions);

@@ -52,8 +52,14 @@ namespace AetherStrand.Editor
                     CollectHeadWeighted(smr, headBone, pts);
                 }
             }
-            if (pts.Count < 200) return false;
+            return TryComputeFromHeadPoints(pts, out fit);
+        }
 
+        /// <summary>Fits the web landmarks to head-bone-space surface samples.</summary>
+        public static bool TryComputeFromHeadPoints(IReadOnlyList<Vector3> pts, out Fit fit)
+        {
+            fit = default(Fit);
+            if (pts.Count < 200) return false;
             float yMin = float.MaxValue, yMax = float.MinValue;
             foreach (var p in pts) { if (p.y < yMin) yMin = p.y; if (p.y > yMax) yMax = p.y; }
             float h = yMax - yMin;

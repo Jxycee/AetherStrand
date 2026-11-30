@@ -15,8 +15,7 @@ namespace AetherStrand.V2.Editor
     ///    skull at the temples. AET-23 fits the SDF itself; this pass is the measured backstop.
     /// 3. Root projection: binds each guide root to its nearest head triangle with barycentric coords.
     /// 4. Measurements: root-to-scalp distance, landmark residuals, temple overshoot, root drift.
-    /// All work is in head-bone space at rest pose (bind poses), like the V1 fit.
-    /// Nothing here has been compiled or run yet: the numbers come from the PC run.
+    /// The fit and binding work in head-bone space at the character's supplied neutral pose.
     /// </summary>
     public static class AetherStrandV2HeadBinding
     {
@@ -26,7 +25,7 @@ namespace AetherStrand.V2.Editor
         {
             public SkinnedMeshRenderer Renderer;
             public int[] SourceVertex;      // head-surface vertex -> SMR mesh vertex
-            public Vector3[] RestVertices;  // head-bone space, bind pose
+            public Vector3[] RestVertices;  // head-bone space, baked neutral pose
             public int[] Triangles;         // indices into RestVertices
             public Vector3 BoundsMin, BoundsMax;
             /// <summary>+1 or -1: makes Cross(b-a, c-a) point out of the head. Taken from the winding of
@@ -37,7 +36,8 @@ namespace AetherStrand.V2.Editor
 
         /// <summary>
         /// Triangles of the head mesh whose three vertices are mostly (weight &gt; 0.5) skinned to the
-        /// head bone, in head-bone space. Prefers renderers named "head", skips hair/lash/teeth/eye,
+        /// head bone, baked in the current pose. Supply the character in its neutral pose.
+        /// Prefers renderers named "head", skips hair/lash/teeth/eye,
         /// the same selection rule as <c>AetherStrandHeadFit</c>.
         /// </summary>
         public static HeadSurface BuildHeadSurface(GameObject characterRoot, Transform headBone)
@@ -66,14 +66,13 @@ namespace AetherStrand.V2.Editor
             Mesh mesh = smr.sharedMesh;
             int hi = Array.IndexOf(smr.bones, headBone);
             if (hi < 0 || hi >= mesh.bindposes.Length) return null;
-            Matrix4x4 bindpose = mesh.bindposes[hi];
 
             var weights = mesh.GetAllBoneWeights();
             var perVertex = mesh.GetBonesPerVertex();
-            Vector3[] verts = mesh.vertices;
-            var headWeighted = new bool[verts.Length];
+            if (perVertex.Length != mesh.vertexCount) return null;
+            var headWeighted = new bool[mesh.vertexCount];
             int wi = 0;
-            for (int i = 0; i < verts.Length; i++)
+            for (int i = 0; i < headWeighted.Length; i++)
             {
                 float w = 0f;
                 for (int k = 0; k < perVertex[i]; k++)
@@ -85,9 +84,7 @@ namespace AetherStrand.V2.Editor
             int[] tris = mesh.triangles;
             var remap = new Dictionary<int, int>();
             var src = new List<int>();
-            var rest = new List<Vector3>();
             var outTris = new List<int>();
-            Vector3 bmin = Vector3.positiveInfinity, bmax = Vector3.negativeInfinity;
             for (int t = 0; t + 2 < tris.Length; t += 3)
             {
                 int a = tris[t], b = tris[t + 1], c = tris[t + 2];
@@ -96,18 +93,37 @@ namespace AetherStrand.V2.Editor
                 {
                     if (!remap.TryGetValue(vi, out int ri))
                     {
-                        ri = rest.Count;
+                        ri = src.Count;
                         remap[vi] = ri;
                         src.Add(vi);
-                        Vector3 p = bindpose.MultiplyPoint3x4(verts[vi]);
-                        rest.Add(p);
-                        bmin = Vector3.Min(bmin, p);
-                        bmax = Vector3.Max(bmax, p);
                     }
                     outTris.Add(ri);
                 }
             }
             if (outTris.Count == 0) return null;
+            var surface = new HeadSurface
+            {
+                Renderer = smr,
+                SourceVertex = src.ToArray(),
+                Triangles = outTris.ToArray()
+            };
+            var scratch = new Mesh { name = "AetherStrandNeutralScratch" };
+            try
+            {
+                surface.RestVertices = BakePosedSurface(surface, headBone, scratch);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(scratch);
+            }
+            Vector3[] rest = surface.RestVertices;
+            Vector3 bmin = Vector3.positiveInfinity, bmax = Vector3.negativeInfinity;
+            foreach (Vector3 p in rest)
+            {
+                if (!IsFinite(p.x) || !IsFinite(p.y) || !IsFinite(p.z)) return null;
+                bmin = Vector3.Min(bmin, p);
+                bmax = Vector3.Max(bmax, p);
+            }
             Vector3 centre = (bmin + bmax) * 0.5f;
             double vote = 0.0;
             for (int t = 0; t + 2 < outTris.Count; t += 3)
@@ -115,16 +131,10 @@ namespace AetherStrand.V2.Editor
                 Vector3 a = rest[outTris[t]], b = rest[outTris[t + 1]], c = rest[outTris[t + 2]];
                 vote += Vector3.Dot(Vector3.Cross(b - a, c - a), (a + b + c) / 3f - centre);
             }
-            return new HeadSurface
-            {
-                WindingSign = vote >= 0.0 ? 1f : -1f,
-                Renderer = smr,
-                SourceVertex = src.ToArray(),
-                RestVertices = rest.ToArray(),
-                Triangles = outTris.ToArray(),
-                BoundsMin = bmin,
-                BoundsMax = bmax
-            };
+            surface.WindingSign = vote >= 0.0 ? 1f : -1f;
+            surface.BoundsMin = bmin;
+            surface.BoundsMax = bmax;
+            return surface;
         }
 
         // ------------------------------------------------------------------ closest point queries
@@ -219,13 +229,27 @@ namespace AetherStrand.V2.Editor
 
         // ------------------------------------------------------------------ fit
 
-        private static void ValidateFit(HeadFit.Fit fit)
+        /// <summary>Measures the fit on the same neutral, skinned head surface used for binding.</summary>
+        public static bool TryComputeFit(HeadSurface surface, out HeadFit.Fit fit)
+        {
+            fit = default(HeadFit.Fit);
+            if (surface == null || !HeadFit.TryComputeFromHeadPoints(surface.RestVertices, out HeadFit.Fit candidate) ||
+                !IsValidFit(candidate)) return false;
+            fit = candidate;
+            return true;
+        }
+
+        private static bool IsValidFit(HeadFit.Fit fit)
         {
             static bool ValidScale(float value) => value > 0f && IsFinite(value) && IsFinite(1f / value);
-            if (!ValidScale(fit.scale.x) || !ValidScale(fit.scale.y) || !ValidScale(fit.scale.z))
-                throw new ArgumentException("V2 head fit requires finite, positive scales with finite reciprocals.", nameof(fit));
-            if (!IsFinite(fit.offset.x) || !IsFinite(fit.offset.y) || !IsFinite(fit.offset.z))
-                throw new ArgumentException("V2 head fit requires a finite offset.", nameof(fit));
+            return ValidScale(fit.scale.x) && ValidScale(fit.scale.y) && ValidScale(fit.scale.z) &&
+                   IsFinite(fit.offset.x) && IsFinite(fit.offset.y) && IsFinite(fit.offset.z);
+        }
+
+        private static void ValidateFit(HeadFit.Fit fit)
+        {
+            if (!IsValidFit(fit))
+                throw new ArgumentException("V2 head fit requires finite, positive scales with finite reciprocals and a finite offset.", nameof(fit));
         }
 
         private static Vector3 ApplyFit(HeadFit.Fit fit, Vector3 web)

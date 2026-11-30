@@ -19,3 +19,9 @@ Claude handoff: fetch CX-3 and use the undercut report as the pre-CL-1 baseline.
 V2 rejects zero, negative and non-finite fit scales, scales whose reciprocal overflows, and non-finite fit offsets before applying the fit. Positive scales leave the X mirror as the sole handedness reversal. Updated point, mesh and residual entry points. The mesh validates once before writing any channels.
 
 Done check: ran an offline .NET check against Unity 6000.6.5f1 managed math assemblies. It passed invalid values on all three axes, invalid offset, rejection before mesh mutation, and a positive anisotropic fit with the expected winding and tangent handedness. Claude can re-measure this with the rest of CX-1 on Tobin.
+
+### 2026-11-29 · CX-1.2 · this commit
+
+BuildHeadSurface now bakes the supplied neutral rig pose through the same skinning path used for drift. It keeps the head-weighted triangle selection and vertex remap. TryComputeFit uses the baked points from that selected surface for landmarks, and the Tobin harness uses the new entry point. V1 calls the same point fitter with its original sample selection and arithmetic.
+
+Done check: compiled the production sources against the installed Unity managed assemblies and verified the neutral-surface fit on a known point set plus the CX-1.1 checks. Claude needs to run the actual skinned bake and V1 comparison on Tobin. A neutral bake can correct the fitted shape and the root's starting location. Pose-dependent motion from neck weights still needs to be measured.
