@@ -213,6 +213,12 @@ export interface ChildCardConfig {
  */
 export interface HairAppearanceConfig {
   baseColor?: string;
+  /** Primary (tip-shifted) highlight tint, sRGB hex. Dark hair needs a dim tint or highlights read silver. */
+  highlightColor?: string;
+  /** Secondary (root-shifted) highlight tint, sRGB hex. */
+  secondaryHighlightColor?: string;
+  /** Procedural angel-ring weight (shader default 0.55). Omitted or negative = shader default. */
+  angelRingWeight?: number;
 }
 
 export interface InnerMassConfig {

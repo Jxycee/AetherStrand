@@ -161,6 +161,12 @@ namespace AetherStrand.V2
     public sealed class HairAppearanceConfig
     {
         public string BaseColor;
+        /// <summary>Primary (tip-shifted) highlight tint, sRGB hex. Dark hair needs a dim tint or highlights read silver.</summary>
+        public string HighlightColor;
+        /// <summary>Secondary (root-shifted) highlight tint, sRGB hex.</summary>
+        public string SecondaryHighlightColor;
+        /// <summary>Procedural angel-ring weight (shader default 0.55). Negative = shader default (set by the loader when omitted).</summary>
+        public double AngelRingWeight = -1.0;
     }
 
     public sealed class CompiledGuideCurve

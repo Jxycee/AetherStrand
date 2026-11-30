@@ -59,6 +59,12 @@ namespace AetherStrand.V2
                 preset.RibbonStyle.TipTaper = preset.RibbonStyle.BluntTip
                     ? AetherStrandRibbonGeometry.DefaultBluntTipTaper
                     : AetherStrandRibbonGeometry.DefaultTipTaper;
+            // Appearance: JsonUtility may build an empty object (or read 0) for an omitted angelRingWeight; 0 would
+            // switch the ring off, so an omitted weight means "shader default" (negative).
+            int apOpen;
+            bool hasAppearance = rootKeys.TryGetValue("Appearance", out apOpen) && pascal[apOpen] == '{';
+            if (preset.Appearance == null) preset.Appearance = new HairAppearanceConfig();
+            if (!hasAppearance || !DirectKeys(pascal, apOpen).ContainsKey("AngelRingWeight")) preset.Appearance.AngelRingWeight = -1.0;
             if (!rsKeys.ContainsKey("TipTaperPower")) preset.RibbonStyle.TipTaperPower = AetherStrandRibbonGeometry.DefaultTipTaperPower;
             if (!rsKeys.ContainsKey("ScalpAlignBias")) preset.RibbonStyle.ScalpAlignBias = AetherStrandRibbonGeometry.DefaultScalpAlignBias;
             return preset;

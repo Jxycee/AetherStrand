@@ -232,6 +232,27 @@ public static class V2LookRender
             core.SetColor("_BaseColor", baseColor); tips.SetColor("_BaseColor", baseColor);
             Debug.Log("V2LOOK base colour " + preset.Appearance.BaseColor);
         }
+        if (preset.Appearance != null)
+        {
+            Color hc;
+            if (!string.IsNullOrEmpty(preset.Appearance.HighlightColor) && ColorUtility.TryParseHtmlString(preset.Appearance.HighlightColor, out hc))
+            { core.SetColor("_SpecColor1", hc); tips.SetColor("_SpecColor1", hc); }
+            if (!string.IsNullOrEmpty(preset.Appearance.SecondaryHighlightColor) && ColorUtility.TryParseHtmlString(preset.Appearance.SecondaryHighlightColor, out hc))
+            { core.SetColor("_SpecColor2", hc); tips.SetColor("_SpecColor2", hc); }
+            if (preset.Appearance.AngelRingWeight >= 0.0)
+            { core.SetFloat("_HighlightRingWeight", (float)preset.Appearance.AngelRingWeight); tips.SetFloat("_HighlightRingWeight", (float)preset.Appearance.AngelRingWeight); }
+            Debug.Log("V2LOOK highlights " + preset.Appearance.HighlightColor + " / " + preset.Appearance.SecondaryHighlightColor + " ring " + preset.Appearance.AngelRingWeight);
+        }
+        // Diagnostic: SC_V2_MAT="_Prop=0.5;_Other=#808080" overrides hair material floats or colours on both materials.
+        foreach (string kv in ParityRender.Env("SC_V2_MAT", "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] p = kv.Split('=');
+            if (p.Length != 2) continue;
+            Color mc;
+            if (p[1].StartsWith("#") && ColorUtility.TryParseHtmlString(p[1], out mc)) { core.SetColor(p[0], mc); tips.SetColor(p[0], mc); }
+            else { float mv = float.Parse(p[1], CultureInfo.InvariantCulture); core.SetFloat(p[0], mv); tips.SetFloat(p[0], mv); }
+            Debug.Log("V2LOOK material override " + p[0] + " = " + p[1]);
+        }
         AssetDatabase.CreateAsset(core, "Assets/Parity/V2Look_" + tag + "_Core.mat");
         AssetDatabase.CreateAsset(tips, "Assets/Parity/V2Look_" + tag + "_Tips.mat");
         var hairGo = new GameObject("V2Hair_" + tag);
