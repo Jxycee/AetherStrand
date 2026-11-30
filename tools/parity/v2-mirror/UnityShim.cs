@@ -1,3 +1,4 @@
+using System;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -11,7 +12,7 @@ namespace UnityEngine
         public static Vector2 zero => default;
     }
 
-    public struct Vector3(float x, float y, float z)
+    public partial struct Vector3(float x, float y, float z)
     {
         public float x = x, y = y, z = z;
         public static Vector3 up => new(0, 1, 0);
@@ -85,7 +86,7 @@ namespace UnityEngine
         public RangeAttribute(float min, float max) { }
     }
 
-    public class Mesh
+    public partial class Mesh
     {
         public string name;
         public Rendering.IndexFormat indexFormat;

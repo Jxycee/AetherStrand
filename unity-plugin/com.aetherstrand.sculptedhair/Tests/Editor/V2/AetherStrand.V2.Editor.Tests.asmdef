@@ -1,0 +1,11 @@
+{
+    "name": "AetherStrand.V2.Editor.Tests",
+    "rootNamespace": "AetherStrand.V2.Editor.Tests",
+    "references": [
+        "AetherStrand.Editor",
+        "AetherStrand.V2.Editor"
+    ],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"],
+    "autoReferenced": false
+}

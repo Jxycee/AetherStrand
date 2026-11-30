@@ -49,3 +49,9 @@ Done check: offline .NET check on the production calculation reported a 5 mm neu
 Projection and drift summaries now count measured samples. The report writes null distances for an empty set and logs “no samples.” Measurements initialize their extrema from the first real sample, including a range entirely below zero. Invalid roots and non-finite pose samples do not contribute to drift summaries.
 
 Done check: offline .NET tests passed empty projection and drift, a one-sample negative range, and all earlier head-binding cases. Claude needs to verify the JSON report on Tobin along with the rest of CX-1.
+
+### 2026-11-29 · CX-2 · this commit
+
+Added a Unity-free .NET suite linked to the production C# fit and binding files, with the same vector math shim as CX-3. It checks tiny, collinear, repeated-index, NaN, all-degenerate, flipped winding, negative and non-finite fit scales, concave edges, empty input, and separate neutral and pose offsets. Added a package EditMode test assembly under Tests/Editor/V2 and a synthetic head/neck rig that checks neutral skinning through binding, landmarks and drift.
+
+Done check: dotnet run passed all five test groups. The EditMode source compiled offline against Unity 6000.6.5f1 managed assemblies and the test project's NUnit DLL with zero warnings or errors. Claude needs to run it in Unity, add this package to the scratch project's testables if required, and run V2HeadBindingTest and TobinFitTest on Tobin.
