@@ -634,41 +634,31 @@ namespace AetherStrand.V2.Editor
         }
 
         /// <summary>
-        /// Root drift over a fixed pose set: neutral, head yaw ±45°, head pitch ±30°, then every blendshape
+        /// Root drift over a fixed pose set: head yaw ±45°, head pitch ±30°, then every blendshape
         /// on the head renderer at full weight, one at a time. Returns one sample per pose plus an
         /// "ALL" summary row (max of maxes, mean of means). The rig is restored afterwards.
         /// Thresholds are not set here: AET-36 says measure first, then set the pass line.
         /// </summary>
         public static List<DriftSample> MeasureRootDrift(HeadSurface s, Transform headBone, IList<RootBinding> bindings)
         {
+            return MeasureRootDrift(s, headBone, bindings, out _);
+        }
+
+        /// <summary>
+        /// Also reports the offset from captured binding positions to the baked neutral pose
+        /// before any pose deltas are measured.
+        /// </summary>
+        public static List<DriftSample> MeasureRootDrift(HeadSurface s, Transform headBone,
+            IList<RootBinding> bindings, out DriftSample neutralOffset)
+        {
             var samples = new List<DriftSample>();
             var scratch = new Mesh { name = "AetherStrandDriftScratch" };
+            Quaternion headRest = headBone.localRotation;
             try
             {
                 Vector3[] neutral = BakePosedSurface(s, headBone, scratch);
-                var rest = new Vector3[bindings.Count];
-                for (int i = 0; i < bindings.Count; i++)
-                    if (IsValid(bindings[i])) rest[i] = Evaluate(s, neutral, bindings[i]);
+                neutralOffset = MeasurePoseOffset(s, bindings, s.RestVertices, neutral, "neutral offset");
 
-                void Sample(string pose)
-                {
-                    Vector3[] posed = BakePosedSurface(s, headBone, scratch);
-                    float max = 0f, sum = 0f;
-                    int n = 0;
-                    for (int i = 0; i < bindings.Count; i++)
-                    {
-                        if (!IsValid(bindings[i])) continue;
-                        float mm = Vector3.Distance(Evaluate(s, posed, bindings[i]), rest[i]) * 1000f;
-                        max = Mathf.Max(max, mm);
-                        sum += mm;
-                        n++;
-                    }
-                    samples.Add(new DriftSample { Pose = pose, MaxMm = max, MeanMm = n > 0 ? sum / n : 0f });
-                }
-
-                Sample("neutral");
-
-                Quaternion headRest = headBone.localRotation;
                 foreach (var (name, euler) in new[]
                 {
                     ("head yaw +45", new Vector3(0f, 45f, 0f)), ("head yaw -45", new Vector3(0f, -45f, 0f)),
@@ -676,7 +666,7 @@ namespace AetherStrand.V2.Editor
                 })
                 {
                     headBone.localRotation = headRest * Quaternion.Euler(euler);
-                    Sample(name);
+                    samples.Add(MeasurePoseOffset(s, bindings, neutral, BakePosedSurface(s, headBone, scratch), name));
                 }
                 headBone.localRotation = headRest;
 
@@ -684,9 +674,16 @@ namespace AetherStrand.V2.Editor
                 for (int b = 0; b < m.blendShapeCount; b++)
                 {
                     float before = s.Renderer.GetBlendShapeWeight(b);
-                    s.Renderer.SetBlendShapeWeight(b, 100f);
-                    Sample("blendshape " + m.GetBlendShapeName(b));
-                    s.Renderer.SetBlendShapeWeight(b, before);
+                    try
+                    {
+                        s.Renderer.SetBlendShapeWeight(b, 100f);
+                        samples.Add(MeasurePoseOffset(s, bindings, neutral, BakePosedSurface(s, headBone, scratch),
+                            "blendshape " + m.GetBlendShapeName(b)));
+                    }
+                    finally
+                    {
+                        s.Renderer.SetBlendShapeWeight(b, before);
+                    }
                 }
 
                 float allMax = 0f, meanSum = 0f;
@@ -695,9 +692,26 @@ namespace AetherStrand.V2.Editor
             }
             finally
             {
+                headBone.localRotation = headRest;
                 UnityEngine.Object.DestroyImmediate(scratch);
             }
             return samples;
+        }
+
+        internal static DriftSample MeasurePoseOffset(HeadSurface surface, IList<RootBinding> bindings,
+            Vector3[] reference, Vector3[] posed, string pose)
+        {
+            float max = 0f, sum = 0f;
+            int count = 0;
+            foreach (RootBinding binding in bindings)
+            {
+                if (!IsValid(binding)) continue;
+                float mm = Vector3.Distance(Evaluate(surface, posed, binding), Evaluate(surface, reference, binding)) * 1000f;
+                max = Mathf.Max(max, mm);
+                sum += mm;
+                count++;
+            }
+            return new DriftSample { Pose = pose, MaxMm = max, MeanMm = count > 0 ? sum / count : 0f };
         }
     }
 }

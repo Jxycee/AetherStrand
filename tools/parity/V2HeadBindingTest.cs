@@ -74,7 +74,7 @@ public static class V2HeadBindingTest
         for (int i = 0; i < roots.Length; i++)
             roots[i] = AetherStrandV2HeadBinding.WebToHead(fit, result.Guides[i].Points[0].ToUnityVector());
         var bindings = AetherStrandV2HeadBinding.ProjectRoots(surface, roots, out var rootStats);
-        var drift = AetherStrandV2HeadBinding.MeasureRootDrift(surface, head, bindings);
+        var drift = AetherStrandV2HeadBinding.MeasureRootDrift(surface, head, bindings, out var neutralOffset);
         var residuals = AetherStrandV2HeadBinding.LandmarkResiduals(fit);
         AetherStrandMeshSchema.Validate(mesh, out var schemaErrors);
 
@@ -112,6 +112,8 @@ public static class V2HeadBindingTest
         sb.AppendFormat("  \"degenerateSelfCheck\": \"{0}\",\n", selfCheck);
         sb.AppendFormat("  \"penetrationAfter\": {{ \"verticesInside\": {0}, \"maxInsideMm\": {1}, \"templeVerticesInside\": {2}, \"maxTempleInsideMm\": {3} }},\n",
             after.VerticesInside, F(after.MaxInsideMm), after.TempleVerticesInside, F(after.MaxTempleInsideMm));
+        sb.AppendFormat("  \"neutralOffsetMm\": {{ \"max\": {0}, \"mean\": {1} }},\n",
+            F(neutralOffset.MaxMm), F(neutralOffset.MeanMm));
         sb.Append("  \"rootDriftMm\": [\n");
         for (int i = 0; i < drift.Count; i++)
             sb.AppendFormat("    {{ \"pose\": \"{0}\", \"max\": {1}, \"mean\": {2} }}{3}\n",
@@ -127,6 +129,7 @@ public static class V2HeadBindingTest
                   " | temple inside before " + F(before.MaxTempleInsideMm) + " mm, after " + F(after.MaxTempleInsideMm) + " mm" +
                   " | pushed " + moved + " skipped " + pushSkipped + " p50 " + F(pushP50) + " max " + F(pushMax) + " mm" +
                   " | degenerate tris " + degenerate + " | selfcheck " + selfCheck +
+                  " | neutral offset max " + F(neutralOffset.MaxMm) + " mm, mean " + F(neutralOffset.MeanMm) + " mm" +
                   " | drift max " + F(driftMax) + " mm, mean " + F(driftMean) + " mm | report " + reportPath);
         if (rootStats.InvalidBindings > 0) throw new Exception(rootStats.InvalidBindings + " roots have invalid bindings");
         if (!selfCheck.StartsWith("pass")) throw new Exception("degenerate self-check failed: " + selfCheck);

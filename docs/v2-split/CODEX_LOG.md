@@ -37,3 +37,9 @@ Done check: offline .NET check against Unity's managed math assemblies passed ou
 Signs the closest point with the face normal, the sum of incident edge normals, or the corner-angle-weighted vertex normal. Exact-position UV/normal splits share incident normals. Opposed normals that cancel yield no signed hit. Push-out uses the closest point plus the margin along its outward feature normal so it can cross a concave edge. On the open head patch, signs are local to the sampled surface. Offsetting along the feature normal sets displacement from the hit, while clearance from both faces can be smaller at a sharp concavity. [Bærentzen and Aanæs, 2005](https://orbit.dtu.dk/en/publications/signed-distance-computation-using-the-angle-weighted-pseudonormal/)
 
 Done check: offline .NET tests using the installed Unity managed assemblies passed a concave edge where the first face alone gives a zero dot, a split-vertex corner, an outside face and a concave push-out. Claude needs to re-measure penetration and visually check the temples and neck seam.
+
+### 2026-11-29 · CX-1.5 · this commit
+
+The Tobin report now gives neutral offset separately as the distance between the bound point on the captured binding surface and the same point on a fresh neutral bake. Yaw, pitch and blendshape drift start at that fresh bake. The pose summary excludes the neutral offset. Head rotation and blendshape weights are restored if a sample fails.
+
+Done check: offline .NET check on the production calculation reported a 5 mm neutral offset and a separate 2 mm pose delta. Claude needs to verify the new JSON and inspect the neutral offset and yaw/pitch drift on Tobin independently.
