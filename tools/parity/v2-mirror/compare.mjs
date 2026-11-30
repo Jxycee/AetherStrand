@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { applySmoothDomeDualNormals, defaultDomeNormalConfig } from "../../../src/v2/domeNormalTransfer.ts";
+import { defaultWebBustHeadSdf, evalHeadSdfDistance, pushSplineOutsideHeadSdf } from "../../../src/v2/headSdf.ts";
 import { CardLayerId, CrossSectionType, validateCompiledMesh } from "../../../src/v2/meshSchema.ts";
 import { buildRibbonMesh, computeBishopFrames } from "../../../src/v2/ribbonGeometry.ts";
 import { clampSplineToGuideShell, defaultWebBustScalpSurface, evalScalpSurface, worldToScalpUv } from "../../../src/v2/scalpFields.ts";
@@ -245,6 +246,24 @@ compareMesh("compile.mesh", ts.mesh, cs.mesh);
 validate("compile", ts.stats.validationErrors, cs.stats.validationErrors);
 
 console.log("\nShared ribbon input (all cross sections, same curves in both runtimes)");
+const head = defaultWebBustHeadSdf();
+for (const [i, { points, margin }] of [
+  { points: [vec(0.29, 0.415, -0.066), vec(0.249, 0.373, -0.021)], margin: 0.008 },
+  { points: [vec(0.0485, 0.7257, -0.1268), vec(0.0408, 0.7098, -0.1359)], margin: 0.01 },
+].entries()) {
+  // Both mirrors start with exactly the same float32 inputs.
+  const input = points.map(p => vec(Math.fround(p.x), Math.fround(p.y), Math.fround(p.z)));
+  const output = pushSplineOutsideHeadSdf(input, head, Math.fround(margin));
+  const field = `fixture.push[${i}]`;
+  const length = ([a, b]) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+  compareVectors(field, output, cs.fixture.push[i].points);
+  compare(`${field}.restLength`, [length(input), length(input)], [length(output), length(cs.fixture.push[i].points)]);
+  const distances = [evalHeadSdfDistance(output[1], head), cs.fixture.push[i].distance];
+  if (distances.some(d => !Number.isFinite(d) || d < margin - epsilon)) {
+    failures.push(`${field}.clearance`);
+    console.log(`FAIL ${field}.clearance TS=${distances[0]} C#=${distances[1]}`);
+  }
+}
 const fixtureFrames = fixtureCards.map(c =>
   computeBishopFrames(c.points, c.rootScalpNormal, c.scalpAlignBias, c.pointScalpNormals));
 const fixtureMesh = buildRibbonMesh(fixtureCards);

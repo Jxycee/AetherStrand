@@ -36,6 +36,16 @@ var guideFrames = result.Guides.Select(guide =>
 var fixtureMesh = AetherStrandRibbonGeometry.BuildRibbonMesh(cards);
 AetherStrandDomeNormals.ApplySmoothDomeDualNormals(fixtureMesh, DomeNormalConfig.Default());
 AetherStrandMeshSchema.Validate(fixtureMesh, out var fixtureErrors);
+var head = HeadSdfConfig.DefaultWebBust();
+var pushFixtures = new[]
+{
+    (points: new[] { new Vector3(0.29f, 0.415f, -0.066f), new Vector3(0.249f, 0.373f, -0.021f) }, margin: 0.008f),
+    (points: new[] { new Vector3(0.0485f, 0.7257f, -0.1268f), new Vector3(0.0408f, 0.7098f, -0.1359f) }, margin: 0.01f)
+}.Select(input =>
+{
+    var points = AetherStrandHeadSdf.PushSplineOutside(input.points, head, input.margin);
+    return new { points, distance = AetherStrandHeadSdf.EvalDistance(points[1], head) };
+});
 Console.WriteLine(JsonSerializer.Serialize(new
 {
     roots,
@@ -52,6 +62,7 @@ Console.WriteLine(JsonSerializer.Serialize(new
         frames = cards.Select(c => AetherStrandRibbonGeometry.ComputeBishopFrames(
             c.Points, c.RootScalpNormal, c.ScalpAlignBias, c.PointScalpNormals)),
         mesh = fixtureMesh,
+        push = pushFixtures,
         validationErrors = fixtureErrors
     }
 }, jsonOptions));

@@ -11,6 +11,8 @@
 
 import { Vec3 } from "./meshSchema";
 
+import { add, dot, length, normalize, scale, sub, v3 } from "./dftlSolver";
+
 export interface EllipsoidPrimitive {
   center: Vec3;
   radii: Vec3;
@@ -158,10 +160,8 @@ export function evalHeadSdf(p: Vec3, cfg: HeadSdfConfig, eps = 1e-4): SdfSample 
 /**
  * Pushes spline control points outside the Head SDF with target clearance margin. With
  * preserveSegmentLengths, a root-to-tip sweep: each segment keeps its rest length and original
- * direction from the already-corrected previous point, and a segment whose end would come within the
- * margin is turned toward the outward gradient by the smallest angle that clears it (bisection,
- * max(8, 2 x iterations) steps). Mirrors PushSplineOutside in AetherStrandHeadSdf.cs. (Pushing points
- * one by one and restoring lengths afterwards folded short strands that hug the head.)
+ * direction when feasible. Otherwise search on the segment sphere for a clearing, forward endpoint
+ * inside the optional shell. Mirrors PushSplineOutside in AetherStrandHeadSdf.cs.
  *
  * Returns a new array of control points (does not mutate input).
  */
@@ -171,7 +171,9 @@ export function pushSplineOutsideHeadSdf(
   margin = 0.008,
   iterations = 3,
   preserveSegmentLengths = true,
-  lockRoot = true
+  lockRoot = true,
+  shellExcess?: (p: Vec3) => number,
+  shellStrength = 1
 ): Vec3[] {
   const n = points.length;
   if (n === 0) return [];
@@ -196,53 +198,69 @@ export function pushSplineOutsideHeadSdf(
     if (!lockRoot) {
       for (let k = 0; k < steps && evalHeadSdfDistance(out[0], cfg) < margin; k++) pushOut(out[0]);
     }
+    let previous = v3(0, 0, 0);
     for (let i = 1; i < n; i++) {
-      let dx = points[i].x - points[i - 1].x;
-      let dy = points[i].y - points[i - 1].y;
-      let dz = points[i].z - points[i - 1].z;
-      const rest = Math.hypot(dx, dy, dz);
+      const delta = sub(points[i], points[i - 1]);
+      const rest = length(delta);
+      const pivot = out[i - 1];
       if (rest <= 1e-8) {
-        out[i] = { ...out[i - 1] };
+        out[i] = { ...pivot };
         continue;
       }
-      dx /= rest; dy /= rest; dz /= rest;
-      const prevPt = out[i - 1];
-      const cand: Vec3 = { x: prevPt.x + dx * rest, y: prevPt.y + dy * rest, z: prevPt.z + dz * rest };
-      const s = evalHeadSdf(cand, cfg);
-      if (s.distance >= margin) {
-        out[i] = cand;
-        continue;
-      }
-      // Rotation plane: the outward gradient and the part of the segment direction across it (for a
-      // segment aimed straight in, the way the strand already runs on the surface).
-      const g = s.gradient;
-      const dg = dx * g.x + dy * g.y + dz * g.z;
-      let ax = dx - g.x * dg, ay = dy - g.y * dg, az = dz - g.z * dg;
-      if (Math.hypot(ax, ay, az) < 1e-4 && i >= 2) {
-        const px = out[i - 1].x - out[i - 2].x, py = out[i - 1].y - out[i - 2].y, pz = out[i - 1].z - out[i - 2].z;
-        const pg = px * g.x + py * g.y + pz * g.z;
-        ax = px - g.x * pg; ay = py - g.y * pg; az = pz - g.z * pg;
-      }
-      if (Math.hypot(ax, ay, az) < 1e-4) {
-        if (Math.abs(g.y) < 0.9) { ax = -g.z; ay = 0; az = g.x; } else { ax = 0; ay = g.z; az = -g.y; }
-      }
-      const al = Math.hypot(ax, ay, az);
-      ax /= al; ay /= al; az /= al;
-      let lo = Math.atan2(dx * ax + dy * ay + dz * az, dg); // inside the margin
-      let hi = 0; // straight out along the gradient
-      const at = (phi: number): Vec3 => {
-        const c = Math.cos(phi), sn = Math.sin(phi);
-        return {
-          x: prevPt.x + (g.x * c + ax * sn) * rest,
-          y: prevPt.y + (g.y * c + ay * sn) * rest,
-          z: prevPt.z + (g.z * c + az * sn) * rest,
-        };
+      const authored = scale(delta, 1 / rest);
+      // Reflect a reversing tangent into the forward hemisphere before searching.
+      const dir = sub(authored, scale(previous, 2 * Math.min(0, dot(authored, previous))));
+      const end = (d: Vec3) => add(pivot, scale(d, rest));
+      // A partial clamp intentionally leaves some excess. Preserve that allowance.
+      const limit = 1e-6 + (shellExcess && shellStrength < 1 ? shellExcess(points[i]) : 0);
+      const rank = (d: Vec3) => {
+        const p = end(d);
+        if (evalHeadSdfDistance(p, cfg) < margin) return 0;
+        const forward = dot(d, previous) >= 0;
+        const inside = !shellExcess || shellExcess(p) <= limit;
+        return 1 + (forward ? 2 : 0) + (inside ? 1 : 0);
       };
-      for (let k = 0; k < steps; k++) {
-        const mid = 0.5 * (lo + hi);
-        if (evalHeadSdfDistance(at(mid), cfg) >= margin) hi = mid; else lo = mid;
+      let best = dir;
+      const initialRank = rank(dir);
+      let priority = initialRank;
+      if (priority < 4) {
+        const consider = (d: Vec3) => {
+          const r = rank(d);
+          if (r > priority || (r === priority && dot(d, dir) > dot(best, dir))) {
+            best = d;
+            priority = r;
+          }
+        };
+        const g = evalHeadSdf(end(dir), cfg, 0.001).gradient;
+        consider(initialRank === 0 ? g : scale(g, -1));
+        if (priority < 4 && length(previous) > 0) consider(previous);
+        if (priority < 4) {
+          const normal = evalHeadSdf(pivot, cfg, 0.001).gradient;
+          consider(normal);
+          consider(scale(normal, -1));
+        }
+        if (priority < 4) {
+          // The ear union or shell can rule out the local normal directions.
+          for (let j = 0; j < 128; j++) {
+            const y = (2 * j + 1) / 128 - 1;
+            const radius = Math.sqrt(1 - y * y);
+            const angle = j * 2.39996323;
+            consider(v3(radius * Math.cos(angle), y, radius * Math.sin(angle)));
+          }
+        }
+        if (priority > initialRank) {
+          // Bisect on the sphere with a verified passing end and a positional tolerance.
+          let bad = dir;
+          for (let k = 0; k < 32 && length(sub(best, bad)) * rest > 1e-7; k++) {
+            const sum = add(best, bad);
+            if (length(sum) < 1e-6) break;
+            const mid = normalize(sum);
+            if (rank(mid) >= priority) best = mid; else bad = mid;
+          }
+        }
       }
-      out[i] = at(hi);
+      out[i] = end(best);
+      previous = best;
     }
   } else {
     for (let iter = 0; iter < iterations; iter++) {

@@ -38,6 +38,7 @@ import {
   DomeNormalConfig,
 } from "./domeNormalTransfer";
 import {
+  clampPointToGuideShell,
   clampSplineToGuideShell,
   defaultWebBustScalpSurface,
   evalScalpSurface,
@@ -877,36 +878,19 @@ function arcLength(pts: readonly Vec3[]): number {
 }
 
 /**
- * Keeps the first `target` of the polyline's arc length (all of it when shorter), same point count.
- * Point i moves to arc position s_i * target / total along the original polyline (s_i its own arc
- * position), so the result equals the input at target = total and changes continuously with target:
- * rounding near the cutoff can never redistribute the interior points (a uniform resample did, and
- * differently in each compiler).
+ * Shorten about the root. Every segment retains its tangent and receives the same
+ * fraction of its length, including across tight bends and at the no-trim limit.
  */
-function trimToArcLength(pts: readonly Vec3[], targetIn: number): Vec3[] {
-  const n = pts.length;
+function trimToArcLength(pts: readonly Vec3[], target: number): Vec3[] {
   const total = arcLength(pts);
-  if (n < 2 || total <= targetIn || total <= 1e-12) return pts.map((p) => ({ ...p }));
-  const k = Math.max(targetIn, 0) / total;
-  const out: Vec3[] = [{ ...pts[0] }];
-  let acc = 0; // arc position of pts[i]
-  let seg = 1, segStart = 0; // walk: segment [seg-1, seg] starts at arc segStart
-  for (let i = 1; i < n; i++) {
-    acc += dist3(pts[i - 1], pts[i]);
-    const s = acc * k;
-    while (seg < n - 1 && segStart + dist3(pts[seg - 1], pts[seg]) < s) {
-      segStart += dist3(pts[seg - 1], pts[seg]);
-      seg++;
-    }
-    const sl = dist3(pts[seg - 1], pts[seg]);
-    const a = sl > 1e-12 ? clamp01((s - segStart) / sl) : 0;
-    out.push({
-      x: pts[seg - 1].x + (pts[seg].x - pts[seg - 1].x) * a,
-      y: pts[seg - 1].y + (pts[seg].y - pts[seg - 1].y) * a,
-      z: pts[seg - 1].z + (pts[seg].z - pts[seg - 1].z) * a,
-    });
-  }
-  return out;
+  if (!total || target >= total) return pts.map(p => ({ ...p }));
+  const k = Math.max(0, target) / total;
+  const root = pts[0];
+  return pts.map(p => ({
+    x: root.x + (p.x - root.x) * k,
+    y: root.y + (p.y - root.y) * k,
+    z: root.z + (p.z - root.z) * k,
+  }));
 }
 
 /**
@@ -919,7 +903,8 @@ function trimToArcLength(pts: readonly Vec3[], targetIn: number): Vec3[] {
 export function generateChildCards(
   preset: HairPresetV2,
   surface: ScalpSurfaceConfig,
-  guides: readonly CompiledGuideCurve[]
+  guides: readonly CompiledGuideCurve[],
+  preparePoints?: (points: Vec3[]) => Vec3[]
 ): CompiledGuideCurve[] {
   const cfg = preset.childCards;
   const children: CompiledGuideCurve[] = [];
@@ -1035,7 +1020,7 @@ export function generateChildCards(
         parentIndex: gi,
         // Length jitter is a share of the parent's arc length; the blended child can be longer than
         // its parent, so trim to an absolute target.
-        points: trimToArcLength(pts, parentArc * (1 - jitter * rLen)),
+        points: trimToArcLength(preparePoints ? preparePoints(pts) : pts, parentArc * (1 - jitter * rLen)),
       });
     }
   }
@@ -1056,25 +1041,35 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
   applyModifierStack(guides, preset.modifiers, preset.seed);
 
   // Step 3b: child cards per guide (coverage)
-  const children = generateChildCards(preset, surface, guides);
+  // Clamp the full child before shortening so the shell cannot change the trim length.
+  let shellClampedPoints = 0;
+  const children = generateChildCards(preset, surface, guides, points => {
+    const result = clampSplineToGuideShell(points, surface, preset.guideShell, true);
+    shellClampedPoints += result.clampedCount;
+    return result.points;
+  });
   const allCurves = guides.concat(children);
   const childWidth = preset.childCards && preset.childCards.widthScale > 0 ? preset.childCards.widthScale : 1;
 
   // Step 4 & 5: Guide-Shell silhouette clamp + Analytical Head SDF push-out
-  let shellClampedPoints = 0;
   let sdfPushedPoints = 0;
   let minControlPointSdf = Infinity;
   let maxBishopNormalStepDeg = 0.0;
 
   const cards: RibbonCardInput[] = [];
 
+  const shellExcess = preset.guideShell.clampStrength > 0
+    ? (p: Vec3) => clampPointToGuideShell(p, surface, preset.guideShell).excess : undefined;
   for (const g of allCurves) {
-    // Guide-Shell clamp
-    const shellRes = clampSplineToGuideShell(g.points, surface, preset.guideShell, true);
-    shellClampedPoints += shellRes.clampedCount;
+    let shellPoints = g.points;
+    if (g.parentIndex < 0) {
+      const result = clampSplineToGuideShell(g.points, surface, preset.guideShell, true);
+      shellPoints = result.points;
+      shellClampedPoints += result.clampedCount;
+    }
 
     // Count points inside SDF margin before push-out
-    for (const pt of shellRes.points) {
+    for (const pt of shellPoints) {
       if (evalHeadSdfDistance(pt, headSdf) < gen.sdfMargin) {
         sdfPushedPoints++;
       }
@@ -1082,12 +1077,14 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
 
     // Analytical Head SDF push-out (lockRoot = false guarantees zero root penetration near ears/jaw)
     g.points = pushSplineOutsideHeadSdf(
-      shellRes.points,
+      shellPoints,
       headSdf,
       gen.sdfMargin,
       gen.sdfIterations,
       true,
-      false
+      false,
+      shellExcess,
+      preset.guideShell.clampStrength
     );
 
     // Measure post-push SDF clearance + per-point scalp normals for Bishop alignment

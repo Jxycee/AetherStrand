@@ -115,7 +115,9 @@ namespace AetherStrand.V2
             float margin = 0.008f,
             int iterations = 3,
             bool preserveSegmentLengths = true,
-            bool lockRoot = true)
+            bool lockRoot = true,
+            Func<Vector3, float> shellExcess = null,
+            float shellStrength = 1f)
         {
             int n = points.Length;
             var result = new Vector3[n];
@@ -126,14 +128,6 @@ namespace AetherStrand.V2
 
             if (preserveSegmentLengths && n > 1)
             {
-                // Root-to-tip sweep. Each segment keeps its rest length and its original direction from the
-                // already-corrected previous point. A segment whose end would come within the margin is turned
-                // toward the outward SDF gradient by the smallest angle that clears the margin (bisection on
-                // the angle; `iterations` sets the step count, 8 at least), so it never overshoots and the
-                // strand bends smoothly around the head. Pushing points one by one along their own gradients
-                // and restoring lengths afterwards folded short strands that hug the head (11 fade cards over
-                // 90 deg on the undercut); removing the whole inward part and then pushing out overshot and
-                // zigzagged.
                 int steps = Mathf.Max(8, iterations * 2);
                 // The root is pushed until it clears the margin: one linear step can stop short where the
                 // SDF is not a true distance (smooth unions, ellipsoids), and a root left inside leaves its
@@ -148,38 +142,74 @@ namespace AetherStrand.V2
                         result[0] += s0.Gradient * (margin - s0.Distance);
                     }
                 }
+                HeadSdfConfig head = cfg;
+                Vector3 previous = default;
                 for (int i = 1; i < n; i++)
                 {
                     Vector3 dir = points[i] - points[i - 1];
                     float rest = dir.magnitude;
                     if (rest <= 1e-8f) { result[i] = result[i - 1]; continue; }
                     dir /= rest;
-                    Vector3 prevPt = result[i - 1];
-                    Vector3 cand = prevPt + dir * rest;
-                    SdfSample s = Eval(cand, cfg);
-                    if (s.Distance >= margin) { result[i] = cand; continue; }
-
-                    // Rotation plane: the outward gradient and the part of the segment direction across it
-                    // (for a segment aimed straight in, the way the strand already runs on the surface).
-                    Vector3 grad = s.Gradient;
-                    Vector3 across = dir - grad * Vector3.Dot(dir, grad);
-                    if (across.magnitude < 1e-4f && i >= 2)
+                    dir -= previous * (2f * Mathf.Min(0f, Vector3.Dot(dir, previous)));
+                    Vector3 pivot = result[i - 1];
+                    Vector3 End(Vector3 d) => pivot + d * rest;
+                    float limit = 1e-6f + (shellExcess != null && shellStrength < 1f ? shellExcess(points[i]) : 0f);
+                    int Rank(Vector3 d)
                     {
-                        Vector3 prev = result[i - 1] - result[i - 2];
-                        across = prev - grad * Vector3.Dot(prev, grad);
+                        Vector3 p = End(d);
+                        if (EvalDistance(p, head) < margin) return 0;
+                        bool forward = Vector3.Dot(d, previous) >= 0f;
+                        bool inside = shellExcess == null || shellExcess(p) <= limit;
+                        return 1 + (forward ? 2 : 0) + (inside ? 1 : 0);
                     }
-                    if (across.magnitude < 1e-4f)
-                        across = Mathf.Abs(grad.y) < 0.9f ? new Vector3(-grad.z, 0f, grad.x) : new Vector3(0f, grad.z, -grad.y);
-                    across /= across.magnitude;
-                    float lo = Mathf.Atan2(Vector3.Dot(dir, across), Vector3.Dot(dir, grad)); // inside the margin
-                    float hi = 0f; // straight out along the gradient
-                    for (int k = 0; k < steps; k++)
+                    Vector3 best = dir;
+                    int initialRank = Rank(dir);
+                    int priority = initialRank;
+                    if (priority < 4)
                     {
-                        float mid = 0.5f * (lo + hi);
-                        Vector3 p = prevPt + (grad * Mathf.Cos(mid) + across * Mathf.Sin(mid)) * rest;
-                        if (EvalDistance(p, cfg) >= margin) hi = mid; else lo = mid;
+                        void Consider(Vector3 d)
+                        {
+                            int r = Rank(d);
+                            if (r > priority || (r == priority && Vector3.Dot(d, dir) > Vector3.Dot(best, dir)))
+                            {
+                                best = d;
+                                priority = r;
+                            }
+                        }
+                        Vector3 grad = Eval(End(dir), head, 0.001f).Gradient;
+                        Consider(initialRank == 0 ? grad : grad * -1f);
+                        if (priority < 4 && previous.sqrMagnitude > 0f) Consider(previous);
+                        if (priority < 4)
+                        {
+                            Vector3 normal = Eval(pivot, head, 0.001f).Gradient;
+                            Consider(normal);
+                            Consider(normal * -1f);
+                        }
+                        if (priority < 4)
+                        {
+                            for (int j = 0; j < 128; j++)
+                            {
+                                float y = (2 * j + 1) / 128f - 1f;
+                                float radius = Mathf.Sqrt(1f - y * y);
+                                float angle = j * 2.39996323f;
+                                Consider(new Vector3(radius * Mathf.Cos(angle), y, radius * Mathf.Sin(angle)));
+                            }
+                        }
+                        if (priority > initialRank)
+                        {
+                            Vector3 bad = dir;
+                            for (int k = 0; k < 32 && (best - bad).magnitude * rest > 1e-7f; k++)
+                            {
+                                Vector3 sum = best + bad;
+                                float sumLength = sum.magnitude;
+                                if (sumLength < 1e-6f) break;
+                                Vector3 mid = sum / sumLength;
+                                if (Rank(mid) >= priority) best = mid; else bad = mid;
+                            }
+                        }
                     }
-                    result[i] = prevPt + (grad * Mathf.Cos(hi) + across * Mathf.Sin(hi)) * rest;
+                    result[i] = End(best);
+                    previous = best;
                 }
             }
             else

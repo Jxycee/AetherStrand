@@ -753,35 +753,15 @@ namespace AetherStrand.V2
             return total;
         }
 
-        /// <summary>Keeps the first `target` of the polyline's arc length (all of it when shorter), same point
-        /// count. Point i moves to arc position s_i * target / total along the original polyline (s_i its own
-        /// arc position), so the result equals the input at target = total and changes continuously with
-        /// target: rounding near the cutoff can never redistribute the interior points (a uniform resample
-        /// did, and differently in each compiler).</summary>
+        /// <summary>Shorten about the root, preserving every segment tangent and length ratio.</summary>
         private static Vector3[] TrimToArcLength(Vector3[] pts, float target)
         {
-            int n = pts.Length;
             float total = ArcLength(pts);
-            if (n < 2 || total <= target || total <= 1e-12f) return (Vector3[])pts.Clone();
-            float k = Mathf.Max(target, 0f) / total;
-            var outPts = new Vector3[n];
-            outPts[0] = pts[0];
-            float acc = 0f; // arc position of pts[i]
-            int seg = 1; float segStart = 0f; // walk: segment [seg-1, seg] starts at arc segStart
-            for (int i = 1; i < n; i++)
-            {
-                acc += Vector3.Distance(pts[i - 1], pts[i]);
-                float s = acc * k;
-                while (seg < n - 1 && segStart + Vector3.Distance(pts[seg - 1], pts[seg]) < s)
-                {
-                    segStart += Vector3.Distance(pts[seg - 1], pts[seg]);
-                    seg++;
-                }
-                float sl = Vector3.Distance(pts[seg - 1], pts[seg]);
-                float a = sl > 1e-12f ? Mathf.Clamp01((s - segStart) / sl) : 0f;
-                outPts[i] = Vector3.Lerp(pts[seg - 1], pts[seg], a);
-            }
-            return outPts;
+            if (total == 0f || target >= total) return (Vector3[])pts.Clone();
+            float k = Mathf.Max(0f, target) / total;
+            var result = new Vector3[pts.Length];
+            for (int i = 0; i < pts.Length; i++) result[i] = Vector3.Lerp(pts[0], pts[i], k);
+            return result;
         }
 
         /// <summary>
@@ -794,7 +774,8 @@ namespace AetherStrand.V2
         public static List<CompiledGuideCurve> GenerateChildCards(
             HairPresetV2 preset,
             in ScalpSurfaceConfig surfaceIn,
-            List<CompiledGuideCurve> guides)
+            List<CompiledGuideCurve> guides,
+            Func<Vector3[], Vector3[]> preparePoints = null)
         {
             ScalpSurfaceConfig surface = surfaceIn;
             ChildCardConfig cfg = preset.ChildCards;
@@ -887,7 +868,7 @@ namespace AetherStrand.V2
                         ParentIndex = gi,
                         // Length jitter is a share of the parent's arc length; the blended child can be
                         // longer than its parent, so trim to an absolute target.
-                        Points = TrimToArcLength(pts, parentArc * (1f - jitter * rLen))
+                        Points = TrimToArcLength(preparePoints != null ? preparePoints(pts) : pts, parentArc * (1f - jitter * rLen))
                     });
                 }
             }
@@ -919,25 +900,39 @@ namespace AetherStrand.V2
             ApplyModifierStack(guides, preset.Modifiers, preset.Seed);
 
             // Step 3b: child cards per guide (coverage)
-            List<CompiledGuideCurve> children = GenerateChildCards(preset, surface, guides);
+            // Clamp the full child before shortening so the shell cannot change the trim length.
+            int shellClampedPoints = 0;
+            List<CompiledGuideCurve> children = GenerateChildCards(preset, surface, guides, points =>
+            {
+                Vector3[] clamped = AetherStrandScalpFields.ClampSplineToGuideShell(
+                    points, surface, preset.GuideShell, out int count, true);
+                shellClampedPoints += count;
+                return clamped;
+            });
             var allCurves = new List<CompiledGuideCurve>(guides.Count + children.Count);
             allCurves.AddRange(guides);
             allCurves.AddRange(children);
             float childWidth = preset.ChildCards.WidthScale > 0f ? preset.ChildCards.WidthScale : 1f;
 
             // Steps 4 & 5: Guide-Shell clamp + Analytical Head SDF push-out
-            int shellClampedPoints = 0;
             int sdfPushedPoints = 0;
             float minControlPointSdf = float.PositiveInfinity;
             float maxBishopNormalStepDeg = 0f;
 
             var cards = new List<RibbonCardInput>(allCurves.Count);
 
+            Func<Vector3, float> shellExcess = null;
+            if (preset.GuideShell.ClampStrength > 0f)
+                shellExcess = p => AetherStrandScalpFields.ClampPointToGuideShell(p, surface, preset.GuideShell).Excess;
             foreach (CompiledGuideCurve g in allCurves)
             {
-                Vector3[] shellPts = AetherStrandScalpFields.ClampSplineToGuideShell(
-                    g.Points, surface, preset.GuideShell, out int clampedCount, true);
-                shellClampedPoints += clampedCount;
+                Vector3[] shellPts = g.Points;
+                if (g.ParentIndex < 0)
+                {
+                    shellPts = AetherStrandScalpFields.ClampSplineToGuideShell(
+                        g.Points, surface, preset.GuideShell, out int clampedCount, true);
+                    shellClampedPoints += clampedCount;
+                }
 
                 for (int i = 0; i < shellPts.Length; i++)
                 {
@@ -946,7 +941,7 @@ namespace AetherStrand.V2
                 }
 
                 g.Points = AetherStrandHeadSdf.PushSplineOutside(
-                    shellPts, headSdf, gen.SdfMargin, gen.SdfIterations, true, false);
+                    shellPts, headSdf, gen.SdfMargin, gen.SdfIterations, true, false, shellExcess, preset.GuideShell.ClampStrength);
 
                 var pointScalpNormals = new Vector3[g.Points.Length];
                 for (int i = 0; i < g.Points.Length; i++)
