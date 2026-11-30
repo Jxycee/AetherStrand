@@ -25,6 +25,12 @@ public static class V2HeadBindingTest
     }
 
     static string F(float v) { return v.ToString("0.###", CultureInfo.InvariantCulture); }
+    static string SampleNumber(int count, float v) { return count > 0 ? F(v) : "null"; }
+
+    static string DriftText(AetherStrandV2HeadBinding.DriftSample sample)
+    {
+        return sample.Samples > 0 ? "max " + F(sample.MaxMm) + " mm, mean " + F(sample.MeanMm) + " mm" : "no samples";
+    }
 
     static void Inner()
     {
@@ -102,8 +108,9 @@ public static class V2HeadBindingTest
             sb.AppendFormat("{0}\"{1}\": {2}", i > 0 ? ", " : " ", residuals[i].Name, F(residuals[i].ResidualMm));
         sb.Append(" },\n");
         sb.AppendFormat("  \"headSurfaceTriangles\": {0},\n", surface.Triangles.Length / 3);
-        sb.AppendFormat("  \"rootProjection\": {{ \"roots\": {0}, \"invalid\": {1}, \"minDistanceMm\": {2}, \"maxDistanceMm\": {3} }},\n",
-            rootStats.Roots, rootStats.InvalidBindings, F(rootStats.MinDistanceMm), F(rootStats.MaxDistanceMm));
+        sb.AppendFormat("  \"rootProjection\": {{ \"roots\": {0}, \"invalid\": {1}, \"minDistanceMm\": {2}, \"maxDistanceMm\": {3}, \"samples\": {4} }},\n",
+            rootStats.Roots, rootStats.InvalidBindings, SampleNumber(rootStats.Samples, rootStats.MinDistanceMm),
+            SampleNumber(rootStats.Samples, rootStats.MaxDistanceMm), rootStats.Samples);
         sb.AppendFormat("  \"penetrationBefore\": {{ \"verticesInside\": {0}, \"maxInsideMm\": {1}, \"templeVerticesInside\": {2}, \"maxTempleInsideMm\": {3} }},\n",
             before.VerticesInside, F(before.MaxInsideMm), before.TempleVerticesInside, F(before.MaxTempleInsideMm));
         sb.AppendFormat("  \"pushOut\": {{ \"marginMm\": {0}, \"verticesMoved\": {1}, \"skipped\": {2}, \"p50Mm\": {3}, \"maxMm\": {4} }},\n",
@@ -112,25 +119,28 @@ public static class V2HeadBindingTest
         sb.AppendFormat("  \"degenerateSelfCheck\": \"{0}\",\n", selfCheck);
         sb.AppendFormat("  \"penetrationAfter\": {{ \"verticesInside\": {0}, \"maxInsideMm\": {1}, \"templeVerticesInside\": {2}, \"maxTempleInsideMm\": {3} }},\n",
             after.VerticesInside, F(after.MaxInsideMm), after.TempleVerticesInside, F(after.MaxTempleInsideMm));
-        sb.AppendFormat("  \"neutralOffsetMm\": {{ \"max\": {0}, \"mean\": {1} }},\n",
-            F(neutralOffset.MaxMm), F(neutralOffset.MeanMm));
+        sb.AppendFormat("  \"neutralOffsetMm\": {{ \"max\": {0}, \"mean\": {1}, \"samples\": {2} }},\n",
+            SampleNumber(neutralOffset.Samples, neutralOffset.MaxMm), SampleNumber(neutralOffset.Samples, neutralOffset.MeanMm),
+            neutralOffset.Samples);
         sb.Append("  \"rootDriftMm\": [\n");
         for (int i = 0; i < drift.Count; i++)
-            sb.AppendFormat("    {{ \"pose\": \"{0}\", \"max\": {1}, \"mean\": {2} }}{3}\n",
-                drift[i].Pose.Replace("\"", "'"), F(drift[i].MaxMm), F(drift[i].MeanMm), i + 1 < drift.Count ? "," : "");
+            var sample = drift[i];
+            sb.AppendFormat("    {{ \"pose\": \"{0}\", \"max\": {1}, \"mean\": {2}, \"samples\": {3} }}{4}\n",
+                sample.Pose.Replace("\"", "'"), SampleNumber(sample.Samples, sample.MaxMm),
+                SampleNumber(sample.Samples, sample.MeanMm), sample.Samples, i + 1 < drift.Count ? "," : "");
         sb.Append("  ],\n");
         sb.AppendFormat("  \"schemaErrors\": {0}\n", schemaErrors == null ? 0 : schemaErrors.Count);
         sb.Append("}\n");
         string reportPath = Path.Combine(outDir, "v2_headbinding_" + tag + ".json");
         File.WriteAllText(reportPath, sb.ToString(), new UTF8Encoding(false));
 
-        DriftSampleSummary(drift, out float driftMax, out float driftMean);
         Debug.Log("V2HEAD roots " + rootStats.Roots + " invalid " + rootStats.InvalidBindings +
+                  (rootStats.Samples == 0 ? " (no samples)" : "") +
                   " | temple inside before " + F(before.MaxTempleInsideMm) + " mm, after " + F(after.MaxTempleInsideMm) + " mm" +
                   " | pushed " + moved + " skipped " + pushSkipped + " p50 " + F(pushP50) + " max " + F(pushMax) + " mm" +
                   " | degenerate tris " + degenerate + " | selfcheck " + selfCheck +
-                  " | neutral offset max " + F(neutralOffset.MaxMm) + " mm, mean " + F(neutralOffset.MeanMm) + " mm" +
-                  " | drift max " + F(driftMax) + " mm, mean " + F(driftMean) + " mm | report " + reportPath);
+                  " | neutral offset " + DriftText(neutralOffset) +
+                  " | drift " + DriftText(drift[drift.Count - 1]) + " | report " + reportPath);
         if (rootStats.InvalidBindings > 0) throw new Exception(rootStats.InvalidBindings + " roots have invalid bindings");
         if (!selfCheck.StartsWith("pass")) throw new Exception("degenerate self-check failed: " + selfCheck);
     }
@@ -174,9 +184,4 @@ public static class V2HeadBindingTest
         return "pass (" + cases.Length + " cases)";
     }
 
-    static void DriftSampleSummary(System.Collections.Generic.List<AetherStrandV2HeadBinding.DriftSample> drift, out float max, out float mean)
-    {
-        var all = drift[drift.Count - 1];
-        max = all.MaxMm; mean = all.MeanMm;
-    }
 }

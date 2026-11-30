@@ -292,7 +292,7 @@ namespace AetherStrand.V2.Editor
 
         public static SurfaceHit Closest(HeadSurface s, Vector3 p)
         {
-            var best = new SurfaceHit { Triangle = -1, SignedDistance = float.PositiveInfinity };
+            var best = new SurfaceHit { Triangle = -1 };
             float bestD2 = float.PositiveInfinity;
             Vector3[] v = s.RestVertices;
             int[] t = s.Triangles;
@@ -323,7 +323,7 @@ namespace AetherStrand.V2.Editor
                     best.Normal = s.Normals.AtClosestFeature(best.Triangle, best.Bary).normalized * s.WindingSign;
                     // Opposed incident faces can cancel on inconsistent/open geometry.
                     if (best.Normal.sqrMagnitude == 0f)
-                        return new SurfaceHit { Triangle = -1, SignedDistance = float.PositiveInfinity };
+                        return new SurfaceHit { Triangle = -1 };
                 }
                 float d = Mathf.Sqrt(bestD2);
                 best.SignedDistance = Vector3.Dot(p - best.Point, best.Normal) >= 0f ? d : -d;
@@ -565,6 +565,7 @@ namespace AetherStrand.V2.Editor
         {
             public int Roots;
             public int InvalidBindings;
+            public int Samples;
             public float MinDistanceMm;
             public float MaxDistanceMm;
         }
@@ -576,7 +577,7 @@ namespace AetherStrand.V2.Editor
         public static List<RootBinding> ProjectRoots(HeadSurface s, IList<Vector3> roots, out RootProjectionStats stats)
         {
             var list = new List<RootBinding>(roots.Count);
-            stats = new RootProjectionStats { Roots = roots.Count, MinDistanceMm = float.PositiveInfinity, MaxDistanceMm = float.NegativeInfinity };
+            stats = new RootProjectionStats { Roots = roots.Count };
             foreach (Vector3 r in roots)
             {
                 SurfaceHit hit = Closest(s, r);
@@ -584,8 +585,9 @@ namespace AetherStrand.V2.Editor
                 list.Add(b);
                 if (!IsValid(b)) { stats.InvalidBindings++; continue; }
                 float mm = hit.SignedDistance * 1000f;
-                stats.MinDistanceMm = Mathf.Min(stats.MinDistanceMm, mm);
-                stats.MaxDistanceMm = Mathf.Max(stats.MaxDistanceMm, mm);
+                stats.MinDistanceMm = stats.Samples == 0 ? mm : Mathf.Min(stats.MinDistanceMm, mm);
+                stats.MaxDistanceMm = stats.Samples == 0 ? mm : Mathf.Max(stats.MaxDistanceMm, mm);
+                stats.Samples++;
             }
             return list;
         }
@@ -610,6 +612,7 @@ namespace AetherStrand.V2.Editor
         public struct DriftSample
         {
             public string Pose;
+            public int Samples;
             public float MaxMm;
             public float MeanMm;
         }
@@ -686,9 +689,18 @@ namespace AetherStrand.V2.Editor
                     }
                 }
 
-                float allMax = 0f, meanSum = 0f;
-                foreach (DriftSample d in samples) { allMax = Mathf.Max(allMax, d.MaxMm); meanSum += d.MeanMm; }
-                samples.Add(new DriftSample { Pose = "ALL", MaxMm = allMax, MeanMm = samples.Count > 0 ? meanSum / samples.Count : 0f });
+                var all = new DriftSample { Pose = "ALL" };
+                int measuredPoses = 0;
+                foreach (DriftSample d in samples)
+                {
+                    if (d.Samples == 0) continue;
+                    all.MaxMm = Mathf.Max(all.MaxMm, d.MaxMm);
+                    all.MeanMm += d.MeanMm;
+                    all.Samples += d.Samples;
+                    measuredPoses++;
+                }
+                if (measuredPoses > 0) all.MeanMm /= measuredPoses;
+                samples.Add(all);
             }
             finally
             {
@@ -705,13 +717,14 @@ namespace AetherStrand.V2.Editor
             int count = 0;
             foreach (RootBinding binding in bindings)
             {
-                if (!IsValid(binding)) continue;
+                if (!IsValid(binding) || binding.Triangle >= surface.Triangles.Length / 3) continue;
                 float mm = Vector3.Distance(Evaluate(surface, posed, binding), Evaluate(surface, reference, binding)) * 1000f;
+                if (!IsFinite(mm)) continue;
                 max = Mathf.Max(max, mm);
                 sum += mm;
                 count++;
             }
-            return new DriftSample { Pose = pose, MaxMm = max, MeanMm = count > 0 ? sum / count : 0f };
+            return new DriftSample { Pose = pose, Samples = count, MaxMm = max, MeanMm = count > 0 ? sum / count : 0f };
         }
     }
 }

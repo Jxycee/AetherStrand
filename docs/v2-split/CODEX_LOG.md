@@ -43,3 +43,9 @@ Done check: offline .NET tests using the installed Unity managed assemblies pass
 The Tobin report now gives neutral offset separately as the distance between the bound point on the captured binding surface and the same point on a fresh neutral bake. Yaw, pitch and blendshape drift start at that fresh bake. The pose summary excludes the neutral offset. Head rotation and blendshape weights are restored if a sample fails.
 
 Done check: offline .NET check on the production calculation reported a 5 mm neutral offset and a separate 2 mm pose delta. Claude needs to verify the new JSON and inspect the neutral offset and yaw/pitch drift on Tobin independently.
+
+### 2026-11-29 · CX-1.6 · this commit
+
+Projection and drift summaries now count measured samples. The report writes null distances for an empty set and logs “no samples.” Measurements initialize their extrema from the first real sample, including a range entirely below zero. Invalid roots and non-finite pose samples do not contribute to drift summaries.
+
+Done check: offline .NET tests passed empty projection and drift, a one-sample negative range, and all earlier head-binding cases. Claude needs to verify the JSON report on Tobin along with the rest of CX-1.
