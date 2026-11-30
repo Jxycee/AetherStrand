@@ -8,7 +8,7 @@ import { defaultWebBustHeadSdf, evalHeadSdfDistance, pushSplineOutsideHeadSdf } 
 import { CardLayerId, CrossSectionType, validateCompiledMesh } from "../../../src/v2/meshSchema.ts";
 import { buildRibbonMesh, computeBishopFrames } from "../../../src/v2/ribbonGeometry.ts";
 import { clampPointToGuideShell, clampSplineToGuideShell, defaultWebBustScalpSurface, evalScalpSurface, worldToScalpUv } from "../../../src/v2/scalpFields.ts";
-import { applyModifierStack, compileHairPresetV2, estimateWeightedScalpArea, generateBaseGuides,
+import { applyModifierStack, blendCardBoneWeights, compileHairPresetV2, estimateWeightedScalpArea, generateBaseGuides,
   sampleGuideRootsBridson } from "../../../src/v2/universalCompiler.ts";
 
 const args = process.argv.slice(2);
@@ -21,6 +21,21 @@ const preset = JSON.parse(readFileSync(presetPath, "utf8"));
 const vec = (x, y, z) => ({ x, y, z });
 const xyz = ["x", "y", "z"];
 const xyzw = [...xyz, "w"];
+const influence = (boneIndex, weight) => ({ boneIndex, weight });
+const headBoneIndex = 2;
+const rigid = [influence(headBoneIndex, 1)];
+const neckBlend = [0.80, 0.88, 0.92].map(weight => [influence(headBoneIndex, weight), influence(1, 1 - weight)]);
+const manyBones = [influence(headBoneIndex, 0.55), influence(1, 0.15), influence(4, 0.10),
+  influence(3, 0.10), influence(5, 0.06), influence(6, 0.04)];
+const weightFixtures = [
+  { id: "nape", triangle: neckBlend, expected: [influence(headBoneIndex, 0.88), influence(1, 0.12)] },
+  { id: "headOnly", triangle: [rigid, rigid, rigid], expected: rigid },
+  { id: "mainLock", layer: CardLayerId.MainLocks, triangle: neckBlend, expected: rigid },
+  { id: "triangleCorner", bary: vec(0, 0, 1), triangle: [neckBlend[0], neckBlend[1], rigid], expected: rigid },
+  { id: "topFour", triangle: [manyBones, manyBones, manyBones],
+    expected: [influence(headBoneIndex, 0.55 / 0.9), influence(1, 0.15 / 0.9),
+      influence(3, 0.10 / 0.9), influence(4, 0.10 / 0.9)] }
+].map(fixture => ({ layer: CardLayerId.FadeCaps, headBoneIndex, bary: vec(0.25, 0.25, 0.5), ...fixture }));
 const fixtureCards = [
   CrossSectionType.Flat2, CrossSectionType.VShape3,
   CrossSectionType.Curved4, CrossSectionType.TaperedPrism3
@@ -179,7 +194,8 @@ async function runCSharp() {
         reject(error);
       }
     });
-    child.stdin.end(JSON.stringify({ cards: fixtureCards, shellPush: shellPushFixtures, narrowCap: narrowCapFixture }));
+    child.stdin.end(JSON.stringify({ cards: fixtureCards, shellPush: shellPushFixtures, narrowCap: narrowCapFixture,
+      cardWeights: weightFixtures }));
   });
 }
 
@@ -311,6 +327,14 @@ function validate(field, tsErrors, csErrors) {
 }
 
 const cs = await runCSharp();
+for (const [index, { id, layer, headBoneIndex, bary, triangle, expected }] of weightFixtures.entries()) {
+  const tsWeights = blendCardBoneWeights(layer, headBoneIndex, bary, triangle);
+  const csWeights = cs.fixture.cardWeights[index];
+  compare(`cardWeights.${id}.bones`, components(tsWeights, "boneIndex"), components(csWeights, "boneIndex"), { exact: true });
+  compare(`cardWeights.${id}.weights`, components(tsWeights, "weight"), components(csWeights, "weight"));
+  compare(`cardWeights.${id}.expectedBones`, components(tsWeights, "boneIndex"), components(expected, "boneIndex"), { exact: true });
+  compare(`cardWeights.${id}.expectedWeights`, components(tsWeights, "weight"), components(expected, "weight"));
+}
 const surface = (preset.useCustomScalpSurface ?? (preset.scalpSurface != null)) && preset.scalpSurface != null
   ? preset.scalpSurface : defaultWebBustScalpSurface();
 const ts = compileHairPresetV2(preset);

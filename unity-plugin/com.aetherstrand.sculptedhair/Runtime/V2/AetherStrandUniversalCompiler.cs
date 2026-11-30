@@ -227,6 +227,21 @@ namespace AetherStrand.V2
         /// <summary>Index of the parent guide for a child card, -1 for a guide.</summary>
         public int ParentIndex = -1;
         public Vector3d[] Points;
+        /// <summary>First ribbon vertex, or -1 if this curve did not emit a card.</summary>
+        public int MeshVertexStart { get; internal set; } = -1;
+        public int MeshVertexCount { get; internal set; }
+    }
+
+    public struct CardBoneInfluence
+    {
+        public int BoneIndex;
+        public double Weight;
+
+        public CardBoneInfluence(int boneIndex, double weight)
+        {
+            BoneIndex = boneIndex;
+            Weight = weight;
+        }
     }
 
     public struct CompilerStats
@@ -256,6 +271,48 @@ namespace AetherStrand.V2
 
     public static class AetherStrandUniversalCompiler
     {
+        /// <summary>Head-rigid outside FadeCaps. For FadeCaps, use the strongest four positive
+        /// barycentrically blended influences, with bone index as the tie-breaker.</summary>
+        public static CardBoneInfluence[] BlendCardBoneWeights(CardLayerId layer, int headBoneIndex, Vector3d bary,
+            ReadOnlySpan<CardBoneInfluence> a, ReadOnlySpan<CardBoneInfluence> b, ReadOnlySpan<CardBoneInfluence> c)
+        {
+            if (layer != CardLayerId.FadeCaps) return new[] { new CardBoneInfluence(headBoneIndex, 1.0) };
+
+            var byBone = new Dictionary<int, double>();
+            AddVertex(a, bary.x);
+            AddVertex(b, bary.y);
+            AddVertex(c, bary.z);
+            if (byBone.Count == 0) return new[] { new CardBoneInfluence(headBoneIndex, 1.0) };
+
+            var ordered = new List<CardBoneInfluence>(byBone.Count);
+            foreach (var pair in byBone) ordered.Add(new CardBoneInfluence(pair.Key, pair.Value));
+            ordered.Sort((left, right) =>
+            {
+                int byWeight = right.Weight.CompareTo(left.Weight);
+                return byWeight != 0 ? byWeight : left.BoneIndex.CompareTo(right.BoneIndex);
+            });
+
+            int count = Math.Min(4, ordered.Count);
+            double total = 0.0;
+            for (int i = 0; i < count; i++) total += ordered[i].Weight;
+            var result = new CardBoneInfluence[count];
+            for (int i = 0; i < count; i++)
+                result[i] = new CardBoneInfluence(ordered[i].BoneIndex, ordered[i].Weight / total);
+            return result;
+
+            void AddVertex(ReadOnlySpan<CardBoneInfluence> influences, double fraction)
+            {
+                if (!(fraction > 0.0)) return;
+                foreach (var influence in influences)
+                {
+                    double weight = fraction * influence.Weight;
+                    if (!(weight > 0.0) || double.IsInfinity(weight)) continue;
+                    byBone.TryGetValue(influence.BoneIndex, out double existing);
+                    byBone[influence.BoneIndex] = existing + weight;
+                }
+            }
+        }
+
         private static double Smoothstep(double edge0, double edge1, double x)
         {
             double span = Math.Max(edge1 - edge0, 1e-6);
@@ -1343,6 +1400,7 @@ namespace AetherStrand.V2
             double maxBishopNormalStepDeg = 0.0;
 
             var cards = new List<RibbonCardInput>(allCurves.Count);
+            var meshedCurves = new List<CompiledGuideCurve>(allCurves.Count);
 
             Func<Vector3d, double> shellExcess = null;
             if (preset.GuideShell.ClampStrength > 0.0)
@@ -1417,6 +1475,7 @@ namespace AetherStrand.V2
                 // than half its width (the centre line was already cut at the edge).
                 double[] pointMaxWidth = isInner ? InnerMassWidthCaps(preset, surface, g.Points, frames, cardWidth) : null;
 
+                meshedCurves.Add(g);
                 cards.Add(new RibbonCardInput
                 {
                     Points = g.Points,
@@ -1440,7 +1499,11 @@ namespace AetherStrand.V2
             }
 
             // Step 6: Bishop ribbon meshing (AET-25)
-            CompiledHairMeshData mesh = AetherStrandRibbonGeometry.BuildRibbonMesh(cards);
+            CompiledHairMeshData mesh = AetherStrandRibbonGeometry.BuildRibbonMesh(cards, (card, first, count) =>
+            {
+                meshedCurves[card].MeshVertexStart = first;
+                meshedCurves[card].MeshVertexCount = count;
+            });
 
             // Step 7: Smooth-Dome dual normal transfer into UV2 (AET-26)
             AetherStrandDomeNormals.ApplySmoothDomeDualNormals(mesh, domeNormals);

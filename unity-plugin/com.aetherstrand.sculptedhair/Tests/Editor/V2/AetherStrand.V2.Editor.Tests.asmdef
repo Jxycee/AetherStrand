@@ -3,7 +3,8 @@
     "rootNamespace": "AetherStrand.V2.Editor.Tests",
     "references": [
         "AetherStrand.Editor",
-        "AetherStrand.V2.Editor"
+        "AetherStrand.V2.Editor",
+        "AetherStrand.V2.Runtime"
     ],
     "includePlatforms": ["Editor"],
     "optionalUnityReferences": ["TestAssemblies"],

@@ -607,6 +607,69 @@ namespace AetherStrand.V2.Editor
             return vertices[s.Triangles[i]] * b.Bary.x + vertices[s.Triangles[i + 1]] * b.Bary.y + vertices[s.Triangles[i + 2]] * b.Bary.z;
         }
 
+        // ------------------------------------------------------------------ card skinning
+
+        /// <summary>Attaches a mesh already fitted in neutral head space. Each emitted card uses its
+        /// root's binding for the full vertex range. Call before replacing the source head mesh.</summary>
+        public static SkinnedMeshRenderer AttachSkinnedHair(GameObject hair, Transform head, HeadSurface surface,
+            CompiledHairMeshData data, Mesh mesh,
+            IReadOnlyList<(int FirstVertex, int VertexCount, RootBinding Root)> cards, Material[] materials)
+        {
+            Transform[] bones = surface.Renderer.bones;
+            int headIndex = Array.IndexOf(bones, head);
+            if (headIndex < 0) throw new ArgumentException("The bound skin renderer has no Head bone.", nameof(head));
+
+            Mesh source = surface.Renderer.sharedMesh;
+            var counts = source.GetBonesPerVertex();
+            var sourceWeights = source.GetAllBoneWeights();
+            var offsets = new int[counts.Length + 1];
+            for (int i = 0; i < counts.Length; i++) offsets[i + 1] = offsets[i] + counts[i];
+            var influences = new CardBoneInfluence[sourceWeights.Length];
+            for (int i = 0; i < influences.Length; i++)
+                influences[i] = new CardBoneInfluence(sourceWeights[i].boneIndex, sourceWeights[i].weight);
+
+            var weights = new BoneWeight[mesh.vertexCount];
+            Array.Fill(weights, new BoneWeight { boneIndex0 = headIndex, weight0 = 1f });
+            foreach (var (first, count, root) in cards)
+            {
+                if ((CardLayerId)Mathf.RoundToInt(data.Uv3[first].w) != CardLayerId.FadeCaps ||
+                    !IsValid(root) || root.Triangle >= surface.Triangles.Length / 3) continue;
+                int t = root.Triangle * 3;
+                var blend = AetherStrandUniversalCompiler.BlendCardBoneWeights(CardLayerId.FadeCaps, headIndex, (Vector3d)root.Bary,
+                    VertexWeights(t), VertexWeights(t + 1), VertexWeights(t + 2));
+                var weight = new BoneWeight { boneIndex0 = blend[0].BoneIndex, weight0 = (float)blend[0].Weight };
+                if (blend.Length > 1) { weight.boneIndex1 = blend[1].BoneIndex; weight.weight1 = (float)blend[1].Weight; }
+                if (blend.Length > 2) { weight.boneIndex2 = blend[2].BoneIndex; weight.weight2 = (float)blend[2].Weight; }
+                if (blend.Length > 3) { weight.boneIndex3 = blend[3].BoneIndex; weight.weight3 = (float)blend[3].Weight; }
+                Array.Fill(weights, weight, first, count);
+            }
+
+            hair.transform.SetParent(head, false);
+            // The fitted mesh is already in the captured neutral pose, so bind from that pose
+            // instead of applying the source mesh's import bindposes a second time.
+            var bindposes = new Matrix4x4[bones.Length];
+            for (int i = 0; i < bones.Length; i++)
+                bindposes[i] = bones[i] != null ? bones[i].worldToLocalMatrix * hair.transform.localToWorldMatrix : Matrix4x4.identity;
+            mesh.bindposes = bindposes;
+            mesh.boneWeights = weights;
+
+            var renderer = hair.AddComponent<SkinnedMeshRenderer>();
+            renderer.bones = bones;
+            renderer.rootBone = head;
+            renderer.quality = SkinQuality.Bone4;
+            renderer.sharedMesh = mesh;
+            renderer.sharedMaterials = materials;
+            renderer.localBounds = mesh.bounds;
+            renderer.updateWhenOffscreen = true;
+            return renderer;
+
+            ReadOnlySpan<CardBoneInfluence> VertexWeights(int corner)
+            {
+                int vertex = surface.SourceVertex[surface.Triangles[corner]];
+                return influences.AsSpan(offsets[vertex], counts[vertex]);
+            }
+        }
+
         // ------------------------------------------------------------------ root drift
 
         public struct DriftSample
@@ -617,22 +680,32 @@ namespace AetherStrand.V2.Editor
             public float MeanMm;
         }
 
+        public static IEnumerable<(string Name, Vector3 Euler)> RootDriftBonePoses()
+        {
+            yield return ("head yaw +45", new Vector3(0f, 45f, 0f));
+            yield return ("head yaw -45", new Vector3(0f, -45f, 0f));
+            yield return ("head pitch +30", new Vector3(30f, 0f, 0f));
+            yield return ("head pitch -30", new Vector3(-30f, 0f, 0f));
+        }
+
         /// <summary>
-        /// Bakes the head renderer in its current pose and returns head-surface vertices in head-bone
-        /// space. Hair in slice 1 rides the head bone rigidly, so any movement of a bound surface point in
-        /// head-bone space is drift the hair root will show (facial shapes, jaw/neck weights).
+        /// Bakes the head renderer in its current pose and returns head-surface vertices in head-bone space.
         /// </summary>
         public static Vector3[] BakePosedSurface(HeadSurface s, Transform headBone, Mesh scratch)
         {
-            SkinnedMeshRenderer smr = s.Renderer;
+            return BakeHeadSpace(s.Renderer, headBone, scratch, s.SourceVertex);
+        }
+
+        private static Vector3[] BakeHeadSpace(SkinnedMeshRenderer smr, Transform headBone, Mesh scratch, int[] vertices = null)
+        {
             smr.BakeMesh(scratch, true);
             Vector3[] baked = scratch.vertices;
             // BakeMesh(useScale: true) gives vertices in renderer space with its scale applied.
             Matrix4x4 rendererToWorld = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
             Matrix4x4 worldToHead = headBone.worldToLocalMatrix;
-            var outV = new Vector3[s.SourceVertex.Length];
+            var outV = new Vector3[vertices?.Length ?? baked.Length];
             for (int i = 0; i < outV.Length; i++)
-                outV[i] = worldToHead.MultiplyPoint3x4(rendererToWorld.MultiplyPoint3x4(baked[s.SourceVertex[i]]));
+                outV[i] = worldToHead.MultiplyPoint3x4(rendererToWorld.MultiplyPoint3x4(baked[vertices == null ? i : vertices[i]]));
             return outV;
         }
 
@@ -662,23 +735,37 @@ namespace AetherStrand.V2.Editor
             IList<RootBinding> bindings, out DriftSample neutralOffset,
             Action<string, IReadOnlyList<(int Index, float Mm)>> onBonePose)
         {
+            return MeasureRootDrift(s, headBone, bindings, out neutralOffset, onBonePose, null, null);
+        }
+
+        /// <summary>Measures the movement of the bound skin point relative to the baked hair root row.
+        /// A zero-length row denotes a curve that did not emit a ribbon. Neutral surface offsets are
+        /// still reported for every projected curve.</summary>
+        public static List<DriftSample> MeasureRootDrift(HeadSurface s, Transform headBone,
+            IList<RootBinding> bindings, out DriftSample neutralOffset,
+            Action<string, IReadOnlyList<(int Index, float Mm)>> onBonePose, SkinnedMeshRenderer hair,
+            IReadOnlyList<(int FirstVertex, int VertexCount)> rootRows)
+        {
+            if ((hair == null) != (rootRows == null) || (rootRows != null && rootRows.Count != bindings.Count))
+                throw new ArgumentException("Supply a hair renderer and one root row per binding together.", nameof(rootRows));
+
             var samples = new List<DriftSample>();
             var scratch = new Mesh { name = "AetherStrandDriftScratch" };
+            var hairScratch = hair != null ? new Mesh { name = "AetherStrandHairDriftScratch" } : null;
             Quaternion headRest = headBone.localRotation;
             try
             {
                 Vector3[] neutral = BakePosedSurface(s, headBone, scratch);
+                Vector3[] hairNeutral = hair != null ? BakeHeadSpace(hair, headBone, hairScratch) : null;
                 neutralOffset = MeasurePoseOffset(s, bindings, s.RestVertices, neutral, "neutral offset");
 
-                foreach (var (name, euler) in new[]
-                {
-                    ("head yaw +45", new Vector3(0f, 45f, 0f)), ("head yaw -45", new Vector3(0f, -45f, 0f)),
-                    ("head pitch +30", new Vector3(30f, 0f, 0f)), ("head pitch -30", new Vector3(-30f, 0f, 0f)),
-                })
+                foreach (var (name, euler) in RootDriftBonePoses())
                 {
                     headBone.localRotation = headRest * Quaternion.Euler(euler);
                     var roots = onBonePose == null ? null : new List<(int Index, float Mm)>(bindings.Count);
-                    samples.Add(MeasurePoseOffset(s, bindings, neutral, BakePosedSurface(s, headBone, scratch), name, roots));
+                    Vector3[] hairPosed = hair != null ? BakeHeadSpace(hair, headBone, hairScratch) : null;
+                    samples.Add(MeasurePoseOffset(s, bindings, neutral, BakePosedSurface(s, headBone, scratch), name,
+                        roots, rootRows, hairNeutral, hairPosed));
                     onBonePose?.Invoke(name, roots);
                 }
                 headBone.localRotation = headRest;
@@ -691,7 +778,8 @@ namespace AetherStrand.V2.Editor
                     {
                         s.Renderer.SetBlendShapeWeight(b, 100f);
                         samples.Add(MeasurePoseOffset(s, bindings, neutral, BakePosedSurface(s, headBone, scratch),
-                            "blendshape " + m.GetBlendShapeName(b)));
+                            "blendshape " + m.GetBlendShapeName(b), rootRows: rootRows,
+                            hairNeutral: hairNeutral, hairPosed: hairNeutral));
                     }
                     finally
                     {
@@ -715,13 +803,16 @@ namespace AetherStrand.V2.Editor
             finally
             {
                 headBone.localRotation = headRest;
+                if (hairScratch != null) UnityEngine.Object.DestroyImmediate(hairScratch);
                 UnityEngine.Object.DestroyImmediate(scratch);
             }
             return samples;
         }
 
         internal static DriftSample MeasurePoseOffset(HeadSurface surface, IList<RootBinding> bindings,
-            Vector3[] reference, Vector3[] posed, string pose, List<(int Index, float Mm)> roots = null)
+            Vector3[] reference, Vector3[] posed, string pose, List<(int Index, float Mm)> roots = null,
+            IReadOnlyList<(int FirstVertex, int VertexCount)> rootRows = null,
+            Vector3[] hairNeutral = null, Vector3[] hairPosed = null)
         {
             float max = 0f, sum = 0f;
             int count = 0;
@@ -729,7 +820,16 @@ namespace AetherStrand.V2.Editor
             {
                 RootBinding binding = bindings[i];
                 if (!IsValid(binding) || binding.Triangle >= surface.Triangles.Length / 3) continue;
-                float mm = Vector3.Distance(Evaluate(surface, posed, binding), Evaluate(surface, reference, binding)) * 1000f;
+                Vector3 displacement = Evaluate(surface, posed, binding) - Evaluate(surface, reference, binding);
+                if (rootRows != null)
+                {
+                    var (first, columns) = rootRows[i];
+                    if (columns == 0) continue;
+                    Vector3 hairDisplacement = Vector3.zero;
+                    for (int v = first; v < first + columns; v++) hairDisplacement += hairPosed[v] - hairNeutral[v];
+                    displacement -= hairDisplacement / columns;
+                }
+                float mm = displacement.magnitude * 1000f;
                 if (!IsFinite(mm)) continue;
                 roots?.Add((i, mm));
                 max = Mathf.Max(max, mm);

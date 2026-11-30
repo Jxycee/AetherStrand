@@ -76,11 +76,15 @@ Console.WriteLine(JsonSerializer.Serialize(new
         mesh = fixtureMesh,
         push = pushFixtures,
         shellPush,
+        cardWeights = fixtureInput.CardWeights.Select(input => AetherStrandUniversalCompiler.BlendCardBoneWeights(
+            input.Layer, input.HeadBoneIndex, input.Bary, input.Triangle[0], input.Triangle[1], input.Triangle[2])),
         validationErrors = fixtureErrors
     }
 }, jsonOptions));
 
-sealed record FixtureInput(RibbonCardInput[] Cards, ShellPushFixture[] ShellPush, PushFixture NarrowCap);
+sealed record FixtureInput(RibbonCardInput[] Cards, ShellPushFixture[] ShellPush, PushFixture NarrowCap,
+    CardWeightFixture[] CardWeights);
+sealed record CardWeightFixture(CardLayerId Layer, int HeadBoneIndex, Vector3d Bary, CardBoneInfluence[][] Triangle);
 sealed record PushFixture(Vector3d[] Points, double Margin, HeadSdfConfig Head);
 sealed record ShellPushFixture(Vector3d[] Points, HeadSdfConfig Head, ScalpSurfaceConfig Surface,
     GuideShellGrid Shell, int Iterations, double[] Margins);

@@ -167,6 +167,12 @@ namespace AetherStrand.V2
 
         public static CompiledHairMeshData BuildRibbonMesh(IReadOnlyList<RibbonCardInput> cards)
         {
+            return BuildRibbonMesh(cards, null);
+        }
+
+        internal static CompiledHairMeshData BuildRibbonMesh(IReadOnlyList<RibbonCardInput> cards,
+            Action<int, int, int> onCardVertices)
+        {
             int totalVerts = 0, totalIndices = 0;
             for (int k = 0; k < cards.Count; k++)
             {
@@ -208,6 +214,7 @@ namespace AetherStrand.V2
                 double invArc = totalArc > 1e-8 ? 1.0 / totalArc : 1.0;
 
                 int baseVertex = vCursor;
+                onCardVertices?.Invoke(k, baseVertex, n * cols);
                 for (int r = 0; r < n; r++)
                 {
                     double coordU = arc[r] * invArc;

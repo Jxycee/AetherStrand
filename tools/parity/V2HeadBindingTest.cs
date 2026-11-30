@@ -29,6 +29,7 @@ public static class V2HeadBindingTest
     sealed class RootGroup
     {
         public string Name;
+        public IReadOnlyList<CompiledGuideCurve> Curves;
         public Vector3[] Positions;
         public CardLayerId?[] Layers;
         public List<Binding.RootBinding> Bindings;
@@ -97,28 +98,35 @@ public static class V2HeadBindingTest
         string selfCheck = DegenerateSelfCheck();
         var after = AetherStrandV2HeadBinding.MeasurePenetration(surface, mesh.Positions);
 
-        int cardVertex = 0;
-        var guides = MeasureRoots("guide", surface, head, fit, result.Guides, mesh, ref cardVertex);
-        var children = MeasureRoots("child", surface, head, fit, result.Children, mesh, ref cardVertex);
-        var innerMass = MeasureRoots("innerMass", surface, head, fit, result.InnerMass, mesh, ref cardVertex);
+        var guides = ProjectRoots("guide", surface, fit, result.Guides, mesh);
+        var children = ProjectRoots("child", surface, fit, result.Children, mesh);
+        var innerMass = ProjectRoots("innerMass", surface, fit, result.InnerMass, mesh);
         var groups = new[] { guides, children, innerMass };
-        if (cardVertex != mesh.VertexCount)
-            foreach (var group in groups) Array.Clear(group.Layers, 0, group.Layers.Length);
         var rootStats = guides.Projection;
         var residuals = AetherStrandV2HeadBinding.LandmarkResiduals(fit);
         AetherStrandMeshSchema.Validate(mesh, out var schemaErrors);
 
-        // Scene for the visual check: hair parented to the head bone (positions are head-bone space).
+        // Scene and drift use the same skinned hair renderer.
         Mesh unityMesh = mesh.ToUnityMesh("V2_" + tag);
-        AssetDatabase.CreateAsset(unityMesh, "Assets/Parity/V2_" + tag + ".asset");
         var core = new Material(Shader.Find("AetherStrand/HairV2_URP"));
         var tips = new Material(Shader.Find("AetherStrand/HairV2Tips_URP"));
+        var cards = groups.SelectMany(group => group.Curves
+            .Select((curve, i) => (curve.MeshVertexStart, curve.MeshVertexCount, group.Bindings[i]))
+            .Where(card => card.MeshVertexCount > 0)).ToArray();
+        var hairGo = new GameObject("V2Hair_" + tag);
+        var hair = Binding.AttachSkinnedHair(hairGo, head, surface, mesh, unityMesh, cards, new[] { core, tips });
+        foreach (var group in groups)
+        {
+            var rootRows = group.Curves.Select(curve => (curve.MeshVertexStart,
+                curve.MeshVertexCount == 0 ? 0 : curve.MeshVertexCount / curve.Points.Length)).ToArray();
+            group.Drift = Binding.MeasureRootDrift(surface, head, group.Bindings, out group.NeutralOffset,
+                (pose, roots) => group.BonePoses.Add((pose, roots.OrderByDescending(root => root.Mm).ThenBy(root => root.Index).ToArray())),
+                hair, rootRows);
+        }
+
+        AssetDatabase.CreateAsset(unityMesh, "Assets/Parity/V2_" + tag + ".asset");
         AssetDatabase.CreateAsset(core, "Assets/Parity/V2_" + tag + "_Core.mat");
         AssetDatabase.CreateAsset(tips, "Assets/Parity/V2_" + tag + "_Tips.mat");
-        var hairGo = new GameObject("V2Hair_" + tag);
-        hairGo.transform.SetParent(head, false);
-        hairGo.AddComponent<MeshFilter>().sharedMesh = unityMesh;
-        hairGo.AddComponent<MeshRenderer>().sharedMaterials = new[] { core, tips };
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), "Assets/Parity/V2HeadBinding_" + tag + ".unity");
 
         var sb = new StringBuilder();
@@ -148,7 +156,7 @@ public static class V2HeadBindingTest
         AppendDrift(sb, "innerMassNeutralOffsetMm", "innerMassRootDriftMm", innerMass.NeutralOffset, innerMass.Drift);
         var bones = surface.Renderer.bones;
         AppendBonePoseDiagnostics(sb, groups, Array.IndexOf(bones, head),
-            bones.Select(bone => bone == null ? null : bone.name).ToArray(), ReadTriangleWeights(surface));
+            bones.Select(bone => bone == null ? null : bone.name).ToArray(), ReadTriangleWeights(surface), unityMesh.boneWeights);
         sb.AppendFormat("  \"schemaErrors\": {0}\n", schemaErrors == null ? 0 : schemaErrors.Count);
         sb.Append("}\n");
         string reportPath = Path.Combine(outDir, "v2_headbinding_" + tag + ".json");
@@ -171,32 +179,36 @@ public static class V2HeadBindingTest
         if (children.Projection.InvalidBindings > 0) throw new Exception(children.Projection.InvalidBindings + " child roots have invalid bindings");
         if (innerMass.Projection.InvalidBindings > 0) throw new Exception(innerMass.Projection.InvalidBindings + " inner mass roots have invalid bindings");
         if (!selfCheck.StartsWith("pass")) throw new Exception("degenerate self-check failed: " + selfCheck);
+        foreach (var group in groups)
+        foreach (var pose in group.BonePoses)
+        {
+            int fadeCount = group.Layers.Count(layer => layer == CardLayerId.FadeCaps);
+            var fadeRoots = pose.Roots.Where(root => group.Layers[root.Index] == CardLayerId.FadeCaps).ToArray();
+            if (fadeRoots.Length != fadeCount)
+                throw new Exception($"V2HEAD {group.Name} {pose.Pose}: measured {fadeRoots.Length} of {fadeCount} FadeCaps roots");
+            if (fadeRoots.Length > 0 && fadeRoots[0].Mm > DriftThresholdMm)
+                throw new Exception($"V2HEAD {group.Name} {pose.Pose}: FadeCaps root #{fadeRoots[0].Index} drifted {F(fadeRoots[0].Mm)} mm");
+        }
     }
 
-    static RootGroup MeasureRoots(string name, Binding.HeadSurface surface, Transform head, HeadFit.Fit fit,
-        IReadOnlyList<CompiledGuideCurve> curves, CompiledHairMeshData mesh, ref int cardVertex)
+    static RootGroup ProjectRoots(string name, Binding.HeadSurface surface, HeadFit.Fit fit,
+        IReadOnlyList<CompiledGuideCurve> curves, CompiledHairMeshData mesh)
     {
         var group = new RootGroup
         {
             Name = name,
+            Curves = curves,
             Positions = new Vector3[curves.Count],
             Layers = new CardLayerId?[curves.Count]
         };
-        // Ribbons follow compile order: guides, children, InnerMass. UV0.x increases across each row.
         for (int i = 0; i < curves.Count; i++)
         {
-            var points = curves[i].Points;
-            group.Positions[i] = Binding.WebToHead(fit, points[0].ToUnityVector());
-            if (points.Length < 2 || cardVertex >= mesh.VertexCount) continue;
-            group.Layers[i] = (CardLayerId)Mathf.RoundToInt(mesh.Uv3[cardVertex].w);
-            int columns = 1;
-            while (cardVertex + columns < mesh.VertexCount && mesh.Uv0[cardVertex + columns].x > mesh.Uv0[cardVertex + columns - 1].x)
-                columns++;
-            cardVertex += points.Length * columns;
+            var curve = curves[i];
+            group.Positions[i] = Binding.WebToHead(fit, curve.Points[0].ToUnityVector());
+            if (curve.MeshVertexCount > 0)
+                group.Layers[i] = (CardLayerId)Mathf.RoundToInt(mesh.Uv3[curve.MeshVertexStart].w);
         }
         group.Bindings = Binding.ProjectRoots(surface, group.Positions, out group.Projection);
-        group.Drift = Binding.MeasureRootDrift(surface, head, group.Bindings, out group.NeutralOffset,
-            (pose, roots) => group.BonePoses.Add((pose, roots.OrderByDescending(root => root.Mm).ThenBy(root => root.Index).ToArray())));
         return group;
     }
 
@@ -252,7 +264,7 @@ public static class V2HeadBindingTest
     }
 
     static void AppendBonePoseDiagnostics(StringBuilder sb, RootGroup[] groups, int headIndex, string[] boneNames,
-        Func<int, (int BoneIndex, float Min, float Mean)[]> triangleWeights)
+        Func<int, (int BoneIndex, float Min, float Mean)[]> triangleWeights, BoneWeight[] hairWeights)
     {
         sb.Append("  \"bonePoseWorstRoots\": [\n");
         var summary = new StringBuilder("  \"bonePoseDriftSummary\": [\n");
@@ -300,7 +312,24 @@ public static class V2HeadBindingTest
                         firstBone = false;
                         AppendBoneWeight(sb, boneNames, weight);
                     }
+                    sb.Append("], \"cardWeights\": [");
+                    bool firstApplied = true;
+                    var applied = hairWeights[group.Curves[index].MeshVertexStart];
+                    AppendAppliedWeight(applied.boneIndex0, applied.weight0);
+                    AppendAppliedWeight(applied.boneIndex1, applied.weight1);
+                    AppendAppliedWeight(applied.boneIndex2, applied.weight2);
+                    AppendAppliedWeight(applied.boneIndex3, applied.weight3);
                     sb.Append("] }");
+
+                    void AppendAppliedWeight(int bone, float weight)
+                    {
+                        if (!(weight > 0f)) return;
+                        if (firstApplied) firstApplied = false;
+                        else sb.Append(", ");
+                        sb.Append("{ \"bone\": ");
+                        AppendJsonString(sb, boneNames[bone] ?? "#" + bone);
+                        sb.AppendFormat(", \"weight\": {0} }}", JsonNumber(weight));
+                    }
                 }
             }
             sb.Append(firstRoot ? "] }" : "\n    ] }");

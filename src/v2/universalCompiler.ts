@@ -390,6 +390,41 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3.0 - 2.0 * t);
 }
 
+export interface CardBoneInfluence {
+  boneIndex: number;
+  weight: number;
+}
+
+/** The web compiler has no rig data. A head binding can supply the triangle's skin weights here. */
+export function blendCardBoneWeights(
+  layer: CardLayerId,
+  headBoneIndex: number,
+  bary: Vec3,
+  triangle: readonly [readonly CardBoneInfluence[], readonly CardBoneInfluence[], readonly CardBoneInfluence[]],
+): CardBoneInfluence[] {
+  const rigid = [{ boneIndex: headBoneIndex, weight: 1 }];
+  if (layer !== CardLayerId.FadeCaps) return rigid;
+
+  const byBone = new Map<number, number>();
+  const fractions = [bary.x, bary.y, bary.z];
+  for (const [vertex, influences] of triangle.entries()) {
+    const fraction = fractions[vertex];
+    if (!(fraction > 0)) continue;
+    for (const influence of influences) {
+      const weight = fraction * influence.weight;
+      if (!(weight > 0 && Number.isFinite(weight))) continue;
+      byBone.set(influence.boneIndex, (byBone.get(influence.boneIndex) ?? 0) + weight);
+    }
+  }
+  if (byBone.size === 0) return rigid;
+
+  const strongest = Array.from(byBone, ([boneIndex, weight]) => ({ boneIndex, weight }))
+    .sort((a, b) => b.weight - a.weight || a.boneIndex - b.boneIndex)
+    .slice(0, 4);
+  const total = strongest.reduce((sum, influence) => sum + influence.weight, 0);
+  return strongest.map(({ boneIndex, weight }) => ({ boneIndex, weight: weight / total }));
+}
+
 /** Keep probability of a fade-cap card of this target length (see RibbonStyleConfig.fadeCardKeepFull). */
 export function fadeCardKeep(style: RibbonStyleConfig, length: number): number {
   const full = style.fadeCardKeepFull;

@@ -23,7 +23,7 @@
 //    the follicle mask painted red at every length, card roots as unlit dots: green main, blue fade cap, yellow
 //    InnerMass); distant shots at 3 m and 9 m (dist3_*, dist9_*: small on screen, so the mask samples coarse mips and
 //    the ScalpFadeV2 distance fallback range is crossed); a neck-weighted pose (neck pitched 25 deg forward and turned
-//    30 deg; pose_*, dbgpose_*), where the paint follows the skin and the cards follow the head bone.
+//    30 deg; pose_*, dbgpose_*) and AET-43 nape views under head yaw +/-45 and pitch +/-30.
 // RunV1: V1 (web export through ApplyLive) on the same cameras and pixel coverage, zones from the V2 preset.
 // Output: <out>/<tag>_{front,34,side,back}.png, <tag>_close_{front,34}.png, <tag>_look.json, "V2LOOK ..." log lines.
 using System;
@@ -95,33 +95,22 @@ public static class V2LookRender
         int moved = AetherStrandV2HeadBinding.PushOutOfHead(surface, mesh, margin, out int pushSkipped);
         var after = AetherStrandV2HeadBinding.MeasurePenetration(surface, mesh.Positions);
 
-        // One card per meshed curve, in this order: guides, children, InnerMass (fade-cap curves thinned by
-        // fadeCardKeepStart/Full are not meshed). Cards differ in columns (InnerMass is Flat2), so each card's first
-        // vertex is found by walking rows x columns.
+        // One card per emitted curve, in this order: guides, children, InnerMass.
         int childCount = 0, innerCount = 0;
         var curves = new List<CompiledGuideCurve>();
-        foreach (var g in result.Guides) if (AetherStrandUniversalCompiler.CurveMeshesCard(preset.RibbonStyle, g, false)) curves.Add(g);
+        foreach (var g in result.Guides) if (g.MeshVertexCount > 0) curves.Add(g);
         if (result.Children != null)
-            foreach (var g in result.Children) if (AetherStrandUniversalCompiler.CurveMeshesCard(preset.RibbonStyle, g, false)) { curves.Add(g); childCount++; }
+            foreach (var g in result.Children) if (g.MeshVertexCount > 0) { curves.Add(g); childCount++; }
         int innerStart = curves.Count;
-        if (result.InnerMass != null) { curves.AddRange(result.InnerMass); innerCount = result.InnerMass.Count; }
+        if (result.InnerMass != null)
+            foreach (var g in result.InnerMass) if (g.MeshVertexCount > 0) { curves.Add(g); innerCount++; }
         int cardCount = curves.Count;
         var cardBase = new int[cardCount];
-        {
-            int v = 0;
-            for (int c = 0; c < cardCount; c++)
-            {
-                cardBase[c] = v;
-                int cols = 1;
-                while (v + cols < mesh.VertexCount && mesh.Uv0[v + cols].x > mesh.Uv0[v + cols - 1].x) cols++;
-                v += curves[c].Points.Length * cols;
-            }
-            if (v != mesh.VertexCount) throw new Exception("card walk ended at vertex " + v + " of " + mesh.VertexCount);
-        }
+        for (int c = 0; c < cardCount; c++) cardBase[c] = curves[c].MeshVertexStart;
         // Roots: every card's first centre-line vertex is bound, so children and InnerMass count too.
         var roots = new Vector3[cardCount];
         for (int i = 0; i < cardCount; i++) roots[i] = AetherStrandV2HeadBinding.WebToHead(fit, curves[i].Points[0].ToUnityVector());
-        AetherStrandV2HeadBinding.ProjectRoots(surface, roots, out var rootStats);
+        var rootBindings = AetherStrandV2HeadBinding.ProjectRoots(surface, roots, out var rootStats);
         // Root gap to Tobin's skin by zone (head mm, + = above the skin). The fit is affine, so where the web
         // head and Tobin's skull differ the whole card hovers or sinks there; push-out only fixes the sinking.
         var gapFrontTop = new List<float>(); var gapTop = new List<float>(); var gapFade = new List<float>();
@@ -231,13 +220,8 @@ public static class V2LookRender
             Debug.Log("V2LOOK only layer " + keep + " rendered");
         }
 
-        // ---- CL-6 scalp fade paint on the head (after the fit and the surface, so neither sees the split vertices)
-        string paintJson = "null";
-        if (ParityRender.Env("SC_V2_PAINT", "1") != "0") paintJson = PaintHead(surface.Renderer, head, fit, preset, surfaceCfg, tag);
-
-        // ---- scene: hair parented to the head bone (positions are head-bone space)
+        // ---- scene: fitted hair in neutral head space, skinned from each card's bound triangle
         Mesh unityMesh = mesh.ToUnityMesh("V2_" + tag);
-        AssetDatabase.CreateAsset(unityMesh, "Assets/Parity/V2Look_" + tag + ".asset");
         var core = new Material(Shader.Find("AetherStrand/HairV2_URP"));
         var tips = new Material(Shader.Find("AetherStrand/HairV2Tips_URP"));
         // Colour is a preset choice (appearance.baseColor); without one the shader default stays.
@@ -272,11 +256,16 @@ public static class V2LookRender
         AssetDatabase.CreateAsset(core, "Assets/Parity/V2Look_" + tag + "_Core.mat");
         AssetDatabase.CreateAsset(tips, "Assets/Parity/V2Look_" + tag + "_Tips.mat");
         var hairGo = new GameObject("V2Hair_" + tag);
-        hairGo.transform.SetParent(head, false);
-        hairGo.AddComponent<MeshFilter>().sharedMesh = unityMesh;
-        hairGo.AddComponent<MeshRenderer>().sharedMaterials = new[] { core, tips };
+        var cards = new (int FirstVertex, int VertexCount, AetherStrandV2HeadBinding.RootBinding Root)[cardCount];
+        for (int i = 0; i < cardCount; i++) cards[i] = (cardBase[i], curves[i].MeshVertexCount, rootBindings[i]);
+        var hairRenderer = AetherStrandV2HeadBinding.AttachSkinnedHair(hairGo, head, surface, mesh, unityMesh, cards, new[] { core, tips });
+        AssetDatabase.CreateAsset(unityMesh, "Assets/Parity/V2Look_" + tag + ".asset");
         bool hairHidden = ParityRender.Env("SC_V2_HAIR", "1") == "0";
-        if (hairHidden) { hairGo.GetComponent<MeshRenderer>().enabled = false; Debug.Log("V2LOOK hair hidden (paint only)"); }
+        if (hairHidden) { hairRenderer.enabled = false; Debug.Log("V2LOOK hair hidden (paint only)"); }
+
+        // Paint can split the source skin vertices, so it runs after the hair has read their weights.
+        string paintJson = "null";
+        if (ParityRender.Env("SC_V2_PAINT", "1") != "0") paintJson = PaintHead(surface.Renderer, head, fit, preset, surfaceCfg, tag);
 
         // ---- geometric ray coverage (kept for reference only, not a gate: see PixelCoverage)
         Coverage(surface, head, fit, preset, surfaceCfg, mesh, out int topN, out float topCov, out int fadeN, out float fadeCov);
@@ -322,11 +311,11 @@ public static class V2LookRender
         Shot("front", 0.68f, 0.08f, 0f); Shot("34", 0.68f, 0.08f, 35f); Shot("side", 0.68f, 0.08f, 90f); Shot("back", 0.68f, 0.08f, 180f);
         Shot("close_front", 0.408f, 0.06f, 0f); Shot("close_34", 0.408f, 0.06f, 35f);
         if (ParityRender.Env("SC_V2_CL6CHECK", "") == "1")
-            Cl6Check(tobin, head, fit, surfaceCfg, surface.Renderer, hairGo.GetComponent<Renderer>(), curves, roots, innerStart, preset, cam, rt, bg, outDir, tag);
+            Cl6Check(tobin, head, fit, surfaceCfg, surface.Renderer, hairRenderer, curves, roots, innerStart, preset, cam, rt, bg, outDir, tag);
         RenderTexture.active = null;
         // Paint-only runs (SC_V2_HAIR=0) have no cards in their shots, so no card coverage is measured for them.
         string pixLog = "";
-        string pixJson = hairHidden ? "null" : PixelCoverage(tobin, head, surface, fit, preset, surfaceCfg, new Renderer[] { hairGo.GetComponent<Renderer>() },
+        string pixJson = hairHidden ? "null" : PixelCoverage(tobin, head, surface, fit, preset, surfaceCfg, new Renderer[] { hairRenderer },
             new Renderer[0], cam, rt, outDir, tag, out pixLog);
 
         // ---- report
@@ -435,8 +424,9 @@ public static class V2LookRender
                 : curves[i].TargetLength < preset.RibbonStyle.LengthLayerThreshold ? mFade : mMain;
         }
         dotsGo.SetActive(false);
-        Renderer headDraw = headR;   // the posed shots draw a baked copy of the head instead
-        Action<bool> Debug_ = on => { headDraw.sharedMaterial = on ? dbg : paint; hairR.enabled = !on; dotsGo.SetActive(on); };
+        Renderer headDraw = headR, hairDraw = hairR;
+        bool showHair = hairR.enabled;
+        Action<bool> Debug_ = on => { headDraw.sharedMaterial = on ? dbg : paint; hairDraw.enabled = !on && showHair; dotsGo.SetActive(on); };
 
         Places("cl6_");
         Debug_(true); Places("dbg_"); Debug_(false);
@@ -450,32 +440,72 @@ public static class V2LookRender
         if (neck != null)
         {
             Quaternion was = neck.localRotation;
-            neck.rotation = Quaternion.AngleAxis(30f, Vector3.up) * Quaternion.AngleAxis(25f, tobin.transform.right) * neck.rotation;
-            // Batchmode renders do not tick the player loop, so skinned meshes keep their last skinning: bake every
-            // visible skinned renderer in the pose and draw the baked copies (scalp channel included) for these shots.
-            var posed = new List<GameObject>(); var paused = new List<SkinnedMeshRenderer>();
-            foreach (var r in tobin.GetComponentsInChildren<SkinnedMeshRenderer>())
+            try
             {
-                if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
-                var bm = new Mesh(); r.BakeMesh(bm, true);
-                var go = new GameObject(r.name + "_posed");
-                go.transform.SetPositionAndRotation(r.transform.position, r.transform.rotation);
-                go.AddComponent<MeshFilter>().sharedMesh = bm;
-                var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterials = r.sharedMaterials;
-                if (r == headR) headDraw = mr;
-                r.enabled = false; paused.Add(r); posed.Add(go);
+                neck.rotation = Quaternion.AngleAxis(30f, Vector3.up) * Quaternion.AngleAxis(25f, tobin.transform.right) * neck.rotation;
+                WithBakedSkins(() =>
+                {
+                    Shot("pose_side", 0.45f, 0.06f, 90f, 4f); Shot("pose_back", 0.45f, 0.06f, 180f, 4f); At("pose_nape", 0.0, 0.12, 0.20f, 5f);
+                    Debug_(true); At("dbgpose_nape", 0.0, 0.12, 0.20f, 5f); Shot("dbgpose_side", 0.45f, 0.06f, 90f, 4f); Debug_(false);
+                });
             }
-            Shot("pose_side", 0.45f, 0.06f, 90f, 4f); Shot("pose_back", 0.45f, 0.06f, 180f, 4f); At("pose_nape", 0.0, 0.12, 0.20f, 5f);
-            Debug_(true); At("dbgpose_nape", 0.0, 0.12, 0.20f, 5f); Shot("dbgpose_side", 0.45f, 0.06f, 90f, 4f); Debug_(false);
-            neck.localRotation = was;
-            foreach (var r in paused) r.enabled = true;
-            foreach (var go in posed) { UnityEngine.Object.DestroyImmediate(go.GetComponent<MeshFilter>().sharedMesh); UnityEngine.Object.DestroyImmediate(go); }
-            headDraw = headR;
+            finally { neck.localRotation = was; }
             Debug.Log("V2LOOK cl6 neck pose on " + neck.name);
         }
         else Debug.Log("V2LOOK cl6 no neck bone found; pose shots skipped");
+
+        Quaternion headRest = head.localRotation;
+        try
+        {
+            foreach (var (name, euler) in AetherStrandV2HeadBinding.RootDriftBonePoses())
+            {
+                head.localRotation = headRest * Quaternion.Euler(euler);
+                string shot = "aet43_nape_" + name.Substring("head ".Length).Replace(" ", "_").Replace("+", "plus").Replace("-", "minus");
+                WithBakedSkins(() => At(shot, 0.0, 0.12, 0.20f, 5f));
+            }
+        }
+        finally { head.localRotation = headRest; }
+
         UnityEngine.Object.DestroyImmediate(dotsGo);
         Debug.Log("V2LOOK cl6 check shots written");
+
+        // Batchmode renders do not tick the player loop. Draw baked copies of the posed skin and hair.
+        void WithBakedSkins(Action shots)
+        {
+            var posed = new List<GameObject>();
+            var paused = new List<SkinnedMeshRenderer>();
+            try
+            {
+                foreach (var r in tobin.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
+                    var go = new GameObject(r.name + "_posed");
+                    posed.Add(go);
+                    go.transform.SetPositionAndRotation(r.transform.position, r.transform.rotation);
+                    var bm = new Mesh();
+                    go.AddComponent<MeshFilter>().sharedMesh = bm;
+                    r.BakeMesh(bm, true);
+                    var mr = go.AddComponent<MeshRenderer>();
+                    mr.sharedMaterials = r.sharedMaterials;
+                    if (r == headR) headDraw = mr;
+                    if (r == hairR) hairDraw = mr;
+                    r.enabled = false;
+                    paused.Add(r);
+                }
+                shots();
+            }
+            finally
+            {
+                foreach (var r in paused) r.enabled = true;
+                foreach (var go in posed)
+                {
+                    UnityEngine.Object.DestroyImmediate(go.GetComponent<MeshFilter>().sharedMesh);
+                    UnityEngine.Object.DestroyImmediate(go);
+                }
+                headDraw = headR;
+                hairDraw = hairR;
+            }
+        }
     }
 
     // CL-6: scalp UV channel on the head mesh + ScalpFadeV2 material (mask from the preset's own scalp fields, so the paint
