@@ -190,7 +190,18 @@ namespace AetherStrand.V2
             return 0.55f * n1 + 0.30f * n2 + 0.15f * n3;
         }
 
-        public static ScalpSurfacePoint UvToScalpSurface(float u, float v, in BustLandmarks landmarks)
+        /// <summary>Float surface point of the bust-landmark sampler. The V2 compiler's ScalpSurfacePoint is binary64
+        /// (CX-3); this sampler keeps its own binary32 math, so it keeps its own type.</summary>
+        public struct SamplerSurfacePoint
+        {
+            public Vector3 Position;
+            public Vector3 Normal;
+            public Vector3 TangentU;
+            public Vector3 TangentV;
+            public float CosElevation;
+        }
+
+        public static SamplerSurfacePoint UvToScalpSurface(float u, float v, in BustLandmarks landmarks)
         {
             float uu = ((u % 1f) + 1f) % 1f;
             float vv = Mathf.Clamp01(v);
@@ -214,7 +225,7 @@ namespace AetherStrand.V2
             Vector3 tanU = new Vector3(cosTheta * r.x, 0f, -sinTheta * r.z).normalized;
             Vector3 tanV = new Vector3(-sinPhi * sinTheta * r.x, cosPhi * r.y, -sinPhi * cosTheta * r.z).normalized;
 
-            return new ScalpSurfacePoint
+            return new SamplerSurfacePoint
             {
                 Position = pos,
                 Normal = nrm,
@@ -363,7 +374,7 @@ namespace AetherStrand.V2
             in BustLandmarks landmarks,
             in FollicleFieldConfig config)
         {
-            ScalpSurfacePoint surf = UvToScalpSurface(u, v, landmarks);
+            SamplerSurfacePoint surf = UvToScalpSurface(u, v, landmarks);
             return EvaluateFollicleFieldAtPosition(surf.Position, landmarks, config);
         }
 
@@ -421,7 +432,7 @@ namespace AetherStrand.V2
             }
         }
 
-        private static Vector3 ComputeGrowthDirection(in ScalpSurfacePoint surf, float sideburnWeight)
+        private static Vector3 ComputeGrowthDirection(in SamplerSurfacePoint surf, float sideburnWeight)
         {
             Vector3 down = -surf.TangentV;
             float backSign = surf.Position.x >= 0f ? -1f : 1f;
@@ -466,7 +477,7 @@ namespace AetherStrand.V2
             {
                 if (samples.Count >= samplerConfig.MaxRoots) return false;
 
-                ScalpSurfacePoint surf = UvToScalpSurface(u, v, landmarks);
+                SamplerSurfacePoint surf = UvToScalpSurface(u, v, landmarks);
                 FollicleFieldSample field = EvaluateFollicleFieldAtPosition(surf.Position, landmarks, fieldConfig);
 
                 if (field.SignedDistance <= 0f || field.Density < samplerConfig.MinDensityThreshold)
@@ -484,7 +495,7 @@ namespace AetherStrand.V2
                     + surf.TangentV * (Mathf.Sin(offsetAngle) * offsetMag);
 
                 Vector2 finalUv = PositionToScalpUv(jitteredPos, landmarks);
-                ScalpSurfacePoint finalSurf = UvToScalpSurface(finalUv.x, finalUv.y, landmarks);
+                SamplerSurfacePoint finalSurf = UvToScalpSurface(finalUv.x, finalUv.y, landmarks);
                 FollicleFieldSample finalField = EvaluateFollicleFieldAtPosition(finalSurf.Position, landmarks, fieldConfig);
 
                 if (finalField.SignedDistance <= 0f || finalField.Density < samplerConfig.MinDensityThreshold)
@@ -536,7 +547,7 @@ namespace AetherStrand.V2
                 ScalpRootSample baseSample = samples[active[activeIdx]];
                 bool spawned = false;
 
-                ScalpSurfacePoint baseSurf = UvToScalpSurface(baseSample.Uv.x, baseSample.Uv.y, landmarks);
+                SamplerSurfacePoint baseSurf = UvToScalpSurface(baseSample.Uv.x, baseSample.Uv.y, landmarks);
 
                 for (int k = 0; k < samplerConfig.BridsonAttempts; k++)
                 {
