@@ -7,3 +7,6 @@ coverage/
 .env*
 !.env.example
 __pycache__/
+
+# Codex clone: ready commits and Unity jobs (tools/v2-split)
+/work/
