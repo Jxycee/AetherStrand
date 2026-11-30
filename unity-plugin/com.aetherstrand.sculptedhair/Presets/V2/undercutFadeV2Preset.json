@@ -1534,7 +1534,9 @@
     "bluntTip": false,
     "scalpAlignBias": 0.22,
     "crossSection": 2,
-    "lengthLayerThreshold": 0.085
+    "lengthLayerThreshold": 0.085,
+    "fadeCardKeepStart": 0.036,
+    "fadeCardKeepFull": 0.05
   },
   "childCards": {
     "mainCount": 5,
@@ -1556,8 +1558,9 @@
     "highlightColor": "#8a8a8a",
     "secondaryHighlightColor": "#5a524c",
     "angelRingWeight": 0.35,
-    "scalpFadeStart": 0.028,
-    "scalpFadeFull": 0.05,
-    "scalpFadeCurve": 0.5
+    "scalpFadeStart": 0.025,
+    "scalpFadeFull": 0.046,
+    "scalpFadeCurve": 0.5,
+    "scalpFadeEdgeSoftness": 0.45
   }
 }

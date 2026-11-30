@@ -227,6 +227,13 @@ export interface HairAppearanceConfig {
   scalpFadeFull?: number;
   /** Exponent on the paint ramp (below 1 keeps the fade darker for longer). Omitted = 1. */
   scalpFadeCurve?: number;
+  /**
+   * Width of the paint's edge at the follicle-mask boundary where the hair is short, in follicle-mask units
+   * (0.5 = the paint grades in over the mask's whole 0.5..1 ramp), like a barber tapering a fade into the skin around
+   * the ears and nape. It blends to the crisp shader hairline softness as the length reaches scalpFadeFull, so a long
+   * front hairline stays a clean line. Omitted = the hairline softness everywhere.
+   */
+  scalpFadeEdgeSoftness?: number;
 }
 
 export interface InnerMassConfig {
@@ -255,6 +262,14 @@ export interface RibbonStyleConfig {
   fadeTipTaper?: number;
   /** Taper exponent for fade-cap cards. Omitted = tipTaperPower. */
   fadeTipTaperPower?: number;
+  /**
+   * Fade-cap thinning where the scalp paint carries the fade (CL-6). A fade-cap card (guide or child, not
+   * InnerMass) is kept with probability smoothstep(fadeCardKeepStart, fadeCardKeepFull, its target length),
+   * decided by its own seed, so the choice is deterministic and per card. Lengths in preset units.
+   * fadeCardKeepFull omitted or <= 0 keeps every card; start >= full is a hard cut at full.
+   */
+  fadeCardKeepStart?: number;
+  fadeCardKeepFull?: number;
   bluntTip: boolean;
   scalpAlignBias: number;
   crossSection: CrossSectionType;
@@ -334,6 +349,25 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   const span = Math.max(edge1 - edge0, 1e-6);
   const t = clamp01((x - edge0) / span);
   return t * t * (3.0 - 2.0 * t);
+}
+
+/** Keep probability of a fade-cap card of this target length (see RibbonStyleConfig.fadeCardKeepFull). */
+export function fadeCardKeep(style: RibbonStyleConfig, length: number): number {
+  const full = style.fadeCardKeepFull;
+  if (full === undefined || !(full > 0)) return 1.0;
+  if (length >= full) return 1.0;
+  const start = style.fadeCardKeepStart ?? 0.0;
+  if (start >= full || length <= start) return 0.0;
+  return smoothstep(start, full, length);
+}
+
+/**
+ * Whether a compiled curve becomes a card. Every curve does except fade-cap curves thinned by
+ * fadeCardKeepStart/Full. Cards are meshed in curve order (guides, children, InnerMass), so tools that
+ * walk the mesh per card skip the curves this rejects.
+ */
+export function curveMeshesCard(style: RibbonStyleConfig, g: CompiledGuideCurve, isInner: boolean): boolean {
+  return isInner || g.targetLength >= style.lengthLayerThreshold || g.seed < fadeCardKeep(style, g.targetLength);
 }
 
 function normalize3(v: Vec3): Vec3 {
@@ -1394,6 +1428,8 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
   for (let ci = 0; ci < allCurves.length; ci++) {
     const g = allCurves[ci];
     const isInner = ci >= innerStart;
+    // Fade-cap thinning where the scalp paint carries the fade: dropped before the clamp and push-out.
+    if (!curveMeshesCard(style, g, isInner)) continue;
     // InnerMass lies flat on the scalp: flat section, frames fully aligned to the scalp normal.
     const alignBias = isInner ? 1 : style.scalpAlignBias;
     // Guides are clamped here; children were clamped before their trim, and InnerMass lies on the

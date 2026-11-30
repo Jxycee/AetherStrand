@@ -127,6 +127,11 @@ namespace AetherStrand.V2
         public double FadeTipTaper;
         /// <summary>Taper exponent for fade-cap cards. The JSON loader fills TipTaperPower when omitted.</summary>
         public double FadeTipTaperPower;
+        /// <summary>Fade-cap thinning where the scalp paint carries the fade (CL-6): a fade-cap card (not InnerMass) is
+        /// kept with probability Smoothstep(FadeCardKeepStart, FadeCardKeepFull, target length), decided by its own seed.
+        /// FadeCardKeepFull &lt;= 0 keeps every card (the JSON loader writes -1 when omitted); start &gt;= full is a hard cut.</summary>
+        public double FadeCardKeepStart;
+        public double FadeCardKeepFull;
         public bool BluntTip;
         public double ScalpAlignBias;
         public CrossSectionType CrossSection;
@@ -179,6 +184,9 @@ namespace AetherStrand.V2
         public double ScalpFadeFull = -1.0;
         /// <summary>Exponent on the paint ramp (below 1 keeps the fade darker for longer). Negative = 1 (set by the loader when omitted).</summary>
         public double ScalpFadeCurve = -1.0;
+        /// <summary>Paint edge width at the follicle-mask boundary where the hair is short (follicle-mask units; blends to the
+        /// shader hairline softness as the length reaches ScalpFadeFull). Negative = hairline softness everywhere (set by the loader when omitted).</summary>
+        public double ScalpFadeEdgeSoftness = -1.0;
     }
 
     public sealed class CompiledGuideCurve
@@ -227,6 +235,25 @@ namespace AetherStrand.V2
             double span = Math.Max(edge1 - edge0, 1e-6);
             double t = Mathd.Clamp01((x - edge0) / span);
             return t * t * (3.0 - 2.0 * t);
+        }
+
+        /// <summary>Keep probability of a fade-cap card of this target length (mirrors fadeCardKeep in universalCompiler.ts).</summary>
+        public static double FadeCardKeep(RibbonStyleConfig style, double length)
+        {
+            double full = style.FadeCardKeepFull;
+            if (!(full > 0.0)) return 1.0;
+            if (length >= full) return 1.0;
+            double start = style.FadeCardKeepStart;
+            if (start >= full || length <= start) return 0.0;
+            return Smoothstep(start, full, length);
+        }
+
+        /// <summary>Whether a compiled curve becomes a card (mirrors curveMeshesCard in universalCompiler.ts). Every
+        /// curve does except fade-cap curves thinned by FadeCardKeepStart/Full. Cards are meshed in curve order (guides,
+        /// children, InnerMass), so tools that walk the mesh per card skip the curves this rejects.</summary>
+        public static bool CurveMeshesCard(RibbonStyleConfig style, CompiledGuideCurve g, bool isInner)
+        {
+            return isInner || g.TargetLength >= style.LengthLayerThreshold || g.Seed < FadeCardKeep(style, g.TargetLength);
         }
 
         private static Vector3d[] ResamplePolyline(IReadOnlyList<Vector3d> points, int targetCount)
@@ -1230,6 +1257,8 @@ namespace AetherStrand.V2
             {
                 CompiledGuideCurve g = allCurves[ci];
                 bool isInner = ci >= innerStart;
+                // Fade-cap thinning where the scalp paint carries the fade: dropped before the clamp and push-out.
+                if (!CurveMeshesCard(style, g, isInner)) continue;
                 // InnerMass lies flat on the scalp: flat section, frames fully aligned to the scalp normal.
                 double alignBias = isInner ? 1.0 : style.ScalpAlignBias;
                 // Guides are clamped here; children were clamped before their trim, and InnerMass lies on the

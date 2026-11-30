@@ -27,6 +27,8 @@ Shader "AetherStrand/ScalpFadeV2_URP"
         _FadeStartMm ("Fade: Length Where Paint Starts (mm)", Range(0.0, 60.0)) = 0.0
         _FadeFullMm ("Fade: Length At Full Paint (mm)", Range(0.5, 120.0)) = 48.0
         _FadeCurve ("Fade: Ramp Exponent", Range(0.2, 4.0)) = 1.0
+        // Edge width at the follicle-mask boundary for short hair (mask units); 0 = _HairlineSoftness everywhere.
+        _FadeEdgeSoftness ("Fade: Short-Hair Edge Softness", Range(0.0, 0.5)) = 0.0
 
         [Header(Dual Tiling Follicle and Stubble Patterns)]
         _FollicleDetailTexA ("Follicle Stubble Pattern A (R=Density G=MicroAO)", 2D) = "gray" {}
@@ -49,6 +51,9 @@ Shader "AetherStrand/ScalpFadeV2_URP"
         [Header(Lowest LOD Baked Scalp Fallback)]
         _BakedScalpFallbackTex ("Baked Scalp Fallback (RGB)", 2D) = "gray" {}
         _LodFallbackBlend ("Manual LOD Fallback Blend", Range(0.0, 1.0)) = 0.0
+        // 0 = no baked fallback texture is bound: keep the painted albedo at every distance (the default gray would
+        // otherwise replace the paint and the face from _LodFallbackStartDist on).
+        [MaterialToggle] _UseBakedFallback ("Use Baked Fallback Texture", Float) = 1.0
         _LodFallbackStartDist ("Auto LOD Fallback Start Dist (m)", Range(1.0, 30.0)) = 6.0
         _LodFallbackEndDist ("Auto LOD Fallback End Dist (m)", Range(2.0, 60.0)) = 14.0
 
@@ -120,6 +125,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             float _FadeStartMm;
             float _FadeFullMm;
             float _FadeCurve;
+            float _FadeEdgeSoftness;
 
             float _StubbleContrast;
             float _FadeTextureStrength;
@@ -131,6 +137,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             float _AnisoRoughness;
 
             float _LodFallbackBlend;
+            float _UseBakedFallback;
             float _LodFallbackStartDist;
             float _LodFallbackEndDist;
 
@@ -229,6 +236,8 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             #pragma fragment FragForward
 
             #pragma shader_feature_local _AETHER_SHELL_LAYER
+            // shader_feature: the paint material is made at editor fit time and saved as an asset, so a build keeps the
+            // channel variant it uses. A material made at runtime in a player needs its variant in a ShaderVariantCollection.
             #pragma shader_feature_local _SCALPUV_UV1 _SCALPUV_UV2 _SCALPUV_UV3 _SCALPUV_UV4 _SCALPUV_UV5 _SCALPUV_UV6 _SCALPUV_UV7
 
             // Unity 6 URP Forward+ & Shadow keywords
@@ -338,8 +347,14 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                     clip(shellAlpha - half(_ShellAlphaCutoff));
                 #endif
 
-                // Porous hairline blending (never overly dark or hard-edged)
-                half hairlineEdge = half(smoothstep(0.0, max(_HairlineSoftness, 0.005), sdfSigned));
+                // Hair length here (mm) and how far it is through the fade ramp.
+                float hairLengthMm = lengthNorm * _MaxLengthMm;
+                float fadeLen = smoothstep(_FadeStartMm, max(_FadeFullMm, _FadeStartMm + 0.01), hairLengthMm);
+
+                // Porous hairline blending: crisp where the hair is long (front hairline), tapered into the skin over
+                // _FadeEdgeSoftness where it is short (around the ears and nape), as a barber blends a fade.
+                float edgeSoftness = _FadeEdgeSoftness > 0.0 ? lerp(_FadeEdgeSoftness, _HairlineSoftness, fadeLen) : _HairlineSoftness;
+                half hairlineEdge = half(smoothstep(0.0, max(edgeSoftness, 0.005), sdfSigned));
                 half effectiveDensity = saturate(densityMask * lerp(half(1.0), half(_SideburnDensityBoost), sideburnWeight));
 
                 // Fade gradient combines length-driven density with crisp dual-tiling stubble texture
@@ -348,8 +363,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
 
                 // Fade ramp by hair length: skin below _FadeStartMm, full paint from _FadeFullMm up (constant under the top-zone
                 // locks, so the paint there never depends on u near the crown pole). Off the scalp (ears, face, neck) z is 0.
-                float hairLengthMm = lengthNorm * _MaxLengthMm;
-                half fadeRamp = half(pow(smoothstep(_FadeStartMm, max(_FadeFullMm, _FadeStartMm + 0.01), hairLengthMm), max(_FadeCurve, 0.01)));
+                half fadeRamp = half(pow(fadeLen, max(_FadeCurve, 0.01)));
                 half coverage = saturate(porousMask * half(_MaxHairTintCoverage) * fadeRamp * scalpWeight);
 
                 // Skin base albedo + hair color tint (porous blend lets skin breathe at hairlines)
@@ -371,7 +385,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 // Lowest-LOD baked scalp fallback blend (auto distance + manual override)
                 float camDist = distance(_WorldSpaceCameraPos.xyz, IN.positionWS);
                 float autoLodT = saturate((camDist - _LodFallbackStartDist) / max(_LodFallbackEndDist - _LodFallbackStartDist, 0.01));
-                half  lodBlend = half(saturate(max(_LodFallbackBlend, autoLodT)));
+                half  lodBlend = half(saturate(max(_LodFallbackBlend, autoLodT) * _UseBakedFallback));
                 half3 bakedFallback = SAMPLE_TEXTURE2D(_BakedScalpFallbackTex, sampler_BakedScalpFallbackTex, IN.uv).rgb;
                 half3 finalAlbedo = lerp(detailedAlbedo, bakedFallback, lodBlend);
 
@@ -391,7 +405,10 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 float3 dp1 = ddx(IN.positionWS), dp2 = ddy(IN.positionWS);
                 float2 duv1 = ddx(IN.scalpUv.xy), duv2 = ddy(IN.scalpUv.xy);
                 float3 dp2perp = cross(dp2, inputData.normalWS), dp1perp = cross(inputData.normalWS, dp1);
-                float3 upScalp = dp2perp * duv1.y + dp1perp * duv2.y;
+                // This is det * grad(v) with det = dot(N, dp1 x dp2); its sign flips with the screen-space handedness
+                // (platform y direction, mirrored views), so multiply by sign(det) before normalising.
+                float frameDet = dot(inputData.normalWS, cross(dp1, dp2));
+                float3 upScalp = (dp2perp * duv1.y + dp1perp * duv2.y) * (frameDet < 0.0 ? -1.0 : 1.0);
                 half3 strandFlowWS = dot(upScalp, upScalp) > 1e-20 ? half3(normalize(-upScalp)) : normalize(-IN.bitangentWS);
                 half  roughness = half(1.0) - half(_Smoothness);
                 half  anisoPresence = coverage * (half(1.0) - lodBlend * half(0.75));
@@ -457,6 +474,8 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             #pragma vertex VertShadow
             #pragma fragment FragShadow
             #pragma shader_feature_local _AETHER_SHELL_LAYER
+            // shader_feature: the paint material is made at editor fit time and saved as an asset, so a build keeps the
+            // channel variant it uses. A material made at runtime in a player needs its variant in a ShaderVariantCollection.
             #pragma shader_feature_local _SCALPUV_UV1 _SCALPUV_UV2 _SCALPUV_UV3 _SCALPUV_UV4 _SCALPUV_UV5 _SCALPUV_UV6 _SCALPUV_UV7
             #pragma multi_compile_instancing
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
@@ -544,6 +563,8 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             #pragma vertex VertDepth
             #pragma fragment FragDepth
             #pragma shader_feature_local _AETHER_SHELL_LAYER
+            // shader_feature: the paint material is made at editor fit time and saved as an asset, so a build keeps the
+            // channel variant it uses. A material made at runtime in a player needs its variant in a ShaderVariantCollection.
             #pragma shader_feature_local _SCALPUV_UV1 _SCALPUV_UV2 _SCALPUV_UV3 _SCALPUV_UV4 _SCALPUV_UV5 _SCALPUV_UV6 _SCALPUV_UV7
             #pragma multi_compile_instancing
 
@@ -608,6 +629,8 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             #pragma vertex VertDepthNormals
             #pragma fragment FragDepthNormals
             #pragma shader_feature_local _AETHER_SHELL_LAYER
+            // shader_feature: the paint material is made at editor fit time and saved as an asset, so a build keeps the
+            // channel variant it uses. A material made at runtime in a player needs its variant in a ShaderVariantCollection.
             #pragma shader_feature_local _SCALPUV_UV1 _SCALPUV_UV2 _SCALPUV_UV3 _SCALPUV_UV4 _SCALPUV_UV5 _SCALPUV_UV6 _SCALPUV_UV7
             #pragma multi_compile_instancing
 

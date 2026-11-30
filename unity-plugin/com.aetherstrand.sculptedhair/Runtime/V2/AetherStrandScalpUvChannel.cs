@@ -112,6 +112,23 @@ namespace AetherStrand.V2
         }
 
         /// <summary>
+        /// Which corners of a triangle with scalp u values (u0, u1, u2) in [0, 1) take u + 1 so the triangle does not
+        /// span the back seam (bit k = corner k). The triangle covers everything but its largest circular gap; when
+        /// that gap is the wrap gap (from the largest u round to the smallest) it does not cross the seam (mask 0),
+        /// otherwise the corners at or below the gap's lower end are shifted. Tied u values always shift together.
+        /// </summary>
+        public static byte SeamShiftMask(double u0, double u1, double u2)
+        {
+            int[] o = { 0, 1, 2 };
+            double[] u = { u0, u1, u2 };
+            Array.Sort(new[] { u0, u1, u2 }, o);
+            double g1 = u[o[1]] - u[o[0]], g2 = u[o[2]] - u[o[1]], wrap = u[o[0]] + 1.0 - u[o[2]];
+            if (wrap >= g1 && wrap >= g2) return 0;
+            if (g1 >= g2) return (byte)(1 << o[0]);
+            return (byte)((1 << o[0]) | (1 << o[1]));
+        }
+
+        /// <summary>
         /// Copy of <paramref name="source"/> with the scalp channel written to UV <paramref name="channel"/>. Vertices whose
         /// triangles need different integer u offsets at the back seam are duplicated and appended after the source vertices
         /// (source indices stay valid); each duplicate carries every attribute, its bone weights and every blendshape frame.
@@ -137,7 +154,10 @@ namespace AetherStrand.V2
                 if (proj[i].z > 0.5) stats.OnScalpVertices++;
             }
 
-            // ---- seam unwrap: per triangle, corners with u < 0.5 take u + 1 when the raw spread is over 0.5.
+            // ---- seam unwrap, per triangle from its circular gaps: the triangle covers the shortest arc holding its
+            // three u values, i.e. everything but the largest gap. When that gap is inside [0, 1) (not the wrap gap),
+            // the triangle crosses the back seam and the corners at or below the gap take u + 1. Pole-fan triangles with
+            // a wide but non-crossing u spread keep their raw u.
             int subCount = source.subMeshCount;
             var subIdx = new int[subCount][];
             var topo = new MeshTopology[subCount];
@@ -149,20 +169,18 @@ namespace AetherStrand.V2
             }
             // needs[v]: bit 0 = some triangle wants offset 0, bit 1 = some triangle wants offset 1.
             var needs = new byte[n];
-            var triShift = new List<bool[]>(subCount);
+            // triShift[s][t]: bit k set = corner k of triangle t takes u + 1.
+            var triShift = new List<byte[]>(subCount);
             for (int s = 0; s < subCount; s++)
             {
                 int[] ix = subIdx[s];
-                var shift = new bool[ix.Length / 3];
+                var shift = new byte[ix.Length / 3];
                 for (int t = 0; t < shift.Length; t++)
                 {
-                    int a = ix[3 * t], b = ix[3 * t + 1], c = ix[3 * t + 2];
-                    double ua = proj[a].x, ub = proj[b].x, uc = proj[c].x;
-                    bool seam = Math.Max(ua, Math.Max(ub, uc)) - Math.Min(ua, Math.Min(ub, uc)) > 0.5;
-                    shift[t] = seam;
-                    if (seam) stats.SeamTriangles++;
-                    foreach (int v in new[] { a, b, c })
-                        needs[v] |= (byte)(seam && proj[v].x < 0.5 ? 2 : 1);
+                    shift[t] = SeamShiftMask(proj[ix[3 * t]].x, proj[ix[3 * t + 1]].x, proj[ix[3 * t + 2]].x);
+                    if (shift[t] != 0) stats.SeamTriangles++;
+                    for (int k = 0; k < 3; k++)
+                        needs[ix[3 * t + k]] |= (byte)((shift[t] & (1 << k)) != 0 ? 2 : 1);
                 }
                 triShift.Add(shift);
             }
@@ -190,14 +208,14 @@ namespace AetherStrand.V2
             for (int s = 0; s < subCount; s++)
             {
                 int[] ix = subIdx[s];
-                bool[] shift = triShift[s];
+                byte[] shift = triShift[s];
                 for (int t = 0; t < shift.Length; t++)
                 {
-                    if (!shift[t]) continue;
+                    if (shift[t] == 0) continue;
                     for (int k = 0; k < 3; k++)
                     {
                         int v = ix[3 * t + k];
-                        if (proj[v].x < 0.5 && dupIndex[v] >= 0) ix[3 * t + k] = dupIndex[v];
+                        if ((shift[t] & (1 << k)) != 0 && dupIndex[v] >= 0) ix[3 * t + k] = dupIndex[v];
                     }
                 }
             }
@@ -367,6 +385,22 @@ namespace AetherStrand.V2
         }
 
         /// <summary>
+        /// Length range (mm) for the mask's G channel and the material's _MaxLengthMm: the longest length in the preset's
+        /// scalp fields or the resolved fade thresholds, whichever is larger, so neither the field nor full paint clamps.
+        /// </summary>
+        public static double MaskLengthRangeMm(HairPresetV2 preset, double webToMm)
+        {
+            double max = 0.0;
+            double[] len = preset.ScalpFields != null ? preset.ScalpFields.Length : null;
+            if (len != null) foreach (double l in len) if (l > max) max = l;
+            HairAppearanceConfig ap = preset.Appearance;
+            double full = ap != null && ap.ScalpFadeFull >= 0.0 ? ap.ScalpFadeFull : preset.RibbonStyle.LengthLayerThreshold;
+            double start = ap != null && ap.ScalpFadeStart >= 0.0 ? ap.ScalpFadeStart : 0.0;
+            max = Math.Max(max, Math.Max(full, start));
+            return Math.Max(max * webToMm, 1.0);
+        }
+
+        /// <summary>
         /// ScalpFadeV2 material for a head that carries the scalp channel. Skin colour and texture come from the head's own
         /// material (URP Lit _BaseColor / _BaseMap), so the face looks as before; hair colour and the fade ramp come from the
         /// preset's appearance block (scalpColor, scalpFadeStart, scalpFadeFull, scalpFadeCurve; lengths in preset units, turned
@@ -386,6 +420,8 @@ namespace AetherStrand.V2
                 mat.SetTextureOffset("_SkinBaseMap", skin.GetTextureOffset("_BaseMap"));
             }
             if (mask != null) mat.SetTexture("_FollicleMaskTex", mask);
+            // No baked distance fallback is made here, so the shader must not blend toward its default gray.
+            mat.SetFloat("_UseBakedFallback", 0f);
             HairAppearanceConfig ap = preset.Appearance ?? new HairAppearanceConfig();
             double full = ap.ScalpFadeFull >= 0.0 ? ap.ScalpFadeFull : preset.RibbonStyle.LengthLayerThreshold;
             double start = ap.ScalpFadeStart >= 0.0 ? ap.ScalpFadeStart : 0.0;
@@ -393,6 +429,7 @@ namespace AetherStrand.V2
             mat.SetFloat("_FadeStartMm", (float)(start * webToMm));
             mat.SetFloat("_FadeFullMm", (float)(full * webToMm));
             mat.SetFloat("_FadeCurve", (float)(ap.ScalpFadeCurve >= 0.0 ? ap.ScalpFadeCurve : 1.0));
+            mat.SetFloat("_FadeEdgeSoftness", (float)(ap.ScalpFadeEdgeSoftness >= 0.0 ? ap.ScalpFadeEdgeSoftness : 0.0));
             mat.SetFloat("_HairlinePorosity", 0f);
             mat.SetFloat("_MaxHairTintCoverage", 1f);
             string hex = !string.IsNullOrEmpty(ap.ScalpColor) ? ap.ScalpColor : ap.BaseColor;

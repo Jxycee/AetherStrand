@@ -70,10 +70,14 @@ namespace AetherStrand.V2
             if (!apKeys.ContainsKey("ScalpFadeStart")) preset.Appearance.ScalpFadeStart = -1.0;
             if (!apKeys.ContainsKey("ScalpFadeFull")) preset.Appearance.ScalpFadeFull = -1.0;
             if (!apKeys.ContainsKey("ScalpFadeCurve")) preset.Appearance.ScalpFadeCurve = -1.0;
+            if (!apKeys.ContainsKey("ScalpFadeEdgeSoftness")) preset.Appearance.ScalpFadeEdgeSoftness = -1.0;
             if (!rsKeys.ContainsKey("TipTaperPower")) preset.RibbonStyle.TipTaperPower = AetherStrandRibbonGeometry.DefaultTipTaperPower;
             // Fade-cap overrides fall back to the (resolved) main-lock values.
             if (!rsKeys.ContainsKey("FadeTipTaper")) preset.RibbonStyle.FadeTipTaper = preset.RibbonStyle.TipTaper;
             if (!rsKeys.ContainsKey("FadeTipTaperPower")) preset.RibbonStyle.FadeTipTaperPower = preset.RibbonStyle.TipTaperPower;
+            // Fade-cap thinning (CL-6): omitted keeps every card. The start defaults to 0 like the TS "?? 0".
+            if (!rsKeys.ContainsKey("FadeCardKeepFull")) preset.RibbonStyle.FadeCardKeepFull = -1.0;
+            if (!rsKeys.ContainsKey("FadeCardKeepStart")) preset.RibbonStyle.FadeCardKeepStart = 0.0;
             if (!rsKeys.ContainsKey("ScalpAlignBias")) preset.RibbonStyle.ScalpAlignBias = AetherStrandRibbonGeometry.DefaultScalpAlignBias;
             return preset;
         }
