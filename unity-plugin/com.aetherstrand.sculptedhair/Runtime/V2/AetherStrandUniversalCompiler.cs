@@ -123,6 +123,10 @@ namespace AetherStrand.V2
         public double TipTaper;
         /// <summary>Exponent of the narrowing toward the tip (see RibbonCardInput.TipTaperPower). The JSON loader fills 1.35 when omitted.</summary>
         public double TipTaperPower;
+        /// <summary>Tip taper for fade-cap cards. The JSON loader fills TipTaper when omitted.</summary>
+        public double FadeTipTaper;
+        /// <summary>Taper exponent for fade-cap cards. The JSON loader fills TipTaperPower when omitted.</summary>
+        public double FadeTipTaperPower;
         public bool BluntTip;
         public double ScalpAlignBias;
         public CrossSectionType CrossSection;
@@ -1285,8 +1289,8 @@ namespace AetherStrand.V2
                     Width = cardWidth,
                     ArchRatio = isInner ? 0.0 : style.ArchRatio,
                     RootTaper = style.RootTaper,
-                    TipTaper = isInner && im.TipTaper > 0.0 ? im.TipTaper : style.TipTaper,
-                    TipTaperPower = style.TipTaperPower,
+                    TipTaper = isInner && im.TipTaper > 0.0 ? im.TipTaper : isFade && !isInner ? style.FadeTipTaper : style.TipTaper,
+                    TipTaperPower = isFade && !isInner ? style.FadeTipTaperPower : style.TipTaperPower,
                     BluntTip = style.BluntTip,
                     ScalpAlignBias = alignBias,
                     CrossSection = isInner ? CrossSectionType.Flat2 : style.CrossSection,

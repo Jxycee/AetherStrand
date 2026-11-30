@@ -242,6 +242,11 @@ export interface RibbonStyleConfig {
   tipTaper: number;
   /** Exponent of the narrowing toward the tip (see RibbonCardInput.tipTaperPower). Omitted = 1.35. */
   tipTaperPower?: number;
+  /** Tip taper for fade-cap cards (CardLayerId.FadeCaps). Omitted = tipTaper, so main locks can point
+   * while the short fade cards keep their own shape. */
+  fadeTipTaper?: number;
+  /** Taper exponent for fade-cap cards. Omitted = tipTaperPower. */
+  fadeTipTaperPower?: number;
   bluntTip: boolean;
   scalpAlignBias: number;
   crossSection: CrossSectionType;
@@ -1460,8 +1465,10 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
       width: cardWidth,
       archRatio: isInner ? 0 : style.archRatio,
       rootTaper: style.rootTaper,
-      tipTaper: isInner && im && im.tipTaper > 0 ? im.tipTaper : style.tipTaper,
-      tipTaperPower: style.tipTaperPower,
+      tipTaper: isInner && im && im.tipTaper > 0
+        ? im.tipTaper
+        : isFade && !isInner ? style.fadeTipTaper ?? style.tipTaper : style.tipTaper,
+      tipTaperPower: isFade && !isInner ? style.fadeTipTaperPower ?? style.tipTaperPower : style.tipTaperPower,
       bluntTip: style.bluntTip,
       scalpAlignBias: alignBias,
       crossSection: isInner ? CrossSectionType.Flat2 : style.crossSection,

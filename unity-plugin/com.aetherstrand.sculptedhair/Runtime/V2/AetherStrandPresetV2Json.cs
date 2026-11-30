@@ -66,6 +66,9 @@ namespace AetherStrand.V2
             if (preset.Appearance == null) preset.Appearance = new HairAppearanceConfig();
             if (!hasAppearance || !DirectKeys(pascal, apOpen).ContainsKey("AngelRingWeight")) preset.Appearance.AngelRingWeight = -1.0;
             if (!rsKeys.ContainsKey("TipTaperPower")) preset.RibbonStyle.TipTaperPower = AetherStrandRibbonGeometry.DefaultTipTaperPower;
+            // Fade-cap overrides fall back to the (resolved) main-lock values.
+            if (!rsKeys.ContainsKey("FadeTipTaper")) preset.RibbonStyle.FadeTipTaper = preset.RibbonStyle.TipTaper;
+            if (!rsKeys.ContainsKey("FadeTipTaperPower")) preset.RibbonStyle.FadeTipTaperPower = preset.RibbonStyle.TipTaperPower;
             if (!rsKeys.ContainsKey("ScalpAlignBias")) preset.RibbonStyle.ScalpAlignBias = AetherStrandRibbonGeometry.DefaultScalpAlignBias;
             return preset;
         }

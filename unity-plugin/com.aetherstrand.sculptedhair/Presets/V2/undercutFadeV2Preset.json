@@ -1529,6 +1529,8 @@
     "rootTaper": 0.85,
     "tipTaper": 0.0,
     "tipTaperPower": 0.8,
+    "fadeTipTaper": 0.14,
+    "fadeTipTaperPower": 1.35,
     "bluntTip": false,
     "scalpAlignBias": 0.22,
     "crossSection": 2,
