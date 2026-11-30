@@ -1,0 +1,17 @@
+ms per frame, median / p95, 600 frames, head moving as in the proof
+
+[baseline]
+solver 4.659 / 5.092
+mesh as Tick reports it (lock + mass) 2.898 / 3.498
+lock mesh total 2.776 / 3.417
+lock mesh build 1.593 / 2.054
+lock mesh upload (Set* + bounds) 1.091 / 1.714
+mass mesh none
+
+[hybrid]
+solver 4.570 / 4.988
+mesh as Tick reports it (lock + mass) 3.460 / 4.093
+lock mesh total 2.871 / 3.494
+lock mesh build 1.663 / 2.156
+lock mesh upload (Set* + bounds) 1.074 / 1.742
+mass mesh 0.491 / 0.570

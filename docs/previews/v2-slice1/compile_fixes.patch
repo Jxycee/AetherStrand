@@ -1,0 +1,60 @@
+diff --git a/unity-plugin/com.aetherstrand.sculptedhair/Editor/V2/AetherStrandStudioOverlay.cs b/unity-plugin/com.aetherstrand.sculptedhair/Editor/V2/AetherStrandStudioOverlay.cs
+index a60ecb0..9b67ef9 100644
+--- a/unity-plugin/com.aetherstrand.sculptedhair/Editor/V2/AetherStrandStudioOverlay.cs
++++ b/unity-plugin/com.aetherstrand.sculptedhair/Editor/V2/AetherStrandStudioOverlay.cs
+@@ -103,7 +103,7 @@ namespace AetherStrand.V2.Editor
+                 }
+             }
+ 
+-            MonoBehaviour[] behaviours = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
++            MonoBehaviour[] behaviours = UnityEngine.Object.FindObjectsByType<MonoBehaviour>();
+             for (int i = 0; i < behaviours.Length; i++)
+             {
+                 if (behaviours[i] is IAetherStrandStudioTarget target)
+diff --git a/unity-plugin/com.aetherstrand.sculptedhair/Shaders/V2/AetherStrandHairV2Common.hlsl b/unity-plugin/com.aetherstrand.sculptedhair/Shaders/V2/AetherStrandHairV2Common.hlsl
+index 1e740c3..9f073b6 100644
+--- a/unity-plugin/com.aetherstrand.sculptedhair/Shaders/V2/AetherStrandHairV2Common.hlsl
++++ b/unity-plugin/com.aetherstrand.sculptedhair/Shaders/V2/AetherStrandHairV2Common.hlsl
+@@ -234,7 +234,7 @@ VaryingsV2 HairVertForward(AttributesV2 IN)
+ // ---------------------------------------------------------------------
+ // Hair Shading Helpers (AET-30)
+ // ---------------------------------------------------------------------
+-float3 ShiftTangent(float3 T, float3 N, float shift)
++float3 AS_ShiftTangent(float3 T, float3 N, float shift)
+ {
+     return normalize(T + N * shift);
+ }
+@@ -330,16 +330,16 @@ float3 EvaluateHairLight(
+         #if defined(_HAIR_PHYSICAL_MODE)
+             float cuticleRad = radians(_CuticleAngleDeg);
+             float fresnel = SchlickFresnelIOR(saturate(dot(V, H)), _HairIOR);
+-            float3 T_R = ShiftTangent(T_flow, N_geo, -cuticleRad + strandJitter);
+-            float3 T_TRT = ShiftTangent(T_flow, N_geo, 1.5 * cuticleRad + strandJitter);
++            float3 T_R = AS_ShiftTangent(T_flow, N_geo, -cuticleRad + strandJitter);
++            float3 T_TRT = AS_ShiftTangent(T_flow, N_geo, 1.5 * cuticleRad + strandJitter);
+             float expR = max(8.0, 2.0 / max(_Roughness * _Roughness, 1e-3));
+             float expTRT = max(4.0, expR * 0.35);
+             float lobeR = StrandSpecularKK(T_R, V, L, expR) * fresnel;
+             float lobeTRT = StrandSpecularKK(T_TRT, V, L, expTRT) * (1.0 - fresnel * 0.5);
+             specularSum += (lobeR * _SpecColor1.rgb + lobeTRT * albedo * _SpecColor2.rgb) * _HighlightKKWeight;
+         #else
+-            float3 T1 = ShiftTangent(T_flow, N_geo, _PrimaryShift + strandJitter);
+-            float3 T2 = ShiftTangent(T_flow, N_geo, _SecondaryShift + strandJitter * 1.15);
++            float3 T1 = AS_ShiftTangent(T_flow, N_geo, _PrimaryShift + strandJitter);
++            float3 T2 = AS_ShiftTangent(T_flow, N_geo, _SecondaryShift + strandJitter * 1.15);
+             float spec1 = StrandSpecularKK(T1, V, L, _PrimaryExp);
+             float spec2 = StrandSpecularKK(T2, V, L, _SecondaryExp);
+             specularSum += (spec1 * _SpecColor1.rgb + spec2 * albedo * _SpecColor2.rgb) * _HighlightKKWeight;
+diff --git a/unity-plugin/com.aetherstrand.sculptedhair/Shaders/V2/AetherStrand_ScalpFadeV2_URP.shader b/unity-plugin/com.aetherstrand.sculptedhair/Shaders/V2/AetherStrand_ScalpFadeV2_URP.shader
+index c0b72fb..af60e6c 100644
+--- a/unity-plugin/com.aetherstrand.sculptedhair/Shaders/V2/AetherStrand_ScalpFadeV2_URP.shader
++++ b/unity-plugin/com.aetherstrand.sculptedhair/Shaders/V2/AetherStrand_ScalpFadeV2_URP.shader
+@@ -201,7 +201,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
+             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+-            #pragma multi_compile _ _FORWARD_PLUS
++            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+             #pragma multi_compile_fragment _ _LIGHT_COOKIES
+             #pragma multi_compile_fog
+             #pragma multi_compile_instancing

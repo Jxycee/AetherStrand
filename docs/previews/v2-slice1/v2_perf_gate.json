@@ -1,0 +1,5 @@
+{
+  "hair off": {"frames": 900, "frameMedian": 6.945, "frameP95": 7.084, "cpuMedian": 6.942, "cpuP95": 7.134, "gpuMedian": 0.078, "gpuP95": 0.081},
+  "core only": {"frames": 900, "frameMedian": 6.943, "frameP95": 7.120, "cpuMedian": 6.943, "cpuP95": 7.145, "gpuMedian": 0.112, "gpuP95": 0.134},
+  "core + tips": {"frames": 900, "frameMedian": 6.942, "frameP95": 7.095, "cpuMedian": 6.943, "cpuP95": 7.094, "gpuMedian": 0.119, "gpuP95": 0.132}
+}
