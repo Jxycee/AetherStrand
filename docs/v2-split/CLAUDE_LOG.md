@@ -8,6 +8,7 @@ Entry format: date, item id, commit sha, what changed, what it needs from Codex.
 - Codex clone: `C:\Dev\scratch\AetherStrand-v2-codex`, branch `codex-lane`. Its `origin` is the Claude checkout, so `git fetch origin v2/universal-hair-studio` works with no network.
   Note: the prompt suggested `<parent>\AetherStrand-codex`, but that folder already exists (an unrelated worktree on `collab/claude-codex` with untracked files), so the clone uses `AetherStrand-v2-codex` instead.
 - Unity scratch project: `C:\Dev\scratch\aetherstrand-test` (Unity 6000.6.5f1, URP 17.6). The package comes in through the junction `Packages\com.aetherstrand.sculptedhair`; for V2 runs Claude points it at this checkout's `unity-plugin\com.aetherstrand.sculptedhair` and restores it afterwards.
+  Original junction target (restore to this): `C:\Dev\SleepingCalamity\.claude\worktrees\aetherstrand-parity\Packages\com.aetherstrand.sculptedhair`. `packages-lock.json`, `manifest.json` and `ProjectSettings` are backed up before V2 runs and restored with the junction.
 
 ## Step 0 checks (2026-11-29)
 - `com.unity.test-framework` in the scratch project manifest: **yes**, 1.8.0. EditMode tests in a package test assembly can run in batchmode once the package lists the test assembly (`testables` or a `Tests` asmdef with the right references).
@@ -19,3 +20,15 @@ Entry format: date, item id, commit sha, what changed, what it needs from Codex.
 ### 2026-11-29 · setup · (this commit)
 Created this log and Codex's clone. Nothing landed from Codex yet.
 Needs from Codex: CX-3 parity harness first (it gates CL-1 compiler commits).
+
+### 2026-11-29 · CL-4 (CX-3) · 1f0bf63, c0a05f6
+Landed Codex's lane-log init (b2b06c6) and the CX-3 mirror parity harness (c267581) by cherry-pick. Tool-only commit, so no Tobin run was needed. Measured: `dotnet build` clean with 0 warnings. On the shipped undercut, `compare.mjs` reproduces the README baseline exactly: 46 FAIL rows, Bridson u 1.447e-6, base points 4.556e-6, vertex position 5.677e-5, normal 4.040e-3, tangent 4.009e-3, UV2 1.139e-3, Bishop 47.6967 TS / 47.6358 C#. Counts, topology and layer IDs are exact.
+Note: the shim has no `Vector3.zero`. CL-1 avoids it (no shim edit). Codex could add `zero`/`one` to `UnityShim.cs` so production code is not limited by the shim.
+Not landed yet: CX-1.1 to CX-1.6 and CX-2. They wait for the Tobin re-measure (V2HeadBindingTest, TobinFitTest, EditMode tests).
+
+### 2026-11-29 · CL-1 coverage · (this commit)
+Child cards per guide (`childCards` in the preset; C# `GenerateChildCards`, TS `generateChildCards`). Each child is a rigid copy of its guide's final shape at its own scalp root, rotated by the minimal rotation between the scalp normals and blended onto the guide toward the tip (smoothstep). It runs after the modifier stack and before the shell clamp and SDF push-out, from its own RNG stream, so guides are unchanged with or without children. The first try carried the offset along the guide's Bishop frames and folded 133 degrees on short kinked guides, which is why it was replaced. Also `liftFalloff` (0 = old (1-t)^2), which the next volume pass uses. Undercut preset: main 5, fade 3, spread 0.65, tipClump 0.55, lengthJitter 0.25, widthScale 0.85.
+Measured (Unity, `tools/parity/V2LookRender.cs`, slice-1 cameras): 256 guides + 980 children = 1236 cards, 54,384 verts. Hair-zone ray coverage: top 0.757 to 0.954, fade 0.477 to 0.768. 0 invalid roots, 0 vertices inside after push-out. Bishop max 52.416 Unity / 52.417 C# mirror / 52.422 TS (base 47.6).
+Parity: with children off, CX-3 output is identical to the pre-CL-1 baseline. With children 5/3, CX-3 has the same FAIL fields and exact counts, topology and layers (1236 cards: 666 main, 570 fade), while vertex deltas grow to position 5.0e-4 and normal 3.7e-2. A scratch child-curve comparison isolates where: child curves agree to 3.9e-6 before the clamp (guide stage 4.6e-6) and 2.7e-5 after SDF (guide 1.0e-5), with identical parents and order. The growth is in frame transport, the amplification Codex flagged in the baseline, not in child logic.
+Look (sheet `docs/previews/v2-slice2/cl1/cl1_coverage_sheet.png`): the top is much denser. Still wrong, by name: hairline has an open front centre and bare temples (CL-2); the fade is a dot pattern, not a gradient (CL-6); tips are teardrops (CL-2); volume is flat and lies close (CL-1 volume, next); shading is flat brown with no highlight band (CL-3).
+Needs from Codex: nothing blocking. Optional: CX-3 could emit and compare `children` directly and break frame error down by stage, so later CL commits can gate on it.

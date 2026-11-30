@@ -55,6 +55,33 @@ namespace AetherStrand.V2
         public float MinFollicleMask;
         public float SdfMargin;
         public int SdfIterations;
+        /// <summary>Exponent of the root-lift falloff along the strand: liftWeight = lift * (1 - t)^LiftFalloff.
+        /// 0 means 2 (the slice 1 curve). Lower keeps the lift further up the strand (crown volume); higher
+        /// lays it down sooner.</summary>
+        public float LiftFalloff;
+    }
+
+    /// <summary>
+    /// Child cards per guide (coverage, AET-27). Each child copies its guide's final shape (after the
+    /// modifier stack), starts from its own root on the scalp near the guide root, and converges onto
+    /// the guide toward the tip so children and guide read as one clumped lock. All zero = no children,
+    /// so presets without this block compile exactly as before.
+    /// </summary>
+    [Serializable]
+    public struct ChildCardConfig
+    {
+        /// <summary>Children per main-lock guide (guide length at or above LengthLayerThreshold).</summary>
+        public int MainCount;
+        /// <summary>Children per fade-zone guide (shorter than LengthLayerThreshold).</summary>
+        public int FadeCount;
+        /// <summary>Root offset from the guide root, as a fraction of the guide's blue-noise radius.</summary>
+        public float Spread;
+        /// <summary>0..1: share of the root offset removed at the tip (1 = tips meet the guide).</summary>
+        public float TipClump;
+        /// <summary>0..1: child length = guide length * (1 - LengthJitter * random).</summary>
+        public float LengthJitter;
+        /// <summary>Child card width relative to its guide's card. 0 means 1.</summary>
+        public float WidthScale;
     }
 
     [Serializable]
@@ -90,6 +117,7 @@ namespace AetherStrand.V2
         public GuideGenerationConfig GuideGeneration;
         public List<HairModifierConfig> Modifiers = new List<HairModifierConfig>();
         public RibbonStyleConfig RibbonStyle;
+        public ChildCardConfig ChildCards;
     }
 
     public sealed class CompiledGuideCurve
@@ -99,12 +127,17 @@ namespace AetherStrand.V2
         public float Seed;
         public float TargetLength;
         public float ClumpDensity;
+        /// <summary>Blue-noise radius of the guide root (m, preset space); sizes child offsets.</summary>
+        public float RootRadius;
+        /// <summary>Index of the parent guide for a child card, -1 for a guide.</summary>
+        public int ParentIndex = -1;
         public Vector3[] Points;
     }
 
     public struct CompilerStats
     {
         public int GuideCount;
+        public int ChildCount;
         public int VertexCount;
         public int TriangleCount;
         public int ShellClampedPoints;
@@ -119,6 +152,8 @@ namespace AetherStrand.V2
     {
         public CompiledHairMeshData Mesh;
         public List<CompiledGuideCurve> Guides;
+        /// <summary>Child cards (empty when ChildCards is off). Meshed after the guides, in this order.</summary>
+        public List<CompiledGuideCurve> Children;
         public CompilerStats Stats;
     }
 
@@ -447,7 +482,10 @@ namespace AetherStrand.V2
                     }
 
                     Vector3 tanDir = curSp.TangentU * fx + curSp.TangentV * fy;
-                    float liftWeight = field.Lift * (1f - t) * (1f - t);
+                    float oneMinusT = 1f - t;
+                    float liftWeight = gen.LiftFalloff > 0f
+                        ? field.Lift * Mathf.Pow(oneMinusT, gen.LiftFalloff)
+                        : field.Lift * oneMinusT * oneMinusT;
                     float gravPull = gravityFactor * t;
 
                     Vector3 stepDir = SafeNormalize(
@@ -467,6 +505,7 @@ namespace AetherStrand.V2
                     Seed = strandSeed,
                     TargetLength = field.Length,
                     ClumpDensity = field.ClumpDensity,
+                    RootRadius = root.Radius,
                     Points = points
                 });
             }
@@ -706,6 +745,118 @@ namespace AetherStrand.V2
             }
         }
 
+        /// <summary>Keeps the first `fraction` of the polyline's arc length, resampled to the same point count.</summary>
+        private static Vector3[] TrimToArcFraction(Vector3[] pts, float fraction)
+        {
+            int n = pts.Length;
+            if (n < 2 || fraction >= 1f) return (Vector3[])pts.Clone();
+            float total = 0f;
+            for (int i = 1; i < n; i++) total += Vector3.Distance(pts[i - 1], pts[i]);
+            float target = total * Mathf.Max(fraction, 0f);
+            var kept = new List<Vector3>(n) { pts[0] };
+            float acc = 0f;
+            for (int i = 1; i < n; i++)
+            {
+                float sl = Vector3.Distance(pts[i - 1], pts[i]);
+                if (acc + sl >= target && sl > 1e-8f)
+                {
+                    kept.Add(Vector3.Lerp(pts[i - 1], pts[i], Mathf.Clamp01((target - acc) / sl)));
+                    break;
+                }
+                kept.Add(pts[i]);
+                acc += sl;
+            }
+            return ResamplePolyline(kept, n);
+        }
+
+        /// <summary>
+        /// Step 3b: child cards per guide (AET-27 coverage). Runs after the modifier stack, so children
+        /// inherit the final guide shape, and before the shell clamp and SDF push-out, so they get the
+        /// same robustness. Uses its own RNG stream, so guides are identical with or without children.
+        /// Every child draws 4 numbers whether or not its root is accepted, so one rejection never
+        /// shifts the others.
+        /// </summary>
+        public static List<CompiledGuideCurve> GenerateChildCards(
+            HairPresetV2 preset,
+            in ScalpSurfaceConfig surfaceIn,
+            List<CompiledGuideCurve> guides)
+        {
+            ScalpSurfaceConfig surface = surfaceIn;
+            ChildCardConfig cfg = preset.ChildCards;
+            var children = new List<CompiledGuideCurve>();
+            if (cfg.MainCount <= 0 && cfg.FadeCount <= 0) return children;
+
+            var rng = new DeterministicRng(preset.Seed ^ 0xC417D5EDu);
+            float threshold = preset.RibbonStyle.LengthLayerThreshold;
+            float tipClump = Mathf.Clamp01(cfg.TipClump);
+            float jitter = Mathf.Clamp01(cfg.LengthJitter);
+            float rootOffset = preset.GuideGeneration.RootOffset;
+
+            for (int gi = 0; gi < guides.Count; gi++)
+            {
+                CompiledGuideCurve g = guides[gi];
+                int n = g.Points.Length;
+                int count = g.TargetLength < threshold ? cfg.FadeCount : cfg.MainCount;
+                if (count <= 0 || n < 2) continue;
+
+                ScalpSurfacePoint gsp = AetherStrandScalpFields.EvalScalpSurface(g.RootUv.x, g.RootUv.y, surface);
+                float phase = g.Seed * 2f * Mathf.PI;
+
+                for (int k = 0; k < count; k++)
+                {
+                    float rAngle = rng.NextFloat();
+                    float rDist = rng.NextFloat();
+                    float rLen = rng.NextFloat();
+                    float childSeed = rng.NextFloat();
+
+                    // Evenly spread around the guide (jitter within +/-40% of a slot); distance area-uniform
+                    // over an annulus from 0.5 to 1 x Spread x radius, so children do not stack on the guide.
+                    float ang = phase + 2f * Mathf.PI * (k + 0.5f + (rAngle - 0.5f) * 0.8f) / count;
+                    float dist = cfg.Spread * g.RootRadius * Mathf.Sqrt(0.25f + 0.75f * rDist);
+                    Vector3 cand = gsp.Position + gsp.TangentU * (Mathf.Cos(ang) * dist) + gsp.TangentV * (Mathf.Sin(ang) * dist);
+                    Vector2 uv = AetherStrandScalpFields.WorldToScalpUv(cand, surface);
+                    if (RootMask(preset, uv.x, uv.y) < 0f) continue;
+
+                    ScalpSurfacePoint csp = AetherStrandScalpFields.EvalScalpSurface(uv.x, uv.y, surface);
+                    Vector3 childRoot = csp.Position + csp.Normal * rootOffset;
+
+                    // Rigid copy of the guide shape at the child root, turned by the minimal rotation from the
+                    // guide's scalp normal to the child's (guide interpolation in the local scalp frame), then
+                    // blended toward the guide itself toward the tip (smoothstep: no kink at either end).
+                    // A rigid copy keeps the guide's own bends, so it cannot fold; carrying the offset along the
+                    // guide's Bishop frames did fold (133 deg) where a short kinked guide turned faster than
+                    // its segment length allows for a root offset of several segments.
+                    Vector3 ng = g.RootScalpNormal, nc = csp.Normal;
+                    Vector3 axis = Vector3.Cross(ng, nc);
+                    float sinT = axis.magnitude;
+                    float cosT = Mathf.Clamp(Vector3.Dot(ng, nc), -1f, 1f);
+                    Vector3 kAxis = sinT > 1e-6f ? axis / sinT : axis; // only read when sinT > 1e-6
+                    var pts = new Vector3[n];
+                    for (int i = 0; i < n; i++)
+                    {
+                        Vector3 rel = g.Points[i] - g.Points[0];
+                        if (sinT > 1e-6f)
+                            rel = rel * cosT + Vector3.Cross(kAxis, rel) * sinT + kAxis * (Vector3.Dot(kAxis, rel) * (1f - cosT));
+                        float t = (float)i / (n - 1);
+                        pts[i] = Vector3.Lerp(childRoot + rel, g.Points[i], tipClump * Smoothstep(0f, 1f, t));
+                    }
+
+                    children.Add(new CompiledGuideCurve
+                    {
+                        RootUv = uv,
+                        RootScalpNormal = csp.Normal,
+                        Seed = childSeed,
+                        TargetLength = g.TargetLength, // keeps the parent's layer
+                        ClumpDensity = g.ClumpDensity,
+                        RootRadius = g.RootRadius,
+                        ParentIndex = gi,
+                        Points = TrimToArcFraction(pts, 1f - jitter * rLen)
+                    });
+                }
+            }
+            return children;
+        }
+
         /// <summary>
         /// End-to-end Universal Hair Compiler (AET-27 + AET-18).
         /// </summary>
@@ -730,15 +881,22 @@ namespace AetherStrand.V2
             // Step 3: Composable Modifier Stack
             ApplyModifierStack(guides, preset.Modifiers, preset.Seed);
 
+            // Step 3b: child cards per guide (coverage)
+            List<CompiledGuideCurve> children = GenerateChildCards(preset, surface, guides);
+            var allCurves = new List<CompiledGuideCurve>(guides.Count + children.Count);
+            allCurves.AddRange(guides);
+            allCurves.AddRange(children);
+            float childWidth = preset.ChildCards.WidthScale > 0f ? preset.ChildCards.WidthScale : 1f;
+
             // Steps 4 & 5: Guide-Shell clamp + Analytical Head SDF push-out
             int shellClampedPoints = 0;
             int sdfPushedPoints = 0;
             float minControlPointSdf = float.PositiveInfinity;
             float maxBishopNormalStepDeg = 0f;
 
-            var cards = new List<RibbonCardInput>(guides.Count);
+            var cards = new List<RibbonCardInput>(allCurves.Count);
 
-            foreach (CompiledGuideCurve g in guides)
+            foreach (CompiledGuideCurve g in allCurves)
             {
                 Vector3[] shellPts = AetherStrandScalpFields.ClampSplineToGuideShell(
                     g.Points, surface, preset.GuideShell, out int clampedCount, true);
@@ -773,6 +931,7 @@ namespace AetherStrand.V2
 
                 bool isFade = g.TargetLength < style.LengthLayerThreshold;
                 float cardWidth = isFade ? style.BaseWidth * style.ShortWidthScale : style.BaseWidth;
+                if (g.ParentIndex >= 0) cardWidth *= childWidth;
 
                 cards.Add(new RibbonCardInput
                 {
@@ -813,9 +972,11 @@ namespace AetherStrand.V2
             {
                 Mesh = mesh,
                 Guides = guides,
+                Children = children,
                 Stats = new CompilerStats
                 {
                     GuideCount = guides.Count,
+                    ChildCount = children.Count,
                     VertexCount = mesh.VertexCount,
                     TriangleCount = mesh.Indices.Length / 3,
                     ShellClampedPoints = shellClampedPoints,

@@ -1,0 +1,11 @@
+{
+  "tag": "cl1_final", "preset": "undercut_fade_textured_v2",
+  "children": 980,
+  "guides": 256, "cards": 1236, "vertices": 54384, "triangles": 74160, "compileMs": 391.743,
+  "compiler": { "shellClampedPoints": 303, "sdfPushedPoints": 4732, "maxBishopStepDeg": 52.416, "schemaErrors": 0 },
+  "roots": { "invalid": 0, "minMm": -8.248, "maxMm": 10.862 },
+  "pushOut": { "moved": 12285, "skipped": 0 }, "penetrationAfter": 0,
+  "liftMainMm": { "cards": 666, "p50": 13.367, "p90": 22.769, "max": 27.84 },
+  "liftFadeMm": { "cards": 570, "p50": 6.063, "p90": 9.577, "max": 12.532 },
+  "coverage": { "topSamples": 152, "top": 0.954, "fadeSamples": 241, "fade": 0.768 }
+}

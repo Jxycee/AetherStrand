@@ -1,0 +1,11 @@
+{
+  "tag": "s2_base2", "preset": "undercut_fade_textured_v2",
+  "children": 0,
+  "guides": 256, "cards": 256, "vertices": 11264, "triangles": 15360, "compileMs": 160.902,
+  "compiler": { "shellClampedPoints": 74, "sdfPushedPoints": 1118, "maxBishopStepDeg": 48.371, "schemaErrors": 0 },
+  "roots": { "invalid": 0, "minMm": -7.935, "maxMm": 10.862 },
+  "pushOut": { "moved": 2509, "skipped": 0 }, "penetrationAfter": 0,
+  "liftMainMm": { "cards": 111, "p50": 13.762, "p90": 22.829, "max": 27.66 },
+  "liftFadeMm": { "cards": 145, "p50": 6.43, "p90": 9.97, "max": 12.532 },
+  "coverage": { "topSamples": 152, "top": 0.757, "fadeSamples": 241, "fade": 0.477 }
+}

@@ -150,6 +150,33 @@ export interface GuideGenerationConfig {
   sdfMargin: number;
   /** Head SDF push-out solver iterations */
   sdfIterations: number;
+  /**
+   * Exponent of the root-lift falloff along the strand: liftWeight = lift * (1 - t)^liftFalloff.
+   * Absent or 0 means 2 (the slice 1 curve). Lower keeps the lift further up the strand (crown
+   * volume); higher lays it down sooner.
+   */
+  liftFalloff?: number;
+}
+
+/**
+ * Child cards per guide (coverage, AET-27). Each child copies its guide's final shape (after the
+ * modifier stack), starts from its own root on the scalp near the guide root, and converges onto
+ * the guide toward the tip so children and guide read as one clumped lock. Absent or all zero =
+ * no children, so presets without this block compile exactly as before.
+ */
+export interface ChildCardConfig {
+  /** Children per main-lock guide (guide length at or above lengthLayerThreshold). */
+  mainCount: number;
+  /** Children per fade-zone guide (shorter than lengthLayerThreshold). */
+  fadeCount: number;
+  /** Root offset from the guide root, as a fraction of the guide's blue-noise radius. */
+  spread: number;
+  /** 0..1: share of the root offset removed at the tip (1 = tips meet the guide). */
+  tipClump: number;
+  /** 0..1: child length = guide length * (1 - lengthJitter * random). */
+  lengthJitter: number;
+  /** Child card width relative to its guide's card. 0 means 1. */
+  widthScale: number;
 }
 
 export interface RibbonStyleConfig {
@@ -188,6 +215,7 @@ export interface HairPresetV2 {
   guideGeneration: GuideGenerationConfig;
   modifiers: HairModifierConfig[];
   ribbonStyle: RibbonStyleConfig;
+  childCards?: ChildCardConfig;
 }
 
 export interface CompiledGuideCurve {
@@ -196,11 +224,16 @@ export interface CompiledGuideCurve {
   seed: number;
   targetLength: number;
   clumpDensity: number;
+  /** Blue-noise radius of the guide root (m, preset space); sizes child offsets. */
+  rootRadius: number;
+  /** Index of the parent guide for a child card, -1 for a guide. */
+  parentIndex: number;
   points: Vec3[];
 }
 
 export interface CompilerStats {
   guideCount: number;
+  childCount: number;
   vertexCount: number;
   triangleCount: number;
   shellClampedPoints: number;
@@ -214,6 +247,8 @@ export interface CompilerStats {
 export interface HairCompileResult {
   mesh: CompiledHairMesh;
   guides: CompiledGuideCurve[];
+  /** Child cards (empty when childCards is off). Meshed after the guides, in this order. */
+  children: CompiledGuideCurve[];
   stats: CompilerStats;
 }
 
@@ -541,7 +576,11 @@ export function generateBaseGuides(
       };
 
       // Smoothly decaying root lift (strong near root, relaxes along strand)
-      const liftWeight = field.lift * (1.0 - t) * (1.0 - t);
+      const oneMinusT = 1.0 - t;
+      const liftFalloff = gen.liftFalloff ?? 0;
+      const liftWeight = liftFalloff > 0
+        ? field.lift * Math.pow(oneMinusT, liftFalloff)
+        : field.lift * oneMinusT * oneMinusT;
       const gravPull = gravityFactor * t;
 
       const stepDir = normalize3({
@@ -564,6 +603,8 @@ export function generateBaseGuides(
       seed: strandSeed,
       targetLength: field.length,
       clumpDensity: field.clumpDensity,
+      rootRadius: root.radius,
+      parentIndex: -1,
       points,
     });
   }
@@ -828,6 +869,146 @@ export function applyModifierStack(
  *   Guide-Shell clamp -> Analytical Head SDF push-out -> Bishop ribbon mesh ->
  *   Smooth-Dome dual normal transfer.
  */
+/** Keeps the first `fraction` of the polyline's arc length, resampled to the same point count. */
+function trimToArcFraction(pts: readonly Vec3[], fraction: number): Vec3[] {
+  const n = pts.length;
+  if (n < 2 || fraction >= 1) return pts.map((p) => ({ ...p }));
+  let total = 0;
+  for (let i = 1; i < n; i++) total += dist3(pts[i - 1], pts[i]);
+  const target = total * Math.max(fraction, 0);
+  const kept: Vec3[] = [pts[0]];
+  let acc = 0;
+  for (let i = 1; i < n; i++) {
+    const sl = dist3(pts[i - 1], pts[i]);
+    if (acc + sl >= target && sl > 1e-8) {
+      const a = clamp01((target - acc) / sl);
+      kept.push({
+        x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * a,
+        y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * a,
+        z: pts[i - 1].z + (pts[i].z - pts[i - 1].z) * a,
+      });
+      break;
+    }
+    kept.push(pts[i]);
+    acc += sl;
+  }
+  return resamplePolyline(kept, n);
+}
+
+/**
+ * Step 3b: child cards per guide (AET-27 coverage). Mirrors GenerateChildCards in
+ * AetherStrandUniversalCompiler.cs. Runs after the modifier stack (children inherit the final
+ * guide shape) and before the shell clamp and SDF push-out (same robustness). Own RNG stream, so
+ * guides are identical with or without children. Every child draws 4 numbers whether or not its
+ * root is accepted, so one rejection never shifts the others.
+ */
+export function generateChildCards(
+  preset: HairPresetV2,
+  surface: ScalpSurfaceConfig,
+  guides: readonly CompiledGuideCurve[]
+): CompiledGuideCurve[] {
+  const cfg = preset.childCards;
+  const children: CompiledGuideCurve[] = [];
+  if (!cfg || (cfg.mainCount <= 0 && cfg.fadeCount <= 0)) return children;
+
+  const rng = new DeterministicRng((preset.seed ^ 0xc417d5ed) >>> 0);
+  const threshold = preset.ribbonStyle.lengthLayerThreshold;
+  const tipClump = clamp01(cfg.tipClump);
+  const jitter = clamp01(cfg.lengthJitter);
+  const rootOffset = preset.guideGeneration.rootOffset;
+
+  for (let gi = 0; gi < guides.length; gi++) {
+    const g = guides[gi];
+    const n = g.points.length;
+    const count = g.targetLength < threshold ? cfg.fadeCount : cfg.mainCount;
+    if (count <= 0 || n < 2) continue;
+
+    const gsp = evalScalpSurface(g.rootUv.x, g.rootUv.y, surface);
+    const phase = g.seed * 2 * Math.PI;
+
+    for (let k = 0; k < count; k++) {
+      const rAngle = rng.nextFloat();
+      const rDist = rng.nextFloat();
+      const rLen = rng.nextFloat();
+      const childSeed = rng.nextFloat();
+
+      // Evenly spread around the guide (jitter within +/-40% of a slot); distance area-uniform over
+      // an annulus from 0.5 to 1 x spread x radius, so children do not stack on the guide.
+      const ang = phase + (2 * Math.PI * (k + 0.5 + (rAngle - 0.5) * 0.8)) / count;
+      const dist = cfg.spread * g.rootRadius * Math.sqrt(0.25 + 0.75 * rDist);
+      const ca = Math.cos(ang) * dist;
+      const sa = Math.sin(ang) * dist;
+      const cand: Vec3 = {
+        x: gsp.position.x + gsp.tangentU.x * ca + gsp.tangentV.x * sa,
+        y: gsp.position.y + gsp.tangentU.y * ca + gsp.tangentV.y * sa,
+        z: gsp.position.z + gsp.tangentU.z * ca + gsp.tangentV.z * sa,
+      };
+      const uv = worldToScalpUv(cand, surface);
+      if (rootIsValid(preset, uv.x, uv.y) < 0) continue;
+
+      const csp = evalScalpSurface(uv.x, uv.y, surface);
+      const childRoot: Vec3 = {
+        x: csp.position.x + csp.normal.x * rootOffset,
+        y: csp.position.y + csp.normal.y * rootOffset,
+        z: csp.position.z + csp.normal.z * rootOffset,
+      };
+
+      // Rigid copy of the guide shape at the child root, turned by the minimal rotation from the
+      // guide's scalp normal to the child's (guide interpolation in the local scalp frame), then
+      // blended toward the guide toward the tip (smoothstep: no kink at either end). A rigid copy
+      // keeps the guide's own bends, so it cannot fold (carrying the offset along Bishop frames did).
+      const ng = g.rootScalpNormal;
+      const nc = csp.normal;
+      const axis: Vec3 = {
+        x: ng.y * nc.z - ng.z * nc.y,
+        y: ng.z * nc.x - ng.x * nc.z,
+        z: ng.x * nc.y - ng.y * nc.x,
+      };
+      const sinT = Math.hypot(axis.x, axis.y, axis.z);
+      const cosT = Math.max(-1, Math.min(1, ng.x * nc.x + ng.y * nc.y + ng.z * nc.z));
+      const kx = sinT > 1e-6 ? axis.x / sinT : 0;
+      const ky = sinT > 1e-6 ? axis.y / sinT : 0;
+      const kz = sinT > 1e-6 ? axis.z / sinT : 0;
+      const pts: Vec3[] = new Array(n);
+      for (let i = 0; i < n; i++) {
+        let rx = g.points[i].x - g.points[0].x;
+        let ry = g.points[i].y - g.points[0].y;
+        let rz = g.points[i].z - g.points[0].z;
+        if (sinT > 1e-6) {
+          const kd = kx * rx + ky * ry + kz * rz;
+          const cx = ky * rz - kz * ry;
+          const cy = kz * rx - kx * rz;
+          const cz = kx * ry - ky * rx;
+          const nx = rx * cosT + cx * sinT + kx * kd * (1 - cosT);
+          const ny = ry * cosT + cy * sinT + ky * kd * (1 - cosT);
+          const nz = rz * cosT + cz * sinT + kz * kd * (1 - cosT);
+          rx = nx; ry = ny; rz = nz;
+        }
+        const t = i / (n - 1);
+        const w = tipClump * smoothstep(0, 1, t);
+        const px = childRoot.x + rx, py = childRoot.y + ry, pz = childRoot.z + rz;
+        pts[i] = {
+          x: px + (g.points[i].x - px) * w,
+          y: py + (g.points[i].y - py) * w,
+          z: pz + (g.points[i].z - pz) * w,
+        };
+      }
+
+      children.push({
+        rootUv: { x: uv.x, y: uv.y },
+        rootScalpNormal: csp.normal,
+        seed: childSeed,
+        targetLength: g.targetLength, // keeps the parent's layer
+        clumpDensity: g.clumpDensity,
+        rootRadius: g.rootRadius,
+        parentIndex: gi,
+        points: trimToArcFraction(pts, 1 - jitter * rLen),
+      });
+    }
+  }
+  return children;
+}
+
 export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
   const surface = resolveCustomBlock(preset.useCustomScalpSurface, preset.scalpSurface, defaultWebBustScalpSurface);
   const headSdf = resolveCustomBlock(preset.useCustomHeadSdf, preset.headSdf, defaultWebBustHeadSdf);
@@ -841,6 +1022,11 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
   // Step 3: Composable Modifier Stack
   applyModifierStack(guides, preset.modifiers, preset.seed);
 
+  // Step 3b: child cards per guide (coverage)
+  const children = generateChildCards(preset, surface, guides);
+  const allCurves = guides.concat(children);
+  const childWidth = preset.childCards && preset.childCards.widthScale > 0 ? preset.childCards.widthScale : 1;
+
   // Step 4 & 5: Guide-Shell silhouette clamp + Analytical Head SDF push-out
   let shellClampedPoints = 0;
   let sdfPushedPoints = 0;
@@ -849,7 +1035,7 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
 
   const cards: RibbonCardInput[] = [];
 
-  for (const g of guides) {
+  for (const g of allCurves) {
     // Guide-Shell clamp
     const shellRes = clampSplineToGuideShell(g.points, surface, preset.guideShell, true);
     shellClampedPoints += shellRes.clampedCount;
@@ -896,7 +1082,8 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
     }
 
     const isFade = g.targetLength < style.lengthLayerThreshold;
-    const cardWidth = isFade ? style.baseWidth * style.shortWidthScale : style.baseWidth;
+    let cardWidth = isFade ? style.baseWidth * style.shortWidthScale : style.baseWidth;
+    if (g.parentIndex >= 0) cardWidth *= childWidth;
 
     cards.push({
       points: g.points,
@@ -937,8 +1124,10 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
   return {
     mesh,
     guides,
+    children,
     stats: {
       guideCount: guides.length,
+      childCount: children.length,
       vertexCount: mesh.vertexCount,
       triangleCount: mesh.indices.length / 3,
       shellClampedPoints,

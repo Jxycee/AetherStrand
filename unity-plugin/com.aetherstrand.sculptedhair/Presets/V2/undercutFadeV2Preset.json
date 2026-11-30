@@ -1532,5 +1532,13 @@
     "scalpAlignBias": 0.22,
     "crossSection": 2,
     "lengthLayerThreshold": 0.085
+  },
+  "childCards": {
+    "mainCount": 5,
+    "fadeCount": 3,
+    "spread": 0.65,
+    "tipClump": 0.55,
+    "lengthJitter": 0.25,
+    "widthScale": 0.85
   }
 }
