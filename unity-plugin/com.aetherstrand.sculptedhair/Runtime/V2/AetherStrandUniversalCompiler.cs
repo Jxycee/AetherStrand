@@ -187,6 +187,8 @@ namespace AetherStrand.V2
         /// <summary>Paint edge width at the follicle-mask boundary where the hair is short (follicle-mask units; blends to the
         /// shader hairline softness as the length reaches ScalpFadeFull). Negative = hairline softness everywhere (set by the loader when omitted).</summary>
         public double ScalpFadeEdgeSoftness = -1.0;
+        /// <summary>Paint edge width where the hair is long (front hairline), follicle-mask units. Negative = shader default (set by the loader when omitted).</summary>
+        public double ScalpHairlineSoftness = -1.0;
     }
 
     public sealed class CompiledGuideCurve
@@ -324,6 +326,19 @@ namespace AetherStrand.V2
             return field.FollicleMask;
         }
 
+        /// <summary>Guide placement (Bridson and its area estimate): RootMask, minus the fade zone that fade-cap thinning
+        /// always drops (FadeCardKeep 0 at the field length; a guide's TargetLength is its field length and its children keep
+        /// it), so the fixed guide count is spent where cards mesh. Children still root by RootMask. Mirrors guideRootIsValid.</summary>
+        private static double GuideRootMask(HairPresetV2 preset, double u, double v)
+        {
+            double mask = RootMask(preset, u, v);
+            if (mask < 0.0) return -1.0;
+            RibbonStyleConfig style = preset.RibbonStyle;
+            double length = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, u, v).Length;
+            if (length < style.LengthLayerThreshold && !(FadeCardKeep(style, length) > 0.0)) return -1.0;
+            return mask;
+        }
+
         /// <summary>Follicle-mask-weighted scalp area (m²) over the canonical UV square.</summary>
         public static double EstimateWeightedScalpArea(HairPresetV2 preset, in ScalpSurfaceConfig surface)
         {
@@ -336,7 +351,7 @@ namespace AetherStrand.V2
                 {
                     double u = (i + 0.5) * du;
                     double v = (j + 0.5) * du;
-                    double mask = RootMask(preset, u, v);
+                    double mask = GuideRootMask(preset, u, v);
                     if (mask < 0.0) continue;
                     Vector3d p = AetherStrandScalpFields.EvalScalpSurface(u, v, surface).Position;
                     Vector3d pu = AetherStrandScalpFields.EvalScalpSurface(u + du * 0.5, v, surface).Position;
@@ -400,7 +415,7 @@ namespace AetherStrand.V2
             {
                 if (roots.Count >= maxRoots) return false;
                 double u = uIn - Math.Floor(uIn);
-                double mask = RootMask(preset, u, v);
+                double mask = GuideRootMask(preset, u, v);
                 if (mask < 0.0) return false;
                 Vector3d position = AetherStrandScalpFields.EvalScalpSurface(u, v, surface).Position;
                 double radius = baseRadius / Math.Sqrt(Math.Max(mask, k_BridsonMinMaskForRadius));

@@ -234,6 +234,8 @@ export interface HairAppearanceConfig {
    * front hairline stays a clean line. Omitted = the hairline softness everywhere.
    */
   scalpFadeEdgeSoftness?: number;
+  /** Paint edge width where the hair is long (front hairline), follicle-mask units. Omitted = shader default (0.065). */
+  scalpHairlineSoftness?: number;
 }
 
 export interface InnerMassConfig {
@@ -457,6 +459,20 @@ function rootIsValid(preset: HairPresetV2, u: number, v: number): number {
   return field.follicleMask;
 }
 
+/**
+ * Guide placement (Bridson and its area estimate): rootIsValid, minus the fade zone that fade-cap thinning
+ * always drops (fadeCardKeep 0 at the field length; a guide's targetLength is its field length and its children
+ * keep it), so the fixed guide count is spent where cards mesh. Children still root by rootIsValid.
+ */
+function guideRootIsValid(preset: HairPresetV2, u: number, v: number): number {
+  const mask = rootIsValid(preset, u, v);
+  if (mask < 0) return -1;
+  const style = preset.ribbonStyle;
+  const length = sampleScalpFields(preset.scalpFields, u, v).length;
+  if (length < style.lengthLayerThreshold && !(fadeCardKeep(style, length) > 0)) return -1;
+  return mask;
+}
+
 /** Follicle-mask-weighted scalp area (m²) over the canonical UV square. */
 export function estimateWeightedScalpArea(preset: HairPresetV2, surface: ScalpSurfaceConfig): number {
   const n = BRIDSON_AREA_GRID;
@@ -466,7 +482,7 @@ export function estimateWeightedScalpArea(preset: HairPresetV2, surface: ScalpSu
     for (let i = 0; i < n; i++) {
       const u = (i + 0.5) * du;
       const v = (j + 0.5) * du;
-      const mask = rootIsValid(preset, u, v);
+      const mask = guideRootIsValid(preset, u, v);
       if (mask < 0) continue;
       const p = evalScalpSurface(u, v, surface).position;
       const pu = evalScalpSurface(u + du * 0.5, v, surface).position;
@@ -519,7 +535,7 @@ function runBridson(
   const tryAccept = (uIn: number, v: number): boolean => {
     if (roots.length >= maxRoots) return false;
     const u = uIn - Math.floor(uIn);
-    const mask = rootIsValid(preset, u, v);
+    const mask = guideRootIsValid(preset, u, v);
     if (mask < 0) return false;
     const position = evalScalpSurface(u, v, surface).position;
     const radius = baseRadius / Math.sqrt(Math.max(mask, BRIDSON_MIN_MASK_FOR_RADIUS));

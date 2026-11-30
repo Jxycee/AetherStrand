@@ -430,6 +430,7 @@ namespace AetherStrand.V2
             mat.SetFloat("_FadeFullMm", (float)(full * webToMm));
             mat.SetFloat("_FadeCurve", (float)(ap.ScalpFadeCurve >= 0.0 ? ap.ScalpFadeCurve : 1.0));
             mat.SetFloat("_FadeEdgeSoftness", (float)(ap.ScalpFadeEdgeSoftness >= 0.0 ? ap.ScalpFadeEdgeSoftness : 0.0));
+            if (ap.ScalpHairlineSoftness >= 0.0) mat.SetFloat("_HairlineSoftness", (float)ap.ScalpHairlineSoftness);
             mat.SetFloat("_HairlinePorosity", 0f);
             mat.SetFloat("_MaxHairTintCoverage", 1f);
             string hex = !string.IsNullOrEmpty(ap.ScalpColor) ? ap.ScalpColor : ap.BaseColor;
