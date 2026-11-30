@@ -21,17 +21,8 @@ AetherStrandUniversalCompiler.ApplyModifierStack(stageGuides, preset.Modifiers, 
 var modifiedPoints = stageGuides.SelectMany(guide => guide.Points).ToArray();
 var shellPoints = stageGuides.SelectMany(guide => AetherStrandScalpFields.ClampSplineToGuideShell(
     guide.Points, surface, preset.GuideShell, out _, true));
-var result = AetherStrandUniversalCompiler.Compile(preset);
-var guideFrames = result.Guides.Select(guide =>
-{
-    var scalpNormals = guide.Points.Select(point =>
-    {
-        var uv = AetherStrandScalpFields.WorldToScalpUv(point, surface);
-        return AetherStrandScalpFields.EvalScalpSurface(uv.x, uv.y, surface).Normal;
-    }).ToArray();
-    return AetherStrandRibbonGeometry.ComputeBishopFrames(
-        guide.Points, guide.RootScalpNormal, preset.RibbonStyle.ScalpAlignBias, scalpNormals);
-});
+var cardFrames = new List<IReadOnlyList<RibbonFrame>>();
+var result = AetherStrandUniversalCompiler.Compile(preset, (_, frames) => cardFrames.Add(frames));
 
 var fixtureMesh = AetherStrandRibbonGeometry.BuildRibbonMesh(cards);
 AetherStrandDomeNormals.ApplySmoothDomeDualNormals(fixtureMesh, DomeNormalConfig.Default());
@@ -66,7 +57,7 @@ Console.WriteLine(JsonSerializer.Serialize(new
     modifiedPoints,
     shellPoints,
     result.Guides,
-    guideFrames,
+    cardFrames,
     result.Stats,
     result.Mesh,
     fixture = new

@@ -242,11 +242,13 @@ Shader "AetherStrand/ScalpFadeV2_URP"
         }
 
         // Hairline edge weight from the stored follicle mask: a ramp of width softness (mask units) placed at _FollicleEdge,
-        // inward or outward by _EdgeOutward. The low end never drops below mask 0, so bare scalp stays bare.
+        // inward or outward by _EdgeOutward and clipped to the mask range.
         half HairlineEdgeWeight(half mask, float softness)
         {
-            float lo = max(_FollicleEdge - softness * _EdgeOutward, 0.002);
-            float hi = max(_FollicleEdge + softness * (1.0 - _EdgeOutward), lo + 0.005);
+            if (mask <= 0.0) return half(0.0);
+            float lo = saturate(_FollicleEdge - softness * _EdgeOutward);
+            float hi = saturate(_FollicleEdge + softness * (1.0 - _EdgeOutward));
+            if (hi <= lo) return half(step(_FollicleEdge, mask));
             return half(smoothstep(lo, hi, mask));
         }
 

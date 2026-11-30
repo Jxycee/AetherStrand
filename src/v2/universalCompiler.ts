@@ -32,6 +32,7 @@ import {
   buildRibbonMesh,
   computeBishopFrames,
   RibbonCardInput,
+  RibbonFrame,
 } from "./ribbonGeometry";
 import {
   applySmoothDomeDualNormals,
@@ -545,27 +546,137 @@ function guideRootIsValid(preset: HairPresetV2, u: number, v: number): number {
   return mask;
 }
 
-/** Follicle-mask-weighted scalp area (m²) over the canonical UV square. */
-export function estimateWeightedScalpArea(preset: HairPresetV2, surface: ScalpSurfaceConfig): number {
+type FieldCell = readonly [number, number, number, number];
+
+/** Probe authored nodes first, then look for overlap of the mask and length thresholds inside cells. */
+function findBridsonSeeds(preset: HairPresetV2): Vec2[] {
+  const { width, height, length, follicleMask } = preset.scalpFields;
+  const rows = Math.max(1, height - 1);
+  const seeds: Vec2[] = [];
+  if (width <= 0 || height <= 0 || length.length < width * height) return seeds;
+  for (let j = 0; j < height; j++) {
+    for (let i = 0; i < width; i++) {
+      const u = i / width, v = j / rows;
+      if (guideRootIsValid(preset, u, v) >= 0) seeds.push({ x: u, y: v });
+    }
+  }
+  if (seeds.length > 0) return seeds;
+
+  const style = preset.ribbonStyle;
+  const full = style.fadeCardKeepFull ?? 0;
+  const minLength = full > 0
+    ? Math.max(0.008, Math.min(style.lengthLayerThreshold, full, style.fadeCardKeepStart ?? 0))
+    : 0.008;
+  const minMask = preset.guideGeneration.minFollicleMask;
+  if (minMask > 1 || (minMask > 0 && follicleMask.length < width * height)) return seeds;
+  for (let j = 0; j < rows; j++) {
+    const nextRow = Math.min(j + 1, height - 1);
+    for (let i = 0; i < width; i++) {
+      const nextCol = (i + 1) % width;
+      const a = j * width + i, b = j * width + nextCol;
+      const c = nextRow * width + i, d = nextRow * width + nextCol;
+      const mask: FieldCell = minMask <= 0 ? [1, 1, 1, 1] : [
+        follicleMask[a] - minMask, follicleMask[b] - minMask,
+        follicleMask[c] - minMask, follicleMask[d] - minMask,
+      ];
+      const len: FieldCell = [length[a] - minLength, length[b] - minLength, length[c] - minLength, length[d] - minLength];
+      if (Math.max(...mask) < 0 || Math.max(...len) < 0) continue;
+      const seed = findSeedInFieldCell(mask, len, (x, y) => {
+        const u = ((i + x) / width) % 1, v = (j + y) / rows;
+        // The geometric test includes the contour itself. The actual gate also handles strict fade cutoffs.
+        return guideRootIsValid(preset, u, v) >= 0 ? { x: u, y: v } : undefined;
+      });
+      if (seed) seeds.push(seed);
+    }
+  }
+  return seeds;
+}
+
+function findSeedInFieldCell(mask: FieldCell, len: FieldCell, validAt: (x: number, y: number) => Vec2 | undefined): Vec2 | undefined {
+  const rows = [0, 1];
+  const addRow = (y: number): void => { if (y > 0 && y < 1) rows.push(y); };
+  const [ml, mr, ml1, mr1] = mask, [ll, lr, ll1, lr1] = len;
+  const dmL = ml1 - ml, dmR = mr1 - mr, dlL = ll1 - ll, dlR = lr1 - lr;
+  // On each row both thresholds bound x linearly. Their overlap can change only when a
+  // contour hits a side of the cell or the two contours cross (the determinant is zero).
+  addRow(-ml / dmL); addRow(-mr / dmR);
+  addRow(-ll / dlL); addRow(-lr / dlR);
+  const a = dmL * dlR - dmR * dlL;
+  const b = ml * dlR + dmL * lr - mr * dlL - dmR * ll;
+  const c = ml * lr - mr * ll;
+  if (a === 0) addRow(-c / b);
+  else {
+    const discriminant = b * b - 4 * a * c;
+    if (discriminant >= 0) {
+      const root = Math.sqrt(discriminant);
+      const q = -0.5 * (b + (b >= 0 ? root : -root));
+      addRow(q / a); addRow(c / q);
+    }
+  }
+  rows.sort((x, y) => x - y);
+
+  const tryRow = (y: number): Vec2 | undefined => {
+    let lo = 0, hi = 1;
+    for (const [left, right] of [[ml + dmL * y, mr + dmR * y], [ll + dlL * y, lr + dlR * y]]) {
+      if (left < 0 && right < 0) return undefined;
+      if (left < 0) lo = Math.max(lo, -left / (right - left));
+      else if (right < 0) hi = Math.min(hi, left / (left - right));
+    }
+    if (lo > hi) return undefined;
+    return validAt((lo + hi) * 0.5, y) ?? validAt(lo, y) ?? validAt(hi, y);
+  };
+  for (let i = 1; i < rows.length; i++) {
+    const seed = tryRow((rows[i - 1] + rows[i]) * 0.5) ?? tryRow(rows[i - 1]);
+    if (seed) return seed;
+  }
+  return tryRow(1);
+}
+
+function weightedScalpPatch(u: number, v: number, du: number, dv: number, mask: number, surface: ScalpSurfaceConfig): number {
+  const p = evalScalpSurface(u, v, surface).position;
+  const pu = evalScalpSurface(u + du * 0.5, v, surface).position;
+  const nextV = v + dv * 0.5;
+  const pv = evalScalpSurface(u, nextV <= 1 ? nextV : v - dv * 0.5, surface).position;
+  const ax = (pu.x - p.x) * 2, ay = (pu.y - p.y) * 2, az = (pu.z - p.z) * 2;
+  const bx = (pv.x - p.x) * 2, by = (pv.y - p.y) * 2, bz = (pv.z - p.z) * 2;
+  const cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
+  return Math.hypot(cx, cy, cz) * Math.max(mask, BRIDSON_MIN_MASK_FOR_RADIUS);
+}
+
+function forEachBridsonMidpoint(preset: HairPresetV2, visit: (u: number, v: number, mask: number) => void): void {
   const n = BRIDSON_AREA_GRID;
   const du = 1.0 / n;
-  let area = 0.0;
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
       const u = (i + 0.5) * du;
       const v = (j + 0.5) * du;
       const mask = guideRootIsValid(preset, u, v);
-      if (mask < 0) continue;
-      const p = evalScalpSurface(u, v, surface).position;
-      const pu = evalScalpSurface(u + du * 0.5, v, surface).position;
-      const pv = evalScalpSurface(u, Math.min(1, v + du * 0.5), surface).position;
-      const ax = (pu.x - p.x) * 2, ay = (pu.y - p.y) * 2, az = (pu.z - p.z) * 2;
-      const bx = (pv.x - p.x) * 2, by = (pv.y - p.y) * 2, bz = (pv.z - p.z) * 2;
-      const cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
-      area += Math.hypot(cx, cy, cz) * Math.max(mask, BRIDSON_MIN_MASK_FOR_RADIUS);
+      if (mask >= 0) visit(u, v, mask);
     }
   }
-  return area;
+}
+
+function estimateBridsonArea(preset: HairPresetV2, surface: ScalpSurfaceConfig): { area: number; authoredSeeds?: Vec2[] } {
+  const n = BRIDSON_AREA_GRID;
+  const du = 1.0 / n;
+  let area = 0.0;
+  forEachBridsonMidpoint(preset, (u, v, mask) => { area += weightedScalpPatch(u, v, du, du, mask, surface); });
+  if (area > 0) return { area };
+
+  // Use a local patch per valid seed as a starting estimate. Radius tuning uses the actual roots.
+  const authoredSeeds = findBridsonSeeds(preset);
+  const patchU = 1 / Math.max(n, preset.scalpFields.width);
+  const patchV = 1 / Math.max(n, preset.scalpFields.height - 1);
+  for (const { x: u, y: v } of authoredSeeds) {
+    area += weightedScalpPatch(u, v, patchU, patchV, guideRootIsValid(preset, u, v), surface);
+  }
+  if (authoredSeeds.length > 0) area = Math.max(area, 1e-12);
+  return { area, authoredSeeds };
+}
+
+/** Follicle-mask-weighted scalp area (m²) over the canonical UV square. */
+export function estimateWeightedScalpArea(preset: HairPresetV2, surface: ScalpSurfaceConfig): number {
+  return estimateBridsonArea(preset, surface).area;
 }
 
 class RootHash {
@@ -595,7 +706,8 @@ class RootHash {
 function runBridson(
   preset: HairPresetV2,
   surface: ScalpSurfaceConfig,
-  baseRadius: number
+  baseRadius: number,
+  seeds?: readonly Vec2[]
 ): GuideRootSample[] {
   const rng = new DeterministicRng((preset.seed ^ 0x5bd1e995) >>> 0);
   const roots: GuideRootSample[] = [];
@@ -653,6 +765,9 @@ function runBridson(
     }
   };
 
+  if (seeds) {
+    for (const { x: u, y: v } of seeds) if (tryAccept(u, v)) expand();
+  }
   // Jittered seed grid so disconnected islands (sideburns, nape) each get a seed.
   const g = BRIDSON_SEED_GRID;
   for (let j = g - 1; j >= 0; j--) {
@@ -694,15 +809,23 @@ function thinToCount(roots: GuideRootSample[], target: number): GuideRootSample[
 
 export function sampleGuideRootsBridson(preset: HairPresetV2, surface: ScalpSurfaceConfig): GuideRootSample[] {
   const target = Math.max(1, Math.floor(preset.guideGeneration.guideCount));
-  const area = estimateWeightedScalpArea(preset, surface);
+  const { area, authoredSeeds } = estimateBridsonArea(preset, surface);
   if (area <= 0) return [];
 
   let radius = Math.sqrt((BRIDSON_PACKING * area) / target);
   let best: GuideRootSample[] | null = null;
   let largest: GuideRootSample[] = [];
+  let seeds = authoredSeeds;
 
   for (let run = 0; run < BRIDSON_MAX_TUNING_RUNS; run++) {
-    const roots = runBridson(preset, surface, radius);
+    let roots = runBridson(preset, surface, radius, seeds);
+    if (roots.length === 0 && !seeds) {
+      // The area grid can hit a band that the jittered seed grid misses.
+      const midpointSeeds: Vec2[] = [];
+      forEachBridsonMidpoint(preset, (u, v) => midpointSeeds.push({ x: u, y: v }));
+      seeds = midpointSeeds;
+      roots = runBridson(preset, surface, radius, seeds);
+    }
     if (roots.length > largest.length) largest = roots;
     if (roots.length >= target && (best === null || roots.length < best.length)) best = roots;
     if (roots.length >= target && roots.length <= Math.ceil(target * 1.05)) break;
@@ -739,7 +862,11 @@ function resolveCrownWhorl(gen: GuideGenerationConfig, surface: ScalpSurfaceConf
 
 function crownWhorlWeight(w: ResolvedCrownWhorl, p: Vec3): number {
   const dx = p.x - w.center.x, dy = p.y - w.center.y, dz = p.z - w.center.z;
-  return 1.0 - smoothstep(w.inner, w.outer, Math.sqrt(dx * dx + dy * dy + dz * dz));
+  const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  if (distance >= w.outer) return 0.0;
+  if (distance <= w.inner) return 1.0;
+  const t = (distance - w.inner) / (w.outer - w.inner);
+  return 1.0 - t * t * (3.0 - 2.0 * t);
 }
 
 /** Field direction f (unit, tangent at normal n) turned toward the whorl's outward spiral at point p. */
@@ -1534,7 +1661,11 @@ export function generateInnerMassCards(
   return out;
 }
 
-export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
+// The optional observer receives each card's Bishop frames in mesh order.
+export function compileHairPresetV2(
+  preset: HairPresetV2,
+  onCardFrames?: (curve: CompiledGuideCurve, frames: readonly RibbonFrame[]) => void
+): HairCompileResult {
   const surface = resolveCustomBlock(preset.useCustomScalpSurface, preset.scalpSurface, defaultWebBustScalpSurface);
   const headSdf = resolveCustomBlock(preset.useCustomHeadSdf, preset.headSdf, defaultWebBustHeadSdf);
   const domeNormals = resolveCustomBlock(preset.useCustomDomeNormals, preset.domeNormals, defaultDomeNormalConfig);
@@ -1672,7 +1803,9 @@ export function compileHairPresetV2(preset: HairPresetV2): HairCompileResult {
       rootUv: g.rootUv,
       seed: g.seed,
       pointMaxWidth,
+      frames,
     });
+    onCardFrames?.(g, frames);
   }
 
   // Step 6: Bishop ribbon meshing (AET-25)

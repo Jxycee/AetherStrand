@@ -60,6 +60,8 @@ export interface RibbonCardInput {
   layerId: CardLayerId;
   /** Optional per-point cap on the full ribbon width (after taper). Absent = no cap. */
   pointMaxWidth?: readonly number[];
+  /** Optional Bishop frames for the same points and alignment inputs. */
+  frames?: readonly RibbonFrame[];
   /** Canonical scalp RootUV stored in UV1.xy */
   rootUv: Vec2;
   /** Deterministic per-strand seed [0, 1] stored in UV1.w */
@@ -285,7 +287,7 @@ export function buildRibbonMesh(cards: readonly RibbonCardInput[]): CompiledHair
 
     const profile = getCrossSectionProfile(card.crossSection, card.archRatio);
     const cols = profile.length;
-    const frames = computeBishopFrames(
+    const frames = card.frames ?? computeBishopFrames(
       card.points,
       card.rootScalpNormal,
       card.scalpAlignBias ?? 0.18,

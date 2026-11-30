@@ -7,7 +7,7 @@ import { applySmoothDomeDualNormals, defaultDomeNormalConfig } from "../../../sr
 import { defaultWebBustHeadSdf, evalHeadSdfDistance, pushSplineOutsideHeadSdf } from "../../../src/v2/headSdf.ts";
 import { CardLayerId, CrossSectionType, validateCompiledMesh } from "../../../src/v2/meshSchema.ts";
 import { buildRibbonMesh, computeBishopFrames } from "../../../src/v2/ribbonGeometry.ts";
-import { clampPointToGuideShell, clampSplineToGuideShell, defaultWebBustScalpSurface, evalScalpSurface, worldToScalpUv } from "../../../src/v2/scalpFields.ts";
+import { clampPointToGuideShell, clampSplineToGuideShell, defaultWebBustScalpSurface } from "../../../src/v2/scalpFields.ts";
 import { applyModifierStack, blendCardBoneWeights, compileHairPresetV2, estimateWeightedScalpArea, generateBaseGuides,
   sampleGuideRootsBridson } from "../../../src/v2/universalCompiler.ts";
 
@@ -337,7 +337,8 @@ for (const [index, { id, layer, headBoneIndex, bary, triangle, expected }] of we
 }
 const surface = (preset.useCustomScalpSurface ?? (preset.scalpSurface != null)) && preset.scalpSurface != null
   ? preset.scalpSurface : defaultWebBustScalpSurface();
-const ts = compileHairPresetV2(preset);
+const cardFrames = [];
+const ts = compileHairPresetV2(preset, (_, frames) => cardFrames.push(frames));
 const tsRoots = sampleGuideRootsBridson(preset, surface);
 console.log(`Preset ${preset.presetId} (seed ${preset.seed})`);
 console.log(`Float32 epsilon budget ${epsilon.toExponential(4)}; counts, topology and IDs exact.`);
@@ -379,14 +380,9 @@ for (const key of ["seed", "targetLength", "clumpDensity"]) {
 }
 compareVectors("compile.guide.points", ts.guides.flatMap(g => g.points), cs.guides.flatMap(g => g.points));
 
-const frames = ts.guides.map(g => {
-  const scalpNormals = g.points.map(p => {
-    const uv = worldToScalpUv(p, surface);
-    return evalScalpSurface(uv.x, uv.y, surface).normal;
-  });
-  return computeBishopFrames(g.points, g.rootScalpNormal, preset.ribbonStyle.scalpAlignBias, scalpNormals);
-});
-compareFrames("compile.frames", frames, cs.guideFrames);
+compareFrames("compile.frames", cardFrames, cs.cardFrames);
+compare("compile.frames.maxStep TS", [maxStep(cardFrames)], [ts.stats.maxBishopNormalStepDeg], { angle: true });
+compare("compile.frames.maxStep C#", [maxStep(cs.cardFrames)], [cs.stats.maxBishopNormalStepDeg], { angle: true });
 compareMesh("compile.mesh", ts.mesh, cs.mesh);
 validate("compile", ts.stats.validationErrors, cs.stats.validationErrors);
 

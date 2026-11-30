@@ -73,8 +73,9 @@ public static class V2LookRender
 
         HairPresetV2 preset = AetherStrandPresetV2Json.FromJson(File.ReadAllText(presetPath));
         if (preset == null) throw new Exception("preset failed to load: " + presetPath);
+        var cardFrames = new Dictionary<CompiledGuideCurve, IReadOnlyList<RibbonFrame>>();
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        HairCompileResult result = AetherStrandUniversalCompiler.Compile(preset);
+        HairCompileResult result = AetherStrandUniversalCompiler.Compile(preset, (curve, frames) => cardFrames.Add(curve, frames));
         float compileMs = (float)sw.Elapsed.TotalMilliseconds;
         CompiledHairMeshData mesh = result.Mesh;
         ScalpSurfaceConfig surfaceCfg = preset.UseCustomScalpSurface ? preset.ScalpSurface : ScalpSurfaceConfig.DefaultWebBust();
@@ -170,25 +171,10 @@ public static class V2LookRender
         {
             var all = curves;
             double worst = 0.0; int wi = -1, wseg = -1;
-            HeadSdfConfig headSdf = preset.UseCustomHeadSdf ? preset.HeadSdf : HeadSdfConfig.DefaultWebBust();
             for (int i = 0; i < all.Count; i++)
             {
-                // Same frame inputs the compiler meshes with: bias and per-point normals (scalp ellipsoid for the
-                // outer layers; head SDF gradient and full alignment for InnerMass).
-                bool inner = i >= innerStart;
-                double bias = inner ? 1.0 : preset.RibbonStyle.ScalpAlignBias;
-                var pn = new Vector3d[all[i].Points.Length];
-                for (int k = 0; k < pn.Length; k++)
-                {
-                    if (inner) pn[k] = AetherStrandHeadSdf.Eval(all[i].Points[k], headSdf, AetherStrandUniversalCompiler.InnerMassLayGradientEps).Gradient;
-                    else
-                    {
-                        Vector2d puv = AetherStrandScalpFields.WorldToScalpUv(all[i].Points[k], surfaceCfg);
-                        pn[k] = AetherStrandScalpFields.EvalScalpSurface(puv.x, puv.y, surfaceCfg).Normal;
-                    }
-                }
-                var fr = AetherStrandRibbonGeometry.ComputeBishopFrames(all[i].Points, all[i].RootScalpNormal, bias, pn);
-                for (int k = 1; k < fr.Length; k++)
+                var fr = cardFrames[all[i]];
+                for (int k = 1; k < fr.Count; k++)
                 {
                     double deg = Math.Acos(Math.Clamp(Vector3d.Dot(fr[k - 1].Normal, fr[k].Normal), -1.0, 1.0)) * 180.0 / Math.PI;
                     if (deg > worst) { worst = deg; wi = i; wseg = k; }

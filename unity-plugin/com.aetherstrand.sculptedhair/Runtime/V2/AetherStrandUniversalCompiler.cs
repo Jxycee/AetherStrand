@@ -420,12 +420,125 @@ namespace AetherStrand.V2
             return mask;
         }
 
-        /// <summary>Follicle-mask-weighted scalp area (m²) over the canonical UV square.</summary>
-        public static double EstimateWeightedScalpArea(HairPresetV2 preset, in ScalpSurfaceConfig surface)
+        // Probe authored nodes first, then look for overlap of the mask and length thresholds inside cells.
+        private static List<Vector2d> FindBridsonSeeds(HairPresetV2 preset)
+        {
+            ScalpFieldGrid2D grid = preset.ScalpFields;
+            int width = grid.Width, height = grid.Height;
+            int rows = Math.Max(1, height - 1);
+            var seeds = new List<Vector2d>();
+            if (width <= 0 || height <= 0 || grid.Length == null || grid.Length.Length < width * height) return seeds;
+            for (int j = 0; j < height; j++)
+            {
+                for (int i = 0; i < width; i++)
+                {
+                    double u = (double)i / width, v = (double)j / rows;
+                    if (GuideRootMask(preset, u, v) >= 0.0) seeds.Add(new Vector2d(u, v));
+                }
+            }
+            if (seeds.Count > 0) return seeds;
+
+            RibbonStyleConfig style = preset.RibbonStyle;
+            double full = style.FadeCardKeepFull;
+            double minLength = full > 0.0
+                ? Math.Max(0.008, Math.Min(style.LengthLayerThreshold, Math.Min(full, style.FadeCardKeepStart)))
+                : 0.008;
+            double minMask = preset.GuideGeneration.MinFollicleMask;
+            if (minMask > 1.0 || (minMask > 0.0 && (grid.FollicleMask == null || grid.FollicleMask.Length < width * height)))
+                return seeds;
+            for (int j = 0; j < rows; j++)
+            {
+                int nextRow = Math.Min(j + 1, height - 1);
+                for (int i = 0; i < width; i++)
+                {
+                    int nextCol = (i + 1) % width;
+                    int a = j * width + i, b = j * width + nextCol;
+                    int c = nextRow * width + i, d = nextRow * width + nextCol;
+                    var mask = minMask <= 0.0 ? (1.0, 1.0, 1.0, 1.0) : (
+                        grid.FollicleMask[a] - minMask, grid.FollicleMask[b] - minMask,
+                        grid.FollicleMask[c] - minMask, grid.FollicleMask[d] - minMask);
+                    var len = (grid.Length[a] - minLength, grid.Length[b] - minLength,
+                        grid.Length[c] - minLength, grid.Length[d] - minLength);
+                    if (CellBelowThreshold(mask) || CellBelowThreshold(len)) continue;
+
+                    Vector2d? ValidAt(double x, double y)
+                    {
+                        double u = ((i + x) / width) % 1.0, v = (j + y) / rows;
+                        // The actual gate also handles strict fade cutoffs on a contour.
+                        return GuideRootMask(preset, u, v) >= 0.0 ? new Vector2d(u, v) : (Vector2d?)null;
+                    }
+                    Vector2d? seed = FindSeedInFieldCell(mask, len, ValidAt);
+                    if (seed.HasValue) seeds.Add(seed.Value);
+                }
+            }
+            return seeds;
+        }
+
+        private static bool CellBelowThreshold((double, double, double, double) cell) =>
+            cell.Item1 < 0.0 && cell.Item2 < 0.0 && cell.Item3 < 0.0 && cell.Item4 < 0.0;
+
+        private static Vector2d? FindSeedInFieldCell((double, double, double, double) mask,
+            (double, double, double, double) len, Func<double, double, Vector2d?> validAt)
+        {
+            var rows = new List<double> { 0.0, 1.0 };
+            void AddRow(double y) { if (y > 0.0 && y < 1.0) rows.Add(y); }
+            var (ml, mr, ml1, mr1) = mask;
+            var (ll, lr, ll1, lr1) = len;
+            double dmL = ml1 - ml, dmR = mr1 - mr, dlL = ll1 - ll, dlR = lr1 - lr;
+            // On each row both thresholds bound x linearly. Their overlap can change only when a
+            // contour hits a side of the cell or the two contours cross (the determinant is zero).
+            AddRow(-ml / dmL); AddRow(-mr / dmR);
+            AddRow(-ll / dlL); AddRow(-lr / dlR);
+            double a = dmL * dlR - dmR * dlL;
+            double b = ml * dlR + dmL * lr - mr * dlL - dmR * ll;
+            double c = ml * lr - mr * ll;
+            if (a == 0.0) AddRow(-c / b);
+            else
+            {
+                double discriminant = b * b - 4.0 * a * c;
+                if (discriminant >= 0.0)
+                {
+                    double root = Math.Sqrt(discriminant);
+                    double q = -0.5 * (b + (b >= 0.0 ? root : -root));
+                    AddRow(q / a); AddRow(c / q);
+                }
+            }
+            rows.Sort();
+
+            Vector2d? TryRow(double y)
+            {
+                double lo = 0.0, hi = 1.0;
+                foreach (var (left, right) in new[] { (ml + dmL * y, mr + dmR * y), (ll + dlL * y, lr + dlR * y) })
+                {
+                    if (left < 0.0 && right < 0.0) return null;
+                    if (left < 0.0) lo = Math.Max(lo, -left / (right - left));
+                    else if (right < 0.0) hi = Math.Min(hi, left / (left - right));
+                }
+                if (lo > hi) return null;
+                return validAt((lo + hi) * 0.5, y) ?? validAt(lo, y) ?? validAt(hi, y);
+            }
+            for (int i = 1; i < rows.Count; i++)
+            {
+                Vector2d? seed = TryRow((rows[i - 1] + rows[i]) * 0.5) ?? TryRow(rows[i - 1]);
+                if (seed.HasValue) return seed;
+            }
+            return TryRow(1.0);
+        }
+
+        private static double WeightedScalpPatch(double u, double v, double du, double dv, double mask, in ScalpSurfaceConfig surface)
+        {
+            Vector3d p = AetherStrandScalpFields.EvalScalpSurface(u, v, surface).Position;
+            Vector3d pu = AetherStrandScalpFields.EvalScalpSurface(u + du * 0.5, v, surface).Position;
+            double nextV = v + dv * 0.5;
+            Vector3d pv = AetherStrandScalpFields.EvalScalpSurface(u, nextV <= 1.0 ? nextV : v - dv * 0.5, surface).Position;
+            Vector3d cross = Vector3d.Cross((pu - p) * 2.0, (pv - p) * 2.0);
+            return cross.Length * Math.Max(mask, k_BridsonMinMaskForRadius);
+        }
+
+        private static void ForEachBridsonMidpoint(HairPresetV2 preset, Action<double, double, double> visit)
         {
             const int n = k_BridsonAreaGrid;
             double du = 1.0 / n;
-            double area = 0.0;
             for (int j = 0; j < n; j++)
             {
                 for (int i = 0; i < n; i++)
@@ -433,16 +546,34 @@ namespace AetherStrand.V2
                     double u = (i + 0.5) * du;
                     double v = (j + 0.5) * du;
                     double mask = GuideRootMask(preset, u, v);
-                    if (mask < 0.0) continue;
-                    Vector3d p = AetherStrandScalpFields.EvalScalpSurface(u, v, surface).Position;
-                    Vector3d pu = AetherStrandScalpFields.EvalScalpSurface(u + du * 0.5, v, surface).Position;
-                    Vector3d pv = AetherStrandScalpFields.EvalScalpSurface(u, Math.Min(1.0, v + du * 0.5), surface).Position;
-                    Vector3d cross = Vector3d.Cross((pu - p) * 2.0, (pv - p) * 2.0);
-                    area += cross.Length * Math.Max(mask, k_BridsonMinMaskForRadius);
+                    if (mask >= 0.0) visit(u, v, mask);
                 }
             }
-            return area;
         }
+
+        private static (double Area, List<Vector2d> AuthoredSeeds) EstimateBridsonArea(
+            HairPresetV2 preset, in ScalpSurfaceConfig surfaceIn)
+        {
+            ScalpSurfaceConfig surface = surfaceIn;
+            const int n = k_BridsonAreaGrid;
+            double du = 1.0 / n;
+            double area = 0.0;
+            ForEachBridsonMidpoint(preset, (u, v, mask) => area += WeightedScalpPatch(u, v, du, du, mask, surface));
+            if (area > 0.0) return (area, null);
+
+            // Use a local patch per valid seed as a starting estimate. Radius tuning uses the actual roots.
+            List<Vector2d> seeds = FindBridsonSeeds(preset);
+            double patchU = 1.0 / Math.Max(n, preset.ScalpFields.Width);
+            double patchV = 1.0 / Math.Max(n, preset.ScalpFields.Height - 1);
+            foreach (Vector2d seed in seeds)
+                area += WeightedScalpPatch(seed.x, seed.y, patchU, patchV, GuideRootMask(preset, seed.x, seed.y), surface);
+            if (seeds.Count > 0) area = Math.Max(area, 1e-12);
+            return (area, seeds);
+        }
+
+        /// <summary>Follicle-mask-weighted scalp area (m²) over the canonical UV square.</summary>
+        public static double EstimateWeightedScalpArea(HairPresetV2 preset, in ScalpSurfaceConfig surface) =>
+            EstimateBridsonArea(preset, surface).Area;
 
         private sealed class RootHash
         {
@@ -483,7 +614,8 @@ namespace AetherStrand.V2
             }
         }
 
-        private static List<GuideRootSample> RunBridson(HairPresetV2 preset, in ScalpSurfaceConfig surfaceIn, double baseRadius)
+        private static List<GuideRootSample> RunBridson(HairPresetV2 preset, in ScalpSurfaceConfig surfaceIn, double baseRadius,
+            IReadOnlyList<Vector2d> seeds)
         {
             ScalpSurfaceConfig surface = surfaceIn; // local copy: no 'in' captures in helpers (CS1628)
             var rng = new DeterministicRng(preset.Seed ^ 0x5BD1E995u);
@@ -535,6 +667,9 @@ namespace AetherStrand.V2
                 }
             }
 
+            if (seeds != null)
+                foreach (Vector2d seed in seeds)
+                    if (TryAccept(seed.x, seed.y)) Expand();
             // Jittered seed grid so disconnected islands (sideburns, nape) each get a seed.
             const int g = k_BridsonSeedGrid;
             for (int j = g - 1; j >= 0; j--)
@@ -589,16 +724,25 @@ namespace AetherStrand.V2
         public static List<GuideRootSample> SampleGuideRootsBridson(HairPresetV2 preset, in ScalpSurfaceConfig surface)
         {
             int target = Math.Max(1, preset.GuideGeneration.GuideCount);
-            double area = EstimateWeightedScalpArea(preset, surface);
+            var (area, authoredSeeds) = EstimateBridsonArea(preset, surface);
             if (area <= 0.0) return new List<GuideRootSample>();
 
             double radius = Math.Sqrt(k_BridsonPacking * area / target);
             List<GuideRootSample> best = null;
             List<GuideRootSample> largest = new List<GuideRootSample>();
+            IReadOnlyList<Vector2d> seeds = authoredSeeds;
 
             for (int run = 0; run < k_BridsonMaxTuningRuns; run++)
             {
-                List<GuideRootSample> roots = RunBridson(preset, surface, radius);
+                List<GuideRootSample> roots = RunBridson(preset, surface, radius, seeds);
+                if (roots.Count == 0 && seeds == null)
+                {
+                    // The area grid can hit a band that the jittered seed grid misses.
+                    var midpointSeeds = new List<Vector2d>();
+                    ForEachBridsonMidpoint(preset, (u, v, _) => midpointSeeds.Add(new Vector2d(u, v)));
+                    seeds = midpointSeeds;
+                    roots = RunBridson(preset, surface, radius, seeds);
+                }
                 if (roots.Count > largest.Count) largest = roots;
                 if (roots.Count >= target && (best == null || roots.Count < best.Count)) best = roots;
                 if (roots.Count >= target && roots.Count <= (int)Math.Ceiling(target * 1.05)) break;
@@ -634,7 +778,11 @@ namespace AetherStrand.V2
         private static double CrownWhorlWeight(in ResolvedCrownWhorl w, Vector3d p)
         {
             double dx = p.x - w.Center.x, dy = p.y - w.Center.y, dz = p.z - w.Center.z;
-            return 1.0 - Smoothstep(w.Inner, w.Outer, Math.Sqrt(dx * dx + dy * dy + dz * dz));
+            double distance = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+            if (distance >= w.Outer) return 0.0;
+            if (distance <= w.Inner) return 1.0;
+            double t = (distance - w.Inner) / (w.Outer - w.Inner);
+            return 1.0 - t * t * (3.0 - 2.0 * t);
         }
 
         /// <summary>Field direction f (unit, tangent at normal n) turned toward the whorl's outward spiral at p (mirrors crownWhorlFlow).</summary>
@@ -1353,7 +1501,11 @@ namespace AetherStrand.V2
         /// <summary>
         /// End-to-end Universal Hair Compiler (AET-27 + AET-18).
         /// </summary>
-        public static HairCompileResult Compile(HairPresetV2 preset)
+        public static HairCompileResult Compile(HairPresetV2 preset) => Compile(preset, null);
+
+        /// <summary>Compile and optionally observe the Bishop frames for each card in mesh order.</summary>
+        public static HairCompileResult Compile(HairPresetV2 preset,
+            Action<CompiledGuideCurve, IReadOnlyList<RibbonFrame>> onCardFrames)
         {
             ScalpSurfaceConfig surface = preset.UseCustomScalpSurface
                 ? preset.ScalpSurface
@@ -1496,6 +1648,7 @@ namespace AetherStrand.V2
                     PointMaxWidth = pointMaxWidth,
                     Frames = frames
                 });
+                onCardFrames?.Invoke(g, frames);
             }
 
             // Step 6: Bishop ribbon meshing (AET-25)
