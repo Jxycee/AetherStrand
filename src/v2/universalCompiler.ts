@@ -876,28 +876,37 @@ function arcLength(pts: readonly Vec3[]): number {
   return total;
 }
 
-/** Keeps the first `target` of the polyline's arc length (all of it when shorter), resampled to the same point count. */
+/**
+ * Keeps the first `target` of the polyline's arc length (all of it when shorter), same point count.
+ * Point i moves to arc position s_i * target / total along the original polyline (s_i its own arc
+ * position), so the result equals the input at target = total and changes continuously with target:
+ * rounding near the cutoff can never redistribute the interior points (a uniform resample did, and
+ * differently in each compiler).
+ */
 function trimToArcLength(pts: readonly Vec3[], targetIn: number): Vec3[] {
   const n = pts.length;
-  if (n < 2 || arcLength(pts) <= targetIn) return pts.map((p) => ({ ...p }));
-  const target = Math.max(targetIn, 0);
-  const kept: Vec3[] = [pts[0]];
-  let acc = 0;
+  const total = arcLength(pts);
+  if (n < 2 || total <= targetIn || total <= 1e-12) return pts.map((p) => ({ ...p }));
+  const k = Math.max(targetIn, 0) / total;
+  const out: Vec3[] = [{ ...pts[0] }];
+  let acc = 0; // arc position of pts[i]
+  let seg = 1, segStart = 0; // walk: segment [seg-1, seg] starts at arc segStart
   for (let i = 1; i < n; i++) {
-    const sl = dist3(pts[i - 1], pts[i]);
-    if (acc + sl >= target && sl > 1e-8) {
-      const a = clamp01((target - acc) / sl);
-      kept.push({
-        x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * a,
-        y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * a,
-        z: pts[i - 1].z + (pts[i].z - pts[i - 1].z) * a,
-      });
-      break;
+    acc += dist3(pts[i - 1], pts[i]);
+    const s = acc * k;
+    while (seg < n - 1 && segStart + dist3(pts[seg - 1], pts[seg]) < s) {
+      segStart += dist3(pts[seg - 1], pts[seg]);
+      seg++;
     }
-    kept.push(pts[i]);
-    acc += sl;
+    const sl = dist3(pts[seg - 1], pts[seg]);
+    const a = sl > 1e-12 ? clamp01((s - segStart) / sl) : 0;
+    out.push({
+      x: pts[seg - 1].x + (pts[seg].x - pts[seg - 1].x) * a,
+      y: pts[seg - 1].y + (pts[seg].y - pts[seg - 1].y) * a,
+      z: pts[seg - 1].z + (pts[seg].z - pts[seg - 1].z) * a,
+    });
   }
-  return resamplePolyline(kept, n);
+  return out;
 }
 
 /**
@@ -1025,10 +1034,8 @@ export function generateChildCards(
         rootRadius: g.rootRadius,
         parentIndex: gi,
         // Length jitter is a share of the parent's arc length; the blended child can be longer than
-        // its parent, so trim to an absolute target. A rigid, unshortened copy (tipClump 0 and
-        // lengthJitter 0) keeps its points: its arc equals the parent's up to rounding, and resampling it
-        // would move points differently in each compiler.
-        points: tipClump <= 0 && jitter <= 0 ? pts.map((p) => ({ ...p })) : trimToArcLength(pts, parentArc * (1 - jitter * rLen)),
+        // its parent, so trim to an absolute target.
+        points: trimToArcLength(pts, parentArc * (1 - jitter * rLen)),
       });
     }
   }

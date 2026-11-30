@@ -753,27 +753,35 @@ namespace AetherStrand.V2
             return total;
         }
 
-        /// <summary>Keeps the first `target` of the polyline's arc length (all of it when shorter), resampled
-        /// to the same point count.</summary>
+        /// <summary>Keeps the first `target` of the polyline's arc length (all of it when shorter), same point
+        /// count. Point i moves to arc position s_i * target / total along the original polyline (s_i its own
+        /// arc position), so the result equals the input at target = total and changes continuously with
+        /// target: rounding near the cutoff can never redistribute the interior points (a uniform resample
+        /// did, and differently in each compiler).</summary>
         private static Vector3[] TrimToArcLength(Vector3[] pts, float target)
         {
             int n = pts.Length;
-            if (n < 2 || ArcLength(pts) <= target) return (Vector3[])pts.Clone();
-            target = Mathf.Max(target, 0f);
-            var kept = new List<Vector3>(n) { pts[0] };
-            float acc = 0f;
+            float total = ArcLength(pts);
+            if (n < 2 || total <= target || total <= 1e-12f) return (Vector3[])pts.Clone();
+            float k = Mathf.Max(target, 0f) / total;
+            var outPts = new Vector3[n];
+            outPts[0] = pts[0];
+            float acc = 0f; // arc position of pts[i]
+            int seg = 1; float segStart = 0f; // walk: segment [seg-1, seg] starts at arc segStart
             for (int i = 1; i < n; i++)
             {
-                float sl = Vector3.Distance(pts[i - 1], pts[i]);
-                if (acc + sl >= target && sl > 1e-8f)
+                acc += Vector3.Distance(pts[i - 1], pts[i]);
+                float s = acc * k;
+                while (seg < n - 1 && segStart + Vector3.Distance(pts[seg - 1], pts[seg]) < s)
                 {
-                    kept.Add(Vector3.Lerp(pts[i - 1], pts[i], Mathf.Clamp01((target - acc) / sl)));
-                    break;
+                    segStart += Vector3.Distance(pts[seg - 1], pts[seg]);
+                    seg++;
                 }
-                kept.Add(pts[i]);
-                acc += sl;
+                float sl = Vector3.Distance(pts[seg - 1], pts[seg]);
+                float a = sl > 1e-12f ? Mathf.Clamp01((s - segStart) / sl) : 0f;
+                outPts[i] = Vector3.Lerp(pts[seg - 1], pts[seg], a);
             }
-            return ResamplePolyline(kept, n);
+            return outPts;
         }
 
         /// <summary>
@@ -878,10 +886,8 @@ namespace AetherStrand.V2
                         RootRadius = g.RootRadius,
                         ParentIndex = gi,
                         // Length jitter is a share of the parent's arc length; the blended child can be
-                        // longer than its parent, so trim to an absolute target. A rigid, unshortened copy
-                        // (tipClump 0 and lengthJitter 0) keeps its points: its arc equals the parent's up to
-                        // rounding, and resampling it would move points differently in each compiler.
-                        Points = (tipClump <= 0f && jitter <= 0f) ? (Vector3[])pts.Clone() : TrimToArcLength(pts, parentArc * (1f - jitter * rLen))
+                        // longer than its parent, so trim to an absolute target.
+                        Points = TrimToArcLength(pts, parentArc * (1f - jitter * rLen))
                     });
                 }
             }
