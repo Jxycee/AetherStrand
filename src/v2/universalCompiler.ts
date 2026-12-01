@@ -272,6 +272,11 @@ export interface LockStageConfig {
   cleanTips: number;
 }
 
+/** Main-lock tip taper from ribbonStyle.tipTaperGrid at a guide root (never below 0). */
+function lockTipTaper(grid: number[], sf: ScalpFieldGrid2D, rootUv: { x: number; y: number }): number {
+  return Math.max(0, sampleGridBilinear(grid, sf.width, sf.height, rootUv.x, rootUv.y));
+}
+
 /** Share of a main-lock guide's children merged into its card (lockStage.cleanTips, clamped). */
 export function lockCleanShare(preset: HairPresetV2): number {
   return clamp01(preset.lockStage?.cleanTips ?? 0);
@@ -348,6 +353,12 @@ export interface RibbonStyleConfig {
   fadeTipTaper?: number;
   /** Taper exponent for fade-cap cards. Omitted = tipTaperPower. */
   fadeTipTaperPower?: number;
+  /**
+   * Optional per-region tip taper for main-lock cards, on the scalpFields grid layout (scalpFields.width x height,
+   * row-major, bilinear like the scalp fields). Sampled at the lock's guide root, so a guide and its children share one
+   * tip shape. Omitted, empty or the wrong size = tipTaper everywhere. Fade caps and InnerMass keep their own taper.
+   */
+  tipTaperGrid?: number[];
   /**
    * Fade-cap thinning where the scalp paint carries the fade (CL-6). A fade-cap card (guide or child, not
    * InnerMass) is kept with probability smoothstep(fadeCardKeepStart, fadeCardKeepFull, its target length),
@@ -1901,6 +1912,8 @@ function prepareHairPresetV2(
   const im = preset.innerMass;
   const childWidth = preset.childCards && preset.childCards.widthScale > 0 ? preset.childCards.widthScale : 1;
   const lockClean = lockCleanShare(preset);
+  const sf = preset.scalpFields;
+  const tipGrid = style.tipTaperGrid && style.tipTaperGrid.length === sf.width * sf.height ? style.tipTaperGrid : undefined;
 
   // Step 4 & 5: Guide-Shell silhouette clamp + Analytical Head SDF push-out
   let sdfPushedPoints = 0;
@@ -2007,7 +2020,9 @@ function prepareHairPresetV2(
       rootTaper: style.rootTaper,
       tipTaper: isInner && im && im.tipTaper > 0
         ? im.tipTaper
-        : isFade && !isInner ? style.fadeTipTaper ?? style.tipTaper : style.tipTaper,
+        : isFade && !isInner ? style.fadeTipTaper ?? style.tipTaper
+        : !isInner && tipGrid ? lockTipTaper(tipGrid, sf, g.parentIndex >= 0 ? guides[g.parentIndex].rootUv : g.rootUv)
+        : style.tipTaper,
       tipTaperPower: isFade && !isInner ? style.fadeTipTaperPower ?? style.tipTaperPower : style.tipTaperPower,
       bluntTip: style.bluntTip,
       scalpAlignBias: alignBias,

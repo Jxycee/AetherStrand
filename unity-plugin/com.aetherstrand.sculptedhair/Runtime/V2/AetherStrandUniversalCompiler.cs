@@ -168,6 +168,10 @@ namespace AetherStrand.V2
         public double FadeTipTaper;
         /// <summary>Taper exponent for fade-cap cards. The JSON loader fills TipTaperPower when omitted.</summary>
         public double FadeTipTaperPower;
+        /// <summary>Optional per-region tip taper for main-lock cards on the ScalpFields grid layout (Width x Height, row-major,
+        /// bilinear), sampled at the lock's guide root so a guide and its children share one tip shape. Null, empty or the
+        /// wrong size = TipTaper everywhere. Fade caps and InnerMass keep their own taper. Mirrors ribbonStyle.tipTaperGrid.</summary>
+        public double[] TipTaperGrid;
         /// <summary>Fade-cap thinning where the scalp paint carries the fade (CL-6): a fade-cap card (not InnerMass) is
         /// kept with probability Smoothstep(FadeCardKeepStart, FadeCardKeepFull, target length), decided by its own seed.
         /// FadeCardKeepFull &lt;= 0 keeps every card (the JSON loader writes -1 when omitted); start &gt;= full is a hard cut.</summary>
@@ -1372,6 +1376,10 @@ namespace AetherStrand.V2
             return copy;
         }
 
+        /// <summary>Main-lock tip taper from RibbonStyle.TipTaperGrid at a guide root (never below 0).</summary>
+        static double LockTipTaper(double[] grid, ScalpFieldGrid2D sf, Vector2d rootUv) =>
+            Math.Max(0.0, AetherStrandScalpFields.SampleGridBilinear(grid, sf.Width, sf.Height, rootUv.x, rootUv.y));
+
         /// <summary>Share of a main-lock guide's children merged into its card (LockStage.CleanTips, clamped).</summary>
         public static double LockCleanShare(HairPresetV2 preset) => Mathd.Clamp01(preset.LockStage.CleanTips);
 
@@ -1771,6 +1779,8 @@ namespace AetherStrand.V2
             InnerMassConfig im = preset.InnerMass;
             double childWidth = preset.ChildCards.WidthScale > 0.0 ? preset.ChildCards.WidthScale : 1.0;
             double lockClean = LockCleanShare(preset);
+            ScalpFieldGrid2D sf = preset.ScalpFields;
+            double[] tipGrid = style.TipTaperGrid != null && style.TipTaperGrid.Length == sf.Width * sf.Height ? style.TipTaperGrid : null;
 
             // Steps 4 & 5: Guide-Shell clamp + Analytical Head SDF push-out
             int sdfPushedPoints = 0;
@@ -1865,7 +1875,10 @@ namespace AetherStrand.V2
                     Width = cardWidth,
                     ArchRatio = layFlat ? 0.0 : style.ArchRatio,
                     RootTaper = style.RootTaper,
-                    TipTaper = isInner && im.TipTaper > 0.0 ? im.TipTaper : isFade && !isInner ? style.FadeTipTaper : style.TipTaper,
+                    TipTaper = isInner && im.TipTaper > 0.0 ? im.TipTaper
+                        : isFade && !isInner ? style.FadeTipTaper
+                        : !isInner && tipGrid != null ? LockTipTaper(tipGrid, sf, g.ParentIndex >= 0 ? guides[g.ParentIndex].RootUv : g.RootUv)
+                        : style.TipTaper,
                     TipTaperPower = isFade && !isInner ? style.FadeTipTaperPower : style.TipTaperPower,
                     BluntTip = style.BluntTip,
                     ScalpAlignBias = alignBias,
