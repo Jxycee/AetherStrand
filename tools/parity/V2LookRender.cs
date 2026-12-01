@@ -84,11 +84,17 @@ public static class V2LookRender
         if (preset == null) throw new Exception("preset failed to load: " + presetPath);
         // Stale tag assets are cleared only once the preset has loaded, so a bad preset cannot cost an existing run's assets.
         DeleteTagAssets(tag);
+        if (!int.TryParse(ParityRender.Env("SC_V2_LOD", "0"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int lod)
+            || lod < 0 || lod > 4)
+            throw new ArgumentException("SC_V2_LOD must be an integer from 0 to 4");
         var cardFrames = new Dictionary<CompiledGuideCurve, IReadOnlyList<RibbonFrame>>();
+        void CaptureFrames(CompiledGuideCurve curve, IReadOnlyList<RibbonFrame> frames) => cardFrames.Add(curve, frames);
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        HairCompileResult result = AetherStrandUniversalCompiler.Compile(preset, (curve, frames) => cardFrames.Add(curve, frames));
+        HairCompileResult result = lod == 0
+            ? AetherStrandUniversalCompiler.Compile(preset, CaptureFrames)
+            : AetherStrandUniversalCompiler.CompileLods(preset, CaptureFrames);
         float compileMs = (float)sw.Elapsed.TotalMilliseconds;
-        CompiledHairMeshData mesh = result.Mesh;
+        CompiledHairMeshData mesh = lod == 0 ? result.Mesh : result.Lods[lod].Mesh;
         ScalpSurfaceConfig surfaceCfg = preset.UseCustomScalpSurface ? preset.ScalpSurface : ScalpSurfaceConfig.DefaultWebBust();
 
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -116,9 +122,30 @@ public static class V2LookRender
         int innerStart = curves.Count;
         if (result.InnerMass != null)
             foreach (var g in result.InnerMass) if (g.MeshVertexCount > 0) { curves.Add(g); innerCount++; }
+        if (lod > 0)
+        {
+            int childStart = innerStart - childCount;
+            int[] indices = result.Lods[lod].Plan.CardIndices;
+            var survivors = new List<CompiledGuideCurve>(indices.Length);
+            childCount = innerCount = 0;
+            foreach (int index in indices)
+            {
+                survivors.Add(curves[index]);
+                if (index >= innerStart) innerCount++;
+                else if (index >= childStart) childCount++;
+            }
+            curves = survivors;
+            innerStart = curves.Count - innerCount;
+        }
         int cardCount = curves.Count;
         var cardBase = new int[cardCount];
-        for (int c = 0; c < cardCount; c++) cardBase[c] = curves[c].MeshVertexStart;
+        int vertexStart = 0;
+        for (int c = 0; c < cardCount; c++)
+        {
+            cardBase[c] = lod == 0 ? curves[c].MeshVertexStart : vertexStart;
+            vertexStart += curves[c].MeshVertexCount;
+        }
+        Debug.Log("V2LOOK lod " + lod + " cards " + cardCount + " tris " + mesh.Indices.Length / 3);
         // Roots: every card's first centre-line vertex is bound, so children and InnerMass count too.
         var roots = new Vector3[cardCount];
         for (int i = 0; i < cardCount; i++) roots[i] = AetherStrandV2HeadBinding.WebToHead(fit, curves[i].Points[0].ToUnityVector());
@@ -226,7 +253,8 @@ public static class V2LookRender
         }
 
         // ---- scene: fitted hair in neutral head space, skinned from each card's bound triangle
-        Mesh unityMesh = mesh.ToUnityMesh("V2_" + tag);
+        bool renderCards = lod == 0 || cardCount > 0;
+        Mesh unityMesh = renderCards ? mesh.ToUnityMesh("V2_" + tag) : null;
         var core = new Material(Shader.Find("AetherStrand/HairV2_URP"));
         var tips = new Material(Shader.Find("AetherStrand/HairV2Tips_URP"));
         // Colour is a preset choice (appearance.baseColor); without one the shader default stays.
@@ -295,13 +323,17 @@ public static class V2LookRender
         }
         AssetDatabase.CreateAsset(core, "Assets/Parity/V2Look_" + tag + "_Core.mat");
         AssetDatabase.CreateAsset(tips, "Assets/Parity/V2Look_" + tag + "_Tips.mat");
-        var hairGo = new GameObject("V2Hair_" + tag);
-        var cards = new (int FirstVertex, int VertexCount, AetherStrandV2HeadBinding.RootBinding Root)[cardCount];
-        for (int i = 0; i < cardCount; i++) cards[i] = (cardBase[i], curves[i].MeshVertexCount, rootBindings[i]);
-        var hairRenderer = AetherStrandV2HeadBinding.AttachSkinnedHair(hairGo, head, surface, mesh, unityMesh, cards, new[] { core, tips });
-        AssetDatabase.CreateAsset(unityMesh, "Assets/Parity/V2Look_" + tag + ".asset");
-        bool hairHidden = ParityRender.Env("SC_V2_HAIR", "1") == "0";
-        if (hairHidden) { hairRenderer.enabled = false; Debug.Log("V2LOOK hair hidden (paint only)"); }
+        SkinnedMeshRenderer hairRenderer = null;
+        bool hideHair = ParityRender.Env("SC_V2_HAIR", "1") == "0";
+        if (renderCards)
+        {
+            var hairGo = new GameObject("V2Hair_" + tag);
+            var cards = new (int FirstVertex, int VertexCount, AetherStrandV2HeadBinding.RootBinding Root)[cardCount];
+            for (int i = 0; i < cardCount; i++) cards[i] = (cardBase[i], curves[i].MeshVertexCount, rootBindings[i]);
+            hairRenderer = AetherStrandV2HeadBinding.AttachSkinnedHair(hairGo, head, surface, mesh, unityMesh, cards, new[] { core, tips });
+            AssetDatabase.CreateAsset(unityMesh, "Assets/Parity/V2Look_" + tag + ".asset");
+            if (hideHair) { hairRenderer.enabled = false; Debug.Log("V2LOOK hair hidden (paint only)"); }
+        }
 
         // Paint can split the source skin vertices, so it runs after the hair has read their weights.
         string paintJson = "null";
@@ -340,7 +372,10 @@ public static class V2LookRender
         if (ParityRender.Env("SC_V2_CARD_SHVIS", "1") == "0") { core.SetFloat("_SHShadowStrength", 0f); tips.SetFloat("_SHShadowStrength", 0f); }
 
         // ---- geometric ray coverage (kept for reference only, not a gate: see PixelCoverage)
-        Coverage(surface, head, fit, preset, surfaceCfg, mesh, out int topN, out float topCov, out int fadeN, out float fadeCov);
+        int topN = 0, fadeN = 0;
+        float topCov = 0, fadeCov = 0;
+        if (renderCards)
+            Coverage(surface, head, fit, preset, surfaceCfg, mesh, out topN, out topCov, out fadeN, out fadeCov);
 
         // ---- lights and renders (TobinFitTest's web studio rig)
         var rig = JsonUtility.FromJson<Rig>(File.ReadAllText(ParityRender.Env("SC_PARITY_RIG", "<scratch>/web_out/rig_studio.json")));
@@ -390,13 +425,13 @@ public static class V2LookRender
         Shot("warmup", 0.68f, 0.08f, 0f); File.Delete(Path.Combine(outDir, tag + "_warmup.png"));
         Shot("front", 0.68f, 0.08f, 0f); Shot("34", 0.68f, 0.08f, 35f); Shot("side", 0.68f, 0.08f, 90f); Shot("back", 0.68f, 0.08f, 180f);
         Shot("close_front", 0.408f, 0.06f, 0f); Shot("close_34", 0.408f, 0.06f, 35f);
-        if (ParityRender.Env("SC_V2_CL6CHECK", "") == "1")
+        if (renderCards && ParityRender.Env("SC_V2_CL6CHECK", "") == "1")
             Cl6Check(tobin, head, fit, surfaceCfg, surface, hairRenderer, curves, roots, innerStart, preset, cam, rt, bg, outDir, tag);
         RenderTexture.active = null;
         // Paint-only runs (SC_V2_HAIR=0) have no cards in their shots, so no card coverage is measured for them.
         string pixLog = "";
         cam.allowMSAA = false;
-        string pixJson = hairHidden ? "null" : PixelCoverage(tobin, head, surface, fit, preset, surfaceCfg, new Renderer[] { hairRenderer },
+        string pixJson = !renderCards || hideHair ? "null" : PixelCoverage(tobin, head, surface, fit, preset, surfaceCfg, new Renderer[] { hairRenderer },
             new Renderer[0], cam, rtCov, outDir, tag, out pixLog);
 
         // ---- report

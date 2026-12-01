@@ -6,7 +6,8 @@
     <RuntimeSources>../../../unity-plugin/com.aetherstrand.sculptedhair/Runtime/V2</RuntimeSources>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(RuntimeSources)/AetherStrandDeterministicRng.cs;
+    <Compile Include="$(RuntimeSources)/AetherStrandCardLod.cs;
+                      $(RuntimeSources)/AetherStrandDeterministicRng.cs;
                       $(RuntimeSources)/AetherStrandDoubleMath.cs;
                       $(RuntimeSources)/AetherStrandDomeNormals.cs;
                       $(RuntimeSources)/AetherStrandHeadSdf.cs;

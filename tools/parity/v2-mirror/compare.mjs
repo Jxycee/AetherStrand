@@ -3,12 +3,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { planCardLods } from "../../../src/v2/cardLod.ts";
 import { applySmoothDomeDualNormals, defaultDomeNormalConfig } from "../../../src/v2/domeNormalTransfer.ts";
 import { defaultWebBustHeadSdf, evalHeadSdfDistance, pushSplineOutsideHeadSdf } from "../../../src/v2/headSdf.ts";
 import { CardLayerId, CrossSectionType, validateCompiledMesh } from "../../../src/v2/meshSchema.ts";
 import { buildRibbonMesh, computeBishopFrames } from "../../../src/v2/ribbonGeometry.ts";
 import { clampPointToGuideShell, clampSplineToGuideShell, defaultWebBustScalpSurface } from "../../../src/v2/scalpFields.ts";
-import { applyModifierStack, blendCardBoneWeights, compileHairPresetV2, estimateWeightedScalpArea, generateBaseGuides,
+import { applyModifierStack, blendCardBoneWeights, compileHairPresetV2, compileHairPresetV2Lods, estimateWeightedScalpArea, generateBaseGuides,
   sampleGuideRootsBridson } from "../../../src/v2/universalCompiler.ts";
 
 const args = process.argv.slice(2);
@@ -283,10 +284,13 @@ function countCards(vertexCount, indices, layerAt) {
   const cards = new Map();
   for (const vertex of used) {
     const root = find(vertex), layer = layerAt(vertex);
-    if (cards.has(root) && cards.get(root) !== layer) throw new Error(`Mixed layers on card at vertex ${root}`);
-    cards.set(root, layer);
+    const card = cards.get(root);
+    if (card && card.layerId !== layer) throw new Error(`Mixed layers on card at vertex ${root}`);
+    if (card) card.firstVertex = Math.min(card.firstVertex, vertex);
+    else cards.set(root, { firstVertex: vertex, layerId: layer });
   }
-  return { total: cards.size, layers: [...cards.values()] };
+  const ordered = [...cards.values()].sort((a, b) => a.firstVertex - b.firstVertex);
+  return { total: cards.size, layers: components(ordered, "layerId"), starts: components(ordered, "firstVertex") };
 }
 
 function compareMesh(field, ts, cs) {
@@ -310,6 +314,28 @@ function compareMesh(field, ts, cs) {
       compare(`${field}.${fieldName}.${axis}`, values, components(cs[fieldName], axis),
         { exact: (fieldName === "uv3" || fieldName === "tangents") && axis === "w" });
     }
+  }
+}
+
+function compareLods(field, ts, cs) {
+  const exact = { exact: true };
+  compare(`${field}.ranks`, ts.ranks, cs.ranks, exact);
+  compare(`${field}.keepFractions`, components(ts.lods, "keepFraction"), components(cs.levels, "keepFraction"), exact);
+  const mesh = ts.mesh;
+  const { starts } = countCards(mesh.vertexCount, mesh.indices, i => mesh.uv3[i * 4 + 3]);
+  const plan = planCardLods(starts.map(i => ({ seed: mesh.uv1[i * 4 + 3], layerId: mesh.uv3[i * 4 + 3] })));
+  for (let i = 0; i < Math.min(ts.lods.length, cs.levels.length); i++) {
+    const name = `${field}.lod${i}`;
+    const a = ts.lods[i], b = cs.levels[i];
+    compare(`${name}.cardIndices`, a.cardIndices, b.cardIndices, exact);
+    const widths = plan.levels[i].widthScales;
+    const layers = [...widths.keys()].sort((x, y) => x - y);
+    const csLayers = Object.keys(b.widthScales).map(key => CardLayerId[key]).sort((x, y) => x - y);
+    compare(`${name}.widthLayers`, layers, csLayers, exact);
+    compare(`${name}.widthScales`, layers.map(layer => widths.get(layer)),
+      csLayers.map(layer => b.widthScales[CardLayerId[layer]]), exact);
+    compareMesh(`${name}.mesh`, a.mesh, b.mesh);
+    validate(name, validateCompiledMesh(a.mesh).errors, b.validationErrors);
   }
 }
 
@@ -437,9 +463,14 @@ compareVectors("compile.guide.points", ts.guides.flatMap(g => g.points), cs.guid
 compareFrames("compile.frames", cardFrames, cs.cardFrames);
 compare("compile.frames.maxStep TS", [maxStep(cardFrames)], [ts.stats.maxBishopNormalStepDeg], { angle: true });
 compare("compile.frames.maxStep C#", [maxStep(cs.cardFrames)], [cs.stats.maxBishopNormalStepDeg], { angle: true });
-compareMesh("compile.mesh", ts.mesh, cs.mesh);
-checkMirrorWinding("compile.winding", ts.mesh, cs.mesh);
+compareMesh("compile.mesh", ts.mesh, cs.lods.levels[0].mesh);
+checkMirrorWinding("compile.winding", ts.mesh, cs.lods.levels[0].mesh);
 validate("compile", ts.stats.validationErrors, cs.stats.validationErrors);
+
+console.log("\nCard LODs (preset and fadeLayFlat)");
+compareLods("compile", compileHairPresetV2Lods(preset), cs.lods);
+const flatPreset = { ...preset, ribbonStyle: { ...preset.ribbonStyle, fadeLayFlat: true } };
+compareLods("fadeLayFlat", compileHairPresetV2Lods(flatPreset), cs.fadeLayFlatLods);
 
 console.log("\nShared ribbon input (all cross sections, same curves in both runtimes)");
 const head = defaultWebBustHeadSdf();

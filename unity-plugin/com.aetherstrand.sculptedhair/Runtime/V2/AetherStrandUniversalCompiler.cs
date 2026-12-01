@@ -283,6 +283,10 @@ namespace AetherStrand.V2
         /// <summary>InnerMass cards (empty when InnerMass is off). Meshed after the children, in this order.</summary>
         public List<CompiledGuideCurve> InnerMass;
         public CompilerStats Stats;
+        /// <summary>Card ranks in LOD0 mesh order. Populated by CompileLods.</summary>
+        public double[] LodRanks;
+        /// <summary>Per-level plans and meshes. Level 0 uses Mesh. Populated by CompileLods.</summary>
+        public (CardLodLevel Plan, CompiledHairMeshData Mesh)[] Lods;
     }
 
     public static class AetherStrandUniversalCompiler
@@ -1624,6 +1628,15 @@ namespace AetherStrand.V2
         /// <summary>Compile and optionally observe the Bishop frames for each card in mesh order.</summary>
         public static HairCompileResult Compile(HairPresetV2 preset,
             Action<CompiledGuideCurve, IReadOnlyList<RibbonFrame>> onCardFrames)
+            => Compile(preset, onCardFrames, false);
+
+        /// <summary>Compile LOD0 once, then build four nested meshes from the same ribbon inputs.</summary>
+        public static HairCompileResult CompileLods(HairPresetV2 preset,
+            Action<CompiledGuideCurve, IReadOnlyList<RibbonFrame>> onCardFrames = null)
+            => Compile(preset, onCardFrames, true);
+
+        private static HairCompileResult Compile(HairPresetV2 preset,
+            Action<CompiledGuideCurve, IReadOnlyList<RibbonFrame>> onCardFrames, bool buildLods)
         {
             ScalpSurfaceConfig surface = preset.UseCustomScalpSurface
                 ? preset.ScalpSurface
@@ -1789,7 +1802,7 @@ namespace AetherStrand.V2
 
             AetherStrandMeshSchema.Validate(mesh, out List<string> errors);
 
-            return new HairCompileResult
+            var result = new HairCompileResult
             {
                 Mesh = mesh,
                 Guides = guides,
@@ -1809,6 +1822,44 @@ namespace AetherStrand.V2
                     ValidationErrors = errors
                 }
             };
+            if (buildLods)
+            {
+                // The ribbon builder skips splines shorter than two points.
+                cards.RemoveAll(card => card.Points == null || card.Points.Length < 2);
+                BuildLods(result, cards, preset, surface, domeNormals);
+            }
+            return result;
+        }
+
+        private static void BuildLods(HairCompileResult result, List<RibbonCardInput> cards,
+            HairPresetV2 preset, in ScalpSurfaceConfig surface, in DomeNormalConfig domeNormals)
+        {
+            var (ranks, levels) = AetherStrandCardLod.PlanCardLods(cards);
+            result.LodRanks = ranks;
+            result.Lods = new (CardLodLevel, CompiledHairMeshData)[levels.Length];
+            result.Lods[0] = (levels[0], result.Mesh);
+            for (int level = 1; level < levels.Length; level++)
+            {
+                CardLodLevel plan = levels[level];
+                var survivors = new RibbonCardInput[plan.CardIndices.Length];
+                for (int i = 0; i < survivors.Length; i++)
+                {
+                    RibbonCardInput card = cards[plan.CardIndices[i]];
+                    double scale = plan.WidthScales[card.LayerId];
+                    if (scale != 1)
+                    {
+                        // Keep the original arch depth and cap InnerMass width at the main-lock zone edge.
+                        card.Width *= scale;
+                        card.ArchRatio /= scale;
+                        if (card.PointMaxWidth != null)
+                            card.PointMaxWidth = InnerMassWidthCaps(preset, surface, card.Points, card.Frames, card.Width);
+                    }
+                    survivors[i] = card;
+                }
+                var mesh = AetherStrandRibbonGeometry.BuildRibbonMesh(survivors);
+                AetherStrandDomeNormals.ApplySmoothDomeDualNormals(mesh, domeNormals);
+                result.Lods[level] = (plan, mesh);
+            }
         }
     }
 }

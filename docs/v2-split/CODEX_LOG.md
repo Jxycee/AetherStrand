@@ -6,6 +6,14 @@ None for the current handoff. Claude posts Codex's Linear updates while the exec
 
 Codex lane log for `codex-lane` in `C:\Dev\scratch\AetherStrand-v2-codex`.
 
+### 2026-11-30 · AET-32 round 2 of 5 · ready commit on `fed196f`
+
+C# `CompileLods` reuses the full-detail ribbon inputs and Bishop frames. It mirrors the float32 seed hash, unsigned avalanche, global rank, and per-layer widening. LOD0 reuses the regular compiler mesh. For widened ribbons the compiler preserves arch depth and recalculates the InnerMass width caps.
+
+CX-3 passes for the shipped preset and `fadeLayFlat`. Ranks, card indices, and width scales match exactly, and all five meshes pass channel, topology, and schema checks on each preset. Both variants keep 1,200, 900, 600, 300, and 0 cards. All three round 1 TypeScript tests pass. Unity 6000.6.5f1's bundled Roslyn compiled the V2 runtime, V2 editor, and look harness with zero errors or warnings using the scratch project's generated compiler arguments.
+
+`SC_V2_LOD` selects the render mesh and binds the surviving curves in mesh order. LOD0 uses the original compile path. LOD4 draws the scalp paint without a card renderer. `work/unity-jobs/lod2.json` queues LOD1 at MSAA 4. The Editor batch run and visual review are pending. The AET-32 ready manifest excludes the parked AET-5 files and this round is uncommitted.
+
 ### 2026-11-30 · AET-32 round 1 of 5 · ready commit on `49b8a4f`
 
 `compileHairPresetV2Lods(preset)` compiles the five meshes from one set of curves and Bishop frames. Each level returns its mesh and the surviving LOD0 card indices in emission order. The shuffle hashes the float32 seed in UV1.w with the layer in UV3.w, sorts within each layer, and merges those orders with layer priority. One global midpoint rank per card drives the 100/75/50/25/0% cutoffs. The cutoffs round to the nearest whole-card count, with exact half-card ties rounding down.

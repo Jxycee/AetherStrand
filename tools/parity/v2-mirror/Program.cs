@@ -22,7 +22,21 @@ var modifiedPoints = stageGuides.SelectMany(guide => guide.Points).ToArray();
 var shellPoints = stageGuides.SelectMany(guide => AetherStrandScalpFields.ClampSplineToGuideShell(
     guide.Points, surface, preset.GuideShell, out _, true));
 var cardFrames = new List<IReadOnlyList<RibbonFrame>>();
-var result = AetherStrandUniversalCompiler.Compile(preset, (_, frames) => cardFrames.Add(frames));
+var result = AetherStrandUniversalCompiler.CompileLods(preset, (_, frames) => cardFrames.Add(frames));
+var ribbonStyle = preset.RibbonStyle;
+ribbonStyle.FadeLayFlat = true;
+preset.RibbonStyle = ribbonStyle;
+var fadeLayFlat = AetherStrandUniversalCompiler.CompileLods(preset);
+
+static object LodReport(HairCompileResult compile) => new
+{
+    ranks = compile.LodRanks,
+    levels = compile.Lods.Select(lod =>
+    {
+        AetherStrandMeshSchema.Validate(lod.Mesh, out var validationErrors);
+        return new { lod.Plan.KeepFraction, lod.Plan.CardIndices, lod.Plan.WidthScales, lod.Mesh, validationErrors };
+    })
+};
 
 var fixtureMesh = AetherStrandRibbonGeometry.BuildRibbonMesh(cards);
 AetherStrandDomeNormals.ApplySmoothDomeDualNormals(fixtureMesh, DomeNormalConfig.Default());
@@ -59,7 +73,8 @@ Console.WriteLine(JsonSerializer.Serialize(new
     result.Guides,
     cardFrames,
     result.Stats,
-    result.Mesh,
+    lods = LodReport(result),
+    fadeLayFlatLods = LodReport(fadeLayFlat),
     fixture = new
     {
         frames = cards.Select(c => AetherStrandRibbonGeometry.ComputeBishopFrames(
