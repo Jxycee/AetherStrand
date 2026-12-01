@@ -58,14 +58,25 @@ struct AS_HairHighlightStyle
     float ringOffset;
 };
 
+// normalize() of a zero vector is undefined in HLSL (NaN on most GPUs); these call sites can meet one.
+float3 AS_SafeNormalize(float3 v, float3 fallback)
+{
+    float len2 = dot(v, v);
+    return len2 > 1e-12 ? v * rsqrt(len2) : fallback;
+}
+
 float3 AS_ShiftTangent(float3 T, float3 N, float shift)
 {
-    return normalize(T + N * shift);
+    // A shift that cancels the tangent (T and N not orthogonal) keeps the unshifted tangent.
+    return AS_SafeNormalize(T + N * shift, T);
 }
 
 float StrandSpecularKK(float3 T, float3 V, float3 L, float exponent)
 {
-    float3 H = normalize(L + V);
+    // L = -V (light straight behind the surface from the eye): no half vector, no reflection toward the eye.
+    float3 LV = L + V;
+    if (dot(LV, LV) < 1e-12) return 0.0;
+    float3 H = normalize(LV);
     float dotTH = dot(T, H);
     float sinTH = sqrt(max(0.0, 1.0 - dotTH * dotTH));
     float dirAtten = smoothstep(-1.0, 0.0, dotTH);
@@ -90,7 +101,9 @@ float3 AS_HairKKApprox(float3 T_flow, float3 N_geo, float3 V, float3 L, float3 a
 // a stripe running with the strands, broken up on the cards and drawn as one long line on the scalp paint.)
 float3 AS_HairAngelRing(float3 T_flow, float3 N_smooth, float3 V, float3 L, AS_HairHighlightStyle s)
 {
-    float3 H = normalize(L + V);
+    float3 LV = L + V;
+    if (dot(LV, LV) < 1e-12) return float3(0.0, 0.0, 0.0);
+    float3 H = normalize(LV);
     float3 T_proj = T_flow - N_smooth * dot(T_flow, N_smooth);
     // A flow tangent along the normal has no direction on the dome: no ring there (instead of an arbitrary one).
     float projLen2 = dot(T_proj, T_proj);
@@ -99,6 +112,19 @@ float3 AS_HairAngelRing(float3 T_flow, float3 N_smooth, float3 V, float3 L, AS_H
     float ringTerm = pow(saturate(1.0 - abs(dot(T_ring, H))), s.ringPower);
     float facing = smoothstep(-0.1, 0.35, dot(N_smooth, L));
     return s.ringColor * ringTerm * facing * s.ringWeight;
+}
+
+// The approximate-mode highlights as the cards add them: Kajiya-Kay on N_geo and the ring on N_smooth, each skipped at
+// zero weight. Shared by the scalp paint and both debug views, so view 13 shows what view 0 adds.
+float3 AS_HairHighlightsApprox(float3 T_flow, float3 N_geo, float3 N_smooth, float3 V, float3 L, float3 albedo,
+    float strandJitter, AS_HairHighlightStyle s)
+{
+    float3 highlight = float3(0.0, 0.0, 0.0);
+    if (s.kkWeight > 1e-4)
+        highlight += AS_HairKKApprox(T_flow, N_geo, V, L, albedo, strandJitter, s);
+    if (s.ringWeight > 1e-4)
+        highlight += AS_HairAngelRing(T_flow, N_smooth, V, L, s);
+    return highlight;
 }
 
 #endif

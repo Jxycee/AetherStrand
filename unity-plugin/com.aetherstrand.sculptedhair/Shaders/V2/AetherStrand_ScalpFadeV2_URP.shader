@@ -396,12 +396,11 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             float3 PaintHairLight(float3 albedo, float3 N, float3 T, float3 V, float3 L,
                 AS_HairDiffuseStyle diffuseStyle, AS_HairHighlightStyle highlightStyle)
             {
+                // URP returns an unnormalised direction for a punctual light closer than its distance clamp; the cards
+                // normalise it in EvaluateHairLight, so the paint does too.
+                L = AS_SafeNormalize(L, N);
                 float3 diffuse = AS_HairDiffuseApprox(albedo, N, T, L, diffuseStyle);
-                float3 highlight = float3(0.0, 0.0, 0.0);
-                if (highlightStyle.kkWeight > 1e-4)
-                    highlight += AS_HairKKApprox(T, N, V, L, albedo, 0.0, highlightStyle);
-                if (highlightStyle.ringWeight > 1e-4)
-                    highlight += AS_HairAngelRing(T, N, V, L, highlightStyle);
+                float3 highlight = AS_HairHighlightsApprox(T, N, N, V, L, albedo, 0.0, highlightStyle);
                 return diffuse + highlight * saturate(dot(N, L) * 0.5 + 0.5);
             }
 
@@ -490,7 +489,8 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 // (platform y direction, mirrored views), so multiply by sign(det) before normalising.
                 float frameDet = dot(inputData.normalWS, cross(dp1, dp2));
                 float3 upScalp = (dp2perp * duv1.y + dp1perp * duv2.y) * (frameDet < 0.0 ? -1.0 : 1.0);
-                half3 strandFlowWS = dot(upScalp, upScalp) > 1e-20 ? half3(normalize(-upScalp)) : normalize(-IN.bitangentWS);
+                // float, as on the cards: the shared hair terms take float inputs.
+                float3 strandFlowWS = dot(upScalp, upScalp) > 1e-20 ? normalize(-upScalp) : AS_SafeNormalize(-IN.bitangentWS, inputData.normalWS);
                 // Main directional light
                 Light mainLight = GetMainLight(inputData.shadowCoord, inputData.positionWS, inputData.shadowMask);
                 half mainAtten = mainLight.distanceAttenuation * mainLight.shadowAttenuation;
@@ -561,7 +561,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
 
                 if (_PaintDebugView > 0.5)
                 {
-                    float3 Nd = inputData.normalWS, Ld = normalize(mainLight.direction), Vd = inputData.viewDirectionWS;
+                    float3 Nd = inputData.normalWS, Ld = AS_SafeNormalize(mainLight.direction, Nd), Vd = inputData.viewDirectionWS;
                     float3 lightScale = mainLight.color * mainAtten;
                     float3 dbg;
                     if (_PaintDebugView < 1.5) dbg = float3(strandFlowWS) * 0.5 + 0.5;
@@ -569,8 +569,8 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                     else if (_PaintDebugView < 11.5) dbg = shadedHair;
                     else if (_PaintDebugView < 12.5) dbg = AS_HairDiffuseApprox(shadedHair, Nd, strandFlowWS, Ld, hairStyle) * lightScale;
                     else if (_PaintDebugView < 13.5)
-                        dbg = (AS_HairKKApprox(strandFlowWS, Nd, Vd, Ld, shadedHair, 0.0, hairHighlight)
-                            + AS_HairAngelRing(strandFlowWS, Nd, Vd, Ld, hairHighlight)) * saturate(dot(Nd, Ld) * 0.5 + 0.5) * lightScale;
+                        dbg = AS_HairHighlightsApprox(strandFlowWS, Nd, Nd, Vd, Ld, shadedHair, 0.0, hairHighlight)
+                            * saturate(dot(Nd, Ld) * 0.5 + 0.5) * lightScale;
                     else dbg = inputData.bakedGI * shadedHair;
                     return half4(dbg * hairWeight, 1.0);
                 }

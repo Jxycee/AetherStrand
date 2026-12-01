@@ -298,8 +298,8 @@ float3 EvaluateHairLight(
     float2 ringUV,
     float shOcclusion)
 {
-    float3 L = normalize(light.direction);
-    float3 H = normalize(L + V);
+    float3 L = AS_SafeNormalize(light.direction, N_smooth);
+    float3 H = AS_SafeNormalize(L + V, N_smooth);
     float atten = light.distanceAttenuation * light.shadowAttenuation * shOcclusion;
 
     // --- Diffuse: Realistic (Physical or Approximate) vs 7:3 Anime Toon Ramp ---
@@ -412,16 +412,16 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
     Light mainLight = GetMainLight(shadowCoord, IN.positionWS, half4(1, 1, 1, 1));
 
     // Debug terms (same numbering as the scalp paint's _PaintDebugView): 11 albedo, 12 main-light diffuse, 13 main-light
-    // highlights (KK + ring), 14 SH ambient, 15 main-light L1 SH visibility, 16 N_smooth, 17 N_geo, 18 T_flow (xyz*0.5+0.5).
+    // highlights (KK + ring; views 12 and 13 show the approximate-mode terms, also under _HAIR_PHYSICAL_MODE), 14 SH ambient, 15 main-light L1 SH visibility, 16 N_smooth, 17 N_geo, 18 T_flow (xyz*0.5+0.5).
     if (_HairDebugView > 10.5)
     {
-        float3 Ld = normalize(mainLight.direction);
+        float3 Ld = AS_SafeNormalize(mainLight.direction, N_smooth);
         float lightScale = mainLight.distanceAttenuation * mainLight.shadowAttenuation;
         if (_HairDebugView < 11.5) return albedo;
         if (_HairDebugView < 12.5) return AS_HairDiffuseApprox(albedo, N_smooth, T_flow, Ld, HairDiffuseStyle()) * mainLight.color * lightScale;
         if (_HairDebugView < 13.5)
-            return (AS_HairKKApprox(T_flow, N_geo, V, Ld, albedo, strandJitter, HairHighlightStyle())
-                + AS_HairAngelRing(T_flow, N_smooth, V, Ld, HairHighlightStyle())) * saturate(dot(N_geo, Ld) * 0.5 + 0.5) * mainLight.color * lightScale;
+            return AS_HairHighlightsApprox(T_flow, N_geo, N_smooth, V, Ld, albedo, strandJitter, HairHighlightStyle())
+                * saturate(dot(N_geo, Ld) * 0.5 + 0.5) * mainLight.color * lightScale;
         if (_HairDebugView < 14.5) return SampleSH(N_smooth) * albedo * lerp(1.0, bakedAO, _BakedAOStrength);
         if (_HairDebugView < 15.5) return HairShVisibility(IN, Ld).xxx;
         if (_HairDebugView < 16.5) return N_smooth * 0.5 + 0.5;
