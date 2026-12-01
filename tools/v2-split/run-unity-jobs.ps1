@@ -19,7 +19,11 @@
   The approval hash binds: the job file's bytes; the git tree of the selected checkout's unity-plugin/<package> and
   tools/parity folders as they are on disk (built in a throwaway index, so editing the package or an editor script
   after -List changes the hash; git-ignored files are not in the tree); the package name; the project path; and the
-  rig file's path and bytes. Read the job and the scripts it names before approving: a job runs C# code.
+  rig file's path and bytes; and the project's own code, which Unity compiles with the job (every .cs, .asmdef,
+  .asmref, .shader, .hlsl, .cginc, .compute, .rsp and .dll under Assets and the embedded packages, plus each
+  package.json and Packages/manifest.json and packages-lock.json, minus the editor scripts the job replaces and the
+  package junction). The project's code is hashed again just before Unity starts. Read the job and the scripts it
+  names before approving: a job runs C# code.
 
   Unity only ever sees the approved bytes: the run exports that exact tree from the git object store (blob bytes,
   no filters or attributes) into a snapshot folder under <project>/.aetherstrand-runner/snapshot/, points the
@@ -35,23 +39,30 @@
       "tree": "codex",                   // package tree under test: "codex" (the clone) or "claude" (this checkout)
       "method": "V2LookRender.Run",      // execute only: Namespace.Class.Method of a static editor method
       "testFilter": "NeutralHeadBindingTests",   // editmode only, optional
-      "editorScripts": ["tools/parity/V2LookRender.cs"],   // copied from the snapshot into the project's Assets/Editor
+      "editorScripts": ["tools/parity/V2LookRender.cs", "tools/parity/ParityRender.cs"],
+                                         // copied from the snapshot into the project's Assets/Editor; list every
+                                         // tools/parity script the job calls (V2LookRender calls ParityRender)
       "env": { "SC_V2_TAG": "a49i2", "SC_V2_HAIR": "1" },  // SC_* keys only; see value rules below
       "expect": ["*.png"],               // optional: file globs that must match a job-written file for "ok"
       "timeoutMinutes": 20               // whole number 1..90
     }
   Env rules: keys ^SC_[A-Z0-9_]+$, never SC_PARITY_OUT or SC_PARITY_RIG (the runner sets them: the result folder, the
   rig copy) or a key ending in _OUT or _DIR; values at most 512 characters of [A-Za-z0-9_.,;:=+ /#-], no '..'
-  segment, not rooted, no drive letter; SC_V2_TAG must be [A-Za-z0-9_-]{1,64} (V2LookRender puts it in file names).
+  segment, not rooted, no drive letter, and a value holding '/' must start with Packages/<package>/ (so a path such
+  as SC_V2_PRESET reads the approved snapshot, never a live project file); SC_V2_TAG must be [A-Za-z0-9_-]{1,64}
+  (V2LookRender puts it in file names).
 
-  A run: takes the project's runner lock (<project>/.aetherstrand-runner/runner.lock, so two clones cannot drive the
-  same project at once) and checks the project's Temp/UnityLockfile is free and no Unity process has the project
+  A run: takes the clone's queue lock (work/.unity-runner.lock, also taken by -Archive, so two runs never share a
+  queue entry or result folder) and the project's runner lock (<project>/.aetherstrand-runner/runner.lock, so two
+  clones cannot drive the same project at once) and checks the project's Temp/UnityLockfile is free and no Unity process has the project
   open; checks the package junction points at this checkout (refuses otherwise); exports the snapshot; writes the
   recovery record (in the project folder, outside the clone Codex writes to); points the junction at the snapshot;
   copies the editor scripts in (an existing file with other content is backed up and restored afterwards, and a
-  .meta Unity creates for it is removed again; an identical one is left alone); runs Unity with the job env set on
+  .meta Unity creates for it is removed again; an identical one is left alone, and a .meta Unity creates for it is
+  removed too); runs Unity with the job env set on
   the Unity process only (this shell's environment is never changed); on timeout or Ctrl+C kills the Unity process
-  tree (taskkill /T /F) and waits for it to exit before any cleanup. Cleanup steps run independently and each
+  tree (taskkill /T /F) and waits for it to exit before any cleanup. A backup that cannot be made stops the run
+  before the recovery record or any project change, and then nothing is restored. Cleanup steps run independently and each
   outcome goes into result.json, written atomically. Backups and the snapshot are deleted only after the recovery
   record is gone. Status "ok" needs exit code 0, no "error CS" line in the log, and: editmode, a tests.xml whose
   test-run result is Passed; execute, every "expect" glob matching a file other than the runner's own (default: at
@@ -59,7 +70,8 @@
   queued. Invalid jobs get a result.json with status "invalid". Every finished or invalid job file moves to
   work/unity-jobs/done/. A result folder left by an earlier run is renamed <id>.stale-<time> before the job runs
   again. Every folder the runner reads or writes is checked for reparse points along its whole path. Never edits
-  Unity, Hub or system settings.
+  Unity, Hub or system settings. Not covered: an Editor someone opens on the project by hand during a run (the
+  runner checks once before it starts Unity; Unity's own project lock then refuses a second Editor).
 #>
 [CmdletBinding(DefaultParameterSetName = 'List')]
 param(
@@ -110,6 +122,7 @@ function New-GitPsi([string]$repo, [string[]]$gitArgs, [hashtable]$envSet) {
     $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     foreach ($k in @($psi.EnvironmentVariables.Keys)) { if ("$k" -like 'GIT_*') { $psi.EnvironmentVariables.Remove("$k") } }
     $psi.EnvironmentVariables['GIT_OPTIONAL_LOCKS'] = '0'
+    $psi.EnvironmentVariables['GIT_NO_REPLACE_OBJECTS'] = '1'   # replacement refs must not change what a tree id lists
     if ($envSet) { foreach ($k in $envSet.Keys) { $psi.EnvironmentVariables[$k] = $envSet[$k] } }
     return $psi
 }
@@ -241,6 +254,7 @@ function Test-Job($j, [string]$name) {
                 if ($v -cnotmatch '\A[A-Za-z0-9_.,;:=+ /#-]{0,512}\z' -or $v -match '(\A|[/;=,])\.\.(/|\z|[;,])' -or $v.StartsWith('/') -or $v -match '(\A|[;=,])[A-Za-z]:') {
                     $errs.Add("env $k value not allowed: '$v'"); continue
                 }
+                if ($v.Contains('/') -and -not $v.StartsWith("Packages/$PackageName/", [System.StringComparison]::Ordinal)) { $errs.Add("env $k value '$v' is a path outside Packages/$PackageName/ (the approved snapshot)"); continue }
                 if ($k -ceq 'SC_V2_TAG' -and $v -cnotmatch '\A[A-Za-z0-9_-]{1,64}\z') { $errs.Add('SC_V2_TAG must be [A-Za-z0-9_-]{1,64}'); continue }
                 $envMap[$k] = $v
             }
@@ -280,8 +294,34 @@ function Read-JobFile([System.IO.FileInfo]$f) {
     return $r
 }
 
+# The project's own code, which Unity compiles alongside the job: relative path + sha256 of each code file, sorted.
+# The editor scripts the job replaces and the package junction are left out (their bytes come from the snapshot).
+function Get-ProjectCodeHash([string[]]$jobLeaves) {
+    $exts = @('.cs', '.asmdef', '.asmref', '.shader', '.hlsl', '.cginc', '.compute', '.rsp', '.dll')
+    $names = @('package.json', 'manifest.json', 'packages-lock.json')
+    $lines = New-Object System.Collections.Generic.List[string]
+    $stack = New-Object System.Collections.Generic.Stack[string]
+    foreach ($top in @('Assets', 'Packages')) { $d = Join-Path $script:ProjectFull $top; Assert-PlainDir $d; $stack.Push($d) }
+    while ($stack.Count) {
+        $dir = $stack.Pop()
+        foreach ($e in [System.IO.Directory]::GetFileSystemEntries($dir)) {
+            if ($e -ieq $script:Junction) { continue }
+            $attr = [System.IO.File]::GetAttributes($e)
+            if (($attr -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { Fail "$e is a reparse point inside the project's code folders" }
+            if (($attr -band [System.IO.FileAttributes]::Directory) -ne 0) { $stack.Push($e); continue }
+            $leaf = [System.IO.Path]::GetFileName($e)
+            if ($exts -notcontains [System.IO.Path]::GetExtension($e).ToLowerInvariant() -and $names -notcontains $leaf.ToLowerInvariant()) { continue }
+            if ([System.IO.Path]::GetDirectoryName($e) -ieq $script:EditorDir -and @($jobLeaves | Where-Object { $_ -ieq $leaf }).Count) { continue }
+            $lines.Add($e.Substring($script:ProjectFull.Length + 1).ToLowerInvariant() + "`t" + (Get-Sha256Hex ([System.IO.File]::ReadAllBytes($e))))
+        }
+    }
+    $arr = $lines.ToArray(); [System.Array]::Sort($arr, [System.StringComparer]::Ordinal)
+    return (Get-Sha256Hex ([System.Text.Encoding]::UTF8.GetBytes(($arr -join "`n"))))
+}
+function Get-JobLeaves($job) { return @($job.editorScripts | ForEach-Object { [System.IO.Path]::GetFileName($_) }) }
+
 # Approval: job bytes + the git tree of the package and tools/parity in the selected checkout, as on disk, + the
-# package name, the project and the rig file's path and bytes. Returns the rig bytes it hashed so the run uses them.
+# package name, the project, the rig file's path and bytes, and the project's own code. Returns the rig bytes it hashed so the run uses them.
 function Get-Approval($r) {
     $root = $script:Trees[$r.job.tree]
     $idx = Join-Path $script:TempDir ("index-" + [guid]::NewGuid().ToString('N'))
@@ -296,8 +336,9 @@ function Get-Approval($r) {
     Assert-NoReparseChain $script:RigFull
     $rigBytes = [System.IO.File]::ReadAllBytes($script:RigFull)
     $rigSha = Get-Sha256Hex $rigBytes
-    $bind = "aetherstrand-unity-job v2`njob-sha256 $(Get-Sha256Hex $r.bytes)`ntree $($r.job.tree) $treeSha`npackage $PackageName`nproject $($script:ProjectFull)`nrig $($script:RigFull) $rigSha`n"
-    return @{ approval = (Get-Sha256Hex ([System.Text.Encoding]::UTF8.GetBytes($bind))); treeSha = $treeSha; rigBytes = $rigBytes; rigSha = $rigSha }
+    $codeSha = Get-ProjectCodeHash (Get-JobLeaves $r.job)
+    $bind = "aetherstrand-unity-job v3`njob-sha256 $(Get-Sha256Hex $r.bytes)`ntree $($r.job.tree) $treeSha`npackage $PackageName`nproject $($script:ProjectFull)`nrig $($script:RigFull) $rigSha`nproject-code $codeSha`n"
+    return @{ approval = (Get-Sha256Hex ([System.Text.Encoding]::UTF8.GetBytes($bind))); treeSha = $treeSha; rigBytes = $rigBytes; rigSha = $rigSha; codeSha = $codeSha }
 }
 
 # Writes the approved tree's package and tools/parity files into $dest, byte for byte from the object store.
@@ -382,7 +423,7 @@ function Save-State($state) { Write-JsonAtomic $script:StateFile $state }
 # The record is checked against what this call would have written before anything acts on it.
 function Assert-State($s) {
     if ($s -isnot [System.Management.Automation.PSCustomObject]) { Fail 'the recovery record is not a JSON object' }
-    if ("$($s.version)" -ne '2') { Fail "the recovery record has version '$($s.version)'; expected 2" }
+    if ("$($s.version)" -ne '3') { Fail "the recovery record has version '$($s.version)'; expected 3 (restore an older one by hand)" }
     if ("$($s.project)" -ine $script:ProjectFull) { Fail "the recovery record is for project '$($s.project)'; rerun with -Project '$($s.project)'" }
     if ("$($s.junction)" -ine $script:Junction) { Fail "the recovery record names junction '$($s.junction)', expected $($script:Junction)" }
     if ("$($s.homeTarget)" -ine $script:HomeTarget) { Fail "the recovery record restores to '$($s.homeTarget)', but this checkout's package is $($script:HomeTarget); run -Recover from the checkout the record names" }
@@ -394,7 +435,8 @@ function Assert-State($s) {
         $leaf = [System.IO.Path]::GetFileName("$($e.dest)")
         if ([System.IO.Path]::GetDirectoryName("$($e.dest)") -ine $script:EditorDir -or -not (Test-ScriptLeaf $leaf)) { Fail "the recovery record names an editor script outside $($script:EditorDir): '$($e.dest)'" }
         if ($null -ne $e.backup -and "$($e.backup)" -ine (Join-Path $script:BackupDir $leaf)) { Fail "the recovery record names a backup outside $($script:BackupDir): '$($e.backup)'" }
-        if ($e.hadMeta -isnot [bool]) { Fail "the recovery record's hadMeta for '$($e.dest)' is not true/false" }
+        if ($e.hadMeta -isnot [bool] -or $e.keep -isnot [bool]) { Fail "the recovery record's hadMeta/keep for '$($e.dest)' is not true/false" }
+        if ($e.keep -and ($null -ne $e.backup -or $e.hadMeta)) { Fail "the recovery record keeps '$($e.dest)' but also names a backup or a .meta" }
     }
 }
 function Invoke-Restore($state) {
@@ -403,7 +445,9 @@ function Invoke-Restore($state) {
     $files = New-Object System.Collections.Generic.List[string]
     foreach ($e in @($state.scripts)) {
         try {
-            if ($e.backup) { [System.IO.File]::Copy($e.backup, $e.dest, $true); $files.Add("restored $($e.dest)") }
+            foreach ($leafPath in @($e.dest, "$($e.dest).meta", $e.backup)) { if ($leafPath -and (Test-Reparse $leafPath)) { throw "$leafPath is a reparse point; not touching it" } }
+            if ($e.keep) { $files.Add("kept $($e.dest) (identical, never replaced)") }
+            elseif ($e.backup) { [System.IO.File]::Copy($e.backup, $e.dest, $true); $files.Add("restored $($e.dest)") }
             else {
                 if ([System.IO.File]::Exists($e.dest)) { [System.IO.File]::Delete($e.dest) }
                 $files.Add("removed $($e.dest)")
@@ -427,7 +471,8 @@ function Clear-RunFiles($state, $cleanup) {
 
 # ---------------------------------------------------------------- main
 $exitCode = 0
-$runnerLock = $null
+$script:RunnerLock = $null
+$script:CloneLock = $null
 $script:TempDir = $null
 try {
     if ($PackageName -cnotmatch '\A[a-z0-9][a-z0-9-]{0,63}(\.[a-z0-9][a-z0-9-]{0,63}){1,5}\z') { Fail "-PackageName '$PackageName' is not a reverse-domain package name" }
@@ -449,6 +494,34 @@ try {
     $script:GitExe = (Get-Command git.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
     $script:TempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("aetherstrand-unity-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $script:TempDir -Force | Out-Null
+
+    # The lock, the recovery record, the backups and the snapshots live with the project: one runner per project.
+    function Enter-ProjectLock {
+        Assert-PlainDir $script:ProjectFull
+        foreach ($d in @($runnerDir, $script:BackupDir, $script:SnapRoot)) { if (-not [System.IO.Directory]::Exists($d)) { New-Item -ItemType Directory -Path $d | Out-Null }; Assert-PlainDir $d }
+        try { $script:RunnerLock = [System.IO.File]::Open((Join-Path $runnerDir 'runner.lock'), 'OpenOrCreate', 'ReadWrite', 'None') }
+        catch { Fail "another run-unity-jobs.ps1 holds the runner lock for $($script:ProjectFull)" }
+    }
+
+    # -Recover needs only the project (the record lives there), so it runs before anything reads the clone's queue.
+    if ($Recover) {
+        Enter-ProjectLock
+        if (-not [System.IO.File]::Exists($script:StateFile)) { Write-Host 'unity-jobs: no recovery record; nothing to do'; return }
+        if (@(Get-ProjectUnity).Count -gt 0 -or -not (Test-UnityLockFree)) { Fail 'Unity still has the project open; close it first' }
+        $state = Get-Content -LiteralPath $script:StateFile -Raw | ConvertFrom-Json
+        Assert-State $state
+        Assert-PlainDir $script:EditorDir
+        Assert-NoReparseChain (Split-Path -Parent $script:Junction)
+        $res = Invoke-Restore $state
+        $res | ConvertTo-Json -Depth 4 | Write-Host
+        if (($res.junction -like 'FAILED*') -or @($res.scripts | Where-Object { $_ -like 'FAILED*' }).Count) { Fail 'recovery incomplete; see above' }
+        $c = [ordered]@{}
+        Clear-RunFiles $state $c
+        $c | ConvertTo-Json | Write-Host
+        if ("$($c.stateFile)" -like 'FAILED*') { Fail 'restored, but the recovery record could not be deleted' }
+        Write-Host 'unity-jobs: recovered'
+        return
+    }
 
     Assert-PlainDir $work
     if ([System.IO.File]::Exists((Join-Path $work 'unity-runner.state.json'))) { Fail "an old-format recovery record is in $work\unity-runner.state.json; restore from it by hand and delete it" }
@@ -476,6 +549,9 @@ try {
         return
     }
 
+    try { $script:CloneLock = [System.IO.File]::Open((Join-Path $work '.unity-runner.lock'), 'OpenOrCreate', 'ReadWrite', 'None') }
+    catch { Fail "another run-unity-jobs.ps1 holds the queue lock for $work" }
+
     if ($Archive) {
         if ($Archive -ne [System.IO.Path]::GetFileName($Archive) -or $Archive -match '[\\/:]') { Fail "-Archive takes a file name in $jobsDir, not a path" }
         $f = @(Get-ChildItem -LiteralPath $jobsDir -File -Force | Where-Object { $_.Name -ceq $Archive }) | Select-Object -First 1
@@ -487,31 +563,8 @@ try {
         return
     }
 
-    # The lock, the recovery record, the backups and the snapshots live with the project: one runner per project.
-    Assert-PlainDir $script:ProjectFull
-    foreach ($d in @($runnerDir, $script:BackupDir, $script:SnapRoot)) { if (-not [System.IO.Directory]::Exists($d)) { New-Item -ItemType Directory -Path $d | Out-Null }; Assert-PlainDir $d }
-    try { $runnerLock = [System.IO.File]::Open((Join-Path $runnerDir 'runner.lock'), 'OpenOrCreate', 'ReadWrite', 'None') }
-    catch { Fail "another run-unity-jobs.ps1 holds the runner lock for $($script:ProjectFull)" }
-
-    if ($Recover) {
-        if (-not [System.IO.File]::Exists($script:StateFile)) { Write-Host 'unity-jobs: no recovery record; nothing to do'; return }
-        if (@(Get-ProjectUnity).Count -gt 0 -or -not (Test-UnityLockFree)) { Fail 'Unity still has the project open; close it first' }
-        $state = Get-Content -LiteralPath $script:StateFile -Raw | ConvertFrom-Json
-        Assert-State $state
-        Assert-PlainDir $script:EditorDir
-        Assert-NoReparseChain (Split-Path -Parent $script:Junction)
-        $res = Invoke-Restore $state
-        $res | ConvertTo-Json -Depth 4 | Write-Host
-        if (($res.junction -like 'FAILED*') -or @($res.scripts | Where-Object { $_ -like 'FAILED*' }).Count) { Fail 'recovery incomplete; see above' }
-        $c = [ordered]@{}
-        Clear-RunFiles $state $c
-        $c | ConvertTo-Json | Write-Host
-        if ("$($c.stateFile)" -like 'FAILED*') { Fail 'restored, but the recovery record could not be deleted' }
-        Write-Host 'unity-jobs: recovered'
-        return
-    }
-
     # ---- run one job
+    Enter-ProjectLock
     if ([System.IO.File]::Exists($script:StateFile)) { Fail "a previous run left $script:StateFile; run -Recover first" }
     foreach ($old in @(Get-ChildItem -LiteralPath $script:SnapRoot -Directory -Force)) { Remove-PlainTree $old.FullName }   # no record: nothing uses them
     if (-not (Test-JobId $Only)) { Fail "'$Only' is not a valid job id" }
@@ -576,24 +629,37 @@ try {
         $srcBytes = [System.IO.File]::ReadAllBytes($src)
         $hadMeta = [System.IO.File]::Exists("$dst.meta")
         if ([System.IO.File]::Exists($dst)) {
-            if ((Get-Sha256Hex ([System.IO.File]::ReadAllBytes($dst))) -eq (Get-Sha256Hex $srcBytes)) { continue }   # identical: leave alone
-            $plan.Add(@{ src = $src; dest = $dst; backup = (Join-Path $script:BackupDir $leaf); hadMeta = $hadMeta })
+            if ((Get-Sha256Hex ([System.IO.File]::ReadAllBytes($dst))) -eq (Get-Sha256Hex $srcBytes)) {
+                # Identical: left alone. Recorded only when it has no .meta, so one Unity makes is removed again.
+                if (-not $hadMeta) { $plan.Add(@{ src = $src; dest = $dst; backup = $null; hadMeta = $false; keep = $true }) }
+                continue
+            }
+            if (Test-Reparse "$dst.meta") { Fail "$dst.meta is a reparse point" }
+            $plan.Add(@{ src = $src; dest = $dst; backup = (Join-Path $script:BackupDir $leaf); hadMeta = $hadMeta; keep = $false })
         }
-        else { $plan.Add(@{ src = $src; dest = $dst; backup = $null; hadMeta = $hadMeta }) }
+        else { $plan.Add(@{ src = $src; dest = $dst; backup = $null; hadMeta = $hadMeta; keep = $false }) }
     }
 
-    $state = [ordered]@{ version = 2; job = $Only; started = (Get-Date).ToString('o'); project = $script:ProjectFull; junction = $script:Junction
-        homeTarget = $script:HomeTarget; snapshot = $snap; scripts = @($plan | ForEach-Object { [ordered]@{ dest = $_.dest; backup = $_.backup; hadMeta = $_.hadMeta } }) }
+    $state = [ordered]@{ version = 3; job = $Only; started = (Get-Date).ToString('o'); project = $script:ProjectFull; junction = $script:Junction
+        homeTarget = $script:HomeTarget; snapshot = $snap; scripts = @($plan | ForEach-Object { [ordered]@{ dest = $_.dest; backup = $_.backup; hadMeta = $_.hadMeta; keep = $_.keep } }) }
     $t0 = Get-Date
-    $proc = $null; $timedOut = $false; $exit = $null; $runErr = $null; $bodyDone = $false
+    $proc = $null; $timedOut = $false; $exit = $null; $runErr = $null; $bodyDone = $false; $stateSaved = $false
     $cleanup = [ordered]@{}
     $log = Join-Path $out 'unity.log'
     try {
         # Backups first (durable, in the project's runner folder), then the recovery record, then the changes.
-        foreach ($e in $plan) { if ($e.backup) { [System.IO.File]::Copy($e.dest, $e.backup, $true) } }
+        # A stale backup is deleted before the copy, so a failed copy can never leave an old file for a restore.
+        foreach ($e in $plan) {
+            if ($e.backup) {
+                if (Test-Reparse $e.backup) { Fail "$($e.backup) is a reparse point" }
+                if ([System.IO.File]::Exists($e.backup)) { [System.IO.File]::Delete($e.backup) }
+                [System.IO.File]::Copy($e.dest, $e.backup, $false)
+            }
+        }
         Save-State $state
+        $stateSaved = $true
         Set-Junction $script:Junction $snapPkg
-        foreach ($e in $plan) { [System.IO.File]::Copy($e.src, $e.dest, $true) }
+        foreach ($e in $plan) { if (-not $e.keep) { [System.IO.File]::Copy($e.src, $e.dest, $true) } }
 
         $argv = @('-batchmode', '-projectPath', $script:ProjectFull, '-logFile', $log)
         if ($j.kind -ceq 'execute') { $argv += @('-executeMethod', $j.method, '-quit') }
@@ -611,17 +677,29 @@ try {
         $psi.EnvironmentVariables['SC_PARITY_OUT'] = $out
         $psi.EnvironmentVariables['SC_PARITY_RIG'] = $snapRig
         Write-Host "unity-jobs: $($j.id) ($($j.issue)) running on the $($j.tree) tree, timeout $($j.timeout) min"
+        if ((Get-ProjectCodeHash (Get-JobLeaves $j)) -ne $a.codeSha) { Fail "the project's code changed after approval; Unity was not started. List the job again." }
         $proc = [System.Diagnostics.Process]::Start($psi)
-        if (-not $proc.WaitForExit($j.timeout * 60 * 1000)) { $timedOut = $true; $cleanup.kill = Stop-ProcessTree $proc }
-        if ($proc.HasExited) { $exit = $proc.ExitCode }
+        # Short sleeps instead of one blocking WaitForExit, so Ctrl+C ends the wait at once.
+        $deadline = (Get-Date).AddMinutes($j.timeout)
+        while (-not $proc.HasExited) {
+            if ((Get-Date) -ge $deadline) { $timedOut = $true; $cleanup.kill = Stop-ProcessTree $proc; break }
+            Start-Sleep -Milliseconds 500
+        }
+        if ($proc.HasExited) { $proc.WaitForExit(); $exit = $proc.ExitCode }
         $bodyDone = $true
     }
-    catch { $runErr = $_.Exception.Message; $bodyDone = $true }
+    catch { $runErr = $_.Exception.Message; $bodyDone = ($null -ne $proc) }   # Unity never started: the job stays queued
     finally {
         # Ctrl+C or an error while Unity runs: stop it before restoring anything it may be reading.
         if ($proc -and -not $proc.HasExited) { $cleanup.kill = Stop-ProcessTree $proc }
         $live = $(if ($proc -and -not $proc.HasExited) { $true } else { $false })
-        if ($live) { $cleanup.restore = 'SKIPPED: Unity still running; run -Recover after it exits' }
+        if (-not $stateSaved) {
+            # Stopped before the recovery record (for example a backup could not be made): the project is untouched.
+            $cleanup.restore = 'not needed: stopped before any project change'
+            foreach ($e in $plan) { if ($e.backup -and [System.IO.File]::Exists($e.backup)) { try { [System.IO.File]::Delete($e.backup) } catch { $cleanup.backup = "left $($e.backup): $($_.Exception.Message)" } } }
+            try { Remove-PlainTree $snap; $cleanup.snapshot = 'removed' } catch { $cleanup.snapshot = "left: $($_.Exception.Message)" }
+        }
+        elseif ($live) { $cleanup.restore = 'SKIPPED: Unity still running; run -Recover after it exits' }
         else {
             $res = Invoke-Restore $state
             $cleanup.junction = $res.junction
@@ -644,7 +722,7 @@ try {
             $jobFilesOut = @(Get-ChildItem -LiteralPath $out -File -Recurse -ErrorAction SilentlyContinue | Where-Object { $runnerFiles -notcontains $_.Name })
             $produced = @($jobFilesOut | ForEach-Object { $_.FullName.Substring($out.Length + 1) })
             $why = New-Object System.Collections.Generic.List[string]
-            if (-not $bodyDone) { $why.Add('interrupted before Unity finished') }
+            if (-not $bodyDone -and -not $runErr) { $why.Add('interrupted before Unity finished') }
             if ($runErr) { $why.Add("runner error: $runErr") }
             if ($timedOut) { $why.Add('timed out') }
             if ($null -eq $exit) { $why.Add('no exit code') } elseif ($exit -ne 0) { $why.Add("exit code $exit") }
@@ -663,7 +741,7 @@ try {
             }
             elseif ($produced.Count -eq 0) { $why.Add('the job wrote no files') }
             foreach ($k in $cleanup.Keys) { foreach ($v in @($cleanup[$k])) { if ("$v" -like 'FAILED*' -or "$v" -like 'SKIPPED*' -or "$v" -like 'still running*') { $why.Add("cleanup ${k}: $v") } } }
-            $status = $(if (-not $bodyDone) { 'interrupted' } elseif ($timedOut) { 'timeout' } elseif ($why.Count -eq 0) { 'ok' } else { 'failed' })
+            $status = $(if (-not $bodyDone -and $runErr) { 'not-run' } elseif (-not $bodyDone) { 'interrupted' } elseif ($timedOut) { 'timeout' } elseif ($why.Count -eq 0) { 'ok' } else { 'failed' })
             Write-JsonAtomic (Join-Path $out 'result.json') ([ordered]@{
                     id = $j.id; issue = $j.issue; status = $status; reasons = $why.ToArray(); exitCode = $exit
                     seconds = [int]((Get-Date) - $t0).TotalSeconds; tree = $j.tree; treeSha = $a.treeSha; rigSha256 = $a.rigSha; approval = $a.approval
@@ -685,7 +763,8 @@ catch {
     $exitCode = 2
 }
 finally {
-    if ($runnerLock) { $runnerLock.Dispose() }
+    if ($script:RunnerLock) { $script:RunnerLock.Dispose() }
+    if ($script:CloneLock) { $script:CloneLock.Dispose() }
     if ($script:TempDir -and (Test-Path -LiteralPath $script:TempDir)) { Remove-Item -LiteralPath $script:TempDir -Recurse -Force -ErrorAction SilentlyContinue }
 }
 exit $exitCode

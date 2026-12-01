@@ -24,6 +24,9 @@
 //    InnerMass); distant shots at 3 m and 9 m (dist3_*, dist9_*: small on screen, so the mask samples coarse mips and
 //    the ScalpFadeV2 distance fallback range is crossed); a neck-weighted pose (neck pitched 25 deg forward and turned
 //    30 deg; pose_*, dbgpose_*) and AET-43 nape views under head yaw +/-45 and pitch +/-30.
+//  - SC_V2_LIGHTS: comma list of key, fill, rim, amb (default all four). The lights left out are not created and
+//    "amb" off zeroes the trilight ambient, so "key" alone shows what the key light gives paint and cards (AET-53).
+//    The log line "V2LOOK render path" names the active URP asset, its renderer and the renderer's rendering mode.
 // RunV1: V1 (web export through ApplyLive) on the same cameras and pixel coverage, zones from the V2 preset.
 // Output: <out>/<tag>_{front,34,side,back}.png, <tag>_close_{front,34}.png, <tag>_look.json, "V2LOOK ..." log lines.
 using System;
@@ -68,6 +71,11 @@ public static class V2LookRender
         if (onlyLayer.Length > 0) tag += "_layer" + onlyLayer;
         string outDir = ParityRender.Env("SC_PARITY_OUT", "<scratch>/parity_out");
         float margin = float.Parse(ParityRender.Env("SC_V2_MARGIN", "0.003"), CultureInfo.InvariantCulture);
+        // Parsed up front with the other inputs, so a bad value fails before the tag's old assets are deleted.
+        int msaa = int.Parse(ParityRender.Env("SC_V2_MSAA", "4"), CultureInfo.InvariantCulture);
+        if (msaa != 1 && msaa != 2 && msaa != 4 && msaa != 8) throw new Exception("SC_V2_MSAA must be 1, 2, 4 or 8");
+        var lightSet = new HashSet<string>(ParityRender.Env("SC_V2_LIGHTS", "key,fill,rim,amb").Split(','));
+        foreach (string ln in lightSet) if (ln != "key" && ln != "fill" && ln != "rim" && ln != "amb") throw new Exception("SC_V2_LIGHTS: unknown light '" + ln + "'");
         Directory.CreateDirectory(outDir);
         Directory.CreateDirectory("Assets/Parity");
 
@@ -327,10 +335,13 @@ public static class V2LookRender
             Color c; ColorUtility.TryParseHtmlString(col, out c); l.color = c; l.intensity = inten / Mathf.PI; l.shadows = LightShadows.None;
             var dd = new Vector3(-d.x, d.y, d.z); g.transform.rotation = Quaternion.LookRotation(-dd.normalized);
         };
-        Dir("key", rig.keyD, rig.keyC, rig.keyI); Dir("fill", rig.fillD, rig.fillC, rig.fillI); Dir("rim", rig.rimD, rig.rimC, rig.rimI);
+        if (lightSet.Contains("key")) Dir("key", rig.keyD, rig.keyC, rig.keyI);
+        if (lightSet.Contains("fill")) Dir("fill", rig.fillD, rig.fillC, rig.fillI);
+        if (lightSet.Contains("rim")) Dir("rim", rig.rimD, rig.rimC, rig.rimI);
+        LogRenderPath(string.Join(",", lightSet));
         RenderSettings.ambientMode = AmbientMode.Trilight;
         Color sky, gnd; ColorUtility.TryParseHtmlString(rig.skyC, out sky); ColorUtility.TryParseHtmlString(rig.gndC, out gnd);
-        float hi = rig.hemiI / Mathf.PI;
+        float hi = lightSet.Contains("amb") ? rig.hemiI / Mathf.PI : 0f;
         RenderSettings.ambientSkyColor = sky.linear * hi; RenderSettings.ambientEquatorColor = Color.Lerp(sky.linear, gnd.linear, 0.5f) * hi; RenderSettings.ambientGroundColor = gnd.linear * hi;
         RenderSettings.fog = false;
 
@@ -339,8 +350,6 @@ public static class V2LookRender
         // MSAA (AET-51): the card shader's alpha-to-coverage needs MSAA samples to give soft strand edges; without them it
         // is a hard cutout. Look shots use SC_V2_MSAA samples (default 4; 1 = off). The pixel-coverage gate keeps its own
         // single-sample target, so it stays a hard 0.5 cutout comparable with earlier runs.
-        int msaa = int.Parse(ParityRender.Env("SC_V2_MSAA", "4"), CultureInfo.InvariantCulture);
-        if (msaa != 1 && msaa != 2 && msaa != 4 && msaa != 8) throw new Exception("SC_V2_MSAA must be 1, 2, 4 or 8");
         cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = ParityRender.InverseBg(bg).gamma; cam.allowHDR = true; cam.allowMSAA = msaa > 1;
         camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = false;
         var rt = new RenderTexture(1024, 1024, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear) { antiAliasing = msaa };
@@ -408,6 +417,28 @@ public static class V2LookRender
 
         // Clean the generated assets so the scratch project stays as it was.
         DeleteTagAssets(tag);
+    }
+
+    // Which URP asset, renderer and rendering mode (Forward / Forward+ / Deferred) this run draws with, read from the
+    // serialized assets so it does not depend on which URP fields are public in this version.
+    static void LogRenderPath(string lights)
+    {
+        var rp = GraphicsSettings.currentRenderPipeline;
+        string rendererName = "none", mode = "?";
+        if (rp != null)
+        {
+            var so = new SerializedObject(rp);
+            var list = so.FindProperty("m_RendererDataList");
+            int idx = so.FindProperty("m_DefaultRendererIndex") != null ? so.FindProperty("m_DefaultRendererIndex").intValue : 0;
+            if (list != null && list.isArray && idx < list.arraySize && list.GetArrayElementAtIndex(idx).objectReferenceValue != null)
+            {
+                var rd = list.GetArrayElementAtIndex(idx).objectReferenceValue;
+                rendererName = rd.name + " (" + rd.GetType().Name + ")";
+                var m = new SerializedObject(rd).FindProperty("m_RenderingMode");
+                if (m != null) mode = m.enumDisplayNames.Length > m.enumValueIndex && m.enumValueIndex >= 0 ? m.enumDisplayNames[m.enumValueIndex] : m.intValue.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+        Debug.Log("V2LOOK render path asset " + (rp != null ? rp.name : "none") + " renderer " + rendererName + " mode " + mode + " | lights " + lights);
     }
 
     // The assets a run creates under its tag. Cleared before a run as well as after it: a run that threw leaves them
