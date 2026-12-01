@@ -147,4 +147,11 @@ simple['lockStage'] = {'cleanTips': 1.0}
 # (back-view geometric cover y -0.55..-0.6: 20% at 0, 89% at 0.3, 96% at 0.55). 0.55 is bluntTip's own default and reads
 # as the reference's blunt bangs and hem (renders himeS1-S3, docs/previews/v2-slice2/aet45/og8_*).
 simple['ribbonStyle']['tipTaper'] = 0.55
+# Blunt cards keep full width to the end, so the bang edge reads where the strands end rather than ~a third higher
+# where the stray hime's pointed tips thin out: at full length the edge covered the eyes. Bangs at 0.75 length put the
+# blunt edge at the brow with the eyes clear (Jaycee, Dec 1: bangs must not cover the eyes). Front bang tip y p50 0.370
+# -> 0.448; hair IoU front 0.621 -> 0.637, 3/4 0.614 -> 0.622 (renders himeS3 -> himeB75; 0.85 left the edge on the lashes).
+SIMPLE_BANG_SCALE = 0.75
+simple['scalpFields']['length'] = [round(v * SIMPLE_BANG_SCALE, 4) if is_bang(i % W, i // W) else v
+                                   for i, v in enumerate(simple['scalpFields']['length'])]
 write(simple, 'nobleHimeSimpleV2Preset.json')
