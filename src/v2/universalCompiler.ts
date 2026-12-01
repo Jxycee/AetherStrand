@@ -100,6 +100,11 @@ export interface CutModifierConfig {
   minLengthScale: number;
   maxLengthScale: number;
   tipTrimPlaneY?: number | null;
+  /**
+   * Trim at tipTrimPlaneY after the head and body push-out instead of in the modifier stack: hair draped over the
+   * shoulders rises, so a hem cut before the collision ends above the plane. Guides and children; InnerMass never.
+   */
+  planeAfterCollision?: boolean;
   seedOffset?: number;
 }
 
@@ -181,6 +186,12 @@ export interface GuideGenerationConfig {
   liftFalloff?: number;
   /** Crown whorl in the growth flow (AET-45). Absent or radius <= 0 = none. */
   crownWhorl?: CrownWhorlConfig;
+  /**
+   * 0..1: how far a downward-combed strand stops following the skull once the skull turns under it. The comb
+   * direction's horizontal component toward the head's vertical axis is removed by this share, so long hair falls
+   * from the widest point of the head instead of wrapping under it. Absent or 0 = none (short styles hug the head).
+   */
+  drape?: number;
   /** Optional protected boundary guides on the frontal paint contour. */
   hairlineRow?: HairlineRowConfig;
 }
@@ -470,6 +481,31 @@ function normalize3(v: Vec3): Vec3 {
 
 function dist3(a: Vec3, b: Vec3): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+/**
+ * Hem after collision: cuts a curve where it first crosses below planeY past 20% of its arc (the modifier-stack
+ * rule), then resamples to the same point count. A curve that never crosses is returned unchanged.
+ */
+export function trimAtPlane(pts: readonly Vec3[], planeY: number): Vec3[] {
+  const n = pts.length;
+  if (n < 2) return pts.slice();
+  let totalArc = 0.0;
+  for (let i = 0; i < n - 1; i++) totalArc += dist3(pts[i], pts[i + 1]);
+  let acc = 0.0;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = pts[i];
+    const p1 = pts[i + 1];
+    const sl = dist3(p0, p1);
+    if (p0.y >= planeY && p1.y < planeY && acc > totalArc * 0.2) {
+      const f = clamp01((p0.y - planeY) / Math.max(p0.y - p1.y, 1e-8));
+      const trimmed = pts.slice(0, i + 1).map(p => ({ ...p }));
+      trimmed.push({ x: p0.x + (p1.x - p0.x) * f, y: p0.y + (p1.y - p0.y) * f, z: p0.z + (p1.z - p0.z) * f });
+      return resamplePolyline(trimmed, n);
+    }
+    acc += sl;
+  }
+  return pts.slice();
 }
 
 function resamplePolyline(points: readonly Vec3[], targetCount: number): Vec3[] {
@@ -985,6 +1021,30 @@ function crownWhorlFlow(w: ResolvedCrownWhorl, p: Vec3, n: Vec3, f: Vec3): Vec3 
   return normalize3({ x: f.x * c + nfx * s, y: f.y * c + nfy * s, z: f.z * c + nfz * s });
 }
 
+/**
+ * Drape: removes `drape` of a downward comb direction's horizontal component toward the head's vertical axis (through
+ * the scalp centre). Above the skull's widest point the downward comb points outward and is unchanged; below it the
+ * skull turns under and the strand falls instead of wrapping inward.
+ */
+export function drapeFlow(dir: Vec3, p: Vec3, surface: ScalpSurfaceConfig, drape: number): Vec3 {
+  // Only a clearly downward comb drapes: a level comb (flowX only, or a whorl) has dir.y ~ 0 and keeps its course.
+  const k = drape * smoothstep(DRAPE_DOWN_START, DRAPE_DOWN_FULL, -dir.y);
+  if (k <= 0) return dir;
+  const ox = p.x - surface.center.x;
+  const oz = p.z - surface.center.z;
+  const ol = Math.hypot(ox, oz);
+  if (ol < 1e-6) return dir;
+  const hx = ox / ol;
+  const hz = oz / ol;
+  const outward = dir.x * hx + dir.z * hz;
+  if (outward >= 0) return dir;
+  return normalize3({ x: dir.x - k * outward * hx, y: dir.y, z: dir.z - k * outward * hz });
+}
+
+/** Downward share of the comb direction (-dir.y) where drape starts and reaches full strength. */
+export const DRAPE_DOWN_START = 0.05;
+export const DRAPE_DOWN_FULL = 0.25;
+
 export function generateBaseGuides(
   preset: HairPresetV2,
   surface: ScalpSurfaceConfig
@@ -1017,6 +1077,7 @@ export function generateBaseGuides(
     points[0] = curr;
 
     const ds = field.length / segs;
+    const drape = clamp01(gen.drape ?? 0);
     const gravityFactor = gen.gravity * (1.0 - clamp01(gen.stiffness));
     const rootLift = whorl
       ? field.lift * (1.0 + (whorl.liftScale - 1.0) * crownWhorlWeight(whorl, sp.position))
@@ -1046,6 +1107,7 @@ export function generateBaseGuides(
         z: curSp.tangentU.z * flowX + curSp.tangentV.z * flowY,
       };
       if (whorl) tanDir = crownWhorlFlow(whorl, curr, curSp.normal, tanDir);
+      if (drape > 0) tanDir = drapeFlow(tanDir, curr, surface, drape);
 
       // Smoothly decaying root lift (strong near root, relaxes along strand)
       const oneMinusT = 1.0 - t;
@@ -1170,7 +1232,7 @@ function applyCutModifier(
 ): void {
   const minS = clamp01(mod.minLengthScale);
   const maxS = Math.max(minS, clamp01(mod.maxLengthScale));
-  const hasPlane = typeof mod.tipTrimPlaneY === "number" && Number.isFinite(mod.tipTrimPlaneY);
+  const hasPlane = typeof mod.tipTrimPlaneY === "number" && Number.isFinite(mod.tipTrimPlaneY) && mod.planeAfterCollision !== true;
   const planeY = hasPlane ? (mod.tipTrimPlaneY as number) : -Infinity;
 
   for (const g of guides) {
@@ -1797,8 +1859,11 @@ function prepareHairPresetV2(
     shellClampedPoints += result.clampedCount;
     return result.points;
   });
-  // Step 3c: InnerMass under-layer
-  const innerMass = generateInnerMassCards(preset, surface, headSdf, guides);
+  // Step 3c: InnerMass under-layer. It lies on the head: body capsules are collision only, never a lay surface.
+  const layHeadSdf = headSdf.body && headSdf.body.length ? { ...headSdf, body: undefined } : headSdf;
+  const innerMass = generateInnerMassCards(preset, surface, layHeadSdf, guides);
+  const hemCut = preset.modifiers.find((m): m is CutModifierConfig => m.type === "cut" && m.enabled
+    && m.planeAfterCollision === true && typeof m.tipTrimPlaneY === "number" && Number.isFinite(m.tipTrimPlaneY));
   const allCurves = guides.concat(children, innerMass);
   const innerStart = guides.length + children.length;
   const im = preset.innerMass;
@@ -1851,6 +1916,7 @@ function prepareHairPresetV2(
       isInner ? undefined : shellExcess,
       preset.guideShell.clampStrength
     );
+    if (hemCut && !isInner) g.points = trimAtPlane(g.points, hemCut.tipTrimPlaneY as number);
 
     // Measure post-push SDF clearance + per-point scalp normals for Bishop alignment
     const pointScalpNormals: Vec3[] = new Array(g.points.length);
@@ -1860,7 +1926,7 @@ function prepareHairPresetV2(
       if (layFlat) {
         // Flat-laid frames (InnerMass, flat fade caps) follow the head SDF they are laid on, so a wide card does not tilt into the head
         // where the SDF and the scalp ellipsoid differ.
-        pointScalpNormals[i] = evalHeadSdf(g.points[i], headSdf, INNER_MASS_LAY_GRADIENT_EPS).gradient;
+        pointScalpNormals[i] = evalHeadSdf(g.points[i], layHeadSdf, INNER_MASS_LAY_GRADIENT_EPS).gradient;
       } else {
         const uv = worldToScalpUv(g.points[i], surface);
         pointScalpNormals[i] = evalScalpSurface(uv.x, uv.y, surface).normal;

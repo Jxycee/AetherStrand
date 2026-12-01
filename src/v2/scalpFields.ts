@@ -76,6 +76,11 @@ export interface GuideShellGrid {
   maxOffset: number[];
   /** Default clamp/shrink-wrap strength in [0, 1] (1 = hard clamp inside shell) */
   clampStrength: number;
+  /**
+   * The shell covers only the scalp: points below the scalp's lowest ring (elevation < phiMin) are not clamped, so
+   * long hair hangs free below the head. Absent or false = every point is clamped against its nearest scalp cell.
+   */
+  scalpOnly?: boolean;
 }
 
 export interface GuideShellClampResult {
@@ -189,6 +194,23 @@ export function evalScalpSurface(
 /**
  * Projects any 3D world/local point onto canonical scalp coordinates (u, v) in [0, 1]^2.
  */
+/** Elevation band (radians) above phiMin over which a scalpOnly shell fades from off to full. */
+export const SCALP_ONLY_FADE_BAND = 0.2;
+
+function smoothstep01(x: number): number {
+  const t = Math.max(0.0, Math.min(1.0, x));
+  return t * t * (3.0 - 2.0 * t);
+}
+
+/** Elevation (radians, unclamped) of a point on the scalp ellipsoid's normalised sphere, as worldToScalpUv measures it. */
+export function scalpElevation(p: Vec3, cfg: ScalpSurfaceConfig): number {
+  const qx = (p.x - cfg.center.x) / Math.max(cfg.radii.x, 1e-5);
+  const qy = (p.y - cfg.center.y) / Math.max(cfg.radii.y, 1e-5);
+  const qz = (p.z - cfg.center.z) / Math.max(cfg.radii.z, 1e-5);
+  const r = Math.hypot(qx, qy, qz);
+  return r < 1e-8 ? Math.PI / 2 : Math.asin(Math.max(-1.0, Math.min(1.0, qy / r)));
+}
+
 export function worldToScalpUv(p: Vec3, cfg: ScalpSurfaceConfig): Vec2 {
   const rx = Math.max(cfg.radii.x, 1e-5);
   const ry = Math.max(cfg.radii.y, 1e-5);
@@ -320,6 +342,7 @@ export function smoothGuideShell(shell: GuideShellGrid, passes = 2): GuideShellG
     height,
     maxOffset: curr,
     clampStrength: shell.clampStrength,
+    ...(shell.scalpOnly === true ? { scalpOnly: true } : {}),
   };
 }
 
@@ -332,6 +355,13 @@ export function clampPointToGuideShell(
   shell: GuideShellGrid,
   strengthOverride?: number
 ): GuideShellClampResult {
+  // scalpOnly: the shell fades out over SCALP_ONLY_FADE_BAND radians above the lowest ring, so a strand leaving the
+  // scalp is not kinked by a hard on/off (and the clamp and the push-out's shell steering see the same weight).
+  const fade = shell.scalpOnly === true
+    ? smoothstep01((scalpElevation(point, surface) - surface.phiMin) / SCALP_ONLY_FADE_BAND) : 1.0;
+  if (fade <= 0.0) {
+    return { point: { x: point.x, y: point.y, z: point.z }, clamped: false, excess: 0.0 };
+  }
   const uv = worldToScalpUv(point, surface);
   const sp = evalScalpSurface(uv.x, uv.y, surface);
 
@@ -350,7 +380,7 @@ export function clampPointToGuideShell(
   }
 
   const strength = clamp01(strengthOverride ?? shell.clampStrength);
-  const excess = radialHeight - maxH;
+  const excess = (radialHeight - maxH) * fade;
   const pull = excess * strength;
 
   return {

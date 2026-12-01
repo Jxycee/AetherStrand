@@ -33,6 +33,9 @@ namespace AetherStrand.V2
         public CapsulePrimitive EarLeft;
         public CapsulePrimitive EarRight;
         public double SmoothK;
+        /// <summary>Optional body capsules (shoulders, back, chest) joined to the neck with SmoothK, so long hair rests
+        /// on the shoulders and falls down the back. Null or empty = head and neck only. Mirrors HeadSdfConfig.body.</summary>
+        public CapsulePrimitive[] Body;
 
         public static HeadSdfConfig DefaultWebBust()
         {
@@ -94,6 +97,8 @@ namespace AetherStrand.V2
             d = SminPoly(d, SdfCapsule(p, cfg.Neck), cfg.SmoothK);
             d = SminPoly(d, SdfCapsule(p, cfg.EarLeft), cfg.SmoothK * 0.5);
             d = SminPoly(d, SdfCapsule(p, cfg.EarRight), cfg.SmoothK * 0.5);
+            if (cfg.Body != null)
+                for (int i = 0; i < cfg.Body.Length; i++) d = SminPoly(d, SdfCapsule(p, cfg.Body[i]), cfg.SmoothK);
             return d;
         }
 

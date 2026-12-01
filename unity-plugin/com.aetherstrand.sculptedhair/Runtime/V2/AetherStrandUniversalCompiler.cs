@@ -35,6 +35,9 @@ namespace AetherStrand.V2
         public double MaxLengthScale = 1.0;
         public bool HasTipTrimPlaneY;
         public double TipTrimPlaneY;
+        /// <summary>Trim at TipTrimPlaneY after the head and body push-out instead of in the modifier stack (hair
+        /// draped over the shoulders rises). Guides and children; InnerMass never. Mirrors planeAfterCollision.</summary>
+        public bool PlaneAfterCollision;
 
         // Coil / Frizz / Noise
         public double Amplitude = 0.005;
@@ -67,6 +70,10 @@ namespace AetherStrand.V2
         public double LiftFalloff;
         /// <summary>Crown whorl in the growth flow (AET-45). Null or Radius &lt;= 0 = none. Mirrors CrownWhorlConfig in universalCompiler.ts.</summary>
         public CrownWhorlConfig CrownWhorl;
+        /// <summary>0..1: share of a downward comb direction's horizontal component toward the head's vertical axis that
+        /// is removed, so long hair falls from the widest point of the head instead of wrapping under it. 0 = none.
+        /// Mirrors GuideGenerationConfig.drape.</summary>
+        public double Drape;
         public HairlineRowConfig HairlineRow;
     }
 
@@ -889,6 +896,56 @@ namespace AetherStrand.V2
             return 1.0 - t * t * (3.0 - 2.0 * t);
         }
 
+        /// <summary>Removes <paramref name="drape"/> of a downward comb direction's horizontal component toward the head's
+        /// vertical axis through the scalp centre: below the skull's widest point the strand falls instead of wrapping
+        /// inward (mirrors drapeFlow).</summary>
+        public static Vector3d DrapeFlow(Vector3d dir, Vector3d p, in ScalpSurfaceConfig surface, double drape)
+        {
+            // Only a clearly downward comb drapes: a level comb (FlowX only, or a whorl) keeps its course.
+            double k = drape * Smoothstep(DrapeDownStart, DrapeDownFull, -dir.y);
+            if (k <= 0.0) return dir;
+            double ox = p.x - surface.Center.x;
+            double oz = p.z - surface.Center.z;
+            double ol = Math.Sqrt(ox * ox + oz * oz);
+            if (ol < 1e-6) return dir;
+            double hx = ox / ol;
+            double hz = oz / ol;
+            double outward = dir.x * hx + dir.z * hz;
+            if (outward >= 0.0) return dir;
+            return new Vector3d(dir.x - k * outward * hx, dir.y, dir.z - k * outward * hz).Normalized;
+        }
+
+        /// <summary>Downward share of the comb direction (-dir.y) where drape starts and reaches full strength.</summary>
+        public const double DrapeDownStart = 0.05;
+        public const double DrapeDownFull = 0.25;
+
+        /// <summary>Hem after collision: cuts a curve where it first crosses below planeY past 20% of its arc, then
+        /// resamples to the same point count; a curve that never crosses is unchanged (mirrors trimAtPlane).</summary>
+        public static Vector3d[] TrimAtPlane(Vector3d[] pts, double planeY)
+        {
+            int n = pts.Length;
+            if (n < 2) return (Vector3d[])pts.Clone();
+            double totalArc = 0.0;
+            for (int i = 0; i < n - 1; i++) totalArc += Vector3d.Distance(pts[i], pts[i + 1]);
+            double acc = 0.0;
+            for (int i = 0; i < n - 1; i++)
+            {
+                Vector3d p0 = pts[i];
+                Vector3d p1 = pts[i + 1];
+                double sl = Vector3d.Distance(p0, p1);
+                if (p0.y >= planeY && p1.y < planeY && acc > totalArc * 0.2)
+                {
+                    double f = Mathd.Clamp01((p0.y - planeY) / Math.Max(p0.y - p1.y, 1e-8));
+                    var trimmed = new List<Vector3d>(i + 2);
+                    for (int j = 0; j <= i; j++) trimmed.Add(pts[j]);
+                    trimmed.Add(Vector3d.Lerp(p0, p1, f));
+                    return ResamplePolyline(trimmed, n);
+                }
+                acc += sl;
+            }
+            return (Vector3d[])pts.Clone();
+        }
+
         /// <summary>Field direction f (unit, tangent at normal n) turned toward the whorl's outward spiral at p (mirrors crownWhorlFlow).</summary>
         private static Vector3d CrownWhorlFlow(in ResolvedCrownWhorl w, Vector3d p, Vector3d n, Vector3d f)
         {
@@ -940,6 +997,7 @@ namespace AetherStrand.V2
                 points[0] = curr;
 
                 double ds = field.Length / segs;
+                double drape = Mathd.Clamp01(gen.Drape);
                 double gravityFactor = gen.Gravity * (1.0 - Mathd.Clamp01(gen.Stiffness));
                 double rootLift = hasWhorl
                     ? field.Lift * (1.0 + (whorl.LiftScale - 1.0) * CrownWhorlWeight(whorl, sp.Position))
@@ -968,6 +1026,7 @@ namespace AetherStrand.V2
 
                     Vector3d tanDir = curSp.TangentU * fx + curSp.TangentV * fy;
                     if (hasWhorl) tanDir = CrownWhorlFlow(whorl, curr, curSp.Normal, tanDir);
+                    if (drape > 0.0) tanDir = DrapeFlow(tanDir, curr, surface, drape);
                     double oneMinusT = 1.0 - t;
                     double liftWeight = gen.LiftFalloff > 0.0
                         ? rootLift * Math.Pow(oneMinusT, gen.LiftFalloff)
@@ -1112,7 +1171,7 @@ namespace AetherStrand.V2
                     if (acc + sl > targetArc && sl > 1e-8)
                         frac = Mathd.Clamp01((targetArc - acc) / sl);
 
-                    if (mod.HasTipTrimPlaneY && p0.y >= mod.TipTrimPlaneY && p1.y < mod.TipTrimPlaneY && acc > totalArc * 0.2)
+                    if (mod.HasTipTrimPlaneY && !mod.PlaneAfterCollision && p0.y >= mod.TipTrimPlaneY && p1.y < mod.TipTrimPlaneY && acc > totalArc * 0.2)
                     {
                         double planeFrac = Mathd.Clamp01((p0.y - mod.TipTrimPlaneY) / Math.Max(p0.y - p1.y, 1e-8));
                         frac = Math.Min(frac, planeFrac);
@@ -1668,7 +1727,14 @@ namespace AetherStrand.V2
                 return clamped;
             });
             // Step 3c: InnerMass under-layer
-            List<CompiledGuideCurve> innerMass = GenerateInnerMassCards(preset, surface, headSdf, guides);
+            // InnerMass lies on the head: body capsules are collision only, never a lay surface.
+            HeadSdfConfig layHeadSdf = headSdf;
+            if (layHeadSdf.Body != null && layHeadSdf.Body.Length > 0) layHeadSdf.Body = null;
+            List<CompiledGuideCurve> innerMass = GenerateInnerMassCards(preset, surface, layHeadSdf, guides);
+            HairModifierConfig hemCut = null;
+            if (preset.Modifiers != null)
+                foreach (HairModifierConfig m in preset.Modifiers)
+                    if (m != null && m.Type == "cut" && m.Enabled && m.PlaneAfterCollision && m.HasTipTrimPlaneY && hemCut == null) hemCut = m;
             var allCurves = new List<CompiledGuideCurve>(guides.Count + children.Count + innerMass.Count);
             allCurves.AddRange(guides);
             allCurves.AddRange(children);
@@ -1719,6 +1785,7 @@ namespace AetherStrand.V2
                 g.Points = AetherStrandHeadSdf.PushSplineOutside(
                     shellPts, headSdf, gen.SdfMargin, gen.SdfIterations, true, false,
                     isInner ? null : shellExcess, preset.GuideShell.ClampStrength);
+                if (hemCut != null && !isInner) g.Points = TrimAtPlane(g.Points, hemCut.TipTrimPlaneY);
 
                 var pointScalpNormals = new Vector3d[g.Points.Length];
                 for (int i = 0; i < g.Points.Length; i++)
@@ -1729,7 +1796,7 @@ namespace AetherStrand.V2
                     {
                         // Flat-laid frames (InnerMass, flat fade caps) follow the head SDF they are laid on, so a wide card does not tilt into
                         // the head where the SDF and the scalp ellipsoid differ.
-                        pointScalpNormals[i] = AetherStrandHeadSdf.Eval(g.Points[i], headSdf, InnerMassLayGradientEps).Gradient;
+                        pointScalpNormals[i] = AetherStrandHeadSdf.Eval(g.Points[i], layHeadSdf, InnerMassLayGradientEps).Gradient;
                     }
                     else
                     {

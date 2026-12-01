@@ -68,6 +68,9 @@ namespace AetherStrand.V2
         public int Height;
         public double[] MaxOffset;
         [Range(0.0f, 1.0f)] public double ClampStrength = 1.0;
+        /// <summary>The shell covers only the scalp: points below the scalp's lowest ring (elevation &lt; PhiMin) are not
+        /// clamped, so long hair hangs free below the head. Mirrors GuideShellGrid.scalpOnly.</summary>
+        public bool ScalpOnly;
     }
 
     public struct GuideShellClampResult
@@ -135,6 +138,27 @@ namespace AetherStrand.V2
         /// <summary>
         /// Projects any 3D point onto canonical scalp coordinates (u, v) in [0, 1]^2.
         /// </summary>
+        /// <summary>Elevation band (radians) above PhiMin over which a ScalpOnly shell fades from off to full.</summary>
+        public const double ScalpOnlyFadeBand = 0.2;
+
+        private static double Smoothstep01(double x)
+        {
+            double t = Math.Max(0.0, Math.Min(1.0, x));
+            return t * t * (3.0 - 2.0 * t);
+        }
+
+        /// <summary>Elevation (radians, unclamped) of a point on the scalp ellipsoid's normalised sphere, as
+        /// WorldToScalpUv measures it. Mirrors scalpElevation.</summary>
+        public static double ScalpElevation(Vector3d p, in ScalpSurfaceConfig cfg)
+        {
+            var q = new Vector3d(
+                (p.x - cfg.Center.x) / Math.Max(cfg.Radii.x, 1e-5),
+                (p.y - cfg.Center.y) / Math.Max(cfg.Radii.y, 1e-5),
+                (p.z - cfg.Center.z) / Math.Max(cfg.Radii.z, 1e-5));
+            double r = q.Length;
+            return r < 1e-8 ? Math.PI / 2 : Math.Asin(Math.Clamp(q.y / r, -1.0, 1.0));
+        }
+
         public static Vector2d WorldToScalpUv(Vector3d p, in ScalpSurfaceConfig cfg)
         {
             double rx = Math.Max(cfg.Radii.x, 1e-5);
@@ -258,7 +282,8 @@ namespace AetherStrand.V2
                 Width = w,
                 Height = h,
                 MaxOffset = curr,
-                ClampStrength = shell.ClampStrength
+                ClampStrength = shell.ClampStrength,
+                ScalpOnly = shell.ScalpOnly
             };
         }
 
@@ -268,6 +293,10 @@ namespace AetherStrand.V2
             GuideShellGrid shell,
             double? strengthOverride = null)
         {
+            // ScalpOnly: the shell fades out over ScalpOnlyFadeBand radians above the lowest ring (mirrors clampPointToGuideShell).
+            double fade = shell.ScalpOnly ? Smoothstep01((ScalpElevation(point, surface) - surface.PhiMin) / ScalpOnlyFadeBand) : 1.0;
+            if (fade <= 0.0)
+                return new GuideShellClampResult { Point = point, Clamped = false, Excess = 0.0 };
             Vector2d uv = WorldToScalpUv(point, surface);
             ScalpSurfacePoint sp = EvalScalpSurface(uv.x, uv.y, surface);
 
@@ -285,7 +314,7 @@ namespace AetherStrand.V2
             }
 
             double strength = Mathd.Clamp01(strengthOverride ?? shell.ClampStrength);
-            double excess = radialHeight - maxH;
+            double excess = (radialHeight - maxH) * fade;
             double pull = excess * strength;
 
             return new GuideShellClampResult

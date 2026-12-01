@@ -32,6 +32,11 @@ export interface HeadSdfConfig {
   earRight: CapsulePrimitive;
   /** Polynomial smooth-min blend radius (meters / web units) */
   smoothK: number;
+  /**
+   * Optional body capsules (shoulders, back, chest) in the same space, joined to the neck with smoothK, so long hair
+   * rests on the shoulders and falls down the back instead of through them. Absent or empty = head and neck only.
+   */
+  body?: CapsulePrimitive[];
 }
 
 export interface SdfSample {
@@ -132,6 +137,7 @@ export function evalHeadSdfDistance(p: Vec3, cfg: HeadSdfConfig): number {
   d = sminPoly(d, dNeck, cfg.smoothK);
   d = sminPoly(d, dEarL, cfg.smoothK * 0.5);
   d = sminPoly(d, dEarR, cfg.smoothK * 0.5);
+  if (cfg.body) for (const c of cfg.body) d = sminPoly(d, sdfCapsule(p, c), cfg.smoothK);
   return d;
 }
 
