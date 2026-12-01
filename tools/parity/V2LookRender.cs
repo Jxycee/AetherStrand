@@ -108,6 +108,7 @@ public static class V2LookRender
         if (!HeadFit.TryCompute(tobin, head, out HeadFit.Fit fit)) throw new Exception("HeadFit.TryCompute failed");
         var surface = AetherStrandV2HeadBinding.BuildHeadSurface(tobin, head);
         if (surface == null) throw new Exception("no head surface");
+        if (Environment.GetEnvironmentVariable("SC_V2_BODYPROFILE") == "1") BodyProfile(tobin, head, fit);
 
         AetherStrandV2HeadBinding.FitMeshToHead(mesh, fit);
         int moved = AetherStrandV2HeadBinding.PushOutOfHead(surface, mesh, margin, out int pushSkipped);
@@ -409,14 +410,14 @@ public static class V2LookRender
         var rtCov = new RenderTexture(1024, 1024, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
         Debug.Log("V2LOOK msaa " + msaa + " (look shots; coverage single-sample)");
 
+        // Long hair: the four standard views widen to hold the whole hair (V2OutlineCapture.Frame); close shots stay close.
+        Bounds? frameHair = hairRenderer != null && !hideHair ? hairRenderer.bounds : (Bounds?)null;
         Action<string, float, float, float> Shot = (name, radius, up, yawDeg) =>
         {
             Vector3 target = head.position + head.up * up;
             // yaw 0 = in front of the face (+z), positive yaw swings toward the character's right (+x); camera 8 deg above, looking down
             Vector3 dir = Quaternion.AngleAxis(yawDeg, Vector3.up) * tobin.transform.forward;
-            float pitch = 8f * Mathf.Deg2Rad;
-            Vector3 pos = target + (dir * Mathf.Cos(pitch) + Vector3.up * Mathf.Sin(pitch)) * radius;
-            cam.transform.position = pos; cam.transform.LookAt(target);
+            V2OutlineCapture.Frame(cam, target, dir, radius, name.StartsWith("close") ? (Bounds?)null : frameHair);
             cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt;
             var th = new Texture2D(1024, 1024, TextureFormat.RGBAHalf, false); th.ReadPixels(new Rect(0, 0, 1024, 1024), 0, 0); th.Apply();
             var tt = ParityRender.ToneMapDownsample(th, bg);
@@ -429,7 +430,7 @@ public static class V2LookRender
         Shot("close_front", 0.408f, 0.06f, 0f); Shot("close_34", 0.408f, 0.06f, 35f);
         // AET-5 outline gate: card-only masks at front/34/side/back plus projected head landmarks, scored by
         // tools/parity/outline-gate.ts against the preset's reference sidecar.
-        if (renderCards && !hideHair) V2OutlineCapture.Capture(new Renderer[] { hairRenderer }, head, tobin.transform, fit, surface, cam, outDir, tag);
+        if (renderCards && !hideHair) V2OutlineCapture.Capture(new Renderer[] { hairRenderer }, head, tobin.transform, fit, surface, cam, outDir, tag, frameHair);
         if (renderCards && ParityRender.Env("SC_V2_CL6CHECK", "") == "1")
             Cl6Check(tobin, head, fit, surfaceCfg, surface, hairRenderer, curves, roots, innerStart, preset, cam, rt, bg, outDir, tag);
         RenderTexture.active = null;
@@ -710,6 +711,44 @@ public static class V2LookRender
         m.SetFloat("_Smoothness", 0.45f);
         Debug.Log("V2LOOK skin test material on slot 0 (was " + (was != null ? was.name : "none") + ")");
         return m;
+    }
+
+    // SC_V2_BODYPROFILE=1 (debug view for body collision): Tobin's bind-pose skin in web-bust units through the inverse
+    // head fit, per 0.05 height band from y +0.1 down: back and front depth in four |x| bins (0-0.1, 0.1-0.2, 0.2-0.3,
+    // 0.3-0.4) and the widest |x|. Body capsules in a preset's headSdf.body are read off this instead of guessed.
+    static void BodyProfile(GameObject tobin, Transform head, HeadFit.Fit fit)
+    {
+        const float step = 0.05f; const int bands = 32;
+        const int bins = 4;
+        var back = new float[bands * bins]; var front = new float[bands * bins]; var wide = new float[bands];
+        for (int i = 0; i < bands * bins; i++) { back[i] = float.PositiveInfinity; front[i] = float.NegativeInfinity; }
+        foreach (var r in tobin.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
+            var bm = new Mesh();
+            r.BakeMesh(bm, true);
+            Matrix4x4 toWorld = Matrix4x4.TRS(r.transform.position, r.transform.rotation, Vector3.one);
+            foreach (Vector3 v in bm.vertices)
+            {
+                Vector3 h = head.InverseTransformPoint(toWorld.MultiplyPoint3x4(v));
+                Vector3d w = AetherStrandScalpUvChannel.HeadToWeb(h, fit.offset, fit.scale);
+                int b = (int)Math.Floor((0.1 - w.y) / step);
+                if (b < 0 || b >= bands) continue;
+                wide[b] = Mathf.Max(wide[b], (float)Math.Abs(w.x));
+                int k = (int)Math.Floor(Math.Abs(w.x) / 0.1);
+                if (k < bins) { back[b * bins + k] = Mathf.Min(back[b * bins + k], (float)w.z); front[b * bins + k] = Mathf.Max(front[b * bins + k], (float)w.z); }
+            }
+            UnityEngine.Object.DestroyImmediate(bm);
+        }
+        var sb = new StringBuilder("V2LOOK body profile (web units; band top y: back z / front z per |x| bin 0-0.1 0.1-0.2 0.2-0.3 0.3-0.4, max |x|)");
+        for (int b = 0; b < bands; b++)
+        {
+            sb.Append(string.Format(CultureInfo.InvariantCulture, " | {0:0.00}:", 0.1f - b * step));
+            for (int k = 0; k < bins; k++)
+                sb.Append(string.Format(CultureInfo.InvariantCulture, " {0:0.000}/{1:0.000}", back[b * bins + k], front[b * bins + k]));
+            sb.Append(string.Format(CultureInfo.InvariantCulture, " {0:0.000}", wide[b]));
+        }
+        Debug.Log(sb.ToString());
     }
 
     static string PaintHead(SkinnedMeshRenderer smr, Transform head, HeadFit.Fit fit, HairPresetV2 preset, ScalpSurfaceConfig cfg, string tag,

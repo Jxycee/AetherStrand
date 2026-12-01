@@ -48,7 +48,7 @@ public static class V2OutlineCapture
 
     /// <summary>Capture registered card, paint and silhouette masks after the normal look shots.</summary>
     public static void Capture(Renderer[] hair, Transform head, Transform avatarRoot, HeadFit.Fit fit,
-        AetherStrandV2HeadBinding.HeadSurface headSurface, Camera camera, string outDir, string tag)
+        AetherStrandV2HeadBinding.HeadSurface headSurface, Camera camera, string outDir, string tag, Bounds? frameHair = null)
     {
         var hairSet = new HashSet<Renderer>(hair);
         if (hairSet.Count == 0) throw new ArgumentException("Supply at least one V2 hair renderer.", nameof(hair));
@@ -157,7 +157,7 @@ public static class V2OutlineCapture
             };
             for (int i = 0; i < Views.Length; i++)
             {
-                Place(camera, head, avatarRoot, Yaws[i]);
+                Place(camera, head, avatarRoot, Yaws[i], frameHair);
                 string stem = tag + "_outline_" + Views[i];
                 var view = new View
                 {
@@ -304,13 +304,63 @@ public static class V2OutlineCapture
         }
     }
 
-    private static void Place(Camera camera, Transform head, Transform avatarRoot, float yaw)
+    private static void Place(Camera camera, Transform head, Transform avatarRoot, float yaw, Bounds? frameHair)
     {
         Vector3 aim = head.position + head.up * 0.08f;
         Vector3 direction = Quaternion.AngleAxis(yaw, Vector3.up) * avatarRoot.forward;
+        Frame(camera, aim, direction, 0.68f, frameHair);
+    }
+
+    /// <summary>
+    /// Places a head shot: camera 8 deg above, looking down at <paramref name="aim"/> from <paramref name="radius"/>
+    /// along <paramref name="direction"/>. When any corner of <paramref name="hair"/>'s bounds projects outside that frame
+    /// (long hair), the shot backs off along the same line (same aim, same angle) until all 8 corners project inside the
+    /// viewport with a 5% margin (through the real camera, so pitch, perspective and aspect count); hair that fits keeps the
+    /// fixed shot unchanged.
+    /// </summary>
+    public static void Frame(Camera camera, Vector3 aim, Vector3 direction, float radius, Bounds? hair)
+    {
+        PlaceAt(camera, aim, direction, radius);
+        if (!hair.HasValue) return;
+        Bounds b = hair.Value;
+        // Trigger and fit both project the bounds' corners through the real camera. A world-extent test (horizontal
+        // box diagonal against the frame half-height) reframed the undercut (og3); this one leaves it at the
+        // harness pose (og4 byte-identical to og2) and only moves long hair. The aim stays on the head: re-aiming
+        // at the bounds' centre tilted the view up at the head (hime3: the 3/4 crown read low against the reference).
+        // Backing off along the same line keeps the reference angle; the head is just smaller in the frame.
+        const float margin = 0.05f;
+        if (MaxViewportExtent(camera, b) <= 0.5f - margin) return;
+        // Extent from the viewport centre scales about 1/distance; a few passes settle perspective.
+        for (int pass = 0; pass < 8; pass++)
+        {
+            PlaceAt(camera, aim, direction, radius);
+            float extent = MaxViewportExtent(camera, b);
+            if (extent <= 0.5f - margin && extent > 0.5f - 2f * margin) break;
+            radius *= float.IsInfinity(extent) ? 2f : extent / (0.5f - 1.5f * margin);
+        }
+        PlaceAt(camera, aim, direction, radius);
+        if (MaxViewportExtent(camera, b) > 0.5f - margin * 0.5f)
+            Debug.LogWarning("V2OUTLINE frame: hair bounds still touch the viewport edge");
+    }
+
+    private static void PlaceAt(Camera camera, Vector3 aim, Vector3 direction, float radius)
+    {
         float pitch = 8f * Mathf.Deg2Rad;
-        camera.transform.position = aim + (direction * Mathf.Cos(pitch) + Vector3.up * Mathf.Sin(pitch)) * 0.68f;
+        camera.transform.position = aim + (direction * Mathf.Cos(pitch) + Vector3.up * Mathf.Sin(pitch)) * radius;
         camera.transform.LookAt(aim);
+    }
+
+    private static float MaxViewportExtent(Camera camera, Bounds b)
+    {
+        float extent = 0f;
+        for (int k = 0; k < 8; k++)
+        {
+            var corner = new Vector3((k & 1) == 0 ? b.min.x : b.max.x, (k & 2) == 0 ? b.min.y : b.max.y, (k & 4) == 0 ? b.min.z : b.max.z);
+            Vector3 v = camera.WorldToViewportPoint(corner);
+            if (v.z <= 0f) return float.PositiveInfinity;
+            extent = Mathf.Max(extent, Mathf.Abs(v.x - 0.5f), Mathf.Abs(v.y - 0.5f));
+        }
+        return extent;
     }
 
     private static float[] WorldToClip(Camera camera)
