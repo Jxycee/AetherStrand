@@ -28,6 +28,11 @@
 //    "amb" off zeroes the trilight ambient, so "key" alone shows what the key light gives paint and cards (AET-53).
 //    The log line "V2LOOK render path" names the active URP asset, its renderer and the renderer's configured rendering
 //    mode (URP can still fall back from Deferred to Forward on a frame; the log does not see that).
+//  - SC_V2_MOTION=1: head-motion test after the still shots (then exits: no gate capture or look.json). Each card gets a
+//    DFTL chain (AetherStrandDftlSolver, default config) on its compiled curve; the head bone holds, swings yaw
+//    (SC_V2_MOTION_YAW deg, default 40), nods (SC_V2_MOTION_NOD, default 20) and holds, at 60 Hz for 4.9 s. Every
+//    SC_V2_MOTION_EVERY-th step (default 4) is written as <tag>_motion_###.png from SC_V2_MOTION_VIEW deg (default 35).
+//    Solver overrides: SC_V2_MOTION_GCANCEL (RestGravityCancel), _GSTIFF / _LSTIFF (shape stiffness), _VDAMP / _DDAMP.
 // RunV1: V1 (web export through ApplyLive) on the same cameras and pixel coverage, zones from the V2 preset.
 // Output: <out>/<tag>_{front,34,side,back}.png, <tag>_close_{front,34}.png, <tag>_look.json, "V2LOOK ..." log lines.
 using System;
@@ -37,6 +42,7 @@ using System.IO;
 using System.Text;
 using AetherStrand.V2;
 using AetherStrand.V2.Editor;
+using AetherStrand.V2.Physics;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -428,6 +434,13 @@ public static class V2LookRender
         Shot("warmup", 0.68f, 0.08f, 0f); File.Delete(Path.Combine(outDir, tag + "_warmup.png"));
         Shot("front", 0.68f, 0.08f, 0f); Shot("34", 0.68f, 0.08f, 35f); Shot("side", 0.68f, 0.08f, 90f); Shot("back", 0.68f, 0.08f, 180f);
         Shot("close_front", 0.408f, 0.06f, 0f); Shot("close_34", 0.408f, 0.06f, 35f);
+        // SC_V2_MOTION=1: short head-motion test (DFTL guide solver on every card), frames only; the gate captures are skipped.
+        if (renderCards && !hideHair && ParityRender.Env("SC_V2_MOTION", "") == "1")
+        {
+            MotionTest(tobin, head, fit, preset, curves, cardBase, hairRenderer, core, tips, Shot, outDir, tag);
+            RenderTexture.active = null;
+            return;
+        }
         // AET-5 outline gate: card-only masks at front/34/side/back plus projected head landmarks, scored by
         // tools/parity/outline-gate.ts against the preset's reference sidecar.
         if (renderCards && !hideHair) V2OutlineCapture.Capture(new Renderer[] { hairRenderer }, head, tobin.transform, fit, surface, cam, outDir, tag, frameHair);
@@ -670,6 +683,184 @@ public static class V2LookRender
                 hairDraw = hairR;
             }
         }
+    }
+
+    /// <summary>
+    /// Head-motion test (SC_V2_MOTION=1). Nothing in the V2 runtime moves cards yet, so this harness does it: one DFTL
+    /// chain per card (AetherStrandDftlSolver) on the card's own compiled curve, whose points are the card's mesh rows.
+    /// Each row's vertices follow their node: position, plus the rest offset from the node turned by the rotation that
+    /// takes the rigidly turned rest tangent to the simulated one (so cards keep their width when they bend). Colliders:
+    /// a head sphere that clears every rest node above its centre, and the preset's body capsules (headSdf.body) fixed at
+    /// the rest pose. The head bone runs a yaw swing, a nod and a hold at 60 Hz; every SC_V2_MOTION_EVERY-th step is
+    /// rendered.
+    /// </summary>
+    static void MotionTest(GameObject tobin, Transform head, HeadFit.Fit fit, HairPresetV2 preset, List<CompiledGuideCurve> curves,
+        int[] cardBase, SkinnedMeshRenderer hairRenderer, Material core, Material tips, Action<string, float, float, float> shot,
+        string outDir, string tag)
+    {
+        const float dt = 1f / 60f;
+        int every = int.Parse(ParityRender.Env("SC_V2_MOTION_EVERY", "4"), CultureInfo.InvariantCulture);
+        float yawDeg = float.Parse(ParityRender.Env("SC_V2_MOTION_YAW", "40"), CultureInfo.InvariantCulture);
+        float nodDeg = float.Parse(ParityRender.Env("SC_V2_MOTION_NOD", "20"), CultureInfo.InvariantCulture);
+        float view = float.Parse(ParityRender.Env("SC_V2_MOTION_VIEW", "35"), CultureInfo.InvariantCulture);
+        Vector3 W(Vector3d web) => head.TransformPoint(AetherStrandV2HeadBinding.WebToHead(fit, web.ToUnityVector()));
+
+        // Rest hair in world space, from the skinned renderer as it draws.
+        var baked = new Mesh();
+        hairRenderer.BakeMesh(baked, true);
+        Transform hrT = hairRenderer.transform;
+        Vector3[] rv = baked.vertices, rn = baked.normals;
+        Vector4[] rt = baked.tangents;
+        for (int i = 0; i < rv.Length; i++)
+        {
+            rv[i] = hrT.TransformPoint(rv[i]);
+            rn[i] = hrT.TransformDirection(rn[i]);
+            Vector3 t3 = hrT.TransformDirection(rt[i]);
+            rt[i] = new Vector4(t3.x, t3.y, t3.z, rt[i].w);
+        }
+        var motionMesh = UnityEngine.Object.Instantiate(baked);
+        motionMesh.MarkDynamic();
+        motionMesh.vertices = rv; motionMesh.normals = rn; motionMesh.tangents = rt;
+        var hairGo = new GameObject("V2MotionHair");
+        hairGo.AddComponent<MeshFilter>().sharedMesh = motionMesh;
+        hairGo.AddComponent<MeshRenderer>().sharedMaterials = new[] { core, tips };
+        hairRenderer.enabled = false;
+
+        // Chains: rest nodes in head-local unscaled space (the solver's convention: world = headPos + headRot * local).
+        Vector3 headPos0 = head.position; Quaternion headRot0 = head.rotation, invRot0 = Quaternion.Inverse(headRot0);
+        int n = curves.Count;
+        var solvers = new AetherStrandDftlSolver[n];
+        var restNodes = new Vector3[n][];
+        var cols = new int[n];
+        int skipped = 0;
+        for (int c = 0; c < n; c++)
+        {
+            var pts = curves[c].Points;
+            int rows = pts.Length;
+            if (rows < 2 || curves[c].MeshVertexCount % rows != 0) { skipped++; continue; }
+            cols[c] = curves[c].MeshVertexCount / rows;
+            restNodes[c] = new Vector3[rows];
+            var local = new Vector3[rows];
+            for (int r = 0; r < rows; r++) { restNodes[c][r] = W(pts[r]); local[r] = invRot0 * (restNodes[c][r] - headPos0); }
+            solvers[c] = new AetherStrandDftlSolver(local, (c * 0.618034f) % 1f, headPos0, headRot0);
+        }
+
+        // Head sphere: centred on the scalp surface centre, touching no rest node above that centre.
+        ScalpSurfaceConfig sc = preset.UseCustomScalpSurface ? preset.ScalpSurface : ScalpSurfaceConfig.DefaultWebBust();
+        Vector3 centerW = W(sc.Center);
+        float radius = float.MaxValue;
+        for (int c = 0; c < n; c++)
+            if (restNodes[c] != null)
+                for (int r = 1; r < restNodes[c].Length; r++)
+                    if (restNodes[c][r].y > centerW.y) radius = Mathf.Min(radius, Vector3.Distance(restNodes[c][r], centerW));
+        var headSphere = new HeadSphereSdf { LocalCenter = invRot0 * (centerW - headPos0), Radius = radius * 0.98f };
+        // Body capsules from the preset, mapped at the rest pose (the torso does not turn with the head).
+        var caps = new List<BodyCapsuleCollider>();
+        if (preset.HeadSdf.Body != null)
+            foreach (var b in preset.HeadSdf.Body)
+            {
+                Vector3 a = W(b.A), bb = W(b.B);
+                float rw = Vector3.Distance(a, W(b.A + new Vector3d(b.Radius, 0, 0)));
+                caps.Add(new BodyCapsuleCollider { A = a, B = bb, Radius = rw });
+            }
+        var capsArr = caps.ToArray();
+        var cfg = DftlSolverConfig.Default;
+        // Solver overrides for tuning (unset = DftlSolverConfig.Default).
+        float EnvF(string k, float d) => float.Parse(ParityRender.Env(k, d.ToString(CultureInfo.InvariantCulture)), CultureInfo.InvariantCulture);
+        cfg.RestGravityCancel = EnvF("SC_V2_MOTION_GCANCEL", cfg.RestGravityCancel);
+        cfg.GlobalShapeStiffness = EnvF("SC_V2_MOTION_GSTIFF", cfg.GlobalShapeStiffness);
+        cfg.LocalShapeStiffness = EnvF("SC_V2_MOTION_LSTIFF", cfg.LocalShapeStiffness);
+        cfg.VelocityDamping = EnvF("SC_V2_MOTION_VDAMP", cfg.VelocityDamping);
+        cfg.DftlDamping = EnvF("SC_V2_MOTION_DDAMP", cfg.DftlDamping);
+        Debug.Log("V2LOOK motion chains " + (n - skipped) + " (skipped " + skipped + "), head sphere r "
+            + headSphere.Radius.ToString("0.000", CultureInfo.InvariantCulture) + " m, body capsules " + capsArr.Length
+            + ", every " + every + " steps, yaw " + yawDeg + " nod " + nodDeg + ", gravity cancel " + cfg.RestGravityCancel
+            + " shape " + cfg.GlobalShapeStiffness + "/" + cfg.LocalShapeStiffness + " damping " + cfg.VelocityDamping + "/" + cfg.DftlDamping);
+
+        // Head motion: hold 0.5 s, yaw swing (two periods of 1.2 s, eased out), nod (one period of 1 s), hold 1 s to settle.
+        Quaternion headLocal0 = head.localRotation;
+        float Smooth(float x) => x * x * (3f - 2f * x);
+        Quaternion Pose(float t)
+        {
+            float yaw = 0f, nod = 0f;
+            if (t > 0.5f && t <= 2.9f) { float u = (t - 0.5f) / 1.2f; yaw = yawDeg * Mathf.Sin(2f * Mathf.PI * u) * Smooth(Mathf.Clamp01((2.9f - t) / 0.3f)); }
+            else if (t > 2.9f && t <= 3.9f) { float u = (t - 2.9f) / 1.0f; nod = nodDeg * Mathf.Sin(2f * Mathf.PI * u); }
+            return Quaternion.Euler(nod, yaw, 0f);
+        }
+        const float total = 4.9f;
+        int steps = Mathf.RoundToInt(total / dt);
+        var verts = (Vector3[])rv.Clone(); var norms = (Vector3[])rn.Clone(); var tans = (Vector4[])rt.Clone();
+        var bodies = new List<SkinnedMeshRenderer>();
+        foreach (var r in tobin.GetComponentsInChildren<SkinnedMeshRenderer>())
+            if (r.enabled && r.gameObject.activeInHierarchy && r != hairRenderer) bodies.Add(r);
+        int frame = 0;
+        float maxStretch = 0f;
+        try
+        {
+            for (int s = 0; s <= steps; s++)
+            {
+                float t = s * dt;
+                head.localRotation = headLocal0 * Pose(t);
+                Vector3 hp = head.position; Quaternion hq = head.rotation;
+                bool draw = s % every == 0;
+                // The head turn itself; each node then adds its bend away from the rigidly turned rest.
+                Quaternion turn = hq * invRot0;
+                for (int c = 0; c < n; c++)
+                {
+                    var solver = solvers[c];
+                    if (solver == null) continue;
+                    solver.Step(dt, t, hp, hq, in headSphere, capsArr, in cfg, s == 0);
+                    if (!draw) continue;
+                    var pos = solver.Positions;
+                    var rest = restNodes[c];
+                    int rows = rest.Length, b0 = cardBase[c], k = cols[c];
+                    for (int r = 0; r < rows; r++)
+                    {
+                        Vector3 restT = (rest[Mathf.Min(rows - 1, r + 1)] - rest[Mathf.Max(0, r - 1)]).normalized;
+                        Vector3 simT = (pos[Mathf.Min(rows - 1, r + 1)] - pos[Mathf.Max(0, r - 1)]).normalized;
+                        Quaternion q = Quaternion.FromToRotation(turn * restT, simT) * turn;
+                        if (r > 0)
+                        {
+                            float restLen = Vector3.Distance(rest[r], rest[r - 1]);
+                            if (restLen > 1e-6f) maxStretch = Mathf.Max(maxStretch, Mathf.Abs(Vector3.Distance(pos[r], pos[r - 1]) / restLen - 1f));
+                        }
+                        for (int j = 0; j < k; j++)
+                        {
+                            int v = b0 + r * k + j;
+                            verts[v] = pos[r] + q * (rv[v] - rest[r]);
+                            norms[v] = q * rn[v];
+                            Vector3 t3 = q * (Vector3)rt[v];
+                            tans[v] = new Vector4(t3.x, t3.y, t3.z, rt[v].w);
+                        }
+                    }
+                }
+                if (!draw) continue;
+                motionMesh.vertices = verts; motionMesh.normals = norms; motionMesh.tangents = tans;
+                motionMesh.RecalculateBounds();
+                // Batchmode renders do not tick the player loop: draw baked copies of the posed avatar.
+                var posed = new List<GameObject>();
+                foreach (var r in bodies)
+                {
+                    var go = new GameObject(r.name + "_posed");
+                    go.transform.SetPositionAndRotation(r.transform.position, r.transform.rotation);
+                    var bm = new Mesh();
+                    r.BakeMesh(bm, true);
+                    go.AddComponent<MeshFilter>().sharedMesh = bm;
+                    go.AddComponent<MeshRenderer>().sharedMaterials = r.sharedMaterials;
+                    r.enabled = false;
+                    posed.Add(go);
+                }
+                try { shot("motion_" + frame.ToString("000", CultureInfo.InvariantCulture), 0.68f, 0.08f, view); }
+                finally
+                {
+                    foreach (var r in bodies) r.enabled = true;
+                    foreach (var go in posed) { UnityEngine.Object.DestroyImmediate(go.GetComponent<MeshFilter>().sharedMesh); UnityEngine.Object.DestroyImmediate(go); }
+                }
+                frame++;
+            }
+        }
+        finally { head.localRotation = headLocal0; hairRenderer.enabled = true; UnityEngine.Object.DestroyImmediate(hairGo); }
+        Debug.Log("V2LOOK motion frames " + frame + " max segment stretch " + maxStretch.ToString("0.0000", CultureInfo.InvariantCulture));
     }
 
     // CL-6: scalp UV channel on the head mesh + ScalpFadeV2 material (mask from the preset's own scalp fields, so the paint

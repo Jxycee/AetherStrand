@@ -1,0 +1,29 @@
+{
+  "image": "undercut-fade_tobin_views.png",
+  "note": "Undercut-fade game reference drawn on Tobin's head (Jaycee, Dec 1), 8-view sheet at 2688 x 1512 (4 x 2 panels of 672 x 756). Crops cut each panel inside its divider and above its label. The gate uses FRONT VIEW, 3/4 FRONT VIEW, RIGHT PROFILE (faces right like the render's side view, so no mirror) and BACK VIEW. Landmarks are crop pixels placed by eye at 3x zoom with a 10 px grid: ear top = top of the helix, ear lobe = lowest point of the lobe, chin = lowest point of the chin.",
+  "views": {
+    "front": {
+      "crop": [5, 5, 662, 680],
+      "hairLumMax": 100,
+      "landmarks": { "chin": [330, 497], "earTopL": [185, 277], "earTopR": [480, 277], "earLobeL": [212, 375], "earLobeR": [450, 375] }
+    },
+    "3q": {
+      "crop": [677, 5, 662, 680],
+      "mirror": false,
+      "hairLumMax": 100,
+      "landmarks": { "chin": [405, 496], "earTop": [195, 278], "earLobe": [235, 378] }
+    },
+    "left": {
+      "crop": [2021, 5, 662, 680],
+      "mirror": false,
+      "hairLumMax": 100,
+      "landmarks": { "chin": [447, 496], "earTop": [272, 273], "earLobe": [295, 380] }
+    },
+    "back": {
+      "crop": [677, 761, 662, 680],
+      "hairLumMax": 100,
+      "hairRowsBelowLobe": 0.5,
+      "landmarks": { "earTopL": [180, 296], "earTopR": [482, 296], "earLobeL": [210, 398], "earLobeR": [457, 398] }
+    }
+  }
+}
