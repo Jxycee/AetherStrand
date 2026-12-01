@@ -460,7 +460,13 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
         if (_HairDebugView < 15.5) return HairShVisibility(IN, Ld).xxx;
         if (_HairDebugView < 16.5) return N_smooth * 0.5 + 0.5;
         if (_HairDebugView < 17.5) return N_geo * 0.5 + 0.5;
-        return T_flow * 0.5 + 0.5;
+        if (_HairDebugView < 20.5) return T_flow * 0.5 + 0.5;
+        // AET-53, same numbers as the scalp paint: 21 main-light shadow attenuation, 22 (paint only) white,
+        // 23 highlights with the main light's colour but no shadow or distance attenuation.
+        if (_HairDebugView < 21.5) return mainLight.shadowAttenuation.xxx;
+        if (_HairDebugView < 22.5) return float3(1.0, 1.0, 1.0);
+        return AS_HairHighlightsApprox(T_flow, N_geo, N_smooth, V, Ld, albedo, strandJitter, HairHighlightStyle())
+            * saturate(dot(N_geo, Ld) * 0.5 + 0.5) * mainLight.color;
     }
 
     float3 color = EvaluateHairLight(

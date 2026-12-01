@@ -50,7 +50,8 @@ Shader "AetherStrand/ScalpFadeV2_URP"
         _StubbleContrast ("Stubble Contrast", Range(0.2, 2.5)) = 1.25
         _FadeTextureStrength ("Fade Gradient Texture Strength", Range(0.0, 1.5)) = 1.0
         // Debug view: 0 off, 1 strand flow, 2 shading normal (world xyz * 0.5 + 0.5); hair share, main light (same numbering as
-        // the hair cards' _HairDebugView): 11 albedo, 12 diffuse, 13 highlights (KK + ring), 14 SH ambient.
+        // the hair cards' _HairDebugView): 11 albedo, 12 diffuse, 13 highlights (KK + ring), 14 SH ambient;
+        // 21 main-light shadow, 22 hair weight, 23 highlights without shadow (AET-53).
         _PaintDebugView ("Debug View", Float) = 0
 
         [Header(Root Darkening)]
@@ -571,7 +572,16 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                     else if (_PaintDebugView < 13.5)
                         dbg = AS_HairHighlightsApprox(strandFlowWS, Nd, Nd, Vd, Ld, shadedHair, 0.0, hairHighlight)
                             * saturate(dot(Nd, Ld) * 0.5 + 0.5) * lightScale;
-                    else dbg = inputData.bakedGI * shadedHair;
+                    else if (_PaintDebugView < 14.5) dbg = inputData.bakedGI * shadedHair;
+                    // AET-53 inputs (same numbers on the cards): 21 main-light shadow attenuation and 22 hairWeight
+                    // (coverage x (1 - lodBlend)), both unweighted; 23 highlights with the main light's colour but no
+                    // shadow or distance attenuation (compare with 13 to see what the shadow takes away).
+                    else if (_PaintDebugView < 20.5) dbg = inputData.bakedGI * shadedHair;
+                    else if (_PaintDebugView < 21.5) return half4(mainLight.shadowAttenuation.xxx, 1.0);
+                    else if (_PaintDebugView < 22.5) return half4(hairWeight.xxx, 1.0);
+                    else
+                        dbg = AS_HairHighlightsApprox(strandFlowWS, Nd, Nd, Vd, Ld, shadedHair, 0.0, hairHighlight)
+                            * saturate(dot(Nd, Ld) * 0.5 + 0.5) * mainLight.color;
                     return half4(dbg * hairWeight, 1.0);
                 }
                 lighting = MixFog(lighting, inputData.fogCoord);
