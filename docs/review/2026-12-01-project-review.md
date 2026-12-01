@@ -39,3 +39,22 @@ Scope call (Jaycee, Nov 30 and Dec 1): AetherStrand V2 is Unity only, not a web 
 - **Limits logged instead of fixed.** Several visible flaws went to "known limits" (AET-48), which conflicts with Jaycee's rule to fix visible flaws when seen. AET-49 item 5 and AET-52 now have their own tracking.
 - **New renders stay on the PC.** t9 to t11 and the debug-term renders aren't in the repo, so reviews outside the PC can't see them. Commit each reviewed sheet.
 - **Codex idle while Claude worked** (fixed by the even split, Nov 30), and **Codex can't post to Linear when run headless** (openai/codex#24135); the Claude lane posts for it then.
+
+## Outside review (Neon, Dec 1), checked against the code
+
+Neon's report is advice, not a verdict. Each point below was checked against the branch at 70e9ac0.
+
+| Neon's point | Checked | Linear |
+|---|---|---|
+| Cards opaque, no alpha map bound | Holds | AET-51 |
+| Look harness has MSAA off, so alpha-to-coverage becomes a hard cutout | Holds (`V2LookRender.cs` 277, 652) | AET-51 |
+| Scalp paint misses extra directional lights under Forward+, uses clamped Lambert, root darkening where hair is longest | Holds in code; depends on the project's rendering path | AET-53 (new) |
+| Glitter comes from the approximate mode's R lobe and ring having no Fresnel, not from missing albedo tint | Holds; my earlier "scale by base colour" note was wrong and is corrected | AET-44 |
+| Front gap: paint full at 0.042, locks start at 0.085 | Holds (preset values) | AET-8 |
+| Lone chips from a per-card random keep; fade has no stubble grain | Holds | AET-46 |
+| Whorl front side yields to zero, so front strands cross the centre | Holds (by design today) | AET-49 |
+| Pinecone carpet from tip-only clumping (t²) and narrow early-tapering cards | Holds (preset values) | AET-45 |
+| Preset root offset and SDF margin set a hover floor | Holds (preset values) | AET-48 |
+| Card winding from Cross(T, N) and triangle order | Agrees with Astra; not checked line by line | AET-50 |
+
+Neon's keep list: the head-fit envelope, the shared scalp-UV field, smooth-dome normals with L1 SH, blue-noise roots, and the multi-zone debug sheet (add a flow-vector overlay).
