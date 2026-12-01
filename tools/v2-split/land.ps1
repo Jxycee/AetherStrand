@@ -333,27 +333,61 @@ try {
         if ((Build-Tree) -ne $tree) { Fail "CX-3 changed the content of a listed file (tree differs from the approved one)" }
     }
 
-    # ---- writes start here
+    # ---- commit object (unreferenced; nothing visible changes until update-ref)
     $script:Phase = 'commit-tree'
     $script:Ids['target-head-before'] = $tHead
     $script:Ids['clone-base'] = $base
     $script:Ids['tree'] = $tree
-    $commit = (Invoke-Git $Clone @('commit-tree', $tree, '-p', $base, '-F', $msgPath) -EnvSet @{ GIT_AUTHOR_NAME = $authorName; GIT_AUTHOR_EMAIL = $authorEmail }).Out.Trim()
+    # The approved message bytes, not the live message.txt (it could change after the approval check).
+    $msgCopy = Join-Path $script:TempDir 'message.txt'
+    [System.IO.File]::WriteAllBytes($msgCopy, $msgBytes)
+    $commit = (Invoke-Git $Clone @('commit-tree', $tree, '-p', $base, '-F', $msgCopy) -EnvSet @{ GIT_AUTHOR_NAME = $authorName; GIT_AUTHOR_EMAIL = $authorEmail }).Out.Trim()
     $script:Ids['codex-lane-commit'] = $commit
-    $script:Mutated = $true   # an unreferenced commit object only; nothing visible changed yet
 
+    # ---- predict the pick before anything is published: base -> commit replayed onto the target head
+    $script:Phase = 'predict'
+    Invoke-Git $Clone @('fetch', '-q', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head', $Target, $tHead) | Out-Null
+    Invoke-Git $Clone @('cat-file', '-e', "$tHead^{commit}") | Out-Null
+    $mt = Invoke-Git $Clone @('merge-tree', '--write-tree', '--no-messages', "--merge-base=$base", $tHead, $commit) -Ok @(0, 1)
+    $predicted = ($mt.Out -split "`r?`n")[0].Trim()
+    if ($mt.Code -ne 0) { Fail "the commit does not apply cleanly to $TargetBranch at $tHead (merge-tree reports conflicts). Nothing published." }
+    if ($predicted -notmatch '^[0-9a-f]{40}$') { Fail "merge-tree returned '$predicted', not a tree id" }
+    $script:Ids['predicted-tree'] = $predicted
+    $predPaths = @(Split-Nul (Invoke-Git $Clone @('diff-tree', '-r', '--no-renames', '--name-only', '-z', $tHead, $predicted)).Out)
+    if ((@($predPaths | Sort-Object { $_ } -CaseSensitive) -join "`n") -cne ($files -join "`n")) {
+        Fail ("on $TargetBranch the pick would change other paths than files.txt (target renamed or moved a listed file?): " + ($predPaths -join ', ') + ". Nothing published.")
+    }
+    $sameBlobs = Invoke-Git $Clone (@('diff', '--quiet', '--no-renames', $tree, $predicted, '--') + $files) -Ok @(0, 1)
+    if ($sameBlobs.Code -ne 0) {
+        Fail "on $TargetBranch the listed files would not equal the approved bytes (the target changed them since the clone's base). Sync the clone and review again. Nothing published."
+    }
+
+    # ---- publish to the clone branch (compare-and-swap on the old base)
     $script:Phase = 'update-ref'
     Invoke-Git $Clone @('update-ref', '-m', "land.ps1: $subject", "refs/heads/$CloneBranch", $commit, $base) | Out-Null
+    $script:Mutated = $true
     Write-Host "land: $CloneBranch moved $base -> $commit"
 
+    # Reset the clone's real index only if nothing touched the checkout since the checks: still on the branch, and the
+    # index still holds the base tree (land requires an index equal to HEAD, so anything else is someone's new staging).
     $script:Phase = 'clone-index'
-    Invoke-Git $Clone @('read-tree', '--reset', $commit) | Out-Null
-    $left = @(Get-ChangedPaths $Clone | Where-Object { $_ -notmatch '^work(/|$)' })
-    if ($left.Count -gt 0) { Write-Host ("land: WARNING clone still shows changes after the commit (line endings?):`n  " + ($left -join "`n  ")) -ForegroundColor Yellow }
+    $branchNow = (Invoke-Git $Clone @('symbolic-ref', '-q', '--short', 'HEAD') -Ok @(0, 1)).Out.Trim()
+    $indexTree = (Invoke-Git $Clone @('write-tree')).Out.Trim()
+    $baseTree = Git-Line $Clone @('rev-parse', "$base^{tree}")
+    if ($branchNow -eq $CloneBranch -and $indexTree -eq $baseTree) {
+        Invoke-Git $Clone @('read-tree', '--reset', $commit) | Out-Null
+        $left = @(Get-ChangedPaths $Clone | Where-Object { $_ -notmatch '^work(/|$)' })
+        if ($left.Count -gt 0) { Write-Host ("land: WARNING clone still shows changes after the commit (line endings?):`n  " + ($left -join "`n  ")) -ForegroundColor Yellow }
+    }
+    else {
+        Write-Host "land: WARNING clone checkout changed during the land (branch '$branchNow', index tree $indexTree); its index was left alone. Run 'git read-tree --reset $CloneBranch' there by hand once it is quiet." -ForegroundColor Yellow
+    }
 
     $script:Phase = 'fetch'
     Invoke-Git $Target @('fetch', '-q', '--no-tags', '--no-recurse-submodules', $Clone, "refs/heads/$CloneBranch") | Out-Null
     Invoke-Git $Target @('cat-file', '-e', "$commit^{commit}") | Out-Null
+    $tHeadNow = Git-Line $Target @('rev-parse', '--verify', 'HEAD^{commit}')
+    if ($tHeadNow -ne $tHead) { Fail "$TargetBranch moved from $tHead to $tHeadNow during the land; nothing picked. $CloneBranch keeps $commit." }
 
     $script:Phase = 'cherry-pick'
     $pick = Invoke-Git $Target @('cherry-pick', '-x', $commit) -Ok @(0, 1, 128)
@@ -381,8 +415,8 @@ try {
     if ($parent -ne $tHead) { Fail "landed commit's parent is $parent, expected $tHead" }
     $landedPaths = @(Split-Nul (Invoke-Git $Target @('diff-tree', '-r', '--no-renames', '--name-only', '-z', $tHead, $landed)).Out)
     if ((@($landedPaths | Sort-Object { $_ } -CaseSensitive) -join "`n") -cne ($files -join "`n")) { Fail ("landed commit changes other paths: " + ($landedPaths -join ', ')) }
-    $same = Invoke-Git $Target (@('diff', '--quiet', '--no-renames', $tree, $landed, '--') + $files) -Ok @(0, 1)
-    if ($same.Code -ne 0) { Write-Host "land: NOTE listed files differ from the approved tree after the pick (target had other changes in them since the clone's base). Read: git diff $tree $landed" -ForegroundColor Yellow }
+    $landedTree = Git-Line $Target @('rev-parse', "$landed^{tree}")
+    if ($landedTree -ne $predicted) { Fail "landed tree $landedTree differs from the predicted $predicted" }
 
     $script:Phase = 'archive'
     $done = Join-Path $work "landed\$commit"
