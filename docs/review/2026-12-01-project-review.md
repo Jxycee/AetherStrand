@@ -48,9 +48,9 @@ Neon's report is advice, not a verdict. Each point below was checked against the
 |---|---|---|
 | Cards opaque, no alpha map bound | Holds | AET-51 |
 | Look harness has MSAA off, so alpha-to-coverage becomes a hard cutout | Holds (`V2LookRender.cs` 277, 652) | AET-51 |
-| Scalp paint misses extra directional lights under Forward+, uses clamped Lambert, root darkening where hair is longest | Holds in code; depends on the project's rendering path | AET-53 (new) |
-| Glitter comes from the approximate mode's R lobe and ring having no Fresnel, not from missing albedo tint | Holds; my earlier "scale by base colour" note was wrong and is corrected | AET-44 |
-| Front gap: paint full at 0.042, locks start at 0.085 | Holds (preset values) | AET-8 |
+| Scalp paint misses extra directional lights under Forward+, uses clamped Lambert, root darkening where hair is longest | Holds for the pushed code under Forward+ only; the lane's uncommitted AET-46 work already adds the loop (Terra r1 item 7) | AET-53 (under AET-46) |
+| Glitter comes from the approximate mode's R lobe and ring having no Fresnel, not from missing albedo tint | Holds (harness never sets physical mode); fix needs Fresnel plus a normalised lobe, or the hair goes dull | AET-44 |
+| Front gap: paint full at 0.042, locks start at 0.085 | Holds: length field rows 4 to 6 sit at 0.042 to 0.074 | AET-8 |
 | Lone chips from a per-card random keep; fade has no stubble grain | Holds | AET-46 |
 | Whorl front side yields to zero, so front strands cross the centre | Holds (by design today) | AET-49 |
 | Pinecone carpet from tip-only clumping (t²) and narrow early-tapering cards | Holds (preset values) | AET-45 |
