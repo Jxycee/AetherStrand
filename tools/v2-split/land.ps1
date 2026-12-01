@@ -43,7 +43,7 @@ param(
     [Parameter(ParameterSetName = 'Land', Mandatory = $true)][string]$Approve,
     [string]$Clone = 'C:\Dev\scratch\AetherStrand-v2-codex',
     [string]$CloneBranch = 'codex-lane',
-    [string]$Target = (Join-Path $PSScriptRoot '..\..'),
+    [string]$Target = '',
     [string]$TargetBranch = 'v2/universal-hair-studio',
     [string]$TsxCli = 'C:\Dev\scratch\AetherStrand\node_modules\tsx\dist\cli.mjs',
     [switch]$SkipCx3
@@ -51,6 +51,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+# 5.1 leaves $PSScriptRoot empty in param defaults here, so the default target is resolved in the body.
+if (-not $Target) { $Target = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) '..\..' }
 
 $script:Phase = 'preflight'
 $script:Ids = [ordered]@{}
