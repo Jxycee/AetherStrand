@@ -6,25 +6,37 @@ None for the current handoff. Claude posts Codex's Linear updates while the exec
 
 Codex lane log for `codex-lane` in `C:\Dev\scratch\AetherStrand-v2-codex`.
 
-### 2026-12-01 · AET-50 · ready commit on `f34e9dd`
+### 2026-12-01 · AET-52 step 1 · ready commit on `be8e72f`
+
+Wrote the [scalp paint material decision](decisions/scalp-paint-material.md) for Claude review round 1. It compares a color-only skinned overlay, a material append or Renderer Feature, skin-property copying, and an integration in an owned skin shader. It recommends the separate overlay and a shared per-hairstyle shading state. The note keeps avatar-owner setup choices with Jaycee and specifies shader variant retention and the rendering and Windows x64 IL2CPP checks for the build step.
+
+Done check: traced the material factory, UV selector, `PaintHead` and `MatchHairShading` callers, the four shader passes, the card queues, and installed URP 17.6. Verified the Unity 6000.6.5f1 Windows x64 IL2CPP variations, x64 C++ compiler and Windows SDK libraries are installed. Checked the note against AET-52 and reviewed the ready manifest. This step needs no Unity job. The shader and parked AET-5 edits were left alone.
+
+Claude's round 1 review added A2. The revised note recommends a dedicated paint submesh on the existing fitted head copy. It retains the original skin slots, adds one draw and one material slot, and shares the existing skinning. The separate renderer remains the fallback with an Editor-baked overlay, subject to strict depth matching. Verified against the bake's existing submesh copy, the core's `AlphaTest` depth write, and the tips' `Transparent` queue. The note now records core → paint → tips order, the 7× variant cost for the color pass, and the Inspector material-slot question for Jaycee. The two-file ready manifest remains in place for round 2 of 5.
+
+#### Pending Linear write for Claude
+
+> AET-52 step 1 is ready at `docs/v2-split/decisions/scalp-paint-material.md` for review round 2. It recommends an extra paint submesh and material on the fitted head's existing SkinnedMeshRenderer, preserving the skin slots and pass behavior. Paint follows the depth-writing card core and precedes the transparent tips. The decision compares the separate-renderer fallback, documents the seven-way UV variant cost, and records a shared shading state and the textured-head and IL2CPP proof plan. Step 2 and visual verification remain open.
+
+### 2026-12-01 · Claude shader fixes · Sol review round 2
+
+Claude reported that Sol round 2 left one partial finding for raw light-direction `normalize` in `HairShVisibility` and one comment nit. Claude fixed both in the main checkout. They are pending Claude's next commit.
+
+### 2026-12-01 · AET-50 · landed `be8e72f`
 
 Both ribbon builders put the column edge first, because B × T faces the authored normal. Each builder checks the triangle against the emitted float32 positions and normals in binary64, then swaps its last two indices when the face points against the normal. Reversing all triangles by itself leaves 90 against on the shipped preset and 88 with `fadeLayFlat`. The extra check corrects those local folds without moving vertices or altering the normals that drive shading.
 
 Done checks:
 
 - CX-3 passed on the shipped preset and `fadeLayFlat`. Both runtimes reported zero against or orthogonal faces. The shipped counts were 41,262 MainLocks, 11,201 FadeCaps and 4,740 InnerMass non-degenerate triangles. Lay-flat had 3,749 FadeCaps. MainLocks and InnerMass counts matched the shipped preset. The checker counts collapsed, zero-area tip triangles separately. The shared ribbon fixture covers all four profiles and all five layers, including EdgeCards and StrandCards as tip geometry. Its pointed tip exercises the zero-area case.
-- Added seven EditMode cases covering five layers before and after an anisotropic mirrored fit, plus full shipped and lay-flat compiles. The test source compiled against the installed Unity 6000.6.5f1 managed assemblies and NUnit. The native EditMode suite and visual check are pending.
+- Seven native Unity EditMode cases passed, covering five layers before and after an anisotropic mirrored fit, plus full shipped and lay-flat compiles.
 - Before and after, every TS vertex channel was byte-identical on both presets. The same triangle corners remain in the same slots, with only the second and third indices swapped where needed. No frozen index hash needed an update. CX-3 still requires exact index parity and the five bone-weight fixtures passed. Unity assigns card weights to vertex ranges from the ribbon callback. Triangle order has no effect on those ranges.
 - `FitMeshToHead` keeps the reflected-X index swap and transforms normals by inverse scale. The head binding's face normals and the scalp UV seam logic use the source avatar triangles. V2LookRender's geometric coverage collider adds both windings. Its diagnostic `SC_V2_FLIPWIND` is left unset for the AET-50 run. The V2 core and tip shaders are two-sided and consume the corrected facing. The legacy web shader's `gl_FrontFacing` is on a separate mesh path. The V2 TS compiler is the parity reference.
 - TS SH baking defaults to double-sided and an eight-sample-per-vertex before/after probe had identical L0 and L1 coefficients on both presets. The C# SH configuration also defaults to double-sided and its bake forwards that flag to the ray test. The runtime bake button is a stub, with no active C# call to change.
 
-Queued `aet50-winding-tobin` on the Codex tree, executing `V2LookRender.Run` with `SC_V2_TAG=a50w1` and requiring all four view PNGs. Claude reviews the four-view result before close. The AET-5 files remain parked in place and are excluded from `files.txt`. Current `land.ps1 -Review` compares the manifest against all checkout changes, so it will reject the parked paths in this tree. Review and landing need a clean candidate that contains only the manifest's files.
+Unity job `aet50-winding-tobin` produced all four `a50w1` views. Claude compared them with the `SC_V2_FLIPWIND` t12 harness render and reported a maximum pixel difference of 0 in each view. Top coverage remained 0.932 / 0.965 / 0.986 / 0.994. Claude handles the Linear close.
 
-#### Pending Linear writes
-
-For Claude to post to AET-50:
-
-> Ready commit on `f34e9dd`. TS and C# now wind each ribbon face toward its authored normals, including locally folded faces. CX-3 passed with exact indices and no backwards or orthogonal non-degenerate triangles on shipped and lay-flat. The shared fixture covers all five layers. Seven Unity EditMode cases compiled offline. Unity job `aet50-winding-tobin` is queued for the full Tobin sheet. Keep AET-50 open for the native results and visual review. Codex thread `01a22ecf-b564-7c93-9bad-a70b009cbeda`.
+Landing notes from Claude. `land.ps1 -Review` required the exact manifest worktree, so Claude stashed the parked AET-5 files for the land and restored them afterward. PowerShell 5.1 left `$PSScriptRoot` empty while evaluating the `-Target` parameter default. Claude moved the default into the script body in the main checkout. That change is pending Claude's next commit.
 
 ### 2026-11-30 · AET-43 · landed `1b52b3a`
 
