@@ -1,6 +1,6 @@
 {
   "image": "undercut-fade_views.png",
-  "note": "Game (stylised) column of the undercut-fade reference sheet, the target look. Landmarks are crop pixels in the unmirrored panel, placed by eye at 5x zoom. The 3/4 and profile panels face the other way from the render, so they are mirrored.",
+  "note": "Game (stylised) column of the undercut-fade reference sheet, the target look. Landmarks are crop pixels in the unmirrored panel, placed by eye at 5x zoom. The profile panel faces the other way from the render, so it is mirrored. The 3/4 panel was already flipped in the sheet (its label reads mirrored) and faces the same way as the render, so it is not.",
   "views": {
     "front": { "crop": [97, 0, 97, 207], "hairLumMax": 105, "landmarks": { "chin": [52.4, 133.6], "earTopL": [20, 85], "earTopR": [86, 85], "earLobeL": [23.6, 106], "earLobeR": [82.4, 106] } },
     "3q": { "crop": [97, 207, 97, 207], "mirror": false, "hairLumMax": 105, "landmarks": { "chin": [61, 133.6], "earTop": [18, 85], "earLobe": [23, 105] } },
