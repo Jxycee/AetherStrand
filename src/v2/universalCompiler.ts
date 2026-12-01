@@ -350,6 +350,28 @@ export interface ShortLockStageConfig {
    * instead of hanging over the forehead.
    */
   keepRow?: boolean;
+  /**
+   * Arc length (preset units) a lock may run past the edge of the main-lock zone before it ends, so locks at the
+   * edge of an undercut stop at the ledge above the fade instead of hanging over it. Fringe locks are exempt in
+   * proportion to their fringe weight (the allowance is ledge / (1 - wFringe)), so the fringe still juts over the
+   * forehead. The rest of the lock keeps its
+   * shape and is resampled to the same point count. Absent = off (a lock keeps its full length wherever it runs).
+   */
+  ledge?: number;
+  /**
+   * Shell height of the locks by region (preset units above the scalp). A lock rises off the root at its lift, and
+   * its pitch eases to zero as it reaches this height, so it then lies along the head at that height, like the
+   * layered shell of stylised short hair, instead of climbing for its whole length and ending as a spike. Above the
+   * height it pitches back down (at most half its lift). Absent = off (the pitch only follows lift and bend).
+   */
+  height?: ShortLockHeightConfig;
+}
+
+/** Lock shell height by region (preset units), blended like lift. */
+export interface ShortLockHeightConfig {
+  fringe: number;
+  crown: number;
+  nape: number;
 }
 
 /**
@@ -1384,6 +1406,10 @@ export function generateShortLocks(
     const pitchDeg = lift.fringe * wFringe + lift.nape * wNape + lift.crown * (1 - wFringe - wNape)
       + (rPitch - 0.5) * sl.jitterDeg;
     const pitch0 = (pitchDeg * Math.PI) / 180;
+    // Shell height for this root (blended like lift); <= 0 or absent = no shell.
+    const shellH = sl.height
+      ? (sl.height.fringe ?? 0) * wFringe + (sl.height.nape ?? 0) * wNape + (sl.height.crown ?? 0) * (1 - wFringe - wNape)
+      : 0;
     // The guide's own length after the modifier stack (a cut or trim plane shortens it), not the raw length field.
     // A row guide keeps its own length (lengthScale sizes the locks).
     const ds = (arcLength(g.points) * (isRow ? 1 : lengthScale)) / segs;
@@ -1395,12 +1421,19 @@ export function generateShortLocks(
       // The last segment takes the full bend.
       const t = (s - 1) / (segs - 1);
       const uv = worldToScalpUv(curr, surface);
-      const n = evalScalpSurface(uv.x, uv.y, surface).normal;
+      const here = evalScalpSurface(uv.x, uv.y, surface);
+      const n = here.normal;
       // The sweep carried along: the root direction laid into the local tangent plane.
       let rl = sub3(r, scale3(n, dot3(r, n)));
       const laid = len3(rl) > 1e-6;
       rl = laid ? normalize3(rl) : r;
-      const pitch = pitch0 * (1 - lift.bend * t);
+      let pitch = pitch0 * (1 - lift.bend * t);
+      if (shellH > 0) {
+        // Height above the scalp along its normal: full pitch below half the shell height, zero at it, and back down
+        // (at most half the pitch) above it.
+        const h = dot3(sub3(curr, here.position), n);
+        pitch *= Math.max(-0.5, Math.min(1, (shellH - h) / (0.5 * shellH)));
+      }
       let dir = add3(scale3(rl, Math.cos(pitch)), scale3(n, Math.sin(pitch)));
       // The sweep runs along the local normal here (rl is not in the tangent plane): keep the step at ds.
       if (!laid) dir = normalize3(dir);
@@ -1421,10 +1454,31 @@ export function generateShortLocks(
       parentIndex: -1,
       isShortLock: true,
       areaShare,
-      points,
+      // The ledge is the undercut's edge: a fringe lock runs on over the hairline (its allowance grows as 1 / (1 - wFringe)).
+      points: typeof sl.ledge === "number" && sl.ledge >= 0 && wFringe < 1
+        ? endLockAtLedge(preset, surface, points, sl.ledge / (1 - wFringe), ds) : points,
     });
   }
   return out;
+}
+
+/**
+ * A lock that leaves the main-lock zone ends ledge past the last point still inside it (arc length along the lock),
+ * resampled to its own point count. Never shorter than one step (minStep), so a lock rooted on the zone edge keeps a
+ * card to mesh. A lock that stays in the zone, or ends within ledge of leaving it, is returned unchanged.
+ */
+function endLockAtLedge(preset: HairPresetV2, surface: ScalpSurfaceConfig, points: Vec3[], ledge: number, minStep: number): Vec3[] {
+  let arc = 0;
+  let total = 0;
+  for (let i = 1; i < points.length; i++) total += dist3(points[i - 1], points[i]);
+  for (let i = 1; i < points.length; i++) {
+    if (!pointInMainLockZone(preset, surface, points[i])) {
+      const cut = Math.max(arc + ledge, minStep);
+      return cut < total ? resamplePolyline(arcPrefix(points, cut), points.length) : points;
+    }
+    arc += dist3(points[i - 1], points[i]);
+  }
+  return points;
 }
 
 function sub3(a: Vec3, b: Vec3): Vec3 { return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }; }

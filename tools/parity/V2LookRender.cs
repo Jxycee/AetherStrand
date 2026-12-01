@@ -293,8 +293,11 @@ public static class V2LookRender
             // SC_V2_ATLAS=1 (AET-32): the per-card clump atlas (src/v2/cardAtlas.ts, baked by tools/cards/bake_atlas.ts),
             // one tile per card picked from its seed and layer, instead of the stock strip stretched across every card.
             bool atlas = ParityRender.Env("SC_V2_ATLAS", "0") == "1";
+            // Diagnostic: SC_V2_ATLAS_PATH="Assets/Parity/<file>.png" swaps in another atlas (same layout) for a look
+            // comparison without touching the package texture.
+            string atlasOverride = ParityRender.Env("SC_V2_ATLAS_PATH", "");
             string alphaPath = atlas
-                ? "Packages/com.aetherstrand.sculptedhair/Textures/AetherStrand_V2CardAtlas.png"
+                ? (atlasOverride.Length > 0 ? atlasOverride : "Packages/com.aetherstrand.sculptedhair/Textures/AetherStrand_V2CardAtlas.png")
                 : "Packages/com.aetherstrand.sculptedhair/Textures/AetherStrand_AlphaCard.png";
             var alphaTex = AssetDatabase.LoadAssetAtPath<Texture2D>(alphaPath);
             if (alphaTex == null) throw new Exception("strand alpha not found: " + alphaPath);

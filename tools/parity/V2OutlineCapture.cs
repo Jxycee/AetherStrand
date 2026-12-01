@@ -155,9 +155,14 @@ public static class V2OutlineCapture
                 tag = tag, landmarkSource = measured ? "avatar-mesh" : "web-bust-fallback",
                 views = new View[Views.Length],
             };
+            // One framing distance for every view: the gate registers all views with one head scale (taken from the
+            // bilateral views), so a view that backed off on its own (a fringe jutting past the side frame) drew the head
+            // smaller than that scale and scored against a misregistered reference.
+            float radius = 0f;
+            for (int i = 0; i < Views.Length; i++) radius = Mathf.Max(radius, PlaceRadius(camera, head, avatarRoot, Yaws[i], frameHair));
             for (int i = 0; i < Views.Length; i++)
             {
-                Place(camera, head, avatarRoot, Yaws[i], frameHair);
+                Place(camera, head, avatarRoot, Yaws[i], radius);
                 string stem = tag + "_outline_" + Views[i];
                 var view = new View
                 {
@@ -304,11 +309,19 @@ public static class V2OutlineCapture
         }
     }
 
-    private static void Place(Camera camera, Transform head, Transform avatarRoot, float yaw, Bounds? frameHair)
+    /// <summary>The distance <see cref="Frame"/> picks for this view (0.68 unless the hair bounds need more).</summary>
+    private static float PlaceRadius(Camera camera, Transform head, Transform avatarRoot, float yaw, Bounds? frameHair)
     {
         Vector3 aim = head.position + head.up * 0.08f;
         Vector3 direction = Quaternion.AngleAxis(yaw, Vector3.up) * avatarRoot.forward;
-        Frame(camera, aim, direction, 0.68f, frameHair);
+        return Frame(camera, aim, direction, 0.68f, frameHair);
+    }
+
+    private static void Place(Camera camera, Transform head, Transform avatarRoot, float yaw, float radius)
+    {
+        Vector3 aim = head.position + head.up * 0.08f;
+        Vector3 direction = Quaternion.AngleAxis(yaw, Vector3.up) * avatarRoot.forward;
+        PlaceAt(camera, aim, direction, radius);
     }
 
     /// <summary>
@@ -316,12 +329,12 @@ public static class V2OutlineCapture
     /// along <paramref name="direction"/>. When any corner of <paramref name="hair"/>'s bounds projects outside that frame
     /// (long hair), the shot backs off along the same line (same aim, same angle) until all 8 corners project inside the
     /// viewport with a 5% margin (through the real camera, so pitch, perspective and aspect count); hair that fits keeps the
-    /// fixed shot unchanged.
+    /// fixed shot unchanged. Returns the distance it placed the camera at.
     /// </summary>
-    public static void Frame(Camera camera, Vector3 aim, Vector3 direction, float radius, Bounds? hair)
+    public static float Frame(Camera camera, Vector3 aim, Vector3 direction, float radius, Bounds? hair)
     {
         PlaceAt(camera, aim, direction, radius);
-        if (!hair.HasValue) return;
+        if (!hair.HasValue) return radius;
         Bounds b = hair.Value;
         // Trigger and fit both project the bounds' corners through the real camera. A world-extent test (horizontal
         // box diagonal against the frame half-height) reframed the undercut (og3); this one leaves it at the
@@ -329,7 +342,7 @@ public static class V2OutlineCapture
         // at the bounds' centre tilted the view up at the head (hime3: the 3/4 crown read low against the reference).
         // Backing off along the same line keeps the reference angle; the head is just smaller in the frame.
         const float margin = 0.05f;
-        if (MaxViewportExtent(camera, b) <= 0.5f - margin) return;
+        if (MaxViewportExtent(camera, b) <= 0.5f - margin) return radius;
         // Extent from the viewport centre scales about 1/distance; a few passes settle perspective.
         for (int pass = 0; pass < 8; pass++)
         {
@@ -341,6 +354,7 @@ public static class V2OutlineCapture
         PlaceAt(camera, aim, direction, radius);
         if (MaxViewportExtent(camera, b) > 0.5f - margin * 0.5f)
             Debug.LogWarning("V2OUTLINE frame: hair bounds still touch the viewport edge");
+        return radius;
     }
 
     private static void PlaceAt(Camera camera, Vector3 aim, Vector3 direction, float radius)

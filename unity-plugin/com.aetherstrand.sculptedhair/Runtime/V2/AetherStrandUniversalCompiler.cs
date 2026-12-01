@@ -282,6 +282,25 @@ namespace AetherStrand.V2
         /// the fringe locks instead of hanging over the forehead.
         /// </summary>
         public bool KeepRow;
+        /// <summary>Whether the preset specifies a ledge allowance. Zero is an authored allowance.</summary>
+        public bool HasLedge;
+        /// <summary>Arc length (preset units) a lock may extend past its last point in the main-lock zone; fringe locks get Ledge / (1 - wFringe).</summary>
+        public double Ledge;
+        /// <summary>
+        /// Shell height of the locks by region (preset units above the scalp). A lock's pitch eases to zero as it
+        /// reaches this height, so it lies along the head there instead of climbing to a spike; above it the lock
+        /// pitches back down (at most half its lift). All zero (absent) = off.
+        /// </summary>
+        public ShortLockHeightConfig Height;
+    }
+
+    /// <summary>Lock shell height by region (preset units), blended like lift.</summary>
+    [Serializable]
+    public struct ShortLockHeightConfig
+    {
+        public double Fringe;
+        public double Crown;
+        public double Nape;
     }
 
     /// <summary>
@@ -1593,6 +1612,8 @@ namespace AetherStrand.V2
                 double pitchDeg = sl.Lift.Fringe * wFringe + sl.Lift.Nape * wNape + sl.Lift.Crown * (1.0 - wFringe - wNape)
                     + (rPitch - 0.5) * sl.JitterDeg;
                 double pitch0 = pitchDeg * Math.PI / 180.0;
+                // Shell height for this root (blended like lift); <= 0 = no shell.
+                double shellH = sl.Height.Fringe * wFringe + sl.Height.Nape * wNape + sl.Height.Crown * (1.0 - wFringe - wNape);
                 // A row guide keeps its own length (LengthScale sizes the locks).
                 double ds = ArcLength(g.Points) * (isRow ? 1.0 : lengthScale) / segs;
 
@@ -1603,12 +1624,20 @@ namespace AetherStrand.V2
                 {
                     double t = (double)(s - 1) / (segs - 1);
                     Vector2d uv = AetherStrandScalpFields.WorldToScalpUv(curr, surface);
-                    Vector3d n = AetherStrandScalpFields.EvalScalpSurface(uv.x, uv.y, surface).Normal;
+                    ScalpSurfacePoint here = AetherStrandScalpFields.EvalScalpSurface(uv.x, uv.y, surface);
+                    Vector3d n = here.Normal;
                     // The sweep carried along: the root direction laid into the local tangent plane.
                     Vector3d rl = r - n * Vector3d.Dot(r, n);
                     bool laid = rl.Length > 1e-6;
                     rl = laid ? ShortLockNormalize(rl) : r;
                     double pitch = pitch0 * (1.0 - bend * t);
+                    if (shellH > 0.0)
+                    {
+                        // Height above the scalp along its normal: full pitch below half the shell height, zero at it,
+                        // and back down (at most half the pitch) above it.
+                        double h = Vector3d.Dot(curr - here.Position, n);
+                        pitch *= Math.Max(-0.5, Math.Min(1.0, (shellH - h) / (0.5 * shellH)));
+                    }
                     Vector3d dir = rl * Math.Cos(pitch) + n * Math.Sin(pitch);
                     // The sweep runs along the local normal here (rl is not in the tangent plane): keep the step at ds.
                     if (!laid) dir = ShortLockNormalize(dir);
@@ -1620,6 +1649,9 @@ namespace AetherStrand.V2
                     Emit(g.WithSweptRow(n0, points));
                     continue;
                 }
+                // The ledge is the undercut's edge: a fringe lock runs on over the hairline (allowance / (1 - wFringe)).
+                if (sl.HasLedge && sl.Ledge >= 0.0 && wFringe < 1.0)
+                    points = EndLockAtLedge(preset, surface, points, sl.Ledge / (1.0 - wFringe), ds);
                 Emit(new CompiledGuideCurve
                 {
                     RootUv = g.RootUv,
@@ -1635,6 +1667,25 @@ namespace AetherStrand.V2
                 });
             }
             return output;
+        }
+
+        /// <summary>Shortens a lock at the first outside sample, with a minimum cut of one nominal step.</summary>
+        private static Vector3d[] EndLockAtLedge(
+            HairPresetV2 preset, in ScalpSurfaceConfig surface, Vector3d[] points, double ledge, double minStep)
+        {
+            double arc = 0.0;
+            double total = ArcLength(points);
+            double threshold = preset.RibbonStyle.LengthLayerThreshold;
+            for (int i = 1; i < points.Length; i++)
+            {
+                if (!PointInMainZone(preset, points[i], surface, threshold))
+                {
+                    double cut = Math.Max(arc + ledge, minStep);
+                    return cut < total ? ResamplePolyline(ArcPrefix(points, cut), points.Length) : points;
+                }
+                arc += Vector3d.Distance(points[i - 1], points[i]);
+            }
+            return points;
         }
 
         /// <summary>normalize3 in universalCompiler.ts (+Y below 1e-8).</summary>

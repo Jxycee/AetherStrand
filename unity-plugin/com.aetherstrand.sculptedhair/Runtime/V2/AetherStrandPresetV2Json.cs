@@ -50,6 +50,10 @@ namespace AetherStrand.V2
             // The preset root's own ribbonStyle (a copy under metadata or elsewhere must not stand in for it).
             int root = pascal.IndexOf('{');
             Dictionary<string, int> rootKeys = root >= 0 ? DirectKeys(pascal, root) : new Dictionary<string, int>();
+            // An authored short-lock ledge of zero still enables trimming.
+            preset.ShortLocks.HasLedge = rootKeys.TryGetValue("ShortLocks", out int slOpen) && pascal[slOpen] == '{'
+                && DirectKeys(pascal, slOpen).TryGetValue("Ledge", out int ledgeAt)
+                && (pascal[ledgeAt] == '-' || (pascal[ledgeAt] >= '0' && pascal[ledgeAt] <= '9'));
             int rsOpen;
             Dictionary<string, int> rsKeys = rootKeys.TryGetValue("RibbonStyle", out rsOpen) && pascal[rsOpen] == '{'
                 ? DirectKeys(pascal, rsOpen)
