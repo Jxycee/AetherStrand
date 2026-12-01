@@ -161,7 +161,10 @@ namespace AetherStrand.V2
     [Serializable]
     public struct InnerMassConfig
     {
-        /// <summary>InnerMass cards per main-lock guide. 0 = off.</summary>
+        /// <summary>
+        /// InnerMass cards per main-lock guide. 0 = off. A short lock stands for the scalp of the guides it replaced,
+        /// so it lays PerGuide x that share (rounded), spread evenly over its root disc instead of one ring.
+        /// </summary>
         public int PerGuide;
         /// <summary>Card length as a share of its guide's arc length (cut shorter at the main-lock zone edge).</summary>
         public double LengthScale;
@@ -354,6 +357,8 @@ namespace AetherStrand.V2
         public bool IsShortLock;
         /// <summary>A hairline-row guide the short-lock stage regrew along its sweep field (ShortLocks.KeepRow off).</summary>
         public bool IsSweptRow;
+        /// <summary>Main-lock guides whose scalp a short lock covers (main guides / locks kept); 0 = 1.</summary>
+        public double AreaShare;
         /// <summary>Main guides dropped before this curve whose child RNG slots still need to be consumed.</summary>
         public int ChildRngSkip;
         public Vector3d[] Points;
@@ -1531,7 +1536,8 @@ namespace AetherStrand.V2
                 for (int k = 0; k < mainIdx.Count; k++) if (alive[k]) keep.Add(mainIdx[k]);
             }
             // A lock covers the scalp of the guides it replaces: its blue-noise radius grows by sqrt(area share).
-            double radiusScale = keep.Count > 0 ? Math.Sqrt((double)mainIdx.Count / keep.Count) : 1.0;
+            double areaShare = keep.Count > 0 ? (double)mainIdx.Count / keep.Count : 1.0;
+            double radiusScale = Math.Sqrt(areaShare);
 
             int segs = Math.Max(2, preset.GuideGeneration.SegmentsPerGuide);
             var rng = new DeterministicRng(preset.Seed ^ k_ShortLockSeedSalt);
@@ -1624,6 +1630,7 @@ namespace AetherStrand.V2
                     RootRadius = g.RootRadius * radiusScale,
                     ParentIndex = -1,
                     IsShortLock = true,
+                    AreaShare = areaShare,
                     Points = points,
                 });
             }
@@ -1917,6 +1924,11 @@ namespace AetherStrand.V2
             return caps;
         }
 
+        /// <summary>Golden angle (radians): successive sunflower-spiral roots over a short lock's disc.</summary>
+        private static readonly double k_InnerMassGoldenAngle = Math.PI * (3.0 - Math.Sqrt(5.0));
+        /// <summary>Cap on one short lock's InnerMass cards (keeps the int count from overflowing).</summary>
+        private const double k_InnerMassMaxPerLock = 65536.0;
+
         /// <summary>
         /// Step 3c: InnerMass under-layer (see InnerMassConfig). Deterministic without an RNG: roots sit
         /// evenly around each main-lock guide, starting opposite its phase so they fall between children.
@@ -1952,10 +1964,18 @@ namespace AetherStrand.V2
                 double want = lengthScale * parentArc;
                 if (want <= 1e-9) continue;
 
-                for (int k = 0; k < cfg.PerGuide; k++)
+                // A short lock lays the under-layer of every guide it replaced: PerGuide x its area share, over its root disc.
+                double share = g.IsShortLock && g.AreaShare > 1.0 ? g.AreaShare : 1.0;
+                int count = share > 1.0
+                    ? Math.Max(cfg.PerGuide, (int)Math.Min(Math.Floor(cfg.PerGuide * share + 0.5), k_InnerMassMaxPerLock))
+                    : cfg.PerGuide;
+                for (int k = 0; k < count; k++)
                 {
-                    double ang = g.Seed * 2.0 * Math.PI + Math.PI + 2.0 * Math.PI * k / cfg.PerGuide;
-                    double dist = cfg.Spread * g.RootRadius;
+                    // Over a lock's disc: a sunflower spiral (even area per root, centre included).
+                    double ang = share > 1.0
+                        ? g.Seed * 2.0 * Math.PI + Math.PI + k * k_InnerMassGoldenAngle
+                        : g.Seed * 2.0 * Math.PI + Math.PI + 2.0 * Math.PI * k / cfg.PerGuide;
+                    double dist = share > 1.0 ? cfg.Spread * g.RootRadius * Math.Sqrt((k + 0.5) / count) : cfg.Spread * g.RootRadius;
                     Vector3d cand = gsp.Position + gsp.TangentU * (Math.Cos(ang) * dist) + gsp.TangentV * (Math.Sin(ang) * dist);
                     Vector2d uv = AetherStrandScalpFields.WorldToScalpUv(cand, surface);
                     if (!InMainZone(preset, uv.x, uv.y, threshold)) continue;

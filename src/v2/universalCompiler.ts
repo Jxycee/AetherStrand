@@ -435,7 +435,10 @@ export interface HairAppearanceConfig {
 }
 
 export interface InnerMassConfig {
-  /** InnerMass cards per main-lock guide. 0 = off. */
+  /**
+   * InnerMass cards per main-lock guide. 0 = off. A short lock stands for the scalp of the guides it replaced, so it
+   * lays perGuide x that share (rounded), spread evenly over its root disc instead of one ring.
+   */
   perGuide: number;
   /** Card length as a share of its guide's arc length (cut shorter at the main-lock zone edge). */
   lengthScale: number;
@@ -534,6 +537,8 @@ export interface CompiledGuideCurve {
   isShortLock?: boolean;
   /** A hairline-row guide the short-lock stage regrew along its sweep field (shortLocks.keepRow off). */
   isSweptRow?: boolean;
+  /** Main-lock guides whose scalp a short lock covers (main guides / locks kept); absent = 1. */
+  areaShare?: number;
   /**
    * Main-lock guides the short-lock stage dropped just before this curve. Child generation draws their child slots
    * anyway, so turning the stage on never moves the roots of other guides' children (fade ones included).
@@ -1332,7 +1337,8 @@ export function generateShortLocks(
   if (main.length === 0 && !(sweepRow && guides.some((g) => g.isHairlineRow === true && g.points.length >= 2))) return guides.slice();
   const keep = new Set(main.length > 0 ? thinToCount(main, Math.floor(sl.lockCount)).map((c) => c.i) : []);
   // A lock covers the scalp of the guides it replaces: its blue-noise radius grows by sqrt(area share).
-  const radiusScale = keep.size > 0 ? Math.sqrt(main.length / keep.size) : 1;
+  const areaShare = keep.size > 0 ? main.length / keep.size : 1;
+  const radiusScale = Math.sqrt(areaShare);
 
   const segs = Math.max(2, Math.floor(preset.guideGeneration.segmentsPerGuide));
   const rng = new DeterministicRng((preset.seed ^ SHORT_LOCK_SEED_SALT) >>> 0);
@@ -1414,6 +1420,7 @@ export function generateShortLocks(
       rootRadius: g.rootRadius * radiusScale,
       parentIndex: -1,
       isShortLock: true,
+      areaShare,
       points,
     });
   }
@@ -1949,6 +1956,10 @@ const INNER_MASS_EDGE_STEPS = 12;
 /** An InnerMass card cut shorter than this share of its intended length is dropped: a stub that
  * short has near-zero segments and no stable frame. */
 const INNER_MASS_MIN_SHARE = 0.1;
+/** Golden angle (radians): successive sunflower-spiral roots over a short lock's disc. */
+const INNER_MASS_GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+/** Cap on one short lock's InnerMass cards (keeps the C# int count from overflowing). */
+const INNER_MASS_MAX_PER_LOCK = 65536;
 /** Bisection steps that find how far an InnerMass ribbon edge may reach sideways before it leaves the
  * main-lock zone. 20 steps put the edge within half width / 2^20 (about 3e-8 web), below float32
  * position noise, so TS and C# agree where a midpoint test flips on rounding at the zone edge. */
@@ -2058,10 +2069,18 @@ export function generateInnerMassCards(
     const want = lengthScale * parentArc;
     if (want <= 1e-9) continue;
 
-    for (let k = 0; k < cfg.perGuide; k++) {
-      // Roots spread evenly around the guide, starting opposite its phase so they fall between children.
-      const ang = g.seed * 2 * Math.PI + Math.PI + (2 * Math.PI * k) / cfg.perGuide;
-      const dist = cfg.spread * g.rootRadius;
+    // A short lock lays the under-layer of every guide it replaced: perGuide x its area share, over its root disc.
+    const share = g.isShortLock && (g.areaShare ?? 1) > 1 ? (g.areaShare as number) : 1;
+    // Whole cards per guide on this path, as the C# int field holds it.
+    const perWhole = Math.floor(cfg.perGuide);
+    const count = share > 1 ? Math.max(perWhole, Math.min(Math.floor(perWhole * share + 0.5), INNER_MASS_MAX_PER_LOCK)) : cfg.perGuide;
+    for (let k = 0; k < count; k++) {
+      // Roots spread evenly around the guide, starting opposite its phase so they fall between children. Over a
+      // lock's disc: a sunflower spiral (even area per root, centre included).
+      const ang = share > 1
+        ? g.seed * 2 * Math.PI + Math.PI + k * INNER_MASS_GOLDEN_ANGLE
+        : g.seed * 2 * Math.PI + Math.PI + (2 * Math.PI * k) / cfg.perGuide;
+      const dist = share > 1 ? cfg.spread * g.rootRadius * Math.sqrt((k + 0.5) / count) : cfg.spread * g.rootRadius;
       const ca = Math.cos(ang) * dist;
       const sa = Math.sin(ang) * dist;
       const cand: Vec3 = {
