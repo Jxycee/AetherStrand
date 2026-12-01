@@ -54,6 +54,18 @@ Shader "AetherStrand/ScalpFadeV2_URP"
         // 21 main-light shadow, 22 hair weight, 23 highlights without shadow (AET-53).
         _PaintDebugView ("Debug View", Float) = 0
 
+        // AET-52 A2: overlay on the head's own skin material (AetherStrandScalpUvChannel.ConfigurePaintOverlay sets these).
+        // 0 = the paint replaces the head material and shades the skin itself (one opaque material, the old path).
+        // 1 = the paint draws its own submesh of the head after the skin, colour only: premultiplied hair over the lit skin,
+        // ZTest Equal so it lands only where the skin won the depth test.
+        [HideInInspector] _PaintOverlay ("Overlay On Skin", Float) = 0
+        [HideInInspector] _SrcBlend ("Src Blend", Float) = 1
+        [HideInInspector] _DstBlend ("Dst Blend", Float) = 0
+        [HideInInspector] _SrcBlendA ("Src Blend Alpha", Float) = 1
+        [HideInInspector] _DstBlendA ("Dst Blend Alpha", Float) = 0
+        [HideInInspector] _ZWrite ("ZWrite", Float) = 1
+        [HideInInspector] _ZTest ("ZTest", Float) = 4
+
         [Header(Root Darkening)]
         _RootDarkening ("Length-Weighted Root Darkening", Range(0.0, 0.75)) = 0.28
 
@@ -187,6 +199,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             float _StubbleContrast;
             float _FadeTextureStrength;
             float _PaintDebugView;
+            float _PaintOverlay;
 
             float _RootDarkening;
 
@@ -318,7 +331,11 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             Tags { "LightMode" = "UniversalForward" }
 
             Cull Back
-            ZWrite On
+            // Replace mode: opaque (One Zero, ZWrite On, LEqual). Overlay mode (AET-52 A2): One OneMinusSrcAlpha with the
+            // destination alpha kept, ZWrite Off, ZTest Equal.
+            Blend [_SrcBlend] [_DstBlend], [_SrcBlendA] [_DstBlendA]
+            ZWrite [_ZWrite]
+            ZTest [_ZTest]
 
             HLSLPROGRAM
             #pragma target 4.5
@@ -326,9 +343,10 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             #pragma fragment FragForward
 
             #pragma shader_feature_local _AETHER_SHELL_LAYER
-            // shader_feature: the paint material is made at editor fit time and saved as an asset, so a build keeps the
-            // channel variant it uses. A material made at runtime in a player needs its variant in a ShaderVariantCollection.
-            #pragma shader_feature_local _SCALPUV_UV1 _SCALPUV_UV2 _SCALPUV_UV3 _SCALPUV_UV4 _SCALPUV_UV5 _SCALPUV_UV6 _SCALPUV_UV7
+            // multi_compile (AET-52): the fitter picks the free channel (UV1-UV7) at runtime, and a player cannot enable a
+            // stripped shader_feature variant, so a paint material made in a player needs all seven kept. Only this colour
+            // pass: in overlay mode (the A2 path) the skin owns shadows and depth, and the paint's other passes are off.
+            #pragma multi_compile_local _SCALPUV_UV1 _SCALPUV_UV2 _SCALPUV_UV3 _SCALPUV_UV4 _SCALPUV_UV5 _SCALPUV_UV6 _SCALPUV_UV7
 
             // Unity 6 URP Forward+ & Shadow keywords
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
@@ -447,8 +465,10 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 half fadeRamp = half(pow(fadeLen, max(_FadeCurve, 0.01)));
                 half coverage = saturate(porousMask * half(_MaxHairTintCoverage) * fadeRamp * scalpWeight);
 
-                // Skin base albedo + hair color tint (porous blend lets skin breathe at hairlines)
+                // Skin base albedo + hair color tint (porous blend lets skin breathe at hairlines). In overlay mode the
+                // avatar's own skin material has already drawn the skin, so the paint carries hair only (premultiplied).
                 half3 skinAlbedo = SAMPLE_TEXTURE2D(_SkinBaseMap, sampler_SkinBaseMap, IN.uv).rgb * _SkinTint.rgb;
+                if (_PaintOverlay > 0.5) skinAlbedo = half3(0.0, 0.0, 0.0);
                 half3 hairAlbedo = lerp(_HairBaseColor.rgb, _HairTipColor.rgb, saturate(lengthNorm * half(0.35)));
 
                 // Length-weighted root darkening (avoids dark hairline band on 0.5 mm skin-fade)
@@ -469,6 +489,10 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 half  lodBlend = half(saturate(max(_LodFallbackBlend, autoLodT) * _UseBakedFallback));
                 half3 bakedFallback = SAMPLE_TEXTURE2D(_BakedScalpFallbackTex, sampler_BakedScalpFallbackTex, IN.uv).rgb;
                 half3 finalAlbedo = lerp(detailedAlbedo, bakedFallback, lodBlend);
+                // Overlay alpha: the part of the pixel that is not the skin underneath (hair coverage, or the baked
+                // fallback where it takes over). Bare skin is skipped before any lighting.
+                half overlayAlpha = half(1.0) - (half(1.0) - coverage) * (half(1.0) - lodBlend);
+                if (_PaintOverlay > 0.5) clip(overlayAlpha - half(1.0 / 255.0));
 
                 // Setup URP InputData for Forward+ lighting
                 InputData inputData = (InputData)0;
@@ -583,6 +607,13 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                         dbg = AS_HairHighlightsApprox(strandFlowWS, Nd, Nd, Vd, Ld, shadedHair, 0.0, hairHighlight)
                             * saturate(dot(Nd, Ld) * 0.5 + 0.5) * mainLight.color;
                     return half4(dbg * hairWeight, 1.0);
+                }
+                if (_PaintOverlay > 0.5)
+                {
+                    // Premultiplied: the colour already carries the coverage (skin albedo is zero), so fog goes on
+                    // scaled by the same alpha, and the skin's own fogged colour shows through 1 - alpha.
+                    lighting = MixFogColor(lighting, unity_FogColor.rgb * overlayAlpha, inputData.fogCoord);
+                    return half4(lighting, overlayAlpha);
                 }
                 lighting = MixFog(lighting, inputData.fogCoord);
                 return half4(lighting, half(1.0));

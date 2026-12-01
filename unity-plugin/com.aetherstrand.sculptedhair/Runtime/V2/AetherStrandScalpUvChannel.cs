@@ -51,6 +51,15 @@ namespace AetherStrand.V2
     ///
     /// Head-bone-space rest point h to web space: w = (h - fitOffset) / fitScale per axis, then x negated (the V1 X mirror).
     /// </summary>
+    /// <summary>What AppendPaintSubmesh gathered (AET-52 A2).</summary>
+    public struct PaintSubmeshStats
+    {
+        public int Submesh;              // index of the appended paint submesh; -1 when no triangle is on the scalp
+        public int Triangles;            // triangles in the paint submesh
+        public int[] PerSourceSubmesh;   // triangles taken from each existing submesh
+        public int SourceSubmeshesUsed;  // existing submeshes that gave at least one triangle (above 1: ask the owner)
+    }
+
     public static class AetherStrandScalpUvChannel
     {
         /// <summary>First UV channel from <paramref name="first"/> to 7 that the mesh leaves empty, or -1.</summary>
@@ -449,7 +458,7 @@ namespace AetherStrand.V2
         }
 
         public static Material CreatePaintMaterial(Shader shader, Material skin, Texture2D mask, HairPresetV2 preset, double webToMm,
-            double maxLengthMm, int channel)
+            double maxLengthMm, int channel, Material hairCards = null)
         {
             var mat = new Material(shader) { name = "AetherStrand_ScalpPaint" };
             if (skin != null && skin.HasProperty("_BaseColor")) mat.SetColor("_SkinTint", skin.GetColor("_BaseColor"));
@@ -486,7 +495,99 @@ namespace AetherStrand.V2
                 mat.SetColor("_HairTipColor", hc);
             }
             SetMaterialChannel(mat, channel);
+            // One hair colour, one response: the paint takes the card material's diffuse and highlight values when given
+            // (AET-52 / AET-46). This is a copy at creation; a later edit to the cards needs MatchHairShading again.
+            if (hairCards != null) MatchHairShading(mat, hairCards);
             return mat;
+        }
+
+        /// <summary>
+        /// AET-52 A2: appends one submesh to a scalp-UV-baked head mesh holding every triangle with any corner on the
+        /// scalp (channel z above 0). It reuses the mesh's own vertex indices, so the paint draws the very vertices the
+        /// skin draws: same skinning, blendshapes, bounds and LOD, and a depth equal to the skin's per sample (ZTest
+        /// Equal). The existing submeshes and their order are unchanged. sourceSubmeshes limits the triangles to the slots
+        /// the avatar owner confirmed (null = every slot). When more than one slot gives triangles
+        /// (stats.SourceSubmeshesUsed above 1), report the counts and have the owner confirm the slots: an eye, lash or
+        /// teeth slot near the scalp can pick up a few. Returns the new submesh index, or -1 (mesh unchanged) when no
+        /// triangle is on the scalp.
+        /// </summary>
+        public static int AppendPaintSubmesh(Mesh baked, int channel, IList<int> sourceSubmeshes, out PaintSubmeshStats stats)
+        {
+            if (baked == null) throw new ArgumentNullException(nameof(baked));
+            if (channel < 1 || channel > 7) throw new ArgumentOutOfRangeException(nameof(channel));
+            int subs = baked.subMeshCount;
+            stats = new PaintSubmeshStats { Submesh = -1, PerSourceSubmesh = new int[subs] };
+            var uv = new List<Vector3>();
+            baked.GetUVs(channel, uv);
+            if (uv.Count != baked.vertexCount) throw new ArgumentException("UV channel " + channel + " is not baked on " + baked.name);
+            var indices = new int[subs][];
+            var topology = new MeshTopology[subs];
+            var paint = new List<int>();
+            for (int s = 0; s < subs; s++)
+            {
+                topology[s] = baked.GetTopology(s);
+                indices[s] = baked.GetIndices(s);
+                if (topology[s] != MeshTopology.Triangles || (sourceSubmeshes != null && !sourceSubmeshes.Contains(s))) continue;
+                int[] idx = indices[s];
+                for (int t = 0; t + 2 < idx.Length; t += 3)
+                {
+                    int a = idx[t], b = idx[t + 1], c = idx[t + 2];
+                    if (uv[a].z <= 0f && uv[b].z <= 0f && uv[c].z <= 0f) continue;
+                    paint.Add(a); paint.Add(b); paint.Add(c);
+                    stats.PerSourceSubmesh[s]++;
+                }
+                if (stats.PerSourceSubmesh[s] > 0) stats.SourceSubmeshesUsed++;
+            }
+            if (paint.Count == 0) return -1;
+            // Raising subMeshCount and setting every submesh again keeps the existing index lists exactly as they were.
+            baked.subMeshCount = subs + 1;
+            for (int s = 0; s < subs; s++) baked.SetIndices(indices[s], topology[s], s, false);
+            baked.SetIndices(paint, MeshTopology.Triangles, subs, false);
+            stats.Submesh = subs;
+            stats.Triangles = paint.Count / 3;
+            return subs;
+        }
+
+        /// <summary>
+        /// AET-52 A2: sets a ScalpFadeV2 paint material to draw as a colour-only overlay on its own submesh of the head
+        /// (AppendPaintSubmesh). The avatar's skin material keeps drawing the head (colour, depth, normals, shadows,
+        /// motion vectors); the paint blends hair over the lit skin, premultiplied, where the fade mask says hair, and
+        /// only where the skin won the depth test (ZTest Equal), so hair cards in front keep their samples. Queue
+        /// Transparent-1: after the card core writes its depth (AlphaTest queue) and before the transparent tips blend.
+        /// The paint's shadow, depth, depth-normal, motion-vector and meta passes are off; the skin owns those.
+        /// </summary>
+        public static void ConfigurePaintOverlay(Material paint)
+        {
+            if (paint == null) throw new ArgumentNullException(nameof(paint));
+            paint.SetFloat("_PaintOverlay", 1f);
+            paint.SetFloat("_SrcBlend", (float)BlendMode.One);
+            paint.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            paint.SetFloat("_SrcBlendA", (float)BlendMode.Zero);
+            paint.SetFloat("_DstBlendA", (float)BlendMode.One);
+            paint.SetFloat("_ZWrite", 0f);
+            paint.SetFloat("_ZTest", (float)CompareFunction.Equal);
+            paint.renderQueue = (int)RenderQueue.Transparent - 1;
+            foreach (string pass in new[] { "ShadowCaster", "DepthOnly", "DepthNormals", "MotionVectors", "Meta" })
+                paint.SetShaderPassEnabled(pass, false);
+        }
+
+        /// <summary>
+        /// The head renderer's material list with the paint in the paint submesh's slot (AET-52 A2). The list must hold
+        /// exactly one material per existing submesh: a surplus material already redraws the last submesh and would
+        /// draw the paint submesh with a skin material, and a short list would put the paint in the wrong slot. Both
+        /// throw with the counts so the avatar owner can fix the list first.
+        /// </summary>
+        public static Material[] WithPaintSlot(Material[] skinMaterials, Material paint, int paintSubmesh)
+        {
+            if (paint == null) throw new ArgumentNullException(nameof(paint));
+            int have = skinMaterials == null ? 0 : skinMaterials.Length;
+            if (paintSubmesh < 0 || have != paintSubmesh)
+                throw new InvalidOperationException("the head renderer has " + have + " material(s) for " + paintSubmesh +
+                    " submesh(es); it needs exactly one per submesh before the paint slot is added");
+            var all = new Material[paintSubmesh + 1];
+            if (have > 0) Array.Copy(skinMaterials, all, have);
+            all[paintSubmesh] = paint;
+            return all;
         }
 
         /// <summary>

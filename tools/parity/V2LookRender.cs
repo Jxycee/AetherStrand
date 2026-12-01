@@ -339,22 +339,24 @@ public static class V2LookRender
         string paintJson = "null";
         if (ParityRender.Env("SC_V2_PAINT", "1") != "0")
         {
-            paintJson = PaintHead(surface.Renderer, head, fit, preset, surfaceCfg, tag);
-            // The painted hair shades with the card material's diffuse style (AET-46).
-            AetherStrandScalpUvChannel.MatchHairShading(surface.Renderer.sharedMaterial, core);
+            // SC_V2_SKINTEST=1 (AET-52 proof): a URP Lit skin with a patterned base map and a strong normal map, made here,
+            // so a render shows whether the fade keeps the avatar's own skin inputs.
+            if (ParityRender.Env("SC_V2_SKINTEST", "0") == "1") surface.Renderer.sharedMaterial = SkinTestMaterial(surface.Renderer.sharedMaterial);
+            // The painted hair shades with the card material's diffuse style (AET-46): CreatePaintMaterial copies it.
+            paintJson = PaintHead(surface.Renderer, head, fit, preset, surfaceCfg, tag, core);
             // SC_V2_PAINTMAT goes on after the card values are copied, so it can override them too.
             foreach (string kv in ParityRender.Env("SC_V2_PAINTMAT", "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 string[] p = kv.Split('=');
                 if (p.Length != 2) continue;
                 Color mc;
-                if (p[1].StartsWith("#") && ColorUtility.TryParseHtmlString(p[1], out mc)) surface.Renderer.sharedMaterial.SetColor(p[0], mc);
-                else surface.Renderer.sharedMaterial.SetFloat(p[0], float.Parse(p[1], CultureInfo.InvariantCulture));
+                if (p[1].StartsWith("#") && ColorUtility.TryParseHtmlString(p[1], out mc)) s_paint.SetColor(p[0], mc);
+                else s_paint.SetFloat(p[0], float.Parse(p[1], CultureInfo.InvariantCulture));
                 Debug.Log("V2LOOK paint override " + p[0] + " = " + p[1]);
             }
             // Term isolation (AET-46): SC_V2_PAINT_KK / SC_V2_PAINT_RING override the paint's highlight weights,
             // SC_V2_PAINT_DEBUG sets its debug view (1 flow, 2 normal), SC_V2_CARD_SHVIS=0 turns off the cards' L1 SH self-shadow.
-            Material pm = surface.Renderer.sharedMaterial;
+            Material pm = s_paint;
             string kk = ParityRender.Env("SC_V2_PAINT_KK", ""), ring = ParityRender.Env("SC_V2_PAINT_RING", ""), pdbg = ParityRender.Env("SC_V2_PAINT_DEBUG", "");
             if (kk != "") pm.SetFloat("_HairKKWeight", float.Parse(kk, System.Globalization.CultureInfo.InvariantCulture));
             if (ring != "") pm.SetFloat("_HairRingWeight", float.Parse(ring, System.Globalization.CultureInfo.InvariantCulture));
@@ -366,7 +368,7 @@ public static class V2LookRender
         if (dterm != "")
         {
             float dv = float.Parse(dterm, CultureInfo.InvariantCulture);
-            if (paintJson != "null") surface.Renderer.sharedMaterial.SetFloat("_PaintDebugView", dv);
+            if (paintJson != "null") s_paint.SetFloat("_PaintDebugView", dv);
             core.SetFloat("_HairDebugView", dv); tips.SetFloat("_HairDebugView", dv);
         }
         if (ParityRender.Env("SC_V2_CARD_SHVIS", "1") == "0") { core.SetFloat("_SHShadowStrength", 0f); tips.SetFloat("_SHShadowStrength", 0f); }
@@ -547,7 +549,9 @@ public static class V2LookRender
             At(prefix + "crown", 0.0, 0.93, 0.22f, 0f);
         };
 
-        Material paint = headR.sharedMaterial;
+        // The paint is its own slot in submesh mode (AET-52 A2), slot 0 (the whole head) in replace mode.
+        Material paint = s_paint != null ? s_paint : headR.sharedMaterial;
+        int paintSlot = s_paint != null ? s_paintSlot : 0;
         var dbg = new Material(paint) { name = "CL6Debug" };
         dbg.SetColor("_HairBaseColor", new Color(0.85f, 0.05f, 0.05f)); dbg.SetColor("_HairTipColor", new Color(0.85f, 0.05f, 0.05f));
         dbg.SetFloat("_FadeStartMm", 0f); dbg.SetFloat("_FadeFullMm", 0.5f); dbg.SetFloat("_FadeCurve", 1f);
@@ -576,7 +580,13 @@ public static class V2LookRender
         Debug.Log("V2LOOK cl6 root dots " + curves.Count + ", lifted to the skin (root under or within 0.6 mm of it) " + sunk);
         Renderer headDraw = headR, hairDraw = hairR;
         bool showHair = hairR.enabled;
-        Action<bool> Debug_ = on => { headDraw.sharedMaterial = on ? dbg : paint; hairDraw.enabled = !on && showHair; dotsGo.SetActive(on); };
+        Action<bool> Debug_ = on =>
+        {
+            Material[] mats = headDraw.sharedMaterials;
+            mats[paintSlot] = on ? dbg : paint;
+            headDraw.sharedMaterials = mats;
+            hairDraw.enabled = !on && showHair; dotsGo.SetActive(on);
+        };
 
         Places("cl6_");
         Debug_(true); Places("dbg_"); Debug_(false);
@@ -660,8 +670,52 @@ public static class V2LookRender
 
     // CL-6: scalp UV channel on the head mesh + ScalpFadeV2 material (mask from the preset's own scalp fields, so the paint
     // and the card roots read one field). Returns the report JSON.
-    static string PaintHead(SkinnedMeshRenderer smr, Transform head, HeadFit.Fit fit, HairPresetV2 preset, ScalpSurfaceConfig cfg, string tag)
+    // The paint material and its slot on the head renderer, set by PaintHead (slot 0 = replace mode).
+    static Material s_paint;
+    static int s_paintSlot;
+
+    static Material SkinTestMaterial(Material was)
     {
+        const int N = 512;
+        var baseTex = new Texture2D(N, N, TextureFormat.RGBA32, true) { name = "SkinTestBase", wrapMode = TextureWrapMode.Repeat };
+        var nrmTex = new Texture2D(N, N, TextureFormat.RGBA32, true, true) { name = "SkinTestNormal", wrapMode = TextureWrapMode.Repeat };
+        var bp = new Color32[N * N];
+        var np = new Color32[N * N];
+        // 16 x 16 checker in two skin tones, and a 24 x 24 egg-crate height field for the normals.
+        const float cells = 24f, amp = 0.9f;
+        for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                bool odd = (((x * 16) / N) + ((y * 16) / N)) % 2 == 1;
+                bp[y * N + x] = odd ? new Color32(190, 132, 108, 255) : new Color32(238, 202, 178, 255);
+                float ax = 2f * Mathf.PI * cells * x / N, ay = 2f * Mathf.PI * cells * y / N;
+                float dx = amp * Mathf.Cos(ax) * Mathf.Sin(ay), dy = amp * Mathf.Sin(ax) * Mathf.Cos(ay);
+                Vector3 n = new Vector3(-dx, -dy, 1f).normalized;
+                // RGBA = (x, y, z, 1) unpacks right through UnpackNormalRGorAG (alpha x red = x, then AG = (x, y)).
+                np[y * N + x] = new Color32((byte)(255f * (n.x * 0.5f + 0.5f)), (byte)(255f * (n.y * 0.5f + 0.5f)), (byte)(255f * (n.z * 0.5f + 0.5f)), 255);
+            }
+        baseTex.SetPixels32(bp); baseTex.Apply(true);
+        nrmTex.SetPixels32(np); nrmTex.Apply(true);
+        var m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "SkinTest" };
+        m.SetTexture("_BaseMap", baseTex);
+        m.SetTextureScale("_BaseMap", new Vector2(4f, 4f));
+        m.SetColor("_BaseColor", Color.white);
+        m.SetTexture("_BumpMap", nrmTex);
+        m.SetTextureScale("_BumpMap", new Vector2(4f, 4f));
+        m.SetFloat("_BumpScale", 1.5f);
+        m.EnableKeyword("_NORMALMAP");
+        m.SetFloat("_Smoothness", 0.45f);
+        Debug.Log("V2LOOK skin test material on slot 0 (was " + (was != null ? was.name : "none") + ")");
+        return m;
+    }
+
+    static string PaintHead(SkinnedMeshRenderer smr, Transform head, HeadFit.Fit fit, HairPresetV2 preset, ScalpSurfaceConfig cfg, string tag,
+        Material hairCards)
+    {
+        // SC_V2_PAINTMODE: submesh (AET-52 A2: the paint is one more submesh and material on the head, drawn over the
+        // avatar's own skin; the default since the a52 renders) or replace (the paint material replaces the head
+        // material, the old path, kept for comparison).
+        string mode = ParityRender.Env("SC_V2_PAINTMODE", "submesh");
         Mesh src = smr.sharedMesh;
         int ch = AetherStrandScalpUvChannel.FindFreeUvChannel(src, 1);
         if (ch < 0) throw new Exception("no free UV channel on " + src.name);
@@ -675,6 +729,15 @@ public static class V2LookRender
         }
         AetherStrandScalpUvChannel.BakeRest(smr, head, out Vector3[] rp, out Vector3[] rn);
         Mesh baked = AetherStrandScalpUvChannel.Bake(src, rp, rn, fit.offset, fit.scale, cfg, ws, ch, out ScalpUvBakeStats st);
+        int paintSub = -1;
+        if (mode == "submesh")
+        {
+            paintSub = AetherStrandScalpUvChannel.AppendPaintSubmesh(baked, ch, null, out PaintSubmeshStats ps);
+            if (paintSub < 0) throw new Exception("no head triangle is on the scalp; nothing to paint");
+            Debug.Log("V2LOOK paint submesh " + paintSub + ": " + ps.Triangles + " triangles from slots [" + string.Join(",", ps.PerSourceSubmesh) + "]" +
+                (ps.SourceSubmeshesUsed > 1 ? " - more than one slot: the avatar owner should confirm them" : ""));
+        }
+        else if (mode != "replace") throw new Exception("SC_V2_PAINTMODE is '" + mode + "'; use submesh or replace");
         AssetDatabase.CreateAsset(baked, "Assets/Parity/V2Look_" + tag + "_Head.asset");
         smr.sharedMesh = baked;
 
@@ -709,12 +772,17 @@ public static class V2LookRender
         Texture2D mask = AetherStrandScalpUvChannel.BakeFieldMaskTexture(preset.ScalpFields, 256, 128, webToMm, maxLenMm);
 
         Material mat = AetherStrandScalpUvChannel.CreatePaintMaterial(Shader.Find("AetherStrand/ScalpFadeV2_URP"), smr.sharedMaterial, null,
-            preset, webToMm, maxLenMm, ch);
+            preset, webToMm, maxLenMm, ch, hairCards);
+        if (paintSub >= 0) AetherStrandScalpUvChannel.ConfigurePaintOverlay(mat);
         AssetDatabase.CreateAsset(mat, "Assets/Parity/V2Look_" + tag + "_Paint.mat");
         // The mask goes into the material asset first; a texture reference set before CreateAsset was dropped (null at render).
         AssetDatabase.AddObjectToAsset(mask, mat);
         mat.SetTexture("_FollicleMaskTex", mask);
-        smr.sharedMaterial = mat;
+        if (paintSub >= 0) smr.sharedMaterials = AetherStrandScalpUvChannel.WithPaintSlot(smr.sharedMaterials, mat, paintSub);
+        else smr.sharedMaterial = mat;
+        s_paint = mat;
+        s_paintSlot = paintSub >= 0 ? paintSub : 0;
+        Debug.Log("V2LOOK paint mode " + mode + ", head materials [" + string.Join(", ", Array.ConvertAll(smr.sharedMaterials, x => x != null ? x.name : "null")) + "]");
 
         string json = string.Format(CultureInfo.InvariantCulture,
             "{{ \"channel\": {0}, \"vertices\": {1}, \"out\": {2}, \"split\": {3}, \"shifted\": {4}, \"seamTris\": {5}, \"onScalp\": {6}, " +
