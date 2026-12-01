@@ -1605,7 +1605,7 @@
     "shortWidthScale": 0.9,
     "archRatio": 0.26,
     "rootTaper": 0.85,
-    "tipTaper": 0.0,
+    "tipTaper": 0.55,
     "tipTaperPower": 0.8,
     "fadeTipTaper": 0.0,
     "fadeTipTaperPower": 1.0,

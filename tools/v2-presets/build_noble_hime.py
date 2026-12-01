@@ -138,4 +138,9 @@ simple['presetId'] = 'noble_hime_simple_v2'
 simple['displayName'] = 'Noble Hime, simplified (clean locks)'
 simple['description'] = 'Clean-lock variant of the noble hime: wide locks instead of thin stray tips. ' + p['description']
 simple['lockStage'] = {'cleanTips': 1.0}
+# A clean lock needs its own tip shape. The tipTaper 0 inherited from the undercut overrides bluntTip and pinches every
+# card to a point; harmless under 1300 thin children, but five times fewer wide cards then leave triangle gaps at the hem
+# (back-view geometric cover y -0.55..-0.6: 20% at 0, 89% at 0.3, 96% at 0.55). 0.55 is bluntTip's own default and reads
+# as the reference's blunt bangs and hem (renders himeS1-S3, docs/previews/v2-slice2/aet45/og8_*).
+simple['ribbonStyle']['tipTaper'] = 0.55
 write(simple, 'nobleHimeSimpleV2Preset.json')

@@ -1555,19 +1555,22 @@ export function generateChildCards(
     const g = guides[gi];
     const n = g.points.length;
     // Clean locks: a main-lock guide keeps only the unmerged share of its children (its card widens instead).
+    // Every slot still draws its 4 numbers, so merging never shifts the roots of later children (fade ones included).
+    const slots = g.targetLength < threshold ? cfg.fadeCount : cfg.mainCount;
     const count = g.targetLength < threshold ? cfg.fadeCount : Math.round(cfg.mainCount * (1 - clean));
-    if (count <= 0 || n < 2) continue;
+    if (slots <= 0 || n < 2) continue;
 
     const gsp = evalScalpSurface(g.rootUv.x, g.rootUv.y, surface);
     const phase = g.seed * 2 * Math.PI;
     const parentFade = g.targetLength < threshold;
     const parentArc = arcLength(g.points);
 
-    for (let k = 0; k < count; k++) {
+    for (let k = 0; k < slots; k++) {
       const rAngle = rng.nextFloat();
       const rDist = rng.nextFloat();
       const rLen = rng.nextFloat();
       const childSeed = rng.nextFloat();
+      if (k >= count) continue; // merged into the guide's card
 
       // Evenly spread around the guide (jitter within +/-40% of a slot); distance area-uniform over
       // an annulus from 0.5 to 1 x spread x radius, so children do not stack on the guide.

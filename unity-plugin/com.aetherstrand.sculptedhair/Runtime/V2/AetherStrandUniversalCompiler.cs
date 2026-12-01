@@ -1406,21 +1406,24 @@ namespace AetherStrand.V2
                 CompiledGuideCurve g = guides[gi];
                 int n = g.Points.Length;
                 // Clean locks: a main-lock guide keeps only the unmerged share of its children (its card widens instead).
+                // Every slot still draws its 4 numbers, so merging never shifts the roots of later children (fade ones included).
                 // Floor(x + 0.5) matches JavaScript Math.round (Math.Round would round half to even).
+                int slots = g.TargetLength < threshold ? cfg.FadeCount : cfg.MainCount;
                 int count = g.TargetLength < threshold ? cfg.FadeCount : (int)Math.Floor(cfg.MainCount * (1.0 - clean) + 0.5);
-                if (count <= 0 || n < 2) continue;
+                if (slots <= 0 || n < 2) continue;
 
                 ScalpSurfacePoint gsp = AetherStrandScalpFields.EvalScalpSurface(g.RootUv.x, g.RootUv.y, surface);
                 double phase = g.Seed * 2.0 * Math.PI;
                 bool parentFade = g.TargetLength < threshold;
                 double parentArc = ArcLength(g.Points);
 
-                for (int k = 0; k < count; k++)
+                for (int k = 0; k < slots; k++)
                 {
                     double rAngle = rng.NextDouble();
                     double rDist = rng.NextDouble();
                     double rLen = rng.NextDouble();
                     double childSeed = rng.NextDouble();
+                    if (k >= count) continue; // merged into the guide's card
 
                     // Evenly spread around the guide (jitter within +/-40% of a slot); distance area-uniform
                     // over an annulus from 0.5 to 1 x Spread x radius, so children do not stack on the guide.
