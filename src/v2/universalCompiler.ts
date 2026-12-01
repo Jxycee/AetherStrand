@@ -259,6 +259,25 @@ export interface ChildCardConfig {
 }
 
 /**
+ * Lock stage (AET-45): how a main-lock guide and its children read at the silhouette. Absent or cleanTips 0 = stray
+ * tips (the guide and each child are thin cards with their own tips, as before).
+ */
+export interface LockStageConfig {
+  /**
+   * 0..1 tip style. 0 = stray tips; 1 = clean locks: the children of each main-lock guide are merged into the guide's
+   * own card, which widens by the clump it replaces (2 x childCards.spread x the guide's blue-noise radius), so the
+   * lock is one wide card with one tip (shape from ribbonStyle tipTaper / bluntTip). Between, that share of the
+   * children is merged and the card widens by the same share. Fade-zone guides and InnerMass are unchanged.
+   */
+  cleanTips: number;
+}
+
+/** Share of a main-lock guide's children merged into its card (lockStage.cleanTips, clamped). */
+export function lockCleanShare(preset: HairPresetV2): number {
+  return clamp01(preset.lockStage?.cleanTips ?? 0);
+}
+
+/**
  * InnerMass cards (CardLayerId.InnerMass): the flat under-layer of game hair cards. Per main-lock
  * guide, wide cards root on the scalp, follow the guide's flow laid onto the head at the push-out
  * margin, and stop at the edge of the main-lock zone. They hide the scalp under lifted outer locks,
@@ -374,6 +393,8 @@ export interface HairPresetV2 {
   modifiers: HairModifierConfig[];
   ribbonStyle: RibbonStyleConfig;
   childCards?: ChildCardConfig;
+  /** Lock stage (AET-45): stray tips vs clean locks. Absent = stray tips. */
+  lockStage?: LockStageConfig;
   innerMass?: InnerMassConfig;
   appearance?: HairAppearanceConfig;
 }
@@ -1528,11 +1549,13 @@ export function generateChildCards(
   const jitter = clamp01(cfg.lengthJitter);
   const rootOffset = preset.guideGeneration.rootOffset;
   const row = resolveHairlineRow(preset.guideGeneration);
+  const clean = lockCleanShare(preset);
 
   for (let gi = 0; gi < guides.length; gi++) {
     const g = guides[gi];
     const n = g.points.length;
-    const count = g.targetLength < threshold ? cfg.fadeCount : cfg.mainCount;
+    // Clean locks: a main-lock guide keeps only the unmerged share of its children (its card widens instead).
+    const count = g.targetLength < threshold ? cfg.fadeCount : Math.round(cfg.mainCount * (1 - clean));
     if (count <= 0 || n < 2) continue;
 
     const gsp = evalScalpSurface(g.rootUv.x, g.rootUv.y, surface);
@@ -1874,6 +1897,7 @@ function prepareHairPresetV2(
   const innerStart = guides.length + children.length;
   const im = preset.innerMass;
   const childWidth = preset.childCards && preset.childCards.widthScale > 0 ? preset.childCards.widthScale : 1;
+  const lockClean = lockCleanShare(preset);
 
   // Step 4 & 5: Guide-Shell silhouette clamp + Analytical Head SDF push-out
   let sdfPushedPoints = 0;
@@ -1963,6 +1987,8 @@ function prepareHairPresetV2(
     let cardWidth = isFade ? style.baseWidth * style.shortWidthScale : style.baseWidth;
     if (isInner && im) cardWidth = style.baseWidth * im.widthScale;
     else if (g.parentIndex >= 0) cardWidth *= childWidth;
+    // Clean locks: a main-lock guide's card takes the width of the clump whose children were merged into it.
+    else if (!isFade && lockClean > 0 && preset.childCards) cardWidth += lockClean * 2 * preset.childCards.spread * g.rootRadius;
     // InnerMass edges stay in the main-lock zone: the ribbon narrows where the zone edge is closer than
     // half its width (the centre line was already cut at the edge).
     const pointMaxWidth = isInner

@@ -203,8 +203,24 @@ namespace AetherStrand.V2
         public List<HairModifierConfig> Modifiers = new List<HairModifierConfig>();
         public RibbonStyleConfig RibbonStyle;
         public ChildCardConfig ChildCards;
+        public LockStageConfig LockStage;
         public InnerMassConfig InnerMass;
         public HairAppearanceConfig Appearance;
+    }
+
+    /// <summary>
+    /// Lock stage (AET-45): how a main-lock guide and its children read at the silhouette. Absent or CleanTips 0 = stray
+    /// tips (the guide and each child are thin cards with their own tips, as before). Mirrors LockStageConfig in
+    /// universalCompiler.ts.
+    /// </summary>
+    [Serializable]
+    public struct LockStageConfig
+    {
+        /// <summary>0..1 tip style. 0 = stray tips; 1 = clean locks: the children of each main-lock guide are merged
+        /// into the guide's own card, which widens by the clump it replaces (2 x ChildCards.Spread x the guide's
+        /// blue-noise radius). Between, that share of the children is merged and the card widens by the same share.
+        /// Fade-zone guides and InnerMass are unchanged.</summary>
+        public double CleanTips;
     }
 
     /// <summary>
@@ -1356,6 +1372,9 @@ namespace AetherStrand.V2
             return copy;
         }
 
+        /// <summary>Share of a main-lock guide's children merged into its card (LockStage.CleanTips, clamped).</summary>
+        public static double LockCleanShare(HairPresetV2 preset) => Mathd.Clamp01(preset.LockStage.CleanTips);
+
         /// <summary>
         /// Step 3b: child cards per guide (AET-27 coverage). Runs after the modifier stack, so children
         /// inherit the final guide shape, and before the shell clamp and SDF push-out, so they get the
@@ -1380,12 +1399,15 @@ namespace AetherStrand.V2
             double jitter = Mathd.Clamp01(cfg.LengthJitter);
             double rootOffset = preset.GuideGeneration.RootOffset;
             HairlineRowConfig row = ResolveHairlineRow(preset.GuideGeneration);
+            double clean = LockCleanShare(preset);
 
             for (int gi = 0; gi < guides.Count; gi++)
             {
                 CompiledGuideCurve g = guides[gi];
                 int n = g.Points.Length;
-                int count = g.TargetLength < threshold ? cfg.FadeCount : cfg.MainCount;
+                // Clean locks: a main-lock guide keeps only the unmerged share of its children (its card widens instead).
+                // Floor(x + 0.5) matches JavaScript Math.round (Math.Round would round half to even).
+                int count = g.TargetLength < threshold ? cfg.FadeCount : (int)Math.Floor(cfg.MainCount * (1.0 - clean) + 0.5);
                 if (count <= 0 || n < 2) continue;
 
                 ScalpSurfacePoint gsp = AetherStrandScalpFields.EvalScalpSurface(g.RootUv.x, g.RootUv.y, surface);
@@ -1745,6 +1767,7 @@ namespace AetherStrand.V2
             int innerStart = guides.Count + children.Count;
             InnerMassConfig im = preset.InnerMass;
             double childWidth = preset.ChildCards.WidthScale > 0.0 ? preset.ChildCards.WidthScale : 1.0;
+            double lockClean = LockCleanShare(preset);
 
             // Steps 4 & 5: Guide-Shell clamp + Analytical Head SDF push-out
             int sdfPushedPoints = 0;
@@ -1824,6 +1847,8 @@ namespace AetherStrand.V2
                 double cardWidth = isFade ? style.BaseWidth * style.ShortWidthScale : style.BaseWidth;
                 if (isInner) cardWidth = style.BaseWidth * im.WidthScale;
                 else if (g.ParentIndex >= 0) cardWidth *= childWidth;
+                // Clean locks: a main-lock guide's card takes the width of the clump whose children were merged into it.
+                else if (!isFade && lockClean > 0.0) cardWidth += lockClean * 2.0 * preset.ChildCards.Spread * g.RootRadius;
                 // InnerMass edges stay in the main-lock zone: the ribbon narrows where the zone edge is closer
                 // than half its width (the centre line was already cut at the edge).
                 double[] pointMaxWidth = isInner ? InnerMassWidthCaps(preset, surface, g.Points, frames, cardWidth) : null;

@@ -120,8 +120,22 @@ p['ribbonStyle']['bluntTip'] = True
 p['innerMass']['lengthScale'] = 0.25
 p['appearance']['baseColor'] = '#1c1b1f'
 
-out = os.path.join(PRESETS, 'nobleHimeV2Preset.json')
-with open(out, 'w', encoding='utf-8', newline='\n') as fh:
-    json.dump(p, fh, indent=2)
-    fh.write('\n')
-print('wrote', out)
+def write(preset, name):
+    out = os.path.join(PRESETS, name)
+    with open(out, 'w', encoding='utf-8', newline='\n') as fh:
+        json.dump(preset, fh, indent=2)
+        fh.write('\n')
+    print('wrote', out)
+
+
+# The noble hime keeps its thin stray tips (Jaycee, Dec 1: they look natural), so its lock stage stays at the stray end.
+write(p, 'nobleHimeV2Preset.json')
+
+# Simplified hime: the same style at the clean-lock end of the AET-45 lock stage (each main lock's children merged into
+# one wide card), so the lock stage is checked on long hair as well as the undercut. Everything else is shared.
+simple = json.loads(json.dumps(p))
+simple['presetId'] = 'noble_hime_simple_v2'
+simple['displayName'] = 'Noble Hime, simplified (clean locks)'
+simple['description'] = 'Clean-lock variant of the noble hime: wide locks instead of thin stray tips. ' + p['description']
+simple['lockStage'] = {'cleanTips': 1.0}
+write(simple, 'nobleHimeSimpleV2Preset.json')
