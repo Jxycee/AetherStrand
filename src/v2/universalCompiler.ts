@@ -321,6 +321,64 @@ export interface LockStageConfig {
   cleanTips: number;
 }
 
+/**
+ * Short-hair lock stage (AET-45): the main-lock zone as a few wide locks, the way stylised game hair builds short cuts
+ * (one wide-root card per lock that tapers to a point, lifted off the scalp) instead of many thin ribbons combed flat
+ * onto the head. The main-lock guides (length at or above lengthLayerThreshold, after the modifier stack) are thinned
+ * to lockCount by blue-noise gap; each kept root grows a lock along a sweep field out of a whorl, pitched off the
+ * scalp by lift. Fade-zone guides are unchanged. Child cards copy the locks as thin strands and lie childSink under
+ * them, so they read as detail under and between locks. Absent or lockCount < 1 = off (presets compile as before).
+ */
+export interface ShortLockStageConfig {
+  /** Main locks over the main-lock zone. */
+  lockCount: number;
+  /** Lock card width at the root (preset units); the card keeps it through the root (no root swell). */
+  rootWidth: number;
+  /** 0..1 tip point: the card's width at the tip is (1 - tipPoint) x rootWidth (1 = a point). */
+  tipPoint: number;
+  /** Lock length relative to the length of the main-lock guide it regrows (after the modifier stack). 0 means 1. */
+  lengthScale: number;
+  lift: ShortLockLiftConfig;
+  sweep: ShortLockSweepConfig;
+  /** Random turn of each lock about the scalp normal (+/- jitterDeg) and of its pitch (+/- half that), degrees. */
+  jitterDeg: number;
+  /** How far a lock's child strands lie under it (preset units, along the head SDF gradient). */
+  childSink: number;
+  /**
+   * True: hairline-row guides keep the shape the guide stack gave them. Absent or false: they follow the sweep field
+   * and region lift too (own length, own seed, every row guide kept), so the fringe row rises with the fringe locks
+   * instead of hanging over the forehead.
+   */
+  keepRow?: boolean;
+}
+
+/**
+ * Pitch of a lock off the scalp tangent toward the scalp normal at its root, degrees (above 90 turns it back over its
+ * own sweep: a fringe at 110 juts up and forward off a forehead the sweep runs down). The region: the front of the
+ * head with a sweep not running back = fringe, the back of the head sweeping down = nape, the rest = crown; between,
+ * the pitch blends.
+ */
+export interface ShortLockLiftConfig {
+  fringe: number;
+  crown: number;
+  nape: number;
+  /** 0..1: share of the pitch the lock has lost by its tip (it bends back toward the head). */
+  bend: number;
+}
+
+/** Sweep field: locks run outward from the whorl at (u, v) in canonical scalp coordinates, turned turnDeg about the scalp normal. */
+export interface ShortLockSweepConfig {
+  u: number;
+  v: number;
+  turnDeg: number;
+}
+
+/** The short-lock stage when it is on (lockCount >= 1), else null. */
+export function resolveShortLockStage(preset: HairPresetV2): ShortLockStageConfig | null {
+  const s = preset.shortLocks;
+  return s && Math.floor(s.lockCount) >= 1 ? s : null;
+}
+
 /** Main-lock tip taper from ribbonStyle.tipTaperGrid at a guide root (never below 0). */
 function lockTipTaper(grid: number[], sf: ScalpFieldGrid2D, rootUv: { x: number; y: number }): number {
   return Math.max(0, sampleGridBilinear(grid, sf.width, sf.height, rootUv.x, rootUv.y));
@@ -455,6 +513,8 @@ export interface HairPresetV2 {
   childCards?: ChildCardConfig;
   /** Lock stage (AET-45): stray tips vs clean locks. Absent = stray tips. */
   lockStage?: LockStageConfig;
+  /** Short-hair lock stage (AET-45). Absent = off. */
+  shortLocks?: ShortLockStageConfig;
   innerMass?: InnerMassConfig;
   appearance?: HairAppearanceConfig;
 }
@@ -470,6 +530,15 @@ export interface CompiledGuideCurve {
   isHairlineRow?: boolean;
   /** Index of the parent guide for a child card, -1 for a guide. */
   parentIndex: number;
+  /** A lock of the short-lock stage (shortLocks). */
+  isShortLock?: boolean;
+  /** A hairline-row guide the short-lock stage regrew along its sweep field (shortLocks.keepRow off). */
+  isSweptRow?: boolean;
+  /**
+   * Main-lock guides the short-lock stage dropped just before this curve. Child generation draws their child slots
+   * anyway, so turning the stage on never moves the roots of other guides' children (fade ones included).
+   */
+  childRngSkip?: number;
   points: Vec3[];
 }
 
@@ -991,7 +1060,7 @@ function runBridson(
 }
 
 /** Removes the root with the smallest normalised nearest-neighbour gap until `target` remain. */
-function thinToCount(roots: GuideRootSample[], target: number): GuideRootSample[] {
+function thinToCount<T extends { position: Vec3; radius: number }>(roots: T[], target: number): T[] {
   const alive = roots.map(() => true);
   let count = roots.length;
   while (count > target) {
@@ -1232,6 +1301,143 @@ export function generateBaseGuides(
   }
 
   return guides;
+}
+
+const SHORT_LOCK_SEED_SALT = 0x5ec7105b;
+
+/** A curve whose height the short-lock stage set (a lock or a swept row guide): no guide shell, no shell excess. */
+function isStageShaped(g: CompiledGuideCurve): boolean {
+  return g.isShortLock === true || g.isSweptRow === true;
+}
+
+/**
+ * Short-lock stage (ShortLockStageConfig): main-lock guides thinned to lockCount, each kept root regrown as a lock.
+ * Hairline-row guides are regrown along the same sweep field unless keepRow is set. Fade-zone guides and the order of
+ * everything kept are unchanged.
+ */
+export function generateShortLocks(
+  preset: HairPresetV2,
+  surface: ScalpSurfaceConfig,
+  guides: readonly CompiledGuideCurve[],
+): CompiledGuideCurve[] {
+  const sl = resolveShortLockStage(preset);
+  if (!sl) return guides.slice();
+  const threshold = preset.ribbonStyle.lengthLayerThreshold;
+  // Hairline-row guides are never locks: they keep their protected row (child-root limits, no InnerMass).
+  const isMain = (g: CompiledGuideCurve) => !g.isHairlineRow && g.targetLength >= threshold && g.points.length >= 2;
+  const main = guides
+    .map((g, i) => ({ i, position: g.points[0], radius: g.rootRadius }))
+    .filter((c) => isMain(guides[c.i]));
+  const sweepRow = sl.keepRow !== true;
+  if (main.length === 0 && !(sweepRow && guides.some((g) => g.isHairlineRow === true && g.points.length >= 2))) return guides.slice();
+  const keep = new Set(main.length > 0 ? thinToCount(main, Math.floor(sl.lockCount)).map((c) => c.i) : []);
+  // A lock covers the scalp of the guides it replaces: its blue-noise radius grows by sqrt(area share).
+  const radiusScale = keep.size > 0 ? Math.sqrt(main.length / keep.size) : 1;
+
+  const segs = Math.max(2, Math.floor(preset.guideGeneration.segmentsPerGuide));
+  const rng = new DeterministicRng((preset.seed ^ SHORT_LOCK_SEED_SALT) >>> 0);
+  const whorl = evalScalpSurface(sl.sweep?.u ?? 0, sl.sweep?.v ?? 0, surface).position;
+  const turn = ((sl.sweep?.turnDeg ?? 0) * Math.PI) / 180;
+  const lengthScale = sl.lengthScale > 0 ? sl.lengthScale : 1;
+  // Omitted lift or sweep fields read as 0, as the C# struct defaults do.
+  const lift = { fringe: sl.lift?.fringe ?? 0, crown: sl.lift?.crown ?? 0, nape: sl.lift?.nape ?? 0, bend: clamp01(sl.lift?.bend ?? 0) };
+  const out: CompiledGuideCurve[] = [];
+  let dropped = 0;
+  const emit = (c: CompiledGuideCurve) => {
+    out.push(dropped > 0 ? { ...c, childRngSkip: (c.childRngSkip ?? 0) + dropped } : c);
+    dropped = 0;
+  };
+  for (let gi = 0; gi < guides.length; gi++) {
+    const g = guides[gi];
+    const isRow = sweepRow && g.isHairlineRow === true && g.points.length >= 2;
+    if (!isMain(g) && !isRow) { emit(g); continue; }
+    if (!isRow && !keep.has(gi)) { dropped++; continue; }
+    const rYaw = rng.nextFloat();
+    const rPitch = rng.nextFloat();
+    const seed = isRow ? g.seed : rng.nextFloat();
+    const sp = evalScalpSurface(g.rootUv.x, g.rootUv.y, surface);
+    const n0 = sp.normal;
+    // Outward from the whorl in the root's tangent plane (the guide's first segment at the whorl itself).
+    let r = sub3(g.points[0], whorl);
+    r = sub3(r, scale3(n0, dot3(r, n0)));
+    if (len3(r) < 1e-6) {
+      r = sub3(g.points[1], g.points[0]);
+      r = sub3(r, scale3(n0, dot3(r, n0)));
+    }
+    // A root on the whorl with a guide leaving straight out: the scalp's own tangent (never the normal).
+    if (len3(r) < 1e-6) r = sp.tangentV;
+    r = normalize3(r);
+    const yaw = turn + ((rYaw - 0.5) * 2 * sl.jitterDeg * Math.PI) / 180;
+    r = normalize3(add3(scale3(r, Math.cos(yaw)), scale3(cross3(n0, r), Math.sin(yaw))));
+    // Region by root and sweep: the front of the head (scalp normal facing forward) with a sweep that is not running
+    // back = fringe, the forehead included, where the sweep runs down it; the back of the head (normal facing back)
+    // with a sweep running down = nape; the rest = crown. On top of the head a forward sweep is crown hair running
+    // toward the fringe.
+    const wFringe = smoothstep(0.25, 0.6, n0.z) * smoothstep(-0.2, 0.3, r.z);
+    const wNape = smoothstep(0.2, 0.8, -r.y) * smoothstep(0.1, 0.4, -n0.z) * (1 - wFringe);
+    const pitchDeg = lift.fringe * wFringe + lift.nape * wNape + lift.crown * (1 - wFringe - wNape)
+      + (rPitch - 0.5) * sl.jitterDeg;
+    const pitch0 = (pitchDeg * Math.PI) / 180;
+    // The guide's own length after the modifier stack (a cut or trim plane shortens it), not the raw length field.
+    // A row guide keeps its own length (lengthScale sizes the locks).
+    const ds = (arcLength(g.points) * (isRow ? 1 : lengthScale)) / segs;
+
+    const points: Vec3[] = new Array(segs + 1);
+    let curr = g.points[0];
+    points[0] = curr;
+    for (let s = 1; s <= segs; s++) {
+      // The last segment takes the full bend.
+      const t = (s - 1) / (segs - 1);
+      const uv = worldToScalpUv(curr, surface);
+      const n = evalScalpSurface(uv.x, uv.y, surface).normal;
+      // The sweep carried along: the root direction laid into the local tangent plane.
+      let rl = sub3(r, scale3(n, dot3(r, n)));
+      const laid = len3(rl) > 1e-6;
+      rl = laid ? normalize3(rl) : r;
+      const pitch = pitch0 * (1 - lift.bend * t);
+      let dir = add3(scale3(rl, Math.cos(pitch)), scale3(n, Math.sin(pitch)));
+      // The sweep runs along the local normal here (rl is not in the tangent plane): keep the step at ds.
+      if (!laid) dir = normalize3(dir);
+      curr = add3(curr, scale3(dir, ds));
+      points[s] = curr;
+    }
+    if (isRow) {
+      emit({ ...g, rootScalpNormal: n0, isSweptRow: true, points });
+      continue;
+    }
+    emit({
+      rootUv: { x: g.rootUv.x, y: g.rootUv.y },
+      rootScalpNormal: n0,
+      seed,
+      targetLength: g.targetLength,
+      clumpDensity: g.clumpDensity,
+      rootRadius: g.rootRadius * radiusScale,
+      parentIndex: -1,
+      isShortLock: true,
+      points,
+    });
+  }
+  return out;
+}
+
+function sub3(a: Vec3, b: Vec3): Vec3 { return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }; }
+function add3(a: Vec3, b: Vec3): Vec3 { return { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }; }
+function scale3(a: Vec3, k: number): Vec3 { return { x: a.x * k, y: a.y * k, z: a.z * k }; }
+function dot3(a: Vec3, b: Vec3): number { return a.x * b.x + a.y * b.y + a.z * b.z; }
+function len3(a: Vec3): number { return Math.sqrt(dot3(a, a)); }
+function cross3(a: Vec3, b: Vec3): Vec3 {
+  return { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x };
+}
+
+/** Child strands of a lock lie under it: every point past the root sinks by sink along the head SDF gradient (ramped in over the first fifth). */
+function sinkUnderLock(points: readonly Vec3[], headSdf: HeadSdfConfig, sink: number): Vec3[] {
+  const n = points.length;
+  return points.map((p, i) => {
+    if (i === 0) return { ...p };
+    const w = Math.min(1, i / Math.max(1, 0.2 * (n - 1)));
+    const gr = evalHeadSdf(p, headSdf, LAYER_STACK_GRADIENT_EPS).gradient;
+    return { x: p.x - gr.x * sink * w, y: p.y - gr.y * sink * w, z: p.z - gr.z * sink * w };
+  });
 }
 
 function applyClumpModifier(
@@ -1597,7 +1803,7 @@ export function generateChildCards(
   preset: HairPresetV2,
   surface: ScalpSurfaceConfig,
   guides: readonly CompiledGuideCurve[],
-  preparePoints?: (points: Vec3[]) => Vec3[]
+  preparePoints?: (points: Vec3[], parent: CompiledGuideCurve) => Vec3[]
 ): CompiledGuideCurve[] {
   const cfg = preset.childCards;
   const children: CompiledGuideCurve[] = [];
@@ -1614,6 +1820,8 @@ export function generateChildCards(
   for (let gi = 0; gi < guides.length; gi++) {
     const g = guides[gi];
     const n = g.points.length;
+    // Slots of main-lock guides the short-lock stage dropped before this one (4 draws each, as below).
+    for (let k = 0; k < (g.childRngSkip ?? 0) * Math.max(0, cfg.mainCount) * 4; k++) rng.nextFloat();
     // Clean locks: a main-lock guide keeps only the unmerged share of its children (its card widens instead).
     // Every slot still draws its 4 numbers, so merging never shifts the roots of later children (fade ones included).
     const slots = g.targetLength < threshold ? cfg.fadeCount : cfg.mainCount;
@@ -1692,7 +1900,7 @@ export function generateChildCards(
         parentIndex: gi,
         // Length jitter is a share of the parent's arc length; the blended child can be longer than
         // its parent, so trim to an absolute target.
-        points: trimToArcLength(preparePoints ? preparePoints(pts) : pts, parentArc * (1 - jitter * rLen)),
+        points: trimToArcLength(preparePoints ? preparePoints(pts, g) : pts, parentArc * (1 - jitter * rLen)),
       });
     }
   }
@@ -1846,7 +2054,7 @@ export function generateInnerMassCards(
     const gsp = evalScalpSurface(g.rootUv.x, g.rootUv.y, surface);
     // Length budget from the guide as it is meshed (after its shell clamp); the unclamped curve stays
     // the flow reference.
-    const parentArc = arcLength(clampSplineToGuideShell(g.points, surface, preset.guideShell, true).points);
+    const parentArc = arcLength(g.isShortLock ? g.points : clampSplineToGuideShell(g.points, surface, preset.guideShell, true).points);
     const want = lengthScale * parentArc;
     if (want <= 1e-9) continue;
 
@@ -1938,15 +2146,20 @@ function prepareHairPresetV2(
   const style = preset.ribbonStyle;
 
   // Steps 1 & 2: Root spawn + Flow/Length/Lift spline synthesis
-  const guides = generateBaseGuides(preset, surface);
+  const baseGuides = generateBaseGuides(preset, surface);
 
   // Step 3: Composable Modifier Stack
-  applyModifierStack(guides, preset.modifiers, preset.seed);
+  applyModifierStack(baseGuides, preset.modifiers, preset.seed);
+  // Step 3a: short-lock stage (off = the same array). Locks are grown after the modifiers: a lock is a clump itself.
+  const shortLocks = resolveShortLockStage(preset);
+  const guides = shortLocks ? generateShortLocks(preset, surface, baseGuides) : baseGuides;
 
   // Step 3b: child cards per guide (coverage)
   // Clamp the full child before shortening so the shell cannot change the trim length.
   let shellClampedPoints = 0;
-  const children = generateChildCards(preset, surface, guides, points => {
+  const children = generateChildCards(preset, surface, guides, (points, parent) => {
+    // The lift sets a lock's height, not the guide shell, so its children skip the shell as the lock does.
+    if (isStageShaped(parent)) return points;
     const result = clampSplineToGuideShell(points, surface, preset.guideShell, true);
     shellClampedPoints += result.clampedCount;
     return result.points;
@@ -1985,7 +2198,11 @@ function prepareHairPresetV2(
     // Guides are clamped here; children were clamped before their trim, and InnerMass lies on the
     // head, under the shell by construction.
     let shellPoints = g.points;
-    if (g.parentIndex < 0) {
+    const isLock = g.isShortLock === true;
+    const isLockChild = !isInner && g.parentIndex >= 0 && guides[g.parentIndex].isShortLock === true;
+    // Shaped by the short-lock stage (a lock, a swept row guide, or a child of either): the lift sets its height.
+    const stageShaped = !isInner && (isStageShaped(g) || (g.parentIndex >= 0 && isStageShaped(guides[g.parentIndex])));
+    if (g.parentIndex < 0 && !stageShaped) {
       const result = clampSplineToGuideShell(g.points, surface, preset.guideShell, true);
       shellPoints = result.points;
       shellClampedPoints += result.clampedCount;
@@ -2002,6 +2219,7 @@ function prepareHairPresetV2(
     // InnerMass lies under the shell by construction, so the outer silhouette constraint must not
     // reroute it: the push only guards the margin.
     // InnerMass is the bottom layer: it lies on the head at its own clearance and does not stack.
+    if (isLockChild && shortLocks && shortLocks.childSink > 0) shellPoints = sinkUnderLock(shellPoints, headSdf, shortLocks.childSink);
     if (!isInner) shellPoints = applyLayerStack(preset, surface, headSdf, shellPoints);
     g.points = pushSplineOutsideHeadSdf(
       shellPoints,
@@ -2010,7 +2228,7 @@ function prepareHairPresetV2(
       gen.sdfIterations,
       true,
       false,
-      isInner ? undefined : shellExcess,
+      isInner || stageShaped ? undefined : shellExcess,
       preset.guideShell.clampStrength,
       gen.bodySpreadTaper ?? 0
     );
@@ -2053,6 +2271,8 @@ function prepareHairPresetV2(
     const isFade = g.targetLength < style.lengthLayerThreshold;
     let cardWidth = isFade ? style.baseWidth * style.shortWidthScale : style.baseWidth;
     if (isInner && im) cardWidth = style.baseWidth * im.widthScale;
+    else if (isLock && shortLocks) cardWidth = shortLocks.rootWidth;
+    else if (isLockChild && shortLocks) cardWidth = shortLocks.rootWidth * childWidth;
     else if (g.parentIndex >= 0) cardWidth *= childWidth;
     // Clean locks: a main-lock guide's card takes the width of the clump whose children were merged into it.
     else if (!isFade && lockClean > 0 && preset.childCards) cardWidth += lockClean * 2 * preset.childCards.spread * g.rootRadius;
@@ -2068,8 +2288,9 @@ function prepareHairPresetV2(
       pointScalpNormals,
       width: cardWidth,
       archRatio: layFlat ? 0 : style.archRatio,
-      rootTaper: style.rootTaper,
-      tipTaper: isInner && im && im.tipTaper > 0
+      rootTaper: isLock ? 1 : style.rootTaper,
+      tipTaper: isLock && shortLocks ? Math.max(0, 1 - clamp01(shortLocks.tipPoint))
+        : isInner && im && im.tipTaper > 0
         ? im.tipTaper
         : isFade && !isInner ? style.fadeTipTaper ?? style.tipTaper
         : !isInner && tipGrid ? lockTipTaper(tipGrid, sf, g.parentIndex >= 0 ? guides[g.parentIndex].rootUv : g.rootUv)

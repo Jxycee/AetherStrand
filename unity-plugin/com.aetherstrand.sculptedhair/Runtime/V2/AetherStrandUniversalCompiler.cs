@@ -227,6 +227,8 @@ namespace AetherStrand.V2
         public RibbonStyleConfig RibbonStyle;
         public ChildCardConfig ChildCards;
         public LockStageConfig LockStage;
+        /// <summary>Short-hair lock stage (AET-45). Absent (LockCount 0) = off.</summary>
+        public ShortLockStageConfig ShortLocks;
         public InnerMassConfig InnerMass;
         public HairAppearanceConfig Appearance;
     }
@@ -244,6 +246,63 @@ namespace AetherStrand.V2
         /// blue-noise radius). Between, that share of the children is merged and the card widens by the same share.
         /// Fade-zone guides and InnerMass are unchanged.</summary>
         public double CleanTips;
+    }
+
+    /// <summary>
+    /// Short-hair lock stage (AET-45): the main-lock zone as a few wide locks, the way stylised game hair builds short
+    /// cuts (one wide-root card per lock that tapers to a point, lifted off the scalp) instead of many thin ribbons combed
+    /// flat onto the head. The main-lock guides (length at or above LengthLayerThreshold, after the modifier stack) are
+    /// thinned to LockCount by blue-noise gap; each kept root grows a lock along a sweep field out of a whorl, pitched off
+    /// the scalp by Lift. Fade-zone guides are unchanged. Child cards copy the locks as thin strands and lie ChildSink
+    /// under them. Absent or LockCount below 1 = off. Mirrors ShortLockStageConfig in universalCompiler.ts.
+    /// </summary>
+    [Serializable]
+    public struct ShortLockStageConfig
+    {
+        /// <summary>Main locks over the main-lock zone.</summary>
+        public double LockCount;
+        /// <summary>Lock card width at the root (preset units); the card keeps it through the root (no root swell).</summary>
+        public double RootWidth;
+        /// <summary>0..1 tip point: the card's width at the tip is (1 - TipPoint) x RootWidth (1 = a point).</summary>
+        public double TipPoint;
+        /// <summary>Lock length relative to the guide's arc length after modifiers. 0 means 1.</summary>
+        public double LengthScale;
+        public ShortLockLiftConfig Lift;
+        public ShortLockSweepConfig Sweep;
+        /// <summary>Random turn of each lock about the scalp normal (+/- JitterDeg) and of its pitch (+/- half that), degrees.</summary>
+        public double JitterDeg;
+        /// <summary>How far a lock's child strands lie under it (preset units, along the head SDF gradient).</summary>
+        public double ChildSink;
+        /// <summary>
+        /// True: hairline-row guides keep the shape the guide stack gave them. False (the default): they follow the
+        /// sweep field and region lift too (own length, own seed, every row guide kept), so the fringe row rises with
+        /// the fringe locks instead of hanging over the forehead.
+        /// </summary>
+        public bool KeepRow;
+    }
+
+    /// <summary>
+    /// Pitch of a lock off the scalp tangent toward the scalp normal at its root, degrees (above 90 turns it back over
+    /// its own sweep). The region: the front of the head with a sweep not running back = fringe, the back of the head
+    /// sweeping down = nape, the rest = crown; between, the pitch blends.
+    /// </summary>
+    [Serializable]
+    public struct ShortLockLiftConfig
+    {
+        public double Fringe;
+        public double Crown;
+        public double Nape;
+        /// <summary>0..1: share of the pitch the lock has lost by its tip (it bends back toward the head).</summary>
+        public double Bend;
+    }
+
+    /// <summary>Sweep field: locks run outward from the whorl at (U, V) in canonical scalp coordinates, turned TurnDeg about the scalp normal.</summary>
+    [Serializable]
+    public struct ShortLockSweepConfig
+    {
+        public double U;
+        public double V;
+        public double TurnDeg;
     }
 
     /// <summary>
@@ -291,10 +350,35 @@ namespace AetherStrand.V2
         public bool IsHairlineRow;
         /// <summary>Index of the parent guide for a child card, -1 for a guide.</summary>
         public int ParentIndex = -1;
+        /// <summary>A lock of the short-lock stage (ShortLocks).</summary>
+        public bool IsShortLock;
+        /// <summary>A hairline-row guide the short-lock stage regrew along its sweep field (ShortLocks.KeepRow off).</summary>
+        public bool IsSweptRow;
+        /// <summary>Main guides dropped before this curve whose child RNG slots still need to be consumed.</summary>
+        public int ChildRngSkip;
         public Vector3d[] Points;
         /// <summary>First ribbon vertex, or -1 if this curve did not emit a card.</summary>
         public int MeshVertexStart { get; internal set; } = -1;
         public int MeshVertexCount { get; internal set; }
+
+        /// <summary>A curve whose height the short-lock stage set (a lock or a swept row guide).</summary>
+        internal bool IsStageShaped => IsShortLock || IsSweptRow;
+
+        internal CompiledGuideCurve WithSweptRow(Vector3d rootScalpNormal, Vector3d[] points)
+        {
+            var copy = (CompiledGuideCurve)MemberwiseClone();
+            copy.RootScalpNormal = rootScalpNormal;
+            copy.IsSweptRow = true;
+            copy.Points = points;
+            return copy;
+        }
+
+        internal CompiledGuideCurve WithAdditionalChildRngSkip(int count)
+        {
+            var copy = (CompiledGuideCurve)MemberwiseClone();
+            copy.ChildRngSkip += count;
+            return copy;
+        }
     }
 
     public struct CardBoneInfluence
@@ -835,22 +919,35 @@ namespace AetherStrand.V2
         /// <summary>Removes the root with the smallest normalised nearest-neighbour gap until target remain.</summary>
         private static List<GuideRootSample> ThinToCount(List<GuideRootSample> roots, int target)
         {
-            var alive = new bool[roots.Count];
+            var positions = new Vector3d[roots.Count];
+            var radii = new double[roots.Count];
+            for (int i = 0; i < roots.Count; i++) { positions[i] = roots[i].Position; radii[i] = roots[i].Radius; }
+            bool[] alive = ThinAlive(positions, radii, target);
+            var kept = new List<GuideRootSample>(Math.Min(roots.Count, Math.Max(0, target)));
+            for (int i = 0; i < roots.Count; i++) if (alive[i]) kept.Add(roots[i]);
+            return kept;
+        }
+
+        /// <summary>ThinToCount on bare positions and radii: the alive mask after thinning.</summary>
+        private static bool[] ThinAlive(Vector3d[] positions, double[] radii, int target)
+        {
+            int n = positions.Length;
+            var alive = new bool[n];
             for (int i = 0; i < alive.Length; i++) alive[i] = true;
-            int count = roots.Count;
+            int count = n;
             while (count > target)
             {
                 int worst = -1;
                 double worstGap = double.PositiveInfinity;
-                for (int i = 0; i < roots.Count; i++)
+                for (int i = 0; i < n; i++)
                 {
                     if (!alive[i]) continue;
                     double gap = double.PositiveInfinity;
-                    for (int j = 0; j < roots.Count; j++)
+                    for (int j = 0; j < n; j++)
                     {
                         if (i == j || !alive[j]) continue;
-                        double d = Vector3d.Distance(roots[i].Position, roots[j].Position) /
-                                  (0.5 * (roots[i].Radius + roots[j].Radius));
+                        double d = Vector3d.Distance(positions[i], positions[j]) /
+                                  (0.5 * (radii[i] + radii[j]));
                         if (d < gap) gap = d;
                     }
                     if (gap < worstGap)
@@ -863,10 +960,7 @@ namespace AetherStrand.V2
                 alive[worst] = false;
                 count--;
             }
-            var result = new List<GuideRootSample>(count);
-            for (int i = 0; i < roots.Count; i++)
-                if (alive[i]) result.Add(roots[i]);
-            return result;
+            return alive;
         }
 
         public static List<GuideRootSample> SampleGuideRootsBridson(HairPresetV2 preset, in ScalpSurfaceConfig surface)
@@ -1402,6 +1496,159 @@ namespace AetherStrand.V2
         /// <summary>Share of a main-lock guide's children merged into its card (LockStage.CleanTips, clamped).</summary>
         public static double LockCleanShare(HairPresetV2 preset) => Mathd.Clamp01(preset.LockStage.CleanTips);
 
+        /// <summary>True when the short-lock stage is on (LockCount at least 1).</summary>
+        public static bool ShortLocksOn(HairPresetV2 preset) => Math.Floor(preset.ShortLocks.LockCount) >= 1.0;
+
+        private const uint k_ShortLockSeedSalt = 0x5EC7105Bu;
+
+        /// <summary>
+        /// Short-lock stage (ShortLockStageConfig): main-lock guides thinned to LockCount, each kept root regrown as a
+        /// lock. Hairline-row guides are regrown along the same sweep field unless KeepRow is set. Fade-zone guides and
+        /// the order of everything kept are unchanged. Mirrors generateShortLocks.
+        /// </summary>
+        public static List<CompiledGuideCurve> GenerateShortLocks(
+            HairPresetV2 preset, in ScalpSurfaceConfig surfaceIn, List<CompiledGuideCurve> guides)
+        {
+            ScalpSurfaceConfig surface = surfaceIn;
+            if (!ShortLocksOn(preset)) return new List<CompiledGuideCurve>(guides);
+            ShortLockStageConfig sl = preset.ShortLocks;
+            double threshold = preset.RibbonStyle.LengthLayerThreshold;
+            bool IsMain(CompiledGuideCurve g) => !g.IsHairlineRow && g.TargetLength >= threshold && g.Points.Length >= 2;
+            var mainIdx = new List<int>();
+            for (int i = 0; i < guides.Count; i++) if (IsMain(guides[i])) mainIdx.Add(i);
+            bool sweepRow = !sl.KeepRow;
+            bool anyRow = false;
+            if (sweepRow) foreach (CompiledGuideCurve g in guides) if (g.IsHairlineRow && g.Points.Length >= 2) { anyRow = true; break; }
+            if (mainIdx.Count == 0 && !anyRow) return new List<CompiledGuideCurve>(guides);
+            var keep = new HashSet<int>();
+            if (mainIdx.Count > 0)
+            {
+                var positions = new Vector3d[mainIdx.Count];
+                var radii = new double[mainIdx.Count];
+                for (int k = 0; k < mainIdx.Count; k++) { positions[k] = guides[mainIdx[k]].Points[0]; radii[k] = guides[mainIdx[k]].RootRadius; }
+                int lockCount = (int)Math.Min(Math.Floor(sl.LockCount), int.MaxValue);
+                bool[] alive = ThinAlive(positions, radii, lockCount);
+                for (int k = 0; k < mainIdx.Count; k++) if (alive[k]) keep.Add(mainIdx[k]);
+            }
+            // A lock covers the scalp of the guides it replaces: its blue-noise radius grows by sqrt(area share).
+            double radiusScale = keep.Count > 0 ? Math.Sqrt((double)mainIdx.Count / keep.Count) : 1.0;
+
+            int segs = Math.Max(2, preset.GuideGeneration.SegmentsPerGuide);
+            var rng = new DeterministicRng(preset.Seed ^ k_ShortLockSeedSalt);
+            // Omitted lift and sweep fields use their zero-valued struct defaults.
+            Vector3d whorl = AetherStrandScalpFields.EvalScalpSurface(sl.Sweep.U, sl.Sweep.V, surface).Position;
+            double turn = sl.Sweep.TurnDeg * Math.PI / 180.0;
+            double lengthScale = sl.LengthScale > 0.0 ? sl.LengthScale : 1.0;
+            double bend = Mathd.Clamp01(sl.Lift.Bend);
+            var output = new List<CompiledGuideCurve>(guides.Count);
+            int dropped = 0;
+
+            void Emit(CompiledGuideCurve curve)
+            {
+                output.Add(dropped > 0 ? curve.WithAdditionalChildRngSkip(dropped) : curve);
+                dropped = 0;
+            }
+
+            for (int gi = 0; gi < guides.Count; gi++)
+            {
+                CompiledGuideCurve g = guides[gi];
+                bool isRow = sweepRow && g.IsHairlineRow && g.Points.Length >= 2;
+                if (!IsMain(g) && !isRow)
+                {
+                    Emit(g);
+                    continue;
+                }
+                if (!isRow && !keep.Contains(gi))
+                {
+                    dropped++;
+                    continue;
+                }
+                double rYaw = rng.NextDouble();
+                double rPitch = rng.NextDouble();
+                double seed = isRow ? g.Seed : rng.NextDouble();
+                ScalpSurfacePoint sp = AetherStrandScalpFields.EvalScalpSurface(g.RootUv.x, g.RootUv.y, surface);
+                Vector3d n0 = sp.Normal;
+                // Outward from the whorl in the root's tangent plane (the guide's first segment at the whorl itself).
+                Vector3d r = g.Points[0] - whorl;
+                r = r - n0 * Vector3d.Dot(r, n0);
+                if (r.Length < 1e-6)
+                {
+                    r = g.Points[1] - g.Points[0];
+                    r = r - n0 * Vector3d.Dot(r, n0);
+                }
+                if (r.Length < 1e-6) r = sp.TangentV;
+                r = ShortLockNormalize(r);
+                double yaw = turn + (rYaw - 0.5) * 2.0 * sl.JitterDeg * Math.PI / 180.0;
+                r = ShortLockNormalize(r * Math.Cos(yaw) + Vector3d.Cross(n0, r) * Math.Sin(yaw));
+                // Region by root and sweep: the front of the head with a sweep not running back = fringe (the forehead
+                // included, where the sweep runs down it); the back of the head sweeping down = nape; the rest = crown.
+                double wFringe = Smoothstep(0.25, 0.6, n0.z) * Smoothstep(-0.2, 0.3, r.z);
+                double wNape = Smoothstep(0.2, 0.8, -r.y) * Smoothstep(0.1, 0.4, -n0.z) * (1.0 - wFringe);
+                double pitchDeg = sl.Lift.Fringe * wFringe + sl.Lift.Nape * wNape + sl.Lift.Crown * (1.0 - wFringe - wNape)
+                    + (rPitch - 0.5) * sl.JitterDeg;
+                double pitch0 = pitchDeg * Math.PI / 180.0;
+                // A row guide keeps its own length (LengthScale sizes the locks).
+                double ds = ArcLength(g.Points) * (isRow ? 1.0 : lengthScale) / segs;
+
+                var points = new Vector3d[segs + 1];
+                Vector3d curr = g.Points[0];
+                points[0] = curr;
+                for (int s = 1; s <= segs; s++)
+                {
+                    double t = (double)(s - 1) / (segs - 1);
+                    Vector2d uv = AetherStrandScalpFields.WorldToScalpUv(curr, surface);
+                    Vector3d n = AetherStrandScalpFields.EvalScalpSurface(uv.x, uv.y, surface).Normal;
+                    // The sweep carried along: the root direction laid into the local tangent plane.
+                    Vector3d rl = r - n * Vector3d.Dot(r, n);
+                    bool laid = rl.Length > 1e-6;
+                    rl = laid ? ShortLockNormalize(rl) : r;
+                    double pitch = pitch0 * (1.0 - bend * t);
+                    Vector3d dir = rl * Math.Cos(pitch) + n * Math.Sin(pitch);
+                    // The sweep runs along the local normal here (rl is not in the tangent plane): keep the step at ds.
+                    if (!laid) dir = ShortLockNormalize(dir);
+                    curr = curr + dir * ds;
+                    points[s] = curr;
+                }
+                if (isRow)
+                {
+                    Emit(g.WithSweptRow(n0, points));
+                    continue;
+                }
+                Emit(new CompiledGuideCurve
+                {
+                    RootUv = g.RootUv,
+                    RootScalpNormal = n0,
+                    Seed = seed,
+                    TargetLength = g.TargetLength,
+                    ClumpDensity = g.ClumpDensity,
+                    RootRadius = g.RootRadius * radiusScale,
+                    ParentIndex = -1,
+                    IsShortLock = true,
+                    Points = points,
+                });
+            }
+            return output;
+        }
+
+        /// <summary>normalize3 in universalCompiler.ts (+Y below 1e-8).</summary>
+        private static Vector3d ShortLockNormalize(Vector3d v) => v.Normalized;
+
+        /// <summary>Child strands of a lock lie under it: every point past the root sinks by sink along the head SDF
+        /// gradient, ramped in over the first fifth. Mirrors sinkUnderLock.</summary>
+        private static Vector3d[] SinkUnderLock(Vector3d[] points, in HeadSdfConfig headSdf, double sink)
+        {
+            int n = points.Length;
+            var output = new Vector3d[n];
+            for (int i = 0; i < n; i++)
+            {
+                if (i == 0) { output[i] = points[i]; continue; }
+                double w = Math.Min(1.0, i / Math.Max(1.0, 0.2 * (n - 1)));
+                Vector3d gr = AetherStrandHeadSdf.Eval(points[i], headSdf, k_LayerStackGradientEps).Gradient;
+                output[i] = points[i] - gr * sink * w;
+            }
+            return output;
+        }
+
         /// <summary>
         /// Step 3b: child cards per guide (AET-27 coverage). Runs after the modifier stack, so children
         /// inherit the final guide shape, and before the shell clamp and SDF push-out, so they get the
@@ -1414,6 +1661,18 @@ namespace AetherStrand.V2
             in ScalpSurfaceConfig surfaceIn,
             List<CompiledGuideCurve> guides,
             Func<Vector3d[], Vector3d[]> preparePoints = null)
+        {
+            Func<Vector3d[], CompiledGuideCurve, Vector3d[]> prepareForParent = null;
+            if (preparePoints != null)
+                prepareForParent = (points, _) => preparePoints(points);
+            return GenerateChildCards(preset, surfaceIn, guides, prepareForParent);
+        }
+
+        private static List<CompiledGuideCurve> GenerateChildCards(
+            HairPresetV2 preset,
+            in ScalpSurfaceConfig surfaceIn,
+            List<CompiledGuideCurve> guides,
+            Func<Vector3d[], CompiledGuideCurve, Vector3d[]> preparePoints)
         {
             ScalpSurfaceConfig surface = surfaceIn;
             ChildCardConfig cfg = preset.ChildCards;
@@ -1432,6 +1691,10 @@ namespace AetherStrand.V2
             {
                 CompiledGuideCurve g = guides[gi];
                 int n = g.Points.Length;
+                // Each dropped main guide would have consumed four draws per child slot.
+                long skippedDraws = (long)g.ChildRngSkip * Math.Max(0, cfg.MainCount) * 4;
+                for (long k = 0; k < skippedDraws; k++) rng.NextDouble();
+
                 // Clean locks: a main-lock guide keeps only the unmerged share of its children (its card widens instead).
                 // Every slot still draws its 4 numbers, so merging never shifts the roots of later children (fade ones included).
                 // Floor(x + 0.5) matches JavaScript Math.round (Math.Round would round half to even).
@@ -1502,7 +1765,7 @@ namespace AetherStrand.V2
                         ParentIndex = gi,
                         // Length jitter is a share of the parent's arc length; the blended child can be
                         // longer than its parent, so trim to an absolute target.
-                        Points = TrimToArcLength(preparePoints != null ? preparePoints(pts) : pts, parentArc * (1.0 - jitter * rLen))
+                        Points = TrimToArcLength(preparePoints != null ? preparePoints(pts, g) : pts, parentArc * (1.0 - jitter * rLen))
                     });
                 }
             }
@@ -1683,9 +1946,8 @@ namespace AetherStrand.V2
                 if (g.IsHairlineRow || g.TargetLength < threshold || n < 2) continue;
 
                 ScalpSurfacePoint gsp = AetherStrandScalpFields.EvalScalpSurface(g.RootUv.x, g.RootUv.y, surface);
-                // Length budget from the guide as it is meshed (after its shell clamp); the unclamped curve
-                // stays the flow reference.
-                double parentArc = ArcLength(AetherStrandScalpFields.ClampSplineToGuideShell(
+                // Budget from the meshed guide shape; short locks bypass the shell clamp.
+                double parentArc = ArcLength(g.IsShortLock ? g.Points : AetherStrandScalpFields.ClampSplineToGuideShell(
                     g.Points, surface, preset.GuideShell, out int _, true));
                 double want = lengthScale * parentArc;
                 if (want <= 1e-9) continue;
@@ -1796,12 +2058,17 @@ namespace AetherStrand.V2
 
             // Step 3: Composable Modifier Stack
             ApplyModifierStack(guides, preset.Modifiers, preset.Seed);
+            // Step 3a: short-lock stage (off = the same list). Locks are grown after the modifiers: a lock is a clump itself.
+            bool shortLocksOn = ShortLocksOn(preset);
+            if (shortLocksOn) guides = GenerateShortLocks(preset, surface, guides);
 
             // Step 3b: child cards per guide (coverage)
             // Clamp the full child before shortening so the shell cannot change the trim length.
             int shellClampedPoints = 0;
-            List<CompiledGuideCurve> children = GenerateChildCards(preset, surface, guides, points =>
+            List<CompiledGuideCurve> children = GenerateChildCards(preset, surface, guides, (points, parent) =>
             {
+                // The lift sets a lock's height, not the guide shell, so its children skip the shell as the lock does.
+                if (parent.IsStageShaped) return points;
                 Vector3d[] clamped = AetherStrandScalpFields.ClampSplineToGuideShell(
                     points, surface, preset.GuideShell, out int count, true);
                 shellClampedPoints += count;
@@ -1851,7 +2118,11 @@ namespace AetherStrand.V2
                 // Guides are clamped here; children were clamped before their trim, and InnerMass lies on the
                 // head, under the shell by construction.
                 Vector3d[] shellPts = g.Points;
-                if (g.ParentIndex < 0)
+                bool isLock = g.IsShortLock;
+                bool isLockChild = !isInner && g.ParentIndex >= 0 && guides[g.ParentIndex].IsShortLock;
+                // Shaped by the short-lock stage (a lock, a swept row guide, or a child of either): the lift sets its height.
+                bool stageShaped = !isInner && (g.IsStageShaped || (g.ParentIndex >= 0 && guides[g.ParentIndex].IsStageShaped));
+                if (g.ParentIndex < 0 && !stageShaped)
                 {
                     shellPts = AetherStrandScalpFields.ClampSplineToGuideShell(
                         g.Points, surface, preset.GuideShell, out int clampedCount, true);
@@ -1865,12 +2136,13 @@ namespace AetherStrand.V2
                 }
 
                 // InnerMass is the bottom layer: it lies on the head at its own clearance and does not stack.
+                if (isLockChild && preset.ShortLocks.ChildSink > 0.0) shellPts = SinkUnderLock(shellPts, headSdf, preset.ShortLocks.ChildSink);
                 if (!isInner) shellPts = ApplyLayerStack(preset, surface, headSdf, shellPts);
                 // InnerMass lies under the shell by construction, so the outer silhouette constraint must not
                 // reroute it: the push only guards the margin.
                 g.Points = AetherStrandHeadSdf.PushSplineOutside(
                     shellPts, headSdf, gen.SdfMargin, gen.SdfIterations, true, false,
-                    isInner ? null : shellExcess, preset.GuideShell.ClampStrength, gen.BodySpreadTaper);
+                    isInner || stageShaped ? null : shellExcess, preset.GuideShell.ClampStrength, gen.BodySpreadTaper);
                 if (hemCut != null && !isInner) g.Points = TrimAtPlane(g.Points, hemCut.TipTrimPlaneY);
 
                 var pointScalpNormals = new Vector3d[g.Points.Length];
@@ -1906,6 +2178,8 @@ namespace AetherStrand.V2
                 bool isFade = g.TargetLength < style.LengthLayerThreshold;
                 double cardWidth = isFade ? style.BaseWidth * style.ShortWidthScale : style.BaseWidth;
                 if (isInner) cardWidth = style.BaseWidth * im.WidthScale;
+                else if (isLock) cardWidth = preset.ShortLocks.RootWidth;
+                else if (isLockChild) cardWidth = preset.ShortLocks.RootWidth * childWidth;
                 else if (g.ParentIndex >= 0) cardWidth *= childWidth;
                 // Clean locks: a main-lock guide's card takes the width of the clump whose children were merged into it.
                 else if (!isFade && lockClean > 0.0) cardWidth += lockClean * 2.0 * preset.ChildCards.Spread * g.RootRadius;
@@ -1921,8 +2195,9 @@ namespace AetherStrand.V2
                     PointScalpNormals = pointScalpNormals,
                     Width = cardWidth,
                     ArchRatio = layFlat ? 0.0 : style.ArchRatio,
-                    RootTaper = style.RootTaper,
-                    TipTaper = isInner && im.TipTaper > 0.0 ? im.TipTaper
+                    RootTaper = isLock ? 1.0 : style.RootTaper,
+                    TipTaper = isLock ? Math.Max(0.0, 1.0 - Mathd.Clamp01(preset.ShortLocks.TipPoint))
+                        : isInner && im.TipTaper > 0.0 ? im.TipTaper
                         : isFade && !isInner ? style.FadeTipTaper
                         : !isInner && tipGrid != null ? LockTipTaper(tipGrid, sf, g.ParentIndex >= 0 ? guides[g.ParentIndex].RootUv : g.RootUv)
                         : style.TipTaper,

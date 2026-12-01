@@ -33,6 +33,7 @@
 //    (SC_V2_MOTION_YAW deg, default 40), nods (SC_V2_MOTION_NOD, default 20) and holds, at 60 Hz for 4.9 s. Every
 //    SC_V2_MOTION_EVERY-th step (default 4) is written as <tag>_motion_###.png from SC_V2_MOTION_VIEW deg (default 35).
 //    Solver overrides: SC_V2_MOTION_GCANCEL (RestGravityCancel), _GSTIFF / _LSTIFF (shape stiffness), _VDAMP / _DDAMP.
+//    Settle hold after the nod: SC_V2_MOTION_SETTLE seconds (default 1).
 //    Head collider: the preset head SDF (HeadSdfDftlCollider, default) or SC_V2_MOTION_COLLIDER=sphere.
 // RunV1: V1 (web export through ApplyLive) on the same cameras and pixel coverage, zones from the V2 preset.
 // Output: <out>/<tag>_{front,34,side,back}.png, <tag>_close_{front,34}.png, <tag>_look.json, "V2LOOK ..." log lines.
@@ -818,10 +819,11 @@ public static class V2LookRender
         cfg.VelocityDamping = EnvF("SC_V2_MOTION_VDAMP", cfg.VelocityDamping);
         cfg.DftlDamping = EnvF("SC_V2_MOTION_DDAMP", cfg.DftlDamping);
         cfg.ShapeFadePower = EnvF("SC_V2_MOTION_FADE", cfg.ShapeFadePower);
+        cfg.ShapeTipFloor = EnvF("SC_V2_MOTION_TIPFLOOR", cfg.ShapeTipFloor);
         Debug.Log("V2LOOK motion chains " + (n - skipped) + " (skipped " + skipped + "), head sphere r "
             + headSphere.Radius.ToString("0.000", CultureInfo.InvariantCulture) + " m, body capsules " + capsArr.Length
             + ", every " + every + " steps, yaw " + yawDeg + " nod " + nodDeg + ", gravity cancel " + cfg.RestGravityCancel
-            + " shape " + cfg.GlobalShapeStiffness + "/" + cfg.LocalShapeStiffness + " damping " + cfg.VelocityDamping + "/" + cfg.DftlDamping);
+            + " shape " + cfg.GlobalShapeStiffness + "/" + cfg.LocalShapeStiffness + " fade " + cfg.ShapeFadePower + " floor " + cfg.ShapeTipFloor + " damping " + cfg.VelocityDamping + "/" + cfg.DftlDamping);
 
         // Head motion: hold 0.5 s, yaw swing (two periods of 1.2 s, eased out), nod (one period of 1 s), hold 1 s to settle.
         Quaternion headLocal0 = head.localRotation;
@@ -833,7 +835,7 @@ public static class V2LookRender
             else if (t > 2.9f && t <= 3.9f) { float u = (t - 2.9f) / 1.0f; nod = nodDeg * Mathf.Sin(2f * Mathf.PI * u); }
             return Quaternion.Euler(nod, yaw, 0f);
         }
-        const float total = 4.9f;
+        float total = 3.9f + Mathf.Max(0f, EnvF("SC_V2_MOTION_SETTLE", 1f)); // settle hold after the nod, seconds
         int steps = Mathf.RoundToInt(total / dt);
         var verts = (Vector3[])rv.Clone(); var norms = (Vector3[])rn.Clone(); var tans = (Vector4[])rt.Clone();
         var bodies = new List<SkinnedMeshRenderer>();

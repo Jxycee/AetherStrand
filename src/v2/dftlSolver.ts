@@ -55,6 +55,8 @@ export interface DftlSolverConfig {
   localShapeStiffness: number;
   /** Root-to-tip fade exponent for shape stiffness */
   shapeFadePower: number;
+  /** Share of the root shape stiffness kept at the tip (fade = floor + (1 - floor) * (1 - t)^power). Absent = 0. */
+  shapeTipFloor?: number;
   /** Surface collision friction (0..1) */
   collisionFriction: number;
   /** Root shock propagation factor (0..1) */
@@ -413,7 +415,8 @@ export function stepDftlGuideChain(
     }
 
     const t = i / (n - 1);
-    const fade = Math.pow(Math.max(0.0, 1.0 - t), config.shapeFadePower);
+    const tipFloor = Math.max(0.0, Math.min(1.0, config.shapeTipFloor ?? 0.0));
+    const fade = tipFloor + (1.0 - tipFloor) * Math.pow(Math.max(0.0, 1.0 - t), config.shapeFadePower);
 
     // Wind + effective gravity
     const windAccel = evaluateDeterministicWind(time, i, state.strandSeed, config);

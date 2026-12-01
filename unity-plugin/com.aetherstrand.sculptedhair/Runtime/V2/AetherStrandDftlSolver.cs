@@ -31,6 +31,9 @@ namespace AetherStrand.V2.Physics
         [Range(0.0f, 1.0f)] public float GlobalShapeStiffness;
         [Range(0.0f, 1.0f)] public float LocalShapeStiffness;
         [Range(0.25f, 4.0f)] public float ShapeFadePower;
+        /// <summary>Share of the root shape stiffness kept at the tip: fade = floor + (1 - floor) * (1 - t)^ShapeFadePower.
+        /// 0 = the tip node has no shape pull at any fade power, so a displaced tip never returns.</summary>
+        [Range(0.0f, 1.0f)] public float ShapeTipFloor;
         [Range(0.0f, 1.0f)] public float CollisionFriction;
         [Range(0.0f, 1.0f)] public float RootShockPropagation;
         [Range(0.0f, 1.0f)] public float SimLod;
@@ -357,8 +360,6 @@ namespace AetherStrand.V2.Physics
             _collided[0] = false;
             _colNormals[0] = Vector3.zero;
 
-            float invNm1 = 1.0f / (NodeCount - 1);
-
             for (int i = 1; i < NodeCount; i++)
             {
                 _prevPos[i] = _positions[i];
@@ -372,8 +373,9 @@ namespace AetherStrand.V2.Physics
                     x += (rigidTarget - x) * shock;
                 }
 
-                float t = i * invNm1;
-                float fade = Mathf.Pow(Mathf.Max(0.0f, 1.0f - t), config.ShapeFadePower);
+                float t = (float)i / (NodeCount - 1);
+                float tipFloor = Mathf.Clamp01(config.ShapeTipFloor);
+                float fade = tipFloor + (1.0f - tipFloor) * Mathf.Pow(Mathf.Max(0.0f, 1.0f - t), config.ShapeFadePower);
 
                 Vector3 windAccel = EvaluateDeterministicWind(time, i, StrandSeed, in config);
                 Vector3 accel = effectiveGravity + windAccel;
