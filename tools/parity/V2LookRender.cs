@@ -238,6 +238,26 @@ public static class V2LookRender
             { core.SetFloat("_HighlightRingWeight", (float)preset.Appearance.AngelRingWeight); tips.SetFloat("_HighlightRingWeight", (float)preset.Appearance.AngelRingWeight); }
             Debug.Log("V2LOOK highlights " + preset.Appearance.HighlightColor + " / " + preset.Appearance.SecondaryHighlightColor + " ring " + preset.Appearance.AngelRingWeight);
         }
+        // Strand alpha (AET-51): the package's strand card alpha on both card materials, so cards break into strands
+        // toward the tip (uv0.y = 1) instead of drawing as solid leaf-shaped meshes. SC_V2_ALPHA=0 renders without it
+        // (the shader default is white, every card solid), for before/after sheets.
+        if (ParityRender.Env("SC_V2_ALPHA", "1") != "0")
+        {
+            const string alphaPath = "Packages/com.aetherstrand.sculptedhair/Textures/AetherStrand_AlphaCard.png";
+            var alphaTex = AssetDatabase.LoadAssetAtPath<Texture2D>(alphaPath);
+            if (alphaTex == null) throw new Exception("strand alpha not found: " + alphaPath);
+            core.SetTexture("_AlphaMap", alphaTex); tips.SetTexture("_AlphaMap", alphaTex);
+            Debug.Log("V2LOOK strand alpha " + alphaPath + " " + alphaTex.width + "x" + alphaTex.height);
+            // Diagnostic: SC_V2_ALPHA_TILE="0.12" maps each card's width to that share of the texture (_AlphaMap_ST.x),
+            // standing in for a narrow per-card clump tile (AET-32 atlas) instead of the whole 512 px strand sheet.
+            string tile = ParityRender.Env("SC_V2_ALPHA_TILE", "");
+            if (tile.Length > 0)
+            {
+                float tx = float.Parse(tile, CultureInfo.InvariantCulture);
+                core.SetTextureScale("_AlphaMap", new Vector2(tx, 1f)); tips.SetTextureScale("_AlphaMap", new Vector2(tx, 1f));
+                Debug.Log("V2LOOK strand alpha tile x " + tile);
+            }
+        }
         // Diagnostic: SC_V2_MAT="_Prop=0.5;_Other=#808080" overrides hair material floats or colours on both materials.
         foreach (string kv in ParityRender.Env("SC_V2_MAT", "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
         {
@@ -265,6 +285,16 @@ public static class V2LookRender
             paintJson = PaintHead(surface.Renderer, head, fit, preset, surfaceCfg, tag);
             // The painted hair shades with the card material's diffuse style (AET-46).
             AetherStrandScalpUvChannel.MatchHairShading(surface.Renderer.sharedMaterial, core);
+            // SC_V2_PAINTMAT goes on after the card values are copied, so it can override them too.
+            foreach (string kv in ParityRender.Env("SC_V2_PAINTMAT", "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] p = kv.Split('=');
+                if (p.Length != 2) continue;
+                Color mc;
+                if (p[1].StartsWith("#") && ColorUtility.TryParseHtmlString(p[1], out mc)) surface.Renderer.sharedMaterial.SetColor(p[0], mc);
+                else surface.Renderer.sharedMaterial.SetFloat(p[0], float.Parse(p[1], CultureInfo.InvariantCulture));
+                Debug.Log("V2LOOK paint override " + p[0] + " = " + p[1]);
+            }
             // Term isolation (AET-46): SC_V2_PAINT_KK / SC_V2_PAINT_RING override the paint's highlight weights,
             // SC_V2_PAINT_DEBUG sets its debug view (1 flow, 2 normal), SC_V2_CARD_SHVIS=0 turns off the cards' L1 SH self-shadow.
             Material pm = surface.Renderer.sharedMaterial;
@@ -272,15 +302,17 @@ public static class V2LookRender
             if (kk != "") pm.SetFloat("_HairKKWeight", float.Parse(kk, System.Globalization.CultureInfo.InvariantCulture));
             if (ring != "") pm.SetFloat("_HairRingWeight", float.Parse(ring, System.Globalization.CultureInfo.InvariantCulture));
             if (pdbg != "") pm.SetFloat("_PaintDebugView", float.Parse(pdbg, System.Globalization.CultureInfo.InvariantCulture));
-            // SC_V2_DEBUG_TERM: same debug term on paint and cards (11 albedo, 12 diffuse, 13 highlights, 14 ambient).
-            string dterm = ParityRender.Env("SC_V2_DEBUG_TERM", "");
-            if (dterm != "")
-            {
-                float dv = float.Parse(dterm, System.Globalization.CultureInfo.InvariantCulture);
-                pm.SetFloat("_PaintDebugView", dv); core.SetFloat("_HairDebugView", dv); tips.SetFloat("_HairDebugView", dv);
-            }
-            if (ParityRender.Env("SC_V2_CARD_SHVIS", "1") == "0") { core.SetFloat("_SHShadowStrength", 0f); tips.SetFloat("_SHShadowStrength", 0f); }
         }
+        // SC_V2_DEBUG_TERM: same debug term on paint and cards (11 albedo, 12 diffuse, 13 highlights, 14 ambient; cards
+        // also 15-18). Card settings apply with or without paint (SC_V2_PAINT=0).
+        string dterm = ParityRender.Env("SC_V2_DEBUG_TERM", "");
+        if (dterm != "")
+        {
+            float dv = float.Parse(dterm, CultureInfo.InvariantCulture);
+            if (paintJson != "null") surface.Renderer.sharedMaterial.SetFloat("_PaintDebugView", dv);
+            core.SetFloat("_HairDebugView", dv); tips.SetFloat("_HairDebugView", dv);
+        }
+        if (ParityRender.Env("SC_V2_CARD_SHVIS", "1") == "0") { core.SetFloat("_SHShadowStrength", 0f); tips.SetFloat("_SHShadowStrength", 0f); }
 
         // ---- geometric ray coverage (kept for reference only, not a gate: see PixelCoverage)
         Coverage(surface, head, fit, preset, surfaceCfg, mesh, out int topN, out float topCov, out int fadeN, out float fadeCov);
@@ -303,9 +335,16 @@ public static class V2LookRender
 
         var camGo = new GameObject("cam"); var cam = camGo.AddComponent<Camera>();
         cam.fieldOfView = 33; cam.aspect = 1; cam.nearClipPlane = 0.02f; cam.farClipPlane = 20;
-        cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = ParityRender.InverseBg(bg).gamma; cam.allowHDR = true; cam.allowMSAA = false;
+        // MSAA (AET-51): the card shader's alpha-to-coverage needs MSAA samples to give soft strand edges; without them it
+        // is a hard cutout. Look shots use SC_V2_MSAA samples (default 4; 1 = off). The pixel-coverage gate keeps its own
+        // single-sample target, so it stays a hard 0.5 cutout comparable with earlier runs.
+        int msaa = int.Parse(ParityRender.Env("SC_V2_MSAA", "4"), CultureInfo.InvariantCulture);
+        if (msaa != 1 && msaa != 2 && msaa != 4 && msaa != 8) throw new Exception("SC_V2_MSAA must be 1, 2, 4 or 8");
+        cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = ParityRender.InverseBg(bg).gamma; cam.allowHDR = true; cam.allowMSAA = msaa > 1;
         camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = false;
-        var rt = new RenderTexture(1024, 1024, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+        var rt = new RenderTexture(1024, 1024, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear) { antiAliasing = msaa };
+        var rtCov = new RenderTexture(1024, 1024, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+        Debug.Log("V2LOOK msaa " + msaa + " (look shots; coverage single-sample)");
 
         Action<string, float, float, float> Shot = (name, radius, up, yawDeg) =>
         {
@@ -330,8 +369,9 @@ public static class V2LookRender
         RenderTexture.active = null;
         // Paint-only runs (SC_V2_HAIR=0) have no cards in their shots, so no card coverage is measured for them.
         string pixLog = "";
+        cam.allowMSAA = false;
         string pixJson = hairHidden ? "null" : PixelCoverage(tobin, head, surface, fit, preset, surfaceCfg, new Renderer[] { hairRenderer },
-            new Renderer[0], cam, rt, outDir, tag, out pixLog);
+            new Renderer[0], cam, rtCov, outDir, tag, out pixLog);
 
         // ---- report
         liftMain.Sort(); liftFade.Sort(); liftFront.Sort(); liftBack.Sort(); liftInner.Sort();
@@ -579,15 +619,6 @@ public static class V2LookRender
 
         Material mat = AetherStrandScalpUvChannel.CreatePaintMaterial(Shader.Find("AetherStrand/ScalpFadeV2_URP"), smr.sharedMaterial, null,
             preset, webToMm, maxLenMm, ch);
-        foreach (string kv in ParityRender.Env("SC_V2_PAINTMAT", "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
-        {
-            string[] p = kv.Split('=');
-            if (p.Length != 2) continue;
-            Color mc;
-            if (p[1].StartsWith("#") && ColorUtility.TryParseHtmlString(p[1], out mc)) mat.SetColor(p[0], mc);
-            else mat.SetFloat(p[0], float.Parse(p[1], CultureInfo.InvariantCulture));
-            Debug.Log("V2LOOK paint override " + p[0] + " = " + p[1]);
-        }
         AssetDatabase.CreateAsset(mat, "Assets/Parity/V2Look_" + tag + "_Paint.mat");
         // The mask goes into the material asset first; a texture reference set before CreateAsset was dropped (null at render).
         AssetDatabase.AddObjectToAsset(mask, mat);
