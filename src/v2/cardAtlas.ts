@@ -74,8 +74,8 @@ export interface CardAtlasSettings {
 }
 
 const LOCK: ClumpTileStyle = {
-  strands: [80, 110], subClumps: [1, 2], rootSigma: 0.26, converge: 0.7, tipStagger: 0.4, edgeShorten: 0.35,
-  widthPx: [3.0, 2.2], wave: 0.006, frizz: 0.0025, bodyWidth: 0.72, bodyLen: 0.7, bodyPower: 1.25, rootBand: 0.05, rootEdgeSoft: 0.12,
+  strands: [95, 130], subClumps: [1, 2], rootSigma: 0.26, converge: 0.25, tipStagger: 0.6, edgeShorten: 0.12,
+  widthPx: [3.2, 2.6], wave: 0.006, frizz: 0.0025, bodyWidth: 0.62, bodyLen: 0.7, bodyPower: 1.25, rootBand: 0.05, rootEdgeSoft: 0.12,
 };
 
 export const CARD_ATLAS_DEFAULTS: CardAtlasSettings = {
@@ -86,14 +86,14 @@ export const CARD_ATLAS_DEFAULTS: CardAtlasSettings = {
   seed: 20261130,
   groups: [
     // InnerMass: under the visible locks; dense so it fills, still with broken tips.
-    { name: 'mass', layers: [0], first: 0, count: 4, style: { ...LOCK, strands: [100, 130], rootSigma: 0.3, converge: 0.5, tipStagger: 0.35, bodyWidth: 0.85, bodyLen: 0.8 } },
+    { name: 'mass', layers: [0], first: 0, count: 4, style: { ...LOCK, strands: [100, 130], rootSigma: 0.3, converge: 0.3, tipStagger: 0.35, bodyWidth: 0.85, bodyLen: 0.8 } },
     { name: 'lock', layers: [1], first: 4, count: 12, style: LOCK },
     // Edge cards: the silhouette; fewer strands and more breakup.
-    { name: 'edge', layers: [2], first: 16, count: 4, style: { ...LOCK, strands: [50, 70], subClumps: [1, 3], rootSigma: 0.22, converge: 0.75, tipStagger: 0.5, edgeShorten: 0.5, bodyWidth: 0.6, bodyLen: 0.6 } },
+    { name: 'edge', layers: [2], first: 16, count: 4, style: { ...LOCK, strands: [50, 70], subClumps: [1, 3], rootSigma: 0.22, converge: 0.35, tipStagger: 0.6, edgeShorten: 0.25, bodyWidth: 0.6, bodyLen: 0.6 } },
     // Strand cards: wisps.
-    { name: 'strand', layers: [3], first: 20, count: 4, style: { ...LOCK, strands: [24, 36], subClumps: [1, 2], rootSigma: 0.16, converge: 0.8, tipStagger: 0.55, edgeShorten: 0.5, widthPx: [2.6, 2.0], bodyWidth: 0.35, bodyLen: 0.5 } },
+    { name: 'strand', layers: [3], first: 20, count: 4, style: { ...LOCK, strands: [24, 36], subClumps: [1, 2], rootSigma: 0.16, converge: 0.4, tipStagger: 0.6, edgeShorten: 0.25, widthPx: [2.6, 2.0], bodyWidth: 0.35, bodyLen: 0.5 } },
     // Fade caps: short stubble in the fade; more parallel, several small points, broad root.
-    { name: 'fade', layers: [4], first: 24, count: 8, style: { ...LOCK, strands: [90, 120], subClumps: [2, 3], rootSigma: 0.3, converge: 0.5, tipStagger: 0.38, edgeShorten: 0.3, bodyWidth: 0.8, bodyLen: 0.6, rootBand: 0.08 } },
+    { name: 'fade', layers: [4], first: 24, count: 8, style: { ...LOCK, strands: [90, 120], subClumps: [2, 3], rootSigma: 0.3, converge: 0.3, tipStagger: 0.45, edgeShorten: 0.15, bodyWidth: 0.8, bodyLen: 0.6, rootBand: 0.08 } },
   ],
 };
 
