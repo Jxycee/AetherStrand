@@ -115,7 +115,8 @@ float3 AS_HairAngelRing(float3 T_flow, float3 N_smooth, float3 V, float3 L, AS_H
 }
 
 // The approximate-mode highlights as the cards add them: Kajiya-Kay on N_geo and the ring on N_smooth, each skipped at
-// zero weight. Shared by the scalp paint and both debug views, so view 13 shows what view 0 adds.
+// zero weight. Shared by the scalp paint and both debug views. View 13 shows only these two terms,
+// not the painted ring mask that view 0 also adds.
 float3 AS_HairHighlightsApprox(float3 T_flow, float3 N_geo, float3 N_smooth, float3 V, float3 L, float3 albedo,
     float strandJitter, AS_HairHighlightStyle s)
 {

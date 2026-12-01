@@ -376,7 +376,7 @@ float3 EvaluateHairLight(
 float HairShVisibility(VaryingsV2 IN, float3 lightDir)
 {
     #if defined(_USE_SH_SELF_SHADOW)
-        float vis = saturate(IN.uv1.z + dot(IN.uv3.xyz, normalize(lightDir)));
+        float vis = saturate(IN.uv1.z + dot(IN.uv3.xyz, AS_SafeNormalize(lightDir, float3(0.0, 0.0, 0.0))));
         return lerp(1.0, vis, _SHShadowStrength);
     #else
         return 1.0;
