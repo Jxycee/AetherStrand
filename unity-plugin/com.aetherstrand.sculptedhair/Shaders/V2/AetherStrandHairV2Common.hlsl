@@ -465,6 +465,19 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
         // 23 highlights with the main light's colour but no shadow or distance attenuation.
         if (_HairDebugView < 21.5) return mainLight.shadowAttenuation.xxx;
         if (_HairDebugView < 22.5) return float3(1.0, 1.0, 1.0);
+        // AET-32 alpha checks: 24 alpha at the hardware mip, 25 alpha at mip 0 (the full-res tile), 26 mip level / 8,
+        // 27 alpha after the mip coverage boost (what the depth pass clips against). The lit pass is drawn where depth
+        // passed, so these read inside the visible cards only.
+        if (_HairDebugView > 23.5)
+        {
+            float2 aUV = HairAlphaUV(IN.uv0.xy, float2(IN.uv1.w, IN.uv3.w));
+            if (_HairDebugView < 24.5) return SAMPLE_TEXTURE2D(_AlphaMap, sampler_AlphaMap, aUV).rrr;
+            if (_HairDebugView < 25.5) return SAMPLE_TEXTURE2D_LOD(_AlphaMap, sampler_AlphaMap, aUV, 0.0).rrr;
+            float2 tc = aUV * _AlphaMap_TexelSize.zw;
+            float mip = max(0.0, 0.5 * log2(max(max(dot(ddx(tc), ddx(tc)), dot(ddy(tc), ddy(tc))), 1.0)));
+            if (_HairDebugView < 26.5) return (mip / 8.0).xxx;
+            return SampleHairAlphaWithMipBoost(IN.uv0.xy, float2(IN.uv1.w, IN.uv3.w)).xxx;
+        }
         return AS_HairHighlightsApprox(T_flow, N_geo, N_smooth, V, Ld, albedo, strandJitter, HairHighlightStyle())
             * saturate(dot(N_geo, Ld) * 0.5 + 0.5) * mainLight.color;
     }
