@@ -429,7 +429,7 @@ public static class V2LookRender
         Shot("close_front", 0.408f, 0.06f, 0f); Shot("close_34", 0.408f, 0.06f, 35f);
         // AET-5 outline gate: card-only masks at front/34/side/back plus projected head landmarks, scored by
         // tools/parity/outline-gate.ts against the preset's reference sidecar.
-        if (renderCards && !hideHair) V2OutlineCapture.Capture(new Renderer[] { hairRenderer }, head, tobin.transform, fit, cam, outDir, tag);
+        if (renderCards && !hideHair) V2OutlineCapture.Capture(new Renderer[] { hairRenderer }, head, tobin.transform, fit, surface, cam, outDir, tag);
         if (renderCards && ParityRender.Env("SC_V2_CL6CHECK", "") == "1")
             Cl6Check(tobin, head, fit, surfaceCfg, surface, hairRenderer, curves, roots, innerStart, preset, cam, rt, bg, outDir, tag);
         RenderTexture.active = null;
