@@ -91,7 +91,10 @@ function lockTips(view: CaptureView, renderHair: Uint8Array, warpedRef: Uint8Arr
   const { width: w, height: h, landmarks: lm } = view;
   const panel = compareMasks(new Uint8Array(w * h), w, h, { ...refSize, mask: new Uint8Array(refSize.w * refSize.h).fill(1) }, fit, true).warped;
   const ears = ['earTopL', 'earTopR'].map((k) => lm[k]).filter((p) => p && Number.isFinite(p.x));
-  const earTop = lm.earTop;
+  // A capture may carry only the per-side ear tops (earTopL/R); their mean stands in for earTop.
+  const earTop = lm.earTop && Number.isFinite(lm.earTop.x) ? lm.earTop
+    : ears.length ? { x: ears.reduce((t, p) => t + p.x, 0) / ears.length, y: ears.reduce((t, p) => t + p.y, 0) / ears.length } : undefined;
+  if (!earTop) throw new Error(`${view.name}: lock tips need earTop or earTopL/R landmarks`);
   const bilateral = view.name === 'front' || view.name === 'back';
   const cx = bilateral && ears.length === 2 ? (ears[0].x + ears[1].x) / 2 : (earTop.x + lm.chin.x) / 2;
   const cy = bilateral && ears.length === 2 ? (ears[0].y + ears[1].y) / 2 : earTop.y;

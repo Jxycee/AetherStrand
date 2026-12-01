@@ -131,8 +131,15 @@ export function contourProfile(mask: Uint8Array, panel: Uint8Array, w: number, h
   return { pts, r };
 }
 
-/** Arc window (head units) of the baseline a lock stands out from, and of the walk that finds its base. */
-export const LOCK_WINDOW = 0.4;
+/**
+ * Arc window (head units) of the baseline a lock stands out from, and of the walk that finds its base. A lock longer
+ * than about the window reads short (its flanks run past the walk) and the baseline rises under it; a window much
+ * larger merges neighbouring lumps into one wide lock. Synthetic fixture (lockTips.test.ts, triangles on a disk):
+ * at 0.4 a 0.40-long lock read 0.29 deep and a 0.70-long one 0.21 (width 0.04 for 0.10); at 0.8 they read 0.38 and
+ * 0.58 (width 0.09); at 1.2 the hime reference's whole side reads as one lock 0.68-1.22 wide. 0.8 measures every lock
+ * the undercut reference has (depth under 0.15) and the hime's to about 0.6.
+ */
+export const LOCK_WINDOW = 0.8;
 
 export function findLockTips(profile: { pts: [number, number][]; r: Float64Array }, unit: number, earTopY: number, minProminence: number): LockTipStats {
   const { pts, r: raw } = profile;
