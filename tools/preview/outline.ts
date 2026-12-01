@@ -26,6 +26,8 @@ export interface RefView {
   mirror?: boolean;
   hairLumMax?: number;
   hairRowsBelowLobe?: number;
+  /** Max per-channel RGB distance from the flat backdrop for silhouette extraction (0?255). */
+  silhouetteBgTolerance?: number;
   /** Fit this view's own scale instead of the shared head size (see cpu_preview.ts). */
   ownScale?: boolean;
 }
@@ -95,28 +97,7 @@ export function refHairMask(img: Img, v: RefView): { w: number; h: number; mask:
   const thr = v.hairLumMax ?? 95;
   const dark = new Uint8Array(w * h);
   for (let y = 0; y < Math.min(h, lowRow); y++) for (let x = 0; x < w; x++) if (lum[y * w + x] < thr) dark[y * w + x] = 1;
-  // largest 4-connected dark region
-  const lab = new Int32Array(w * h).fill(-1);
-  let best = -1, bestN = 0, n = 0;
-  const stack: number[] = [];
-  for (let s = 0; s < w * h; s++) {
-    if (!dark[s] || lab[s] >= 0) continue;
-    let cnt = 0; stack.push(s); lab[s] = n;
-    while (stack.length) {
-      const q = stack.pop()!; cnt++;
-      const qx = q % w, qy = (q / w) | 0;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = qx + dx, ny = qy + dy;
-        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-        const k = ny * w + nx;
-        if (dark[k] && lab[k] < 0) { lab[k] = n; stack.push(k); }
-      }
-    }
-    if (cnt > bestN) { bestN = cnt; best = n; }
-    n++;
-  }
-  const mask = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) mask[i] = lab[i] === best ? 1 : 0;
+  const mask = largestComponent(dark, w, h);
   // close small holes (highlights inside the hair): a pixel with dark neighbours on both sides in a row or column
   const out = mask.slice();
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
@@ -126,6 +107,87 @@ export function refHairMask(img: Img, v: RefView): { w: number; h: number; mask:
     if ((span(1, 0) && span(-1, 0)) || (span(0, 1) && span(0, -1))) out[i] = 1;
   }
   return { w, h, mask: out };
+}
+
+/** Keep the largest 4-connected foreground region, dropping detached lettering or dark facial features. */
+function largestComponent(mask: Uint8Array, w: number, h: number): Uint8Array {
+  const visited = new Uint8Array(mask.length);
+  let best: number[] = [];
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i] || visited[i]) continue;
+    const region = [i];
+    visited[i] = 1;
+    for (let j = 0; j < region.length; j++) {
+      for (const next of neighbors(region[j], w, h)) {
+        if (!mask[next] || visited[next]) continue;
+        visited[next] = 1;
+        region.push(next);
+      }
+    }
+    if (region.length > best.length) best = region;
+  }
+  const result = new Uint8Array(mask.length);
+  for (const i of best) result[i] = 1;
+  return result;
+}
+
+function* neighbors(i: number, w: number, h: number) {
+  if (i >= w) yield i - w;
+  if (i + w < w * h) yield i + w;
+  if (i % w !== 0) yield i - 1;
+  if (i % w !== w - 1) yield i + 1;
+}
+
+/** Fill enclosed gaps to measure the outer contour, preserving gaps open to the background. */
+export function fillMaskHoles(mask: Uint8Array, w: number, h: number): Uint8Array {
+  const exterior = new Uint8Array(mask.length);
+  const queue: number[] = [];
+  const visit = (i: number) => {
+    if (mask[i] || exterior[i]) return;
+    exterior[i] = 1;
+    queue.push(i);
+  };
+  for (let x = 0; x < w; x++) {
+    visit(x);
+    visit((h - 1) * w + x);
+  }
+  for (let y = 1; y < h - 1; y++) {
+    visit(y * w);
+    visit(y * w + w - 1);
+  }
+  for (let i = 0; i < queue.length; i++) {
+    for (const next of neighbors(queue[i], w, h)) visit(next);
+  }
+  return exterior.map((pixel) => 1 - pixel);
+}
+
+/** Extract the subject's outer silhouette against a flat-color backdrop. */
+export function refSilhouetteMask(img: Img, v: RefView): { w: number; h: number; mask: Uint8Array } {
+  const [cx, cy, w, h] = v.crop;
+  const offset = (x: number, y: number) => ((cy + y) * img.w + cx + (v.mirror ? w - 1 - x : x)) * 3;
+  // The median of the perimeter is robust to a panel divider and a subject touching one edge.
+  const samples: number[][] = [[], [], []];
+  const sample = (x: number, y: number) => {
+    const i = offset(x, y);
+    for (let c = 0; c < 3; c++) samples[c].push(img.rgb[i + c]);
+  };
+  for (let x = 0; x < w; x++) {
+    sample(x, 0);
+    sample(x, h - 1);
+  }
+  for (let y = 1; y < h - 1; y++) {
+    sample(0, y);
+    sample(w - 1, y);
+  }
+  const bg = samples.map((channel) => channel.sort((a, b) => a - b)[channel.length >> 1]);
+  const subject = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = offset(x, y);
+    const distance = Math.max(...bg.map((channel, c) => Math.abs(img.rgb[i + c] - channel)));
+    subject[y * w + x] = distance > (v.silhouetteBgTolerance ?? 16) ? 1 : 0;
+  }
+  const foreground = largestComponent(subject, w, h);
+  return { w, h, mask: fillMaskHoles(foreground, w, h) };
 }
 
 /** Least-squares scale + translation (no rotation) taking reference points p to render points q: q = s p + t. */

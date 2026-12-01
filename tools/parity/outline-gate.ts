@@ -3,13 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { encodePng } from '../cards/png';
-import { compareMasks, decodePng, fitSimilarity, loadRefSheet, refHairMask, type RefView } from '../preview/outline';
+import { compareMasks, decodePng, fillMaskHoles, fitSimilarity, loadRefSheet, refHairMask, refSilhouetteMask, type RefView } from '../preview/outline';
 
 type Point = [number, number];
 type PixelPoint = { x: number; y: number };
 interface CaptureView {
   name: string;
   mask: string;
+  silhouetteMask: string;
   width: number;
   height: number;
   yawDeg: number;
@@ -61,6 +62,33 @@ function register(view: CaptureView, ref: RefView) {
     && points.some(({ name }) => name.endsWith('R')) };
 }
 
+function readMask(dir: string, file: string, view: CaptureView): Uint8Array {
+  const image = decodePng(fs.readFileSync(path.join(dir, file)));
+  if (image.w !== view.width || image.h !== view.height) {
+    throw new Error(`${view.name}: PNG dimensions differ from the capture manifest (${file})`);
+  }
+  return Uint8Array.from({ length: image.w * image.h }, (_, i) => Number(image.rgb[i * 3] >= 128));
+}
+
+function writeOverlay(dir: string, file: string, w: number, h: number, render: Uint8Array, warped: Uint8Array) {
+  const overlay = new Uint8Array(render.length * 4);
+  for (let i = 0; i < render.length; i++) overlay.set(overlayColors[render[i] + 2 * warped[i]], i * 4);
+  const output = path.join(dir, path.basename(file, '.png') + '_overlay.png');
+  fs.writeFileSync(output, encodePng(overlay, w, h, 3));
+  return output;
+}
+
+// Below the chin, keep visible hair and drop the neck, shoulders and clothing from the shape score.
+function restrictToHeadAndHair(silhouette: Uint8Array, hair: Uint8Array, width: number, chinY: number) {
+  for (let i = 0; i < silhouette.length; i++) {
+    if (Math.floor(i / width) + 0.5 >= chinY) silhouette[i] = hair[i];
+  }
+}
+
+function metrics({ iou, over, under }: { iou: number; over: number; under: number }) {
+  return `IoU=${iou.toFixed(4)} over=${over.toFixed(4)} under=${under.toFixed(4)}`;
+}
+
 function main() {
   const [runPath, presetPath, mapPath = fileURLToPath(new URL('./outline-references.json', import.meta.url))] = process.argv.slice(2);
   if (!runPath || !presetPath || process.argv.length > 5) {
@@ -72,12 +100,15 @@ function main() {
   const sidecar = path.resolve(path.dirname(mapPath), mapping[preset]);
   const { sheet, img } = loadRefSheet(sidecar);
   const dir = path.dirname(runPath);
-  const run: { views: CaptureView[] } = JSON.parse(fs.readFileSync(runPath, 'utf8'));
+  const run: { views: CaptureView[]; landmarkSource: string } = JSON.parse(fs.readFileSync(runPath, 'utf8'));
   const prepared = views.map(([name, refName]) => {
     const captures = run.views.filter((capture) => capture.name === name);
     const ref = sheet.views[refName];
     if (captures.length !== 1 || !ref) throw new Error(`Expected one capture for ${name} and a reference panel for ${refName}`);
     const [view] = captures;
+    if (!view.silhouetteMask || !Number.isFinite(view.landmarks.chin?.y)) {
+      throw new Error(`${name}: recapture the run with the silhouette and avatar landmark export`);
+    }
     return { view, ref, ...register(view, ref) };
   });
   // Match CPU preview registration. Bilateral views establish one head scale
@@ -87,6 +118,8 @@ function main() {
     ? bilateral.reduce((sum, { scale }) => sum + scale, 0) / bilateral.length
     : undefined;
   console.log(`Reference ${sidecar}`);
+  console.log(`Landmark source ${run.landmarkSource}`);
+  console.log('Silhouette scores use the head and visible hair, excluding neck and clothing below the chin.');
   console.log('Overlay colors: coral render, blue reference, gray overlap.');
   for (const { view, ref, p, q, scale } of prepared) {
     const s = ref.ownScale ? scale : sharedScale ?? scale;
@@ -98,18 +131,23 @@ function main() {
       tx: p.reduce((sum, point, i) => sum + (q[i][0] - s * point[0]) / p.length, 0),
       ty: p.reduce((sum, point, i) => sum + (q[i][1] - s * point[1]) / p.length, 0),
     };
-    const image = decodePng(fs.readFileSync(path.join(dir, view.mask)));
-    if (image.w !== view.width || image.h !== view.height) {
-      throw new Error(`${view.name}: PNG dimensions differ from the capture manifest`);
-    }
-    const render = Uint8Array.from({ length: image.w * image.h }, (_, i) => Number(image.rgb[i * 3] >= 128));
-    const result = compareMasks(render, image.w, image.h, refHairMask(img, ref), fit);
-    const overlay = new Uint8Array(render.length * 4);
-    for (let i = 0; i < render.length; i++) overlay.set(overlayColors[render[i] + 2 * result.warped[i]], i * 4);
-    const overlayPath = path.join(dir, path.basename(view.mask, '.png') + '_overlay.png');
-    fs.writeFileSync(overlayPath, encodePng(overlay, image.w, image.h, 3));
-    const { iou, over, under } = result;
-    console.log(`${view.name} (${view.yawDeg}°) IoU=${iou.toFixed(4)} over=${over.toFixed(4)} under=${under.toFixed(4)} scale=${s.toFixed(4)} ${overlayPath}`);
+    const { width: w, height: h } = view;
+    const renderHair = readMask(dir, view.mask, view);
+    const referenceHair = refHairMask(img, ref);
+    const hair = compareMasks(renderHair, w, h, referenceHair, fit);
+    const hairOverlay = writeOverlay(dir, view.mask, w, h, renderHair, hair.warped);
+
+    const renderShape = fillMaskHoles(readMask(dir, view.silhouetteMask, view), w, h);
+    const refShape = refSilhouetteMask(img, ref);
+    if (!refShape.mask.some(Boolean)) throw new Error(`${view.name}: no reference silhouette detected`);
+    const chinY = view.landmarks.chin.y;
+    restrictToHeadAndHair(renderShape, renderHair, w, chinY);
+    restrictToHeadAndHair(refShape.mask, referenceHair.mask, refShape.w, (chinY - fit.ty) / fit.s);
+    const silhouette = compareMasks(renderShape, w, h, refShape, fit);
+    const shapeOverlay = writeOverlay(dir, view.silhouetteMask, w, h, renderShape, silhouette.warped);
+
+    console.log(`${view.name} (${view.yawDeg} deg) hair ${metrics(hair)} scale=${s.toFixed(4)} ${hairOverlay}`);
+    console.log(`${view.name} (${view.yawDeg} deg) silhouette ${metrics(silhouette)} scale=${s.toFixed(4)} ${shapeOverlay}`);
   }
 }
 

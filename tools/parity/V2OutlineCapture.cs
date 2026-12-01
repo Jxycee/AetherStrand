@@ -24,14 +24,14 @@ public static class V2OutlineCapture
     [Serializable]
     private sealed class Run
     {
-        public string tag;
+        public string tag, landmarkSource;
         public View[] views;
     }
 
     [Serializable]
     private sealed class View
     {
-        public string name, mask;
+        public string name, mask, silhouetteMask, landmarkImage;
         public int width, height;
         public float yawDeg;
         // Unity's CPU projection * worldToCameraMatrix, row-major. Image landmarks
@@ -46,9 +46,9 @@ public static class V2OutlineCapture
         public Vector2 chin, earTop, earLobe, earTopL, earTopR, earLobeL, earLobeR;
     }
 
-    /// <summary>Capture visible cards on the look camera, using the avatar as a black depth occluder.</summary>
+    /// <summary>Capture registered card, paint and silhouette masks after the normal look shots.</summary>
     public static void Capture(Renderer[] hair, Transform head, Transform avatarRoot, HeadFit.Fit fit,
-        Camera camera, string outDir, string tag)
+        AetherStrandV2HeadBinding.HeadSurface headSurface, Camera camera, string outDir, string tag)
     {
         var hairSet = new HashSet<Renderer>(hair);
         if (hairSet.Count == 0) throw new ArgumentException("Supply at least one V2 hair renderer.", nameof(hair));
@@ -56,7 +56,12 @@ public static class V2OutlineCapture
         if (markerShader == null)
             throw new InvalidOperationException("Hidden/AetherStrand/ScalpMarker not imported (copy tools/parity/ScalpMarker.shader into Assets/Parity).");
         var originals = new Dictionary<Renderer, Material[]>();
-        var whiteMaterials = new Dictionary<Material, Material>();
+        var cards = new Dictionary<Renderer, Material[]>();
+        var avatarBlack = new Dictionary<Renderer, Material[]>();
+        var avatarPaint = new Dictionary<Renderer, Material[]>();
+        var avatarShape = new Dictionary<Renderer, Material[]>();
+        var cardCopies = new Dictionary<Material, Material>();
+        var paintCopies = new Dictionary<Material, Material>();
         var hidden = new List<Renderer>();
         var previousActive = RenderTexture.active;
         var previousTarget = camera.targetTexture;
@@ -64,17 +69,31 @@ public static class V2OutlineCapture
         var previousClearFlags = camera.clearFlags;
         var previousPosition = camera.transform.position;
         var previousRotation = camera.transform.rotation;
+        if (previousTarget == null) throw new ArgumentException("Supply the look camera after its shots.", nameof(camera));
+
+        bool measured = TryMeasureLandmarks(headSurface?.RestVertices, fit, out HeadPoints points);
+        if (!measured)
+        {
+            Debug.LogWarning("V2OUTLINE " + tag + ": couldn't measure the avatar chin and both ears; using fitted web-bust landmarks.");
+            Vector3 Fit(Vector3 v) => AetherStrandV2HeadBinding.WebToHead(fit, v);
+            points = new HeadPoints
+            {
+                Chin = Fit(Chin), TopA = Fit(EarTopPositive), TopB = Fit(EarTopNegative),
+                LobeA = Fit(EarLobePositive), LobeB = Fit(EarLobeNegative),
+            };
+        }
+        else Debug.Log("V2OUTLINE " + tag + ": using avatar mesh chin and ear landmarks.");
+
         RenderTexture target = null;
-        Texture2D readback = null;
-        Material blackOccluder = null;
+        Texture2D readback = null, shadedReadback = null;
+        Material black = null, white = null;
         try
         {
-            // Reuse the look harness's opaque marker shader at the avatar's true depth.
-            blackOccluder = new Material(markerShader);
-            blackOccluder.SetColor("_Color", Color.black);
-            blackOccluder.SetFloat("_UseVC", 0f);
-            blackOccluder.SetFloat("_OffsetFactor", 0f);
-            blackOccluder.SetFloat("_OffsetUnits", 0f);
+            // Marker defaults use no vertex color and write depth at zero offset.
+            black = new Material(markerShader);
+            black.SetColor("_Color", Color.black);
+            white = new Material(black);
+            white.SetColor("_Color", Color.white);
             foreach (var renderer in hairSet)
             {
                 if (renderer == null || !renderer.enabled || renderer.forceRenderingOff ||
@@ -83,22 +102,15 @@ public static class V2OutlineCapture
 
                 var materials = renderer.sharedMaterials;
                 originals.Add(renderer, materials);
-                var white = new Material[materials.Length];
-                for (int i = 0; i < materials.Length; i++)
+                var slots = new Material[materials.Length];
+                for (int i = 0; i < slots.Length; i++)
                 {
                     var source = materials[i];
                     if (source == null || !source.HasProperty("_HairDebugView"))
                         throw new ArgumentException("Outline capture requires V2 card materials.", nameof(hair));
-                    if (!whiteMaterials.TryGetValue(source, out var copy))
-                    {
-                        copy = new Material(source);
-                        whiteMaterials.Add(source, copy);
-                        // The existing flat-white debug mode keeps the card shader's alpha/depth passes.
-                        copy.SetFloat("_HairDebugView", 22f);
-                    }
-                    white[i] = copy;
+                    slots[i] = DebugMaterial(source, cardCopies, "_HairDebugView");
                 }
-                renderer.sharedMaterials = white;
+                cards.Add(renderer, slots);
             }
             foreach (var renderer in Object.FindObjectsByType<Renderer>())
             {
@@ -113,49 +125,81 @@ public static class V2OutlineCapture
                 var materials = renderer.sharedMaterials;
                 originals.Add(renderer, materials);
                 var blackSlots = new Material[materials.Length];
-                // Replace every slot, including the AET-52 paint overlay when present.
-                for (int i = 0; i < blackSlots.Length; i++) blackSlots[i] = blackOccluder;
-                renderer.sharedMaterials = blackSlots;
+                var paintSlots = new Material[materials.Length];
+                var shapeSlots = new Material[materials.Length];
+                var shapeMaterial = headSurface == null || renderer == headSurface.Renderer ? white : black;
+                for (int i = 0; i < materials.Length; i++)
+                {
+                    var source = materials[i];
+                    blackSlots[i] = black;
+                    shapeSlots[i] = shapeMaterial;
+                    // In overlay mode the original skin slots supply depth and the paint retains
+                    // ZTest Equal. In replace mode the paint supplies its own depth.
+                    paintSlots[i] = source != null && source.HasProperty("_PaintDebugView")
+                        ? DebugMaterial(source, paintCopies, "_PaintDebugView") : black;
+                }
+                avatarBlack.Add(renderer, blackSlots);
+                avatarPaint.Add(renderer, paintSlots);
+                avatarShape.Add(renderer, shapeSlots);
             }
 
-            // Render visible cards against black. Thresholding linear coverage at 50%
-            // intentionally excludes blended tips below 50% coverage.
-            int samples = camera.allowMSAA && previousTarget != null ? previousTarget.antiAliasing : 1;
+            int samples = camera.allowMSAA ? previousTarget.antiAliasing : 1;
             target = RenderTexture.GetTemporary(Size, Size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear, samples);
             readback = new Texture2D(Size, Size, TextureFormat.RGBA32, false, true);
-            camera.targetTexture = target;
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = Color.black;
+            shadedReadback = new Texture2D(previousTarget.width, previousTarget.height, TextureFormat.RGBAHalf, false, true);
             Directory.CreateDirectory(outDir);
             string manifest = Path.Combine(outDir, tag + "_outline.json");
             File.Delete(manifest);
-            var run = new Run { tag = tag, views = new View[Views.Length] };
+            var run = new Run
+            {
+                tag = tag, landmarkSource = measured ? "avatar-mesh" : "web-bust-fallback",
+                views = new View[Views.Length],
+            };
             for (int i = 0; i < Views.Length; i++)
             {
                 Place(camera, head, avatarRoot, Yaws[i]);
+                string stem = tag + "_outline_" + Views[i];
                 var view = new View
                 {
-                    name = Views[i],
-                    yawDeg = Yaws[i],
-                    width = Size,
-                    height = Size,
-                    mask = tag + "_outline_" + Views[i] + ".png",
-                    worldToClip = WorldToClip(camera),
-                    landmarks = ProjectLandmarks(camera, head, fit),
+                    name = Views[i], yawDeg = Yaws[i], width = Size, height = Size,
+                    mask = stem + ".png", silhouetteMask = stem + "_silhouette.png",
+                    landmarkImage = stem + "_landmarks.png",
+                    worldToClip = WorldToClip(camera), landmarks = ProjectLandmarks(camera, head, points),
                 };
-                if (i == 0) camera.Render(); // Warm the capture target before saving the first view.
-                camera.Render();
-                RenderTexture.active = target;
-                readback.ReadPixels(new Rect(0, 0, Size, Size), 0, 0, false);
-                Color32[] pixels = readback.GetPixels32();
-                for (int p = 0; p < pixels.Length; p++)
+
+                SetMaterials(originals);
+                camera.clearFlags = previousClearFlags;
+                camera.backgroundColor = previousBackground;
+                Render(camera, previousTarget, shadedReadback);
+                SaveLandmarkImage(Path.Combine(outDir, view.landmarkImage), shadedReadback, view);
+
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = Color.black;
+                SetMaterials(cards);
+                SetMaterials(avatarBlack);
+                if (i == 0)
                 {
-                    byte value = pixels[p].r >= 128 ? (byte)255 : (byte)0;
-                    pixels[p] = new Color32(value, value, value, 255);
+                    camera.targetTexture = target;
+                    camera.Render(); // Warm the mask material variants before saving the first view.
                 }
-                readback.SetPixels32(pixels);
-                readback.Apply(false);
-                File.WriteAllBytes(Path.Combine(outDir, view.mask), readback.EncodeToPNG());
+                Render(camera, target, readback);
+                Color32[] cardPixels = readback.GetPixels32();
+                Color32[] paintPixels = null;
+                if (paintCopies.Count > 0)
+                {
+                    // Measure paint independently. Blended card tips and sub-threshold paint
+                    // must not add up to coverage when neither passes 50% on its own.
+                    foreach (var renderer in hairSet) renderer.forceRenderingOff = true;
+                    SetMaterials(avatarPaint);
+                    Render(camera, target, readback);
+                    paintPixels = readback.GetPixels32();
+                    foreach (var renderer in hairSet) renderer.forceRenderingOff = false;
+                }
+                SaveMask(Path.Combine(outDir, view.mask), readback, cardPixels, paintPixels);
+
+                SetMaterials(avatarShape);
+                Render(camera, target, readback);
+                SaveMask(Path.Combine(outDir, view.silhouetteMask), readback, readback.GetPixels32());
                 run.views[i] = view;
             }
             File.WriteAllText(manifest, JsonUtility.ToJson(run, true));
@@ -163,9 +207,13 @@ public static class V2OutlineCapture
         finally
         {
             foreach (var renderer in hidden) renderer.forceRenderingOff = false;
-            foreach (var pair in originals) pair.Key.sharedMaterials = pair.Value;
-            foreach (var material in whiteMaterials.Values) Object.DestroyImmediate(material);
-            if (blackOccluder != null) Object.DestroyImmediate(blackOccluder);
+            // Every hair renderer was visible before any mask pass toggled its visibility.
+            foreach (var renderer in cards.Keys) renderer.forceRenderingOff = false;
+            SetMaterials(originals);
+            foreach (var material in cardCopies.Values) Object.DestroyImmediate(material);
+            foreach (var material in paintCopies.Values) Object.DestroyImmediate(material);
+            if (black != null) Object.DestroyImmediate(black);
+            if (white != null) Object.DestroyImmediate(white);
             camera.transform.SetPositionAndRotation(previousPosition, previousRotation);
             camera.targetTexture = previousTarget;
             camera.backgroundColor = previousBackground;
@@ -173,6 +221,86 @@ public static class V2OutlineCapture
             RenderTexture.active = previousActive;
             if (target != null) RenderTexture.ReleaseTemporary(target);
             if (readback != null) Object.DestroyImmediate(readback);
+            if (shadedReadback != null) Object.DestroyImmediate(shadedReadback);
+        }
+    }
+
+    private static Material DebugMaterial(Material source, Dictionary<Material, Material> copies, string property)
+    {
+        if (copies.TryGetValue(source, out Material material)) return material;
+        material = new Material(source);
+        // Cards return flat white. Paint view 22 returns coverage x (1 - lodBlend).
+        // Disable the baked distance fallback on this diagnostic copy to read raw paint coverage.
+        material.SetFloat(property, 22f);
+        if (property == "_PaintDebugView" && material.HasProperty("_UseBakedFallback"))
+            material.SetFloat("_UseBakedFallback", 0f);
+        copies.Add(source, material);
+        return material;
+    }
+
+    private static void SetMaterials(Dictionary<Renderer, Material[]> materials)
+    {
+        foreach (var pair in materials) pair.Key.sharedMaterials = pair.Value;
+    }
+
+    private static void Render(Camera camera, RenderTexture target, Texture2D readback)
+    {
+        camera.targetTexture = target;
+        camera.Render();
+        RenderTexture.active = target;
+        readback.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
+    }
+
+    private static void SaveMask(string path, Texture2D readback, Color32[] pixels, Color32[] paint = null)
+    {
+        // The 50% linear threshold intentionally excludes blended tips below 50% coverage.
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            byte value = pixels[i].r >= 128 || (paint != null && paint[i].r >= 128) ? (byte)255 : (byte)0;
+            pixels[i] = new Color32(value, value, value, 255);
+        }
+        readback.SetPixels32(pixels);
+        readback.Apply(false);
+        File.WriteAllBytes(path, readback.EncodeToPNG());
+    }
+
+    private static void SaveLandmarkImage(string path, Texture2D shaded, View view)
+    {
+        var image = ParityRender.ToneMapDownsample(shaded, Color.black);
+        try
+        {
+            void Dot(Vector2 pixel, Color color)
+            {
+                int x = Mathf.FloorToInt(pixel.x * image.width / view.width);
+                int y = image.height - 1 - Mathf.FloorToInt(pixel.y * image.height / view.height);
+                for (int dy = -5; dy <= 5; dy++)
+                for (int dx = -5; dx <= 5; dx++)
+                {
+                    int d2 = dx * dx + dy * dy;
+                    if (d2 <= 25 && x + dx >= 0 && x + dx < image.width && y + dy >= 0 && y + dy < image.height)
+                        image.SetPixel(x + dx, y + dy, d2 > 9 ? Color.black : color);
+                }
+            }
+            var lm = view.landmarks;
+            Dot(lm.chin, Color.cyan);
+            if (view.name == "34" || view.name == "side")
+            {
+                Dot(lm.earTop, Color.yellow);
+                Dot(lm.earLobe, Color.green);
+            }
+            else
+            {
+                Dot(lm.earTopL, Color.yellow);
+                Dot(lm.earTopR, Color.yellow);
+                Dot(lm.earLobeL, Color.green);
+                Dot(lm.earLobeR, Color.green);
+            }
+            image.Apply(false);
+            File.WriteAllBytes(path, image.EncodeToPNG());
+        }
+        finally
+        {
+            Object.DestroyImmediate(image);
         }
     }
 
@@ -195,22 +323,77 @@ public static class V2OutlineCapture
         return values;
     }
 
-    private static Landmarks ProjectLandmarks(Camera camera, Transform head, HeadFit.Fit fit)
+    private struct HeadPoints
     {
-        Vector3 Project(Vector3 web)
+        public Vector3 Chin, TopA, TopB, LobeA, LobeB;
+    }
+
+    private static bool TryMeasureLandmarks(Vector3[] vertices, HeadFit.Fit fit, out HeadPoints points)
+    {
+        points = default;
+        if (vertices == null || vertices.Length == 0) return false;
+        float chinY = fit.chinY, height = fit.height;
+        float centerX = fit.offset.x, centerZ = fit.offset.z;
+        if (!(height > 0f && fit.width > 0f && fit.depth > 0f)) return false;
+
+        // Restrict the search to the front midline by the lower jaw, away from the neck.
+        float lowest = float.PositiveInfinity;
+        foreach (var p in vertices)
         {
-            Vector3 world = head.TransformPoint(AetherStrandV2HeadBinding.WebToHead(fit, web));
-            Vector3 p = camera.WorldToViewportPoint(world);
+            if (Mathf.Abs(p.x - centerX) > fit.width * 0.05f || p.z < centerZ + fit.depth * 0.16f ||
+                p.y < chinY - height * 0.02f || p.y > chinY + height * 0.22f || p.y >= lowest)
+                continue;
+            lowest = p.y;
+            points.Chin = p;
+        }
+        return float.IsFinite(lowest) &&
+            TryMeasureEar(vertices, fit, 1f, out points.TopA, out points.LobeA) &&
+            TryMeasureEar(vertices, fit, -1f, out points.TopB, out points.LobeB);
+    }
+
+    private static bool TryMeasureEar(Vector3[] vertices, HeadFit.Fit fit, float side, out Vector3 top, out Vector3 lobe)
+    {
+        top = lobe = default;
+        float X(Vector3 p) => (p.x - fit.offset.x) * side;
+        float Y(Vector3 p) => (p.y - fit.chinY) / fit.height;
+        bool InEarBand(Vector3 p) => Y(p) >= 0.22f && Y(p) <= 0.76f &&
+            Mathf.Abs(p.z - fit.offset.z) <= fit.depth * 0.31f;
+        float cranium = 0f, peak = 0f;
+        foreach (var p in vertices)
+        {
+            if (Y(p) >= 0.68f) cranium = Mathf.Max(cranium, X(p));
+            if (InEarBand(p)) peak = Mathf.Max(peak, X(p));
+        }
+
+        // Require a lateral protrusion past the upper cranium before trusting the extrema.
+        if (cranium <= 0f || peak < cranium * 1.04f) return false;
+        float edge = Mathf.Max(cranium * 1.02f, peak * 0.89f);
+        int count = 0;
+        foreach (var p in vertices)
+        {
+            if (!InEarBand(p) || X(p) < edge) continue;
+            if (count == 0 || p.y > top.y) top = p;
+            if (count == 0 || p.y < lobe.y) lobe = p;
+            count++;
+        }
+        return count >= 3 && top.y - lobe.y >= fit.height * 0.06f;
+    }
+
+    private static Landmarks ProjectLandmarks(Camera camera, Transform head, HeadPoints points)
+    {
+        Vector3 Project(Vector3 local)
+        {
+            Vector3 p = camera.WorldToViewportPoint(head.TransformPoint(local));
             return new Vector3(p.x * Size, (1f - p.y) * Size, p.z);
         }
 
-        Vector3 topA = Project(EarTopPositive), topB = Project(EarTopNegative);
-        Vector3 lobeA = Project(EarLobePositive), lobeB = Project(EarLobeNegative);
+        Vector3 topA = Project(points.TopA), topB = Project(points.TopB);
+        Vector3 lobeA = Project(points.LobeA), lobeB = Project(points.LobeB);
         bool aNear = topA.z + lobeA.z < topB.z + lobeB.z;
         bool aLeft = topA.x + lobeA.x < topB.x + lobeB.x;
         return new Landmarks
         {
-            chin = Project(Chin),
+            chin = Project(points.Chin),
             earTop = aNear ? topA : topB,
             earLobe = aNear ? lobeA : lobeB,
             earTopL = aLeft ? topA : topB,
