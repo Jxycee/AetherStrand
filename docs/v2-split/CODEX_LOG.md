@@ -1,6 +1,46 @@
+# Needs Jaycee
+
+None for the current handoff. Claude posts Codex's Linear updates while the exec session is headless.
+
 # CODEX_LOG — AetherStrand 2.0
 
 Codex lane log for `codex-lane` in `C:\Dev\scratch\AetherStrand-v2-codex`.
+
+### 2026-12-01 · AET-50 · ready commit on `f34e9dd`
+
+Both ribbon builders put the column edge first, because B × T faces the authored normal. Each builder checks the triangle against the emitted float32 positions and normals in binary64, then swaps its last two indices when the face points against the normal. Reversing all triangles by itself leaves 90 against on the shipped preset and 88 with `fadeLayFlat`. The extra check corrects those local folds without moving vertices or altering the normals that drive shading.
+
+Done checks:
+
+- CX-3 passed on the shipped preset and `fadeLayFlat`. Both runtimes reported zero against or orthogonal faces. The shipped counts were 41,262 MainLocks, 11,201 FadeCaps and 4,740 InnerMass non-degenerate triangles. Lay-flat had 3,749 FadeCaps. MainLocks and InnerMass counts matched the shipped preset. The checker counts collapsed, zero-area tip triangles separately. The shared ribbon fixture covers all four profiles and all five layers, including EdgeCards and StrandCards as tip geometry. Its pointed tip exercises the zero-area case.
+- Added seven EditMode cases covering five layers before and after an anisotropic mirrored fit, plus full shipped and lay-flat compiles. The test source compiled against the installed Unity 6000.6.5f1 managed assemblies and NUnit. The native EditMode suite and visual check are pending.
+- Before and after, every TS vertex channel was byte-identical on both presets. The same triangle corners remain in the same slots, with only the second and third indices swapped where needed. No frozen index hash needed an update. CX-3 still requires exact index parity and the five bone-weight fixtures passed. Unity assigns card weights to vertex ranges from the ribbon callback. Triangle order has no effect on those ranges.
+- `FitMeshToHead` keeps the reflected-X index swap and transforms normals by inverse scale. The head binding's face normals and the scalp UV seam logic use the source avatar triangles. V2LookRender's geometric coverage collider adds both windings. Its diagnostic `SC_V2_FLIPWIND` is left unset for the AET-50 run. The V2 core and tip shaders are two-sided and consume the corrected facing. The legacy web shader's `gl_FrontFacing` is on a separate mesh path. The V2 TS compiler is the parity reference.
+- TS SH baking defaults to double-sided and an eight-sample-per-vertex before/after probe had identical L0 and L1 coefficients on both presets. The C# SH configuration also defaults to double-sided and its bake forwards that flag to the ray test. The runtime bake button is a stub, with no active C# call to change.
+
+Queued `aet50-winding-tobin` on the Codex tree, executing `V2LookRender.Run` with `SC_V2_TAG=a50w1` and requiring all four view PNGs. Claude reviews the four-view result before close. The AET-5 files remain parked in place and are excluded from `files.txt`. Current `land.ps1 -Review` compares the manifest against all checkout changes, so it will reject the parked paths in this tree. Review and landing need a clean candidate that contains only the manifest's files.
+
+#### Pending Linear writes
+
+For Claude to post to AET-50:
+
+> Ready commit on `f34e9dd`. TS and C# now wind each ribbon face toward its authored normals, including locally folded faces. CX-3 passed with exact indices and no backwards or orthogonal non-degenerate triangles on shipped and lay-flat. The shared fixture covers all five layers. Seven Unity EditMode cases compiled offline. Unity job `aet50-winding-tobin` is queued for the full Tobin sheet. Keep AET-50 open for the native results and visual review. Codex thread `01a22ecf-b564-7c93-9bad-a70b009cbeda`.
+
+### 2026-11-30 · AET-43 · landed `1b52b3a`
+
+Checked the close against the Tobin results and the keep-all nape pose sheet at `21b268a`. Under yaw ±45° and pitch ±30°, the worst guide and child drift were 0.623 mm and 0.739 mm. The recorded EditMode run passed 2/2. Claude and Terra round 1 saw no gap on the pose sheet, with some individual root contacts obscured by dark paint. Re-ran CX-3 on shipped and lay-flat presets. Both passed, including the card-weight fixtures. [AET-43](https://linear.app/aetherstrand/issue/AET-43/nape-skinning-pick-how-the-lowest-fade-cards-follow-the-neck)
+
+### 2026-11-30 · AET-49 items 1, 4, 5, 6 · landed `78b1f1e`
+
+Checked Claude's round 1 review and the recorded isolated Unity paint-ramp render. The thin-band seed, clipped paint ramp, narrow whorl falloff, and compiler-sourced Bishop diagnostics are landed. The isolated ramp comparison was pixel-identical on the shipped preset. Rebuilt the mirror with zero warnings or errors and ran CX-3 on the shipped preset and with `fadeLayFlat` enabled. Both passed. Items 2 and 3 still need Claude's fixes and reference checks. The connector rejected the Codex status comment because write approval is unavailable. [AET-49](https://linear.app/aetherstrand/issue/AET-49/code-review-r1-nov-30-commits-guide-area-probe-breakup-under-roots)
+
+### 2026-11-30 to 2026-12-01 · AET-5 · parked
+
+The reference outline comparison is an unverified draft. Its files remain in the clone at Claude's request. Revisit after AET-50, AET-52 and the AET-49 nits. The Dec 1 review sets Unity-only scope for V2 and retains TS for parity. [AET-5](https://linear.app/aetherstrand/issue/AET-5/debug-tools-reference-outline-score-hair-shell-grid-debug-views)
+
+### 2026-11-30 · Even-split setup · verified at `fe46a90`
+
+Write, readback, and probe cleanup passed in both `work/ready-commit/` and `work/unity-jobs/`. Claude's checkout source and branch are readable. Direct shell HTTPS to GitHub failed, while Linear reads and offline CX-3 passed. Local PowerShell policy blocked invoking the Unity runner in the sandbox. The agreed queue uses Claude's process to run it. The approved split confirms Astra and Terra availability. This handoff needed neither model for a new review. [Even-split plan](https://linear.app/aetherstrand/document/v2-split-even-version-how-claude-and-codex-share-the-work-80c599b6042f)
 
 ### 2026-11-29 · Setup · this commit
 

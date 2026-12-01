@@ -252,18 +252,27 @@ namespace AetherStrand.V2
                         int i10 = baseVertex + (r + 1) * cols + c;
                         int i11 = i10 + 1;
 
-                        data.Indices[iCursor++] = i00;
-                        data.Indices[iCursor++] = i10;
-                        data.Indices[iCursor++] = i01;
-
-                        data.Indices[iCursor++] = i01;
-                        data.Indices[iCursor++] = i10;
-                        data.Indices[iCursor++] = i11;
+                        WriteFacingTriangle(data, iCursor, i00, i01, i10);
+                        WriteFacingTriangle(data, iCursor + 3, i01, i11, i10);
+                        iCursor += 6;
                     }
                 }
             }
 
             return data;
+        }
+
+        private static void WriteFacingTriangle(CompiledHairMeshData data, int offset, int a, int b, int c)
+        {
+            Vector3d origin = data.Positions[a];
+            Vector3d edge1 = (Vector3d)data.Positions[b] - origin;
+            Vector3d edge2 = (Vector3d)data.Positions[c] - origin;
+            Vector3d normals = (Vector3d)data.Normals[a] + data.Normals[b] + data.Normals[c];
+            // Columns follow B, so B × T faces N. Tight bends can fold an individual triangle.
+            bool reverse = Vector3d.Dot(Vector3d.Cross(edge1, edge2), normals) < 0.0;
+            data.Indices[offset] = a;
+            data.Indices[offset + 1] = reverse ? c : b;
+            data.Indices[offset + 2] = reverse ? b : c;
         }
     }
 }

@@ -38,7 +38,7 @@ const weightFixtures = [
 ].map(fixture => ({ layer: CardLayerId.FadeCaps, headBoneIndex, bary: vec(0.25, 0.25, 0.5), ...fixture }));
 const fixtureCards = [
   CrossSectionType.Flat2, CrossSectionType.VShape3,
-  CrossSectionType.Curved4, CrossSectionType.TaperedPrism3
+  CrossSectionType.Curved4, CrossSectionType.TaperedPrism3, CrossSectionType.Flat2
 ].map((crossSection, i) => {
   const x = i / 16;
   const atlasU = [0.125, 0.75];
@@ -49,7 +49,11 @@ const fixtureCards = [
     pointScalpNormals: [vec(0, 1, 0), vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 1), vec(1, 0, 0)],
     width: 0.0625, archRatio: 0.25, scalpAlignBias: i % 2 ? 0.25 : 0,
     bluntTip: i % 2 === 1,
-    crossSection, layerId: i % 2 ? CardLayerId.FadeCaps : CardLayerId.MainLocks,
+    crossSection, layerId: [
+      CardLayerId.InnerMass, CardLayerId.FadeCaps, CardLayerId.MainLocks,
+      CardLayerId.EdgeCards, CardLayerId.StrandCards
+    ][i],
+    tipTaper: i === 4 ? 0 : undefined, // collapsed final row: retain and count the zero-area triangles
     rootUv: { x: x + 0.125, y: 0.75 }, seed: x + 0.25,
     atlasU, atlasURange: { x: atlasU[0], y: atlasU[1] }
   };
@@ -309,6 +313,52 @@ function compareMesh(field, ts, cs) {
   }
 }
 
+function checkWinding(field, mesh, position, normal, layerAt, requireAllLayers = false) {
+  const byLayer = new Map();
+  const { indices } = mesh;
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+    const layer = layerAt(a);
+    if (!byLayer.has(layer)) byLayer.set(layer, { facing: 0, degenerate: 0, against: 0 });
+    const count = byLayer.get(layer);
+    const p = position(a), q = position(b), r = position(c);
+    const ux = q.x - p.x, uy = q.y - p.y, uz = q.z - p.z;
+    const vx = r.x - p.x, vy = r.y - p.y, vz = r.z - p.z;
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    if (x === 0 && y === 0 && z === 0) {
+      count.degenerate++;
+      continue;
+    }
+    const n = normal(a), m = normal(b), k = normal(c);
+    const dot = x * (n.x + m.x + k.x) + y * (n.y + m.y + k.y) + z * (n.z + m.z + k.z);
+    if (Number.isFinite(dot) && dot > 0) count.facing++;
+    else count.against++;
+  }
+  if (requireAllLayers) {
+    for (const layer of Object.values(CardLayerId).filter(value => typeof value === "number")) {
+      if (!byLayer.get(layer)?.facing) {
+        failures.push(`${field} ${CardLayerId[layer]} missing non-degenerate triangles`);
+        console.log(`FAIL ${failures.at(-1)}`);
+      }
+    }
+  }
+  for (const [layer, { facing, degenerate, against }] of byLayer) {
+    const name = `${field} ${CardLayerId[layer]}`;
+    if (against) failures.push(name);
+    console.log(`${against ? "FAIL" : " OK "} ${name}: ${facing} facing, ${degenerate} degenerate, ${against} against or orthogonal`);
+  }
+}
+
+function checkMirrorWinding(field, ts, cs, requireAllLayers = false) {
+  const unpack = (channel, i) => vec(channel[i * 3], channel[i * 3 + 1], channel[i * 3 + 2]);
+  // C# serializes float32 components as round-trip decimals. Restore the original float32 values.
+  const restore = ({ x, y, z }) => vec(Math.fround(x), Math.fround(y), Math.fround(z));
+  checkWinding(`${field} TS`, ts, i => unpack(ts.positions, i), i => unpack(ts.normals, i),
+    i => ts.uv3[i * 4 + 3], requireAllLayers);
+  checkWinding(`${field} C#`, cs, i => restore(cs.positions[i]), i => restore(cs.normals[i]),
+    i => cs.uv3[i].w, requireAllLayers);
+}
+
 function spacing(roots) {
   if (roots.length < 2) return {};
   const gaps = roots.map(({ position: p }, i) => roots.reduce((min, { position: q }, j) =>
@@ -384,6 +434,7 @@ compareFrames("compile.frames", cardFrames, cs.cardFrames);
 compare("compile.frames.maxStep TS", [maxStep(cardFrames)], [ts.stats.maxBishopNormalStepDeg], { angle: true });
 compare("compile.frames.maxStep C#", [maxStep(cs.cardFrames)], [cs.stats.maxBishopNormalStepDeg], { angle: true });
 compareMesh("compile.mesh", ts.mesh, cs.mesh);
+checkMirrorWinding("compile.winding", ts.mesh, cs.mesh);
 validate("compile", ts.stats.validationErrors, cs.stats.validationErrors);
 
 console.log("\nShared ribbon input (all cross sections, same curves in both runtimes)");
@@ -440,6 +491,7 @@ const tsStep = maxStep(fixtureFrames), csStep = maxStep(cs.fixture.frames);
 compare("fixture.maxBishopStepDeg", [tsStep], [csStep], { angle: true });
 console.log(`  Fixture max Bishop normal step (degrees) TS=${tsStep} C#=${csStep}`);
 compareMesh("fixture.mesh", fixtureMesh, cs.fixture.mesh);
+checkMirrorWinding("fixture.winding", fixtureMesh, cs.fixture.mesh, true);
 validate("fixture", validateCompiledMesh(fixtureMesh).errors, cs.fixture.validationErrors);
 
 if (failures.length) {

@@ -395,16 +395,26 @@ export function buildRibbonMesh(cards: readonly RibbonCardInput[]): CompiledHair
         const i10 = baseVertex + (r + 1) * cols + c;
         const i11 = i10 + 1;
 
-        mesh.indices[iCursor++] = i00;
-        mesh.indices[iCursor++] = i10;
-        mesh.indices[iCursor++] = i01;
-
-        mesh.indices[iCursor++] = i01;
-        mesh.indices[iCursor++] = i10;
-        mesh.indices[iCursor++] = i11;
+        writeFacingTriangle(mesh, iCursor, i00, i01, i10);
+        writeFacingTriangle(mesh, iCursor + 3, i01, i11, i10);
+        iCursor += 6;
       }
     }
   }
 
   return mesh;
+}
+
+function writeFacingTriangle(mesh: CompiledHairMesh, offset: number, a: number, b: number, c: number): void {
+  const p = mesh.positions, n = mesh.normals;
+  const i = a * 3, j = b * 3, k = c * 3;
+  const ux = p[j] - p[i], uy = p[j + 1] - p[i + 1], uz = p[j + 2] - p[i + 2];
+  const vx = p[k] - p[i], vy = p[k + 1] - p[i + 1], vz = p[k + 2] - p[i + 2];
+  // Columns follow B, so B × T faces N. Tight bends can fold an individual triangle.
+  const facing = (uy * vz - uz * vy) * (n[i] + n[j] + n[k])
+    + (uz * vx - ux * vz) * (n[i + 1] + n[j + 1] + n[k + 1])
+    + (ux * vy - uy * vx) * (n[i + 2] + n[j + 2] + n[k + 2]);
+  mesh.indices[offset] = a;
+  mesh.indices[offset + 1] = facing < 0 ? c : b;
+  mesh.indices[offset + 2] = facing < 0 ? b : c;
 }
