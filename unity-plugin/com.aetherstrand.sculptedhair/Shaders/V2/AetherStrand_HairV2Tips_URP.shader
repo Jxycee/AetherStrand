@@ -64,6 +64,9 @@ Shader "AetherStrand/HairV2Tips_URP"
         _AngelRingOffset ("Angel Ring Vertical Offset", Range(-0.5, 0.5)) = 0.0
 
         _HighlightMaskWeight ("Painted Ring Mask Weight (UV2.zw)", Range(0.0, 2.0)) = 0.35
+        // Debug terms (main light): 0 off, 11 albedo, 12 diffuse, 13 highlights, 14 SH ambient, 15 SH visibility,
+        // 16 smooth normal, 17 card normal, 18 flow tangent.
+        _HairDebugView ("Debug View", Float) = 0
         _AngelRingMaskTex ("Painted Angel Ring Mask (R)", 2D) = "black" {}
         _RingMaskScale ("Painted Ring Centroid Scale", Range(0.25, 4.0)) = 1.0
     }

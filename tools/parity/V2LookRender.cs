@@ -206,6 +206,14 @@ public static class V2LookRender
             Debug.Log("V2LOOK only layer " + keep + " rendered");
         }
 
+        // AET-46 diagnostic only (not a fix): SC_V2_FLIPWIND=1 reverses every triangle so its winding agrees with the
+        // authored normal, to preview the look before the generator's index order is fixed.
+        if (ParityRender.Env("SC_V2_FLIPWIND", "") == "1")
+        {
+            for (int i = 0; i + 2 < mesh.Indices.Length; i += 3) { int t = mesh.Indices[i + 1]; mesh.Indices[i + 1] = mesh.Indices[i + 2]; mesh.Indices[i + 2] = t; }
+            Debug.Log("V2LOOK winding flipped (SC_V2_FLIPWIND)");
+        }
+
         // ---- scene: fitted hair in neutral head space, skinned from each card's bound triangle
         Mesh unityMesh = mesh.ToUnityMesh("V2_" + tag);
         var core = new Material(Shader.Find("AetherStrand/HairV2_URP"));
@@ -251,7 +259,27 @@ public static class V2LookRender
 
         // Paint can split the source skin vertices, so it runs after the hair has read their weights.
         string paintJson = "null";
-        if (ParityRender.Env("SC_V2_PAINT", "1") != "0") paintJson = PaintHead(surface.Renderer, head, fit, preset, surfaceCfg, tag);
+        if (ParityRender.Env("SC_V2_PAINT", "1") != "0")
+        {
+            paintJson = PaintHead(surface.Renderer, head, fit, preset, surfaceCfg, tag);
+            // The painted hair shades with the card material's diffuse style (AET-46).
+            AetherStrandScalpUvChannel.MatchHairShading(surface.Renderer.sharedMaterial, core);
+            // Term isolation (AET-46): SC_V2_PAINT_KK / SC_V2_PAINT_RING override the paint's highlight weights,
+            // SC_V2_PAINT_DEBUG sets its debug view (1 flow, 2 normal), SC_V2_CARD_SHVIS=0 turns off the cards' L1 SH self-shadow.
+            Material pm = surface.Renderer.sharedMaterial;
+            string kk = ParityRender.Env("SC_V2_PAINT_KK", ""), ring = ParityRender.Env("SC_V2_PAINT_RING", ""), pdbg = ParityRender.Env("SC_V2_PAINT_DEBUG", "");
+            if (kk != "") pm.SetFloat("_HairKKWeight", float.Parse(kk, System.Globalization.CultureInfo.InvariantCulture));
+            if (ring != "") pm.SetFloat("_HairRingWeight", float.Parse(ring, System.Globalization.CultureInfo.InvariantCulture));
+            if (pdbg != "") pm.SetFloat("_PaintDebugView", float.Parse(pdbg, System.Globalization.CultureInfo.InvariantCulture));
+            // SC_V2_DEBUG_TERM: same debug term on paint and cards (11 albedo, 12 diffuse, 13 highlights, 14 ambient).
+            string dterm = ParityRender.Env("SC_V2_DEBUG_TERM", "");
+            if (dterm != "")
+            {
+                float dv = float.Parse(dterm, System.Globalization.CultureInfo.InvariantCulture);
+                pm.SetFloat("_PaintDebugView", dv); core.SetFloat("_HairDebugView", dv); tips.SetFloat("_HairDebugView", dv);
+            }
+            if (ParityRender.Env("SC_V2_CARD_SHVIS", "1") == "0") { core.SetFloat("_SHShadowStrength", 0f); tips.SetFloat("_SHShadowStrength", 0f); }
+        }
 
         // ---- geometric ray coverage (kept for reference only, not a gate: see PixelCoverage)
         Coverage(surface, head, fit, preset, surfaceCfg, mesh, out int topN, out float topCov, out int fadeN, out float fadeCov);
@@ -394,7 +422,7 @@ public static class V2LookRender
         var dbg = new Material(paint) { name = "CL6Debug" };
         dbg.SetColor("_HairBaseColor", new Color(0.85f, 0.05f, 0.05f)); dbg.SetColor("_HairTipColor", new Color(0.85f, 0.05f, 0.05f));
         dbg.SetFloat("_FadeStartMm", 0f); dbg.SetFloat("_FadeFullMm", 0.5f); dbg.SetFloat("_FadeCurve", 1f);
-        dbg.SetFloat("_AnisoStrength", 0f);
+        dbg.SetFloat("_HairKKWeight", 0f); dbg.SetFloat("_HairRingWeight", 0f);
         var unlit = Shader.Find("Universal Render Pipeline/Unlit");
         Func<Color, Material> Dot = c => { var m = new Material(unlit); m.SetColor("_BaseColor", c); return m; };
         Material mMain = Dot(new Color(0.1f, 0.9f, 0.2f)), mFade = Dot(new Color(0.15f, 0.45f, 1f)), mInner = Dot(new Color(1f, 0.85f, 0.1f));

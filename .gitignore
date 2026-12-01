@@ -10,3 +10,5 @@ __pycache__/
 
 # Codex clone: ready commits and Unity jobs (tools/v2-split)
 /work/
+# Raw look-harness renders on the PC (sheets go in their own folders)
+/docs/previews/v2-slice2/work/

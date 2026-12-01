@@ -49,14 +49,39 @@ Shader "AetherStrand/ScalpFadeV2_URP"
         _NoiseTiling ("Noise Blend Tiling & Warp Strength (Z)", Vector) = (3.7, 3.7, 0.11, 0.0)
         _StubbleContrast ("Stubble Contrast", Range(0.2, 2.5)) = 1.25
         _FadeTextureStrength ("Fade Gradient Texture Strength", Range(0.0, 1.5)) = 1.0
+        // Debug view: 0 off, 1 strand flow, 2 shading normal (world xyz * 0.5 + 0.5); hair share, main light (same numbering as
+        // the hair cards' _HairDebugView): 11 albedo, 12 diffuse, 13 highlights (KK + ring), 14 SH ambient.
+        _PaintDebugView ("Debug View", Float) = 0
 
-        [Header(Root Darkening and Anisotropic Sheen)]
+        [Header(Root Darkening)]
         _RootDarkening ("Length-Weighted Root Darkening", Range(0.0, 0.75)) = 0.28
-        _Smoothness ("Base Scalp Smoothness", Range(0.0, 1.0)) = 0.32
-        _AnisoStrength ("Anisotropic Sheen Strength", Range(0.0, 1.0)) = 0.24
-        _AnisoShift ("Anisotropic Tangent Shift", Range(-0.5, 0.5)) = 0.08
-        _AnisoRoughness ("Anisotropic Specular Roughness", Range(0.08, 0.85)) = 0.36
-        _AnisoTint ("Anisotropic Sheen Tint", Color) = (0.95, 0.90, 0.85, 1.0)
+
+        [Header(Hair Diffuse Style (copied from the hair card material))]
+        // The painted hair is lit with the hair cards' diffuse response (AetherStrandHairDiffuse.hlsl), so one hair colour
+        // gives one tone on cards and paint (AET-46). AetherStrandScalpUvChannel.MatchHairShading copies these from the
+        // card material; the defaults are the HairV2_URP defaults.
+        _HairStyleDial ("Hair Style Dial (0=Realistic, 1=Anime)", Range(0.0, 1.0)) = 0.45
+        _HairToonThreshold ("Hair 7:3 Toon Split Threshold", Range(0.1, 0.6)) = 0.30
+        _HairToonFeather ("Hair Toon Ramp Feather", Range(0.005, 0.25)) = 0.04
+        _HairShadowHueShift ("Hair Auto Shadow Cool/Hue Shift", Range(0.0, 1.0)) = 0.35
+        _HairShadowDarkness ("Hair Auto Shadow Darkness", Range(0.2, 0.9)) = 0.55
+        _HairShadowOverrideColor ("Hair Shadow Color Override", Color) = (0.14, 0.10, 0.16, 1.0)
+        _HairShadowOverrideWeight ("Hair Shadow Override Weight", Range(0.0, 1.0)) = 0.0
+
+        [Header(Hair Highlights (copied from the hair card material))]
+        // Same Kajiya-Kay dual lobe and procedural angel ring as the cards (approximate mode), so the painted hair and the
+        // fade cards standing on it catch the same highlight. AetherStrandScalpUvChannel.MatchHairShading copies these.
+        _HairKKWeight ("Hair Kajiya-Kay Dual Lobe Weight", Range(0.0, 2.0)) = 1.0
+        _HairSpecColor1 ("Hair Primary Specular Tint", Color) = (1.0, 1.0, 1.0, 1.0)
+        _HairSpecColor2 ("Hair Secondary Specular Tint", Color) = (0.85, 0.72, 0.64, 1.0)
+        _HairPrimaryShift ("Hair Primary Tangent Shift", Range(-1.0, 1.0)) = 0.12
+        _HairSecondaryShift ("Hair Secondary Tangent Shift", Range(-1.0, 1.0)) = -0.18
+        _HairPrimaryExp ("Hair Primary Specular Exponent", Range(8.0, 512.0)) = 96.0
+        _HairSecondaryExp ("Hair Secondary Specular Exponent", Range(4.0, 256.0)) = 32.0
+        _HairRingWeight ("Hair Procedural Angel Ring Weight", Range(0.0, 2.0)) = 0.55
+        _HairRingColor ("Hair Angel Ring Color", Color) = (1.0, 0.96, 0.92, 1.0)
+        _HairRingPower ("Hair Angel Ring Sharpness", Range(2.0, 128.0)) = 24.0
+        _HairRingOffset ("Hair Angel Ring Vertical Offset", Range(-0.5, 0.5)) = 0.0
 
         [Header(Lowest LOD Baked Scalp Fallback)]
         _BakedScalpFallbackTex ("Baked Scalp Fallback (RGB)", 2D) = "gray" {}
@@ -121,7 +146,24 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             half4  _SkinTint;
             half4  _HairBaseColor;
             half4  _HairTipColor;
-            half4  _AnisoTint;
+            half4  _HairSpecColor1;
+            half4  _HairSpecColor2;
+            half4  _HairRingColor;
+            half4  _HairShadowOverrideColor;
+            float  _HairStyleDial;
+            float  _HairToonThreshold;
+            float  _HairToonFeather;
+            float  _HairShadowHueShift;
+            float  _HairShadowDarkness;
+            float  _HairShadowOverrideWeight;
+            float  _HairKKWeight;
+            float  _HairPrimaryShift;
+            float  _HairSecondaryShift;
+            float  _HairPrimaryExp;
+            float  _HairSecondaryExp;
+            float  _HairRingWeight;
+            float  _HairRingPower;
+            float  _HairRingOffset;
             float4 _TilingA;
             float4 _TilingB;
             float4 _NoiseTiling;
@@ -143,12 +185,9 @@ Shader "AetherStrand/ScalpFadeV2_URP"
 
             float _StubbleContrast;
             float _FadeTextureStrength;
+            float _PaintDebugView;
 
             float _RootDarkening;
-            float _Smoothness;
-            float _AnisoStrength;
-            float _AnisoShift;
-            float _AnisoRoughness;
 
             float _LodFallbackBlend;
             float _UseBakedFallback;
@@ -270,7 +309,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
         ENDHLSL
 
         // =====================================================================
-        // Pass 1: ForwardLit (Unity 6 URP Forward+ with Anisotropic Sheen)
+        // Pass 1: ForwardLit (Unity 6 URP Forward+, hair lit like the cards)
         // =====================================================================
         Pass
         {
@@ -301,6 +340,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "AetherStrandHairDiffuse.hlsl"
 
             struct Attributes
             {
@@ -352,25 +392,17 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 return OUT;
             }
 
-            // Kajiya-Kay / Marschner-inspired subtle anisotropic sheen for lock-lighting parity
-            half3 ComputeAnisotropicSheen(
-                half3 lightColor,
-                half3 lightDir,
-                half3 viewDir,
-                half3 normalWS,
-                half3 strandTangent,
-                half  hairPresence,
-                half  roughness)
+            // The painted hair's response to one light, as the cards evaluate it (EvaluateHairLight, approximate mode).
+            float3 PaintHairLight(float3 albedo, float3 N, float3 T, float3 V, float3 L,
+                AS_HairDiffuseStyle diffuseStyle, AS_HairHighlightStyle highlightStyle)
             {
-                half3 shiftedT = normalize(strandTangent + normalWS * half(_AnisoShift));
-                half3 H = normalize(lightDir + viewDir);
-                half dotTH = dot(shiftedT, H);
-                half sinTH = sqrt(max(half(0.0001), half(1.0) - dotTH * dotTH));
-                half dirAtten = smoothstep(half(-1.0), half(0.0), dotTH);
-                half exponent = lerp(half(64.0), half(8.0), saturate(roughness));
-                half spec = dirAtten * pow(sinTH, exponent);
-                half ndotl = saturate(dot(normalWS, lightDir));
-                return lightColor * _AnisoTint.rgb * _HairTipColor.rgb * (spec * ndotl * hairPresence * half(_AnisoStrength));
+                float3 diffuse = AS_HairDiffuseApprox(albedo, N, T, L, diffuseStyle);
+                float3 highlight = float3(0.0, 0.0, 0.0);
+                if (highlightStyle.kkWeight > 1e-4)
+                    highlight += AS_HairKKApprox(T, N, V, L, albedo, 0.0, highlightStyle);
+                if (highlightStyle.ringWeight > 1e-4)
+                    highlight += AS_HairAngelRing(T, N, V, L, highlightStyle);
+                return diffuse + highlight * saturate(dot(N, L) * 0.5 + 0.5);
             }
 
             half4 FragForward(Varyings IN) : SV_Target
@@ -459,46 +491,89 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 float frameDet = dot(inputData.normalWS, cross(dp1, dp2));
                 float3 upScalp = (dp2perp * duv1.y + dp1perp * duv2.y) * (frameDet < 0.0 ? -1.0 : 1.0);
                 half3 strandFlowWS = dot(upScalp, upScalp) > 1e-20 ? half3(normalize(-upScalp)) : normalize(-IN.bitangentWS);
-                half  roughness = half(1.0) - half(_Smoothness);
-                half  anisoPresence = coverage * (half(1.0) - lodBlend * half(0.75));
-
-                // Main directional light + diffuse + subtle anisotropic sheen
+                // Main directional light
                 Light mainLight = GetMainLight(inputData.shadowCoord, inputData.positionWS, inputData.shadowMask);
                 half mainAtten = mainLight.distanceAttenuation * mainLight.shadowAttenuation;
                 half mainNdotL = saturate(dot(inputData.normalWS, mainLight.direction));
 
-                half3 lighting = inputData.bakedGI * finalAlbedo;
-                lighting += finalAlbedo * mainLight.color * (mainNdotL * mainAtten);
-                lighting += ComputeAnisotropicSheen(
-                    mainLight.color * mainAtten,
-                    mainLight.direction,
-                    inputData.viewDirectionWS,
-                    inputData.normalWS,
-                    strandFlowWS,
-                    anisoPresence,
-                    half(_AnisoRoughness)
-                );
+                // The painted hair is short hair: it takes the hair cards' full light response, diffuse (wrapped Kajiya-Kay +
+                // 7:3 toon ramp) and highlights (Kajiya-Kay dual lobe + procedural angel ring), with the card material's
+                // values, so the same hair colour shades and catches light like the cards standing on it. Plain Lambert left
+                // it about 4x darker than the cards, and its own sheen was tinted with the hair colour where the cards use
+                // the highlight colour, so the fade cards read as light chips on it (AET-46). The scalp normal stands in for
+                // both card normals and strand jitter is 0 (no per-strand id on the paint). Skin and the baked fallback keep
+                // Lambert. Ambient is SH times albedo for both, as on the cards.
+                AS_HairDiffuseStyle hairStyle;
+                hairStyle.styleDial = _HairStyleDial;
+                hairStyle.toonThreshold = _HairToonThreshold;
+                hairStyle.toonFeather = _HairToonFeather;
+                hairStyle.shadowDarkness = _HairShadowDarkness;
+                hairStyle.shadowHueShift = _HairShadowHueShift;
+                hairStyle.shadowOverrideColor = _HairShadowOverrideColor.rgb;
+                hairStyle.shadowOverrideWeight = _HairShadowOverrideWeight;
+                AS_HairHighlightStyle hairHighlight;
+                hairHighlight.kkWeight = _HairKKWeight;
+                hairHighlight.primaryShift = _HairPrimaryShift;
+                hairHighlight.secondaryShift = _HairSecondaryShift;
+                hairHighlight.primaryExp = _HairPrimaryExp;
+                hairHighlight.secondaryExp = _HairSecondaryExp;
+                hairHighlight.specColor1 = _HairSpecColor1.rgb;
+                hairHighlight.specColor2 = _HairSpecColor2.rgb;
+                hairHighlight.ringWeight = _HairRingWeight;
+                hairHighlight.ringColor = _HairRingColor.rgb;
+                hairHighlight.ringPower = _HairRingPower;
+                hairHighlight.ringOffset = _HairRingOffset;
+                half  hairWeight = coverage * (half(1.0) - lodBlend);
+                half3 lambertAlbedo = finalAlbedo - shadedHair * hairWeight;
 
-                // Forward+ / Additional lights loop (Unity 6 URP 17+ compatible)
-                #if defined(_ADDITIONAL_LIGHTS)
+                half3 lighting = inputData.bakedGI * finalAlbedo;
+                lighting += (lambertAlbedo * mainNdotL
+                    + half3(PaintHairLight(shadedHair, inputData.normalWS, strandFlowWS, inputData.viewDirectionWS, mainLight.direction,
+                        hairStyle, hairHighlight)) * hairWeight)
+                    * mainLight.color * mainAtten;
+
+                // Additional lights: per-object list, or the Forward+ cluster loop (_CLUSTER_LIGHT_LOOP), whose extra
+                // directional lights come first (the cluster loop only walks local lights), as on the hair cards.
+                #if defined(_ADDITIONAL_LIGHTS) || defined(_CLUSTER_LIGHT_LOOP)
+                    #if USE_CLUSTER_LIGHT_LOOP
+                        UNITY_LOOP for (uint dirIndex = 0; dirIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); dirIndex++)
+                        {
+                            Light dirLight = GetAdditionalLight(dirIndex, inputData.positionWS, inputData.shadowMask);
+                            half dirAtten = dirLight.distanceAttenuation * dirLight.shadowAttenuation;
+                            half dirNdotL = saturate(dot(inputData.normalWS, dirLight.direction));
+                            lighting += (lambertAlbedo * dirNdotL
+                                + half3(PaintHairLight(shadedHair, inputData.normalWS, strandFlowWS, inputData.viewDirectionWS, dirLight.direction,
+                                    hairStyle, hairHighlight)) * hairWeight)
+                                * dirLight.color * dirAtten;
+                        }
+                    #endif
                     uint pixelLightCount = GetAdditionalLightsCount();
                     LIGHT_LOOP_BEGIN(pixelLightCount)
                         Light addLight = GetAdditionalLight(lightIndex, inputData.positionWS, inputData.shadowMask);
                         half addAtten = addLight.distanceAttenuation * addLight.shadowAttenuation;
                         half addNdotL = saturate(dot(inputData.normalWS, addLight.direction));
-                        lighting += finalAlbedo * addLight.color * (addNdotL * addAtten);
-                        lighting += ComputeAnisotropicSheen(
-                            addLight.color * addAtten,
-                            addLight.direction,
-                            inputData.viewDirectionWS,
-                            inputData.normalWS,
-                            strandFlowWS,
-                            anisoPresence,
-                            half(_AnisoRoughness)
-                        );
+                        lighting += (lambertAlbedo * addNdotL
+                            + half3(PaintHairLight(shadedHair, inputData.normalWS, strandFlowWS, inputData.viewDirectionWS, addLight.direction,
+                                hairStyle, hairHighlight)) * hairWeight)
+                            * addLight.color * addAtten;
                     LIGHT_LOOP_END
                 #endif
 
+                if (_PaintDebugView > 0.5)
+                {
+                    float3 Nd = inputData.normalWS, Ld = normalize(mainLight.direction), Vd = inputData.viewDirectionWS;
+                    float3 lightScale = mainLight.color * mainAtten;
+                    float3 dbg;
+                    if (_PaintDebugView < 1.5) dbg = float3(strandFlowWS) * 0.5 + 0.5;
+                    else if (_PaintDebugView < 2.5) dbg = Nd * 0.5 + 0.5;
+                    else if (_PaintDebugView < 11.5) dbg = shadedHair;
+                    else if (_PaintDebugView < 12.5) dbg = AS_HairDiffuseApprox(shadedHair, Nd, strandFlowWS, Ld, hairStyle) * lightScale;
+                    else if (_PaintDebugView < 13.5)
+                        dbg = (AS_HairKKApprox(strandFlowWS, Nd, Vd, Ld, shadedHair, 0.0, hairHighlight)
+                            + AS_HairAngelRing(strandFlowWS, Nd, Vd, Ld, hairHighlight)) * saturate(dot(Nd, Ld) * 0.5 + 0.5) * lightScale;
+                    else dbg = inputData.bakedGI * shadedHair;
+                    return half4(dbg * hairWeight, 1.0);
+                }
                 lighting = MixFog(lighting, inputData.fogCoord);
                 return half4(lighting, half(1.0));
             }

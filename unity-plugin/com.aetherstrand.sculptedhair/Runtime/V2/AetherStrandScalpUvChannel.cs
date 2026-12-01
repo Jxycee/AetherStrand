@@ -408,6 +408,46 @@ namespace AetherStrand.V2
         /// into mm with <paramref name="webToMm"/>). Porosity is 0 and coverage 1: no stubble texture ships, and with the grey
         /// default the porosity term only dims the whole paint evenly.
         /// </summary>
+        /// <summary>
+        /// Copies the hair card material's diffuse style (style dial, toon ramp, auto shadow) onto the scalp paint material, so
+        /// the painted hair shades with the same response and tone as the cards (AET-46). Properties the card material lacks
+        /// keep the paint shader defaults, which equal the HairV2_URP defaults.
+        /// </summary>
+        public static void MatchHairShading(Material paint, Material hairCards)
+        {
+            if (paint == null || hairCards == null) return;
+            CopyFloat(hairCards, "_StyleDial", paint, "_HairStyleDial");
+            CopyFloat(hairCards, "_ToonThreshold", paint, "_HairToonThreshold");
+            CopyFloat(hairCards, "_ToonFeather", paint, "_HairToonFeather");
+            CopyFloat(hairCards, "_ShadowHueShift", paint, "_HairShadowHueShift");
+            CopyFloat(hairCards, "_ShadowDarkness", paint, "_HairShadowDarkness");
+            CopyFloat(hairCards, "_ShadowOverrideWeight", paint, "_HairShadowOverrideWeight");
+            if (hairCards.HasProperty("_ShadowOverrideColor") && paint.HasProperty("_HairShadowOverrideColor"))
+                paint.SetColor("_HairShadowOverrideColor", hairCards.GetColor("_ShadowOverrideColor"));
+            // Highlights: Kajiya-Kay dual lobe and procedural angel ring (approximate mode).
+            CopyFloat(hairCards, "_HighlightKKWeight", paint, "_HairKKWeight");
+            CopyFloat(hairCards, "_PrimaryShift", paint, "_HairPrimaryShift");
+            CopyFloat(hairCards, "_SecondaryShift", paint, "_HairSecondaryShift");
+            CopyFloat(hairCards, "_PrimaryExp", paint, "_HairPrimaryExp");
+            CopyFloat(hairCards, "_SecondaryExp", paint, "_HairSecondaryExp");
+            CopyFloat(hairCards, "_HighlightRingWeight", paint, "_HairRingWeight");
+            CopyFloat(hairCards, "_AngelRingPower", paint, "_HairRingPower");
+            CopyFloat(hairCards, "_AngelRingOffset", paint, "_HairRingOffset");
+            CopyColor(hairCards, "_SpecColor1", paint, "_HairSpecColor1");
+            CopyColor(hairCards, "_SpecColor2", paint, "_HairSpecColor2");
+            CopyColor(hairCards, "_AngelRingColor", paint, "_HairRingColor");
+        }
+
+        static void CopyColor(Material from, string fromName, Material to, string toName)
+        {
+            if (from.HasProperty(fromName) && to.HasProperty(toName)) to.SetColor(toName, from.GetColor(fromName));
+        }
+
+        static void CopyFloat(Material from, string fromName, Material to, string toName)
+        {
+            if (from.HasProperty(fromName) && to.HasProperty(toName)) to.SetFloat(toName, from.GetFloat(fromName));
+        }
+
         public static Material CreatePaintMaterial(Shader shader, Material skin, Texture2D mask, HairPresetV2 preset, double webToMm,
             double maxLengthMm, int channel)
         {

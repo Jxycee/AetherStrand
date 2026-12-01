@@ -7,6 +7,7 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 #include "AetherStrandHatVolume.hlsl"
+#include "AetherStrandHairDiffuse.hlsl"
 
 // One UnityPerMaterial CBUFFER shared by every pass and by HairV2Tips_URP (SRP Batcher compatible).
 CBUFFER_START(UnityPerMaterial)
@@ -59,6 +60,7 @@ CBUFFER_START(UnityPerMaterial)
     float _AngelRingOffset;
 
     float _HighlightMaskWeight;
+    float _HairDebugView;
     float _RingMaskScale;
 CBUFFER_END
 
@@ -234,20 +236,6 @@ VaryingsV2 HairVertForward(AttributesV2 IN)
 // ---------------------------------------------------------------------
 // Hair Shading Helpers (AET-30)
 // ---------------------------------------------------------------------
-float3 AS_ShiftTangent(float3 T, float3 N, float shift)
-{
-    return normalize(T + N * shift);
-}
-
-float StrandSpecularKK(float3 T, float3 V, float3 L, float exponent)
-{
-    float3 H = normalize(L + V);
-    float dotTH = dot(T, H);
-    float sinTH = sqrt(max(0.0, 1.0 - dotTH * dotTH));
-    float dirAtten = smoothstep(-1.0, 0.0, dotTH);
-    return dirAtten * pow(sinTH, exponent);
-}
-
 // Chiang (2016) Melanin/Redness Absorption -> Albedo with Post-Melanin Dye Tint
 float3 ComputeChiangAlbedo(float melanin, float redness, float3 dyeTint)
 {
@@ -264,12 +252,36 @@ float SchlickFresnelIOR(float cosTheta, float ior)
     return r0 + (1.0 - r0) * pow(saturate(1.0 - cosTheta), 5.0);
 }
 
-// Auto-derived anime shadow hue (cooler, slightly richer shadow color)
-float3 DeriveAutoShadowColor(float3 baseAlbedo)
+// This material's diffuse style, for the shared hair diffuse (AetherStrandHairDiffuse.hlsl).
+AS_HairDiffuseStyle HairDiffuseStyle()
 {
-    float3 coolTint = float3(0.78, 0.80, 1.05);
-    float3 autoShadow = baseAlbedo * _ShadowDarkness * lerp(float3(1.0, 1.0, 1.0), coolTint, _ShadowHueShift);
-    return lerp(autoShadow, _ShadowOverrideColor.rgb, _ShadowOverrideWeight);
+    AS_HairDiffuseStyle s;
+    s.styleDial = _StyleDial;
+    s.toonThreshold = _ToonThreshold;
+    s.toonFeather = _ToonFeather;
+    s.shadowDarkness = _ShadowDarkness;
+    s.shadowHueShift = _ShadowHueShift;
+    s.shadowOverrideColor = _ShadowOverrideColor.rgb;
+    s.shadowOverrideWeight = _ShadowOverrideWeight;
+    return s;
+}
+
+// This material's highlight style, for the shared highlights (AetherStrandHairDiffuse.hlsl).
+AS_HairHighlightStyle HairHighlightStyle()
+{
+    AS_HairHighlightStyle s;
+    s.kkWeight = _HighlightKKWeight;
+    s.primaryShift = _PrimaryShift;
+    s.secondaryShift = _SecondaryShift;
+    s.primaryExp = _PrimaryExp;
+    s.secondaryExp = _SecondaryExp;
+    s.specColor1 = _SpecColor1.rgb;
+    s.specColor2 = _SpecColor2.rgb;
+    s.ringWeight = _HighlightRingWeight;
+    s.ringColor = _AngelRingColor.rgb;
+    s.ringPower = _AngelRingPower;
+    s.ringOffset = _AngelRingOffset;
+    return s;
 }
 
 // Evaluate single light contribution (Direct + Approximate/"Physical" + 7:3 Toon + 3 Highlight Modes).
@@ -294,7 +306,8 @@ float3 EvaluateHairLight(
     float ndlSmooth = dot(N_smooth, L);
     float ndlGeo = dot(N_geo, L);
 
-    float3 realisticDiffuse;
+    AS_HairDiffuseStyle diffStyle = HairDiffuseStyle();
+    float3 finalDiffuse;
     #if defined(_HAIR_PHYSICAL_MODE)
         // Wrapped-Lambert multiple scattering boosted for lighter (low-melanin) hair
         float lightness = saturate(dot(albedo, float3(0.299, 0.587, 0.114)));
@@ -303,23 +316,16 @@ float3 EvaluateHairLight(
         // Subtle TT backlit transmission lobe using geometric normal & flow tangent
         float cosPhi = saturate(dot(-V, L));
         float ttTrans = pow(cosPhi, 4.0) * (0.25 + 0.5 * lightness) * saturate(1.0 - abs(dot(T_flow, H)));
-        realisticDiffuse = albedo * (wrapped + ttTrans * albedo);
+        float3 realisticDiffuse = albedo * (wrapped + ttTrans * albedo);
+        // 7:3 Light-to-Shadow Toon Ramp on N_smooth, blended by _StyleDial (0.0 realistic <-> 1.0 anime)
+        float halfLambert = ndlSmooth * 0.5 + 0.5;
+        float toonMask = smoothstep(_ToonThreshold - _ToonFeather, _ToonThreshold + _ToonFeather, halfLambert);
+        float3 animeDiffuse = lerp(AS_HairAutoShadowColor(albedo, diffStyle), albedo, toonMask);
+        finalDiffuse = lerp(realisticDiffuse, animeDiffuse, _StyleDial);
     #else
-        // Approximate Kajiya-Kay diffuse: sin(T, L) blended with smooth normal wrap
-        float dotTL = dot(T_flow, L);
-        float sinTL = sqrt(max(0.0, 1.0 - dotTL * dotTL));
-        float approxDiff = lerp(saturate(ndlSmooth * 0.5 + 0.5), sinTL, 0.45);
-        realisticDiffuse = albedo * approxDiff;
+        // Approximate Kajiya-Kay diffuse + 7:3 toon ramp, shared with the scalp fade paint
+        finalDiffuse = AS_HairDiffuseApprox(albedo, N_smooth, T_flow, L, diffStyle);
     #endif
-
-    // 7:3 Light-to-Shadow Toon Ramp on N_smooth
-    float halfLambert = ndlSmooth * 0.5 + 0.5;
-    float toonMask = smoothstep(_ToonThreshold - _ToonFeather, _ToonThreshold + _ToonFeather, halfLambert);
-    float3 shadowCol = DeriveAutoShadowColor(albedo);
-    float3 animeDiffuse = lerp(shadowCol, albedo, toonMask);
-
-    // Continuous _StyleDial blend (0.0 realistic <-> 1.0 anime, default 0.45)
-    float3 finalDiffuse = lerp(realisticDiffuse, animeDiffuse, _StyleDial);
 
     // --- Highlights (3 Blendable Modes) ---
     float3 specularSum = float3(0.0, 0.0, 0.0);
@@ -338,23 +344,14 @@ float3 EvaluateHairLight(
             float lobeTRT = StrandSpecularKK(T_TRT, V, L, expTRT) * (1.0 - fresnel * 0.5);
             specularSum += (lobeR * _SpecColor1.rgb + lobeTRT * albedo * _SpecColor2.rgb) * _HighlightKKWeight;
         #else
-            float3 T1 = AS_ShiftTangent(T_flow, N_geo, _PrimaryShift + strandJitter);
-            float3 T2 = AS_ShiftTangent(T_flow, N_geo, _SecondaryShift + strandJitter * 1.15);
-            float spec1 = StrandSpecularKK(T1, V, L, _PrimaryExp);
-            float spec2 = StrandSpecularKK(T2, V, L, _SecondaryExp);
-            specularSum += (spec1 * _SpecColor1.rgb + spec2 * albedo * _SpecColor2.rgb) * _HighlightKKWeight;
+            specularSum += AS_HairKKApprox(T_flow, N_geo, V, L, albedo, strandJitter, HairHighlightStyle());
         #endif
     }
 
-    // Mode 2: Procedural Angel Ring on N_smooth: 1 - abs(dot(H, B))
+    // Mode 2: Procedural Angel Ring: Kajiya-Kay band on the dome-projected flow tangent (AS_HairAngelRing)
     if (_HighlightRingWeight > 1e-4)
     {
-        float3 T_ortho = normalize(T_flow - N_smooth * dot(T_flow, N_smooth) + float3(0.0, 1e-5, 0.0));
-        float3 B_smooth = normalize(cross(N_smooth, T_ortho));
-        float3 H_ring = normalize(H + N_smooth * _AngelRingOffset);
-        float ringTerm = pow(saturate(1.0 - abs(dot(H_ring, B_smooth))), _AngelRingPower);
-        float facing = smoothstep(-0.1, 0.35, ndlSmooth);
-        specularSum += _AngelRingColor.rgb * ringTerm * facing * _HighlightRingWeight;
+        specularSum += AS_HairAngelRing(T_flow, N_smooth, V, L, HairHighlightStyle());
     }
 
     // Mode 3: Painted Angel Ring Mask (UV2.zw) with centroid scaling
@@ -413,6 +410,24 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
     // Main directional light
     float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
     Light mainLight = GetMainLight(shadowCoord, IN.positionWS, half4(1, 1, 1, 1));
+
+    // Debug terms (same numbering as the scalp paint's _PaintDebugView): 11 albedo, 12 main-light diffuse, 13 main-light
+    // highlights (KK + ring), 14 SH ambient, 15 main-light L1 SH visibility, 16 N_smooth, 17 N_geo, 18 T_flow (xyz*0.5+0.5).
+    if (_HairDebugView > 10.5)
+    {
+        float3 Ld = normalize(mainLight.direction);
+        float lightScale = mainLight.distanceAttenuation * mainLight.shadowAttenuation;
+        if (_HairDebugView < 11.5) return albedo;
+        if (_HairDebugView < 12.5) return AS_HairDiffuseApprox(albedo, N_smooth, T_flow, Ld, HairDiffuseStyle()) * mainLight.color * lightScale;
+        if (_HairDebugView < 13.5)
+            return (AS_HairKKApprox(T_flow, N_geo, V, Ld, albedo, strandJitter, HairHighlightStyle())
+                + AS_HairAngelRing(T_flow, N_smooth, V, Ld, HairHighlightStyle())) * saturate(dot(N_geo, Ld) * 0.5 + 0.5) * mainLight.color * lightScale;
+        if (_HairDebugView < 14.5) return SampleSH(N_smooth) * albedo * lerp(1.0, bakedAO, _BakedAOStrength);
+        if (_HairDebugView < 15.5) return HairShVisibility(IN, Ld).xxx;
+        if (_HairDebugView < 16.5) return N_smooth * 0.5 + 0.5;
+        if (_HairDebugView < 17.5) return N_geo * 0.5 + 0.5;
+        return T_flow * 0.5 + 0.5;
+    }
 
     float3 color = EvaluateHairLight(
         mainLight, N_geo, N_smooth, T_flow, V,
