@@ -33,6 +33,7 @@
 //    (SC_V2_MOTION_YAW deg, default 40), nods (SC_V2_MOTION_NOD, default 20) and holds, at 60 Hz for 4.9 s. Every
 //    SC_V2_MOTION_EVERY-th step (default 4) is written as <tag>_motion_###.png from SC_V2_MOTION_VIEW deg (default 35).
 //    Solver overrides: SC_V2_MOTION_GCANCEL (RestGravityCancel), _GSTIFF / _LSTIFF (shape stiffness), _VDAMP / _DDAMP.
+//    Head collider: the preset head SDF (HeadSdfDftlCollider, default) or SC_V2_MOTION_COLLIDER=sphere.
 // RunV1: V1 (web export through ApplyLive) on the same cameras and pixel coverage, zones from the V2 preset.
 // Output: <out>/<tag>_{front,34,side,back}.png, <tag>_close_{front,34}.png, <tag>_look.json, "V2LOOK ..." log lines.
 using System;
@@ -754,6 +755,25 @@ public static class V2LookRender
                 for (int r = 1; r < restNodes[c].Length; r++)
                     if (restNodes[c][r].y > centerW.y) radius = Mathf.Min(radius, Vector3.Distance(restNodes[c][r], centerW));
         var headSphere = new HeadSphereSdf { LocalCenter = invRot0 * (centerW - headPos0), Radius = radius * 0.98f };
+        // Head collider: the preset's head SDF (the shape the compiler drapes hair over) at the compile margin, mapped
+        // through the head bone and the inverse head fit (web = mirrored X, (head - offset) / scale). The sphere is then
+        // off: it clears only the nodes above its centre and would shove side and bang nodes out on the first step.
+        // SC_V2_MOTION_COLLIDER=sphere keeps the sphere alone.
+        HeadSdfDftlCollider sdfCollider = null;
+        Matrix4x4 webFromHead = Matrix4x4.Scale(new Vector3(-1f / fit.scale.x, 1f / fit.scale.y, 1f / fit.scale.z)) * Matrix4x4.Translate(-fit.offset);
+        if (ParityRender.Env("SC_V2_MOTION_COLLIDER", "sdf") != "sphere")
+        {
+            HeadSdfConfig hsdf = preset.UseCustomHeadSdf ? preset.HeadSdf : HeadSdfConfig.DefaultWebBust();
+            sdfCollider = new HeadSdfDftlCollider(in hsdf, (float)preset.GuideGeneration.SdfMargin);
+            sdfCollider.SetTransform(webFromHead * head.worldToLocalMatrix);
+            headSphere.Radius = 0f;
+            int inside = 0, restCount = 0;
+            for (int c = 0; c < n; c++)
+                if (restNodes[c] != null)
+                    for (int r = 1; r < restNodes[c].Length; r++) { restCount++; if (sdfCollider.Distance(restNodes[c][r]) < sdfCollider.Margin - 1e-4f) inside++; }
+            Debug.Log("V2LOOK motion head SDF collider margin " + sdfCollider.Margin.ToString("0.000", CultureInfo.InvariantCulture)
+                + ", rest nodes more than 1e-4 inside the margin " + inside + " of " + restCount);
+        }
         // Body capsules from the preset, mapped at the rest pose (the torso does not turn with the head).
         var caps = new List<BodyCapsuleCollider>();
         if (preset.HeadSdf.Body != null)
@@ -763,7 +783,32 @@ public static class V2LookRender
                 float rw = Vector3.Distance(a, W(b.A + new Vector3d(b.Radius, 0, 0)));
                 caps.Add(new BodyCapsuleCollider { A = a, B = bb, Radius = rw });
             }
+        // SC_V2_MOTION_BODY=capsules: the measured capsules above as solver capsules (radius measured along web x through
+        // a per-axis fit, so their depth on the back is off when the fit scales x and z differently). Default: the
+        // preset's body SDF itself, as the compiler draped it.
+        MotionBodyCollider bodyCollider = null;
+        if (ParityRender.Env("SC_V2_MOTION_BODY", "sdf") != "capsules" && preset.HeadSdf.Body != null && preset.HeadSdf.Body.Length > 0)
+        {
+            HeadSdfConfig hb = preset.UseCustomHeadSdf ? preset.HeadSdf : HeadSdfConfig.DefaultWebBust();
+            bodyCollider = new MotionBodyCollider(preset.HeadSdf.Body, hb.SmoothK, (float)preset.GuideGeneration.SdfMargin, webFromHead * head.worldToLocalMatrix);
+            caps.Clear();
+        }
         var capsArr = caps.ToArray();
+        IDftlCollider collider = sdfCollider != null || bodyCollider != null ? new MotionColliders(sdfCollider, bodyCollider) : null;
+        Debug.Log("V2LOOK motion fit scale " + fit.scale.ToString("F4") + ", body " + (bodyCollider != null ? "SDF (rest frame)" : "capsules " + caps.Count));
+        // Regions for the drift log: bangs (front, short), hair touching the body at rest, and the rest.
+        var region = new int[n];
+        for (int c = 0; c < n; c++)
+        {
+            if (restNodes[c] == null) continue;
+            var cv = curves[c];
+            bool front = Math.Abs(cv.RootUv.x - 0.5) < 55.0 / 360.0 && cv.RootUv.y >= 0.4;
+            if (front && cv.TargetLength < 0.6) { region[c] = 1; continue; }
+            if (bodyCollider != null)
+                for (int r = 1; r < restNodes[c].Length; r++)
+                    if (bodyCollider.Distance(restNodes[c][r]) < preset.GuideGeneration.SdfMargin + 0.02) { region[c] = 2; break; }
+        }
+        int maxInsideHead = 0;
         var cfg = DftlSolverConfig.Default;
         // Solver overrides for tuning (unset = DftlSolverConfig.Default).
         float EnvF(string k, float d) => float.Parse(ParityRender.Env(k, d.ToString(CultureInfo.InvariantCulture)), CultureInfo.InvariantCulture);
@@ -772,6 +817,7 @@ public static class V2LookRender
         cfg.LocalShapeStiffness = EnvF("SC_V2_MOTION_LSTIFF", cfg.LocalShapeStiffness);
         cfg.VelocityDamping = EnvF("SC_V2_MOTION_VDAMP", cfg.VelocityDamping);
         cfg.DftlDamping = EnvF("SC_V2_MOTION_DDAMP", cfg.DftlDamping);
+        cfg.ShapeFadePower = EnvF("SC_V2_MOTION_FADE", cfg.ShapeFadePower);
         Debug.Log("V2LOOK motion chains " + (n - skipped) + " (skipped " + skipped + "), head sphere r "
             + headSphere.Radius.ToString("0.000", CultureInfo.InvariantCulture) + " m, body capsules " + capsArr.Length
             + ", every " + every + " steps, yaw " + yawDeg + " nod " + nodDeg + ", gravity cancel " + cfg.RestGravityCancel
@@ -805,11 +851,12 @@ public static class V2LookRender
                 bool draw = s % every == 0;
                 // The head turn itself; each node then adds its bend away from the rigidly turned rest.
                 Quaternion turn = hq * invRot0;
+                sdfCollider?.SetTransform(webFromHead * head.worldToLocalMatrix);
                 for (int c = 0; c < n; c++)
                 {
                     var solver = solvers[c];
                     if (solver == null) continue;
-                    solver.Step(dt, t, hp, hq, in headSphere, capsArr, in cfg, s == 0);
+                    solver.Step(dt, t, hp, hq, in headSphere, capsArr, in cfg, collider, s == 0);
                     if (!draw) continue;
                     var pos = solver.Positions;
                     var rest = restNodes[c];
@@ -833,6 +880,50 @@ public static class V2LookRender
                             tans[v] = new Vector4(t3.x, t3.y, t3.z, rt[v].w);
                         }
                     }
+                }
+                if (s == 29 || s == steps)
+                {
+                    // End of the opening hold (no head motion yet): how far each chain has drifted from its rest pose.
+                    var drift = new List<float>();
+                    var byRegion = new[] { new List<float>(), new List<float>(), new List<float>() };
+                    float worst = 0f; int worstC = -1;
+                    for (int c = 0; c < n; c++)
+                    {
+                        if (solvers[c] == null) continue;
+                        var pos = solvers[c].Positions;
+                        float m = 0f;
+                        for (int r = 1; r < pos.Length; r++) m = Mathf.Max(m, Vector3.Distance(pos[r], restNodes[c][r]));
+                        drift.Add(m);
+                        byRegion[region[c]].Add(m);
+                        if (m > worst) { worst = m; worstC = c; }
+                    }
+                    drift.Sort();
+                    Debug.Log("V2LOOK motion " + (s == steps ? "end" : "hold") + " drift mm p50 " + (1000f * drift[drift.Count / 2]).ToString("0.0", CultureInfo.InvariantCulture)
+                        + " p90 " + (1000f * drift[drift.Count * 9 / 10]).ToString("0.0", CultureInfo.InvariantCulture)
+                        + " max " + (1000f * worst).ToString("0.0", CultureInfo.InvariantCulture) + " at curve " + worstC
+                        + " root uv " + curves[worstC].RootUv.x.ToString("0.000", CultureInfo.InvariantCulture) + "," + curves[worstC].RootUv.y.ToString("0.000", CultureInfo.InvariantCulture)
+                        + " length " + curves[worstC].TargetLength.ToString("0.00", CultureInfo.InvariantCulture));
+                    string[] regionNames = { "other", "bangs", "body-touching" };
+                    for (int g = 0; g < 3; g++)
+                    {
+                        var l = byRegion[g];
+                        if (l.Count == 0) continue;
+                        l.Sort();
+                        Debug.Log("V2LOOK motion " + (s == steps ? "end" : "hold") + " drift " + regionNames[g] + " n " + l.Count + " p50 "
+                            + (1000f * l[l.Count / 2]).ToString("0.0", CultureInfo.InvariantCulture) + " p90 "
+                            + (1000f * l[l.Count * 9 / 10]).ToString("0.0", CultureInfo.InvariantCulture) + " mm");
+                    }
+                }
+                if (sdfCollider != null && s % 4 == 0)
+                {
+                    int ins = 0;
+                    for (int c = 0; c < n; c++)
+                    {
+                        if (solvers[c] == null) continue;
+                        var pos = solvers[c].Positions;
+                        for (int r = 1; r < pos.Length; r++) if (sdfCollider.Distance(pos[r]) < -1e-4f) ins++;
+                    }
+                    maxInsideHead = Math.Max(maxInsideHead, ins);
                 }
                 if (!draw) continue;
                 motionMesh.vertices = verts; motionMesh.normals = norms; motionMesh.tangents = tans;
@@ -860,7 +951,61 @@ public static class V2LookRender
             }
         }
         finally { head.localRotation = headLocal0; hairRenderer.enabled = true; UnityEngine.Object.DestroyImmediate(hairGo); }
-        Debug.Log("V2LOOK motion frames " + frame + " max segment stretch " + maxStretch.ToString("0.0000", CultureInfo.InvariantCulture));
+        Debug.Log("V2LOOK motion frames " + frame + " max segment stretch " + maxStretch.ToString("0.0000", CultureInfo.InvariantCulture)
+            + ", most nodes inside the head SDF on one step " + maxInsideHead);
+    }
+
+    /// <summary>
+    /// The preset's body capsules (headSdf.body) as one smooth-min SDF, the same union the compiler drapes long hair
+    /// over, held in the rest frame (the torso does not turn with the head). World to SDF space is fixed at the rest pose.
+    /// </summary>
+    sealed class MotionBodyCollider : IDftlCollider
+    {
+        readonly CapsulePrimitive[] _body;
+        readonly double _k;
+        readonly float _margin;
+        readonly Matrix4x4 _w2s, _s2w, _n2w;
+        public MotionBodyCollider(CapsulePrimitive[] body, double smoothK, float margin, Matrix4x4 worldToSdf)
+        {
+            _body = body; _k = smoothK; _margin = margin; _w2s = worldToSdf; _s2w = worldToSdf.inverse; _n2w = worldToSdf.transpose;
+        }
+        double D(Vector3d q)
+        {
+            double d = AetherStrandHeadSdf.SdfCapsule(q, _body[0]);
+            for (int i = 1; i < _body.Length; i++) d = AetherStrandHeadSdf.SminPoly(d, AetherStrandHeadSdf.SdfCapsule(q, _body[i]), _k);
+            return d;
+        }
+        public float Distance(Vector3 worldPos) => (float)D(_w2s.MultiplyPoint3x4(worldPos));
+        public bool Resolve(ref Vector3 worldPos, out Vector3 normal)
+        {
+            Vector3 q = _w2s.MultiplyPoint3x4(worldPos);
+            double d = D(q);
+            if (d >= _margin) { normal = Vector3.zero; return false; }
+            const double e = 1e-3;
+            var g = new Vector3((float)(D(q + new Vector3(1e-3f, 0, 0)) - D(q - new Vector3(1e-3f, 0, 0))),
+                (float)(D(q + new Vector3(0, 1e-3f, 0)) - D(q - new Vector3(0, 1e-3f, 0))),
+                (float)(D(q + new Vector3(0, 0, 1e-3f)) - D(q - new Vector3(0, 0, 1e-3f)))) / (float)(2 * e);
+            g = g.sqrMagnitude > 1e-12f ? g.normalized : Vector3.up;
+            q += g * (float)(_margin - d);
+            worldPos = _s2w.MultiplyPoint3x4(q);
+            normal = _n2w.MultiplyVector(g).normalized;
+            return true;
+        }
+    }
+
+    /// <summary>Head SDF (moving head frame) then body SDF (rest frame), each resolved on its own.</summary>
+    sealed class MotionColliders : IDftlCollider
+    {
+        readonly IDftlCollider _head, _body;
+        public MotionColliders(IDftlCollider head, IDftlCollider body) { _head = head; _body = body; }
+        public bool Resolve(ref Vector3 worldPos, out Vector3 normal)
+        {
+            normal = Vector3.zero;
+            bool a = false;
+            if (_head != null && _head.Resolve(ref worldPos, out Vector3 nh)) { normal = nh; a = true; }
+            if (_body != null && _body.Resolve(ref worldPos, out Vector3 nb)) { normal = nb; return true; }
+            return a;
+        }
     }
 
     // CL-6: scalp UV channel on the head mesh + ScalpFadeV2 material (mask from the preset's own scalp fields, so the paint

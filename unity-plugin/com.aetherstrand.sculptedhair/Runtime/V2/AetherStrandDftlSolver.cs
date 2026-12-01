@@ -59,6 +59,65 @@ namespace AetherStrand.V2.Physics
         };
     }
 
+    /// <summary>
+    /// Extra collider for the DFTL projection, run after the head sphere on every non-root node. Resolve moves a
+    /// world-space point out of the collider (returning true and the outward world normal) or leaves it alone.
+    /// </summary>
+    public interface IDftlCollider
+    {
+        bool Resolve(ref Vector3 worldPos, out Vector3 normal);
+    }
+
+    /// <summary>
+    /// The analytical head SDF (AetherStrandHeadSdf: cranium, jaw, neck, ears) as a DFTL collider: the shape the compiler
+    /// drapes hair over, so hair resting on the forehead or temples stays there under gravity, where a sphere cannot reach.
+    /// Body capsules are dropped (the torso does not turn with the head; pass them as BodyCapsuleCollider instead).
+    /// SetTransform maps world space into SDF space each step (for a fitted avatar: head bone world-to-local, then the
+    /// inverse head fit). Points closer than Margin (SDF units) are pushed out along the SDF gradient.
+    /// </summary>
+    public sealed class HeadSdfDftlCollider : IDftlCollider
+    {
+        private readonly HeadSdfConfig _cfg;
+        private Matrix4x4 _worldToSdf = Matrix4x4.identity;
+        private Matrix4x4 _sdfToWorld = Matrix4x4.identity;
+        private Matrix4x4 _normalToWorld = Matrix4x4.identity;
+        public float Margin;
+
+        public HeadSdfDftlCollider(in HeadSdfConfig cfg, float margin)
+        {
+            _cfg = cfg;
+            _cfg.Body = null;
+            Margin = margin;
+        }
+
+        public void SetTransform(Matrix4x4 worldToSdf)
+        {
+            _worldToSdf = worldToSdf;
+            _sdfToWorld = worldToSdf.inverse;
+            _normalToWorld = worldToSdf.transpose; // inverse transpose of sdfToWorld
+        }
+
+        public float Distance(Vector3 worldPos) =>
+            (float)AetherStrandHeadSdf.EvalDistance((Vector3d)_worldToSdf.MultiplyPoint3x4(worldPos), _cfg);
+
+        public bool Resolve(ref Vector3 worldPos, out Vector3 normal)
+        {
+            Vector3 q = _worldToSdf.MultiplyPoint3x4(worldPos);
+            double d = AetherStrandHeadSdf.EvalDistance((Vector3d)q, _cfg);
+            if (d >= Margin)
+            {
+                normal = Vector3.zero;
+                return false;
+            }
+            Vector3d g = AetherStrandHeadSdf.Eval((Vector3d)q, _cfg, 1e-3).Gradient;
+            var gu = new Vector3((float)g.x, (float)g.y, (float)g.z);
+            q += gu * (float)(Margin - d);
+            worldPos = _sdfToWorld.MultiplyPoint3x4(q);
+            normal = _normalToWorld.MultiplyVector(gu).normalized;
+            return true;
+        }
+    }
+
     public sealed class AetherStrandDftlSolver
     {
         public int NodeCount { get; }
@@ -250,6 +309,19 @@ namespace AetherStrand.V2.Physics
             ReadOnlySpan<BodyCapsuleCollider> bodyCapsules,
             in DftlSolverConfig config,
             bool teleportReset = false)
+            => Step(dt, time, headPos, headRot, in headSdf, bodyCapsules, in config, null, teleportReset);
+
+        /// <summary>Step with an extra collider (null = sphere only). Pass a head sphere radius of 0 to use the collider alone.</summary>
+        public void Step(
+            float dt,
+            float time,
+            Vector3 headPos,
+            Quaternion headRot,
+            in HeadSphereSdf headSdf,
+            ReadOnlySpan<BodyCapsuleCollider> bodyCapsules,
+            in DftlSolverConfig config,
+            IDftlCollider collider,
+            bool teleportReset = false)
         {
             if (dt <= 1e-7f) return;
 
@@ -352,6 +424,22 @@ namespace AetherStrand.V2.Physics
                 {
                     _collided[i] = true;
                     _colNormals[i] = headNormal;
+                }
+
+                // Extra collider: push out, then restore the exact segment length (twice, so a curved surface
+                // cannot leave the node inside after the length fix by more than a sliver of the margin).
+                if (collider != null)
+                {
+                    Vector3 parent = _predPos[i - 1];
+                    for (int k = 0; k < 2; k++)
+                    {
+                        if (!collider.Resolve(ref p, out Vector3 colNormal)) break;
+                        _collided[i] = true;
+                        _colNormals[i] = colNormal;
+                        Vector3 seg = p - parent;
+                        float segLen = seg.magnitude;
+                        if (segLen > 1e-8f) p = parent + seg * (_restSegLengths[i] / segLen);
+                    }
                 }
 
                 _predPos[i] = p;

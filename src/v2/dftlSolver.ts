@@ -23,6 +23,14 @@ export interface HeadSphereSdf {
   radius: number;
 }
 
+/**
+ * Extra collider for the DFTL projection, run after the head sphere on every non-root node (mirrors IDftlCollider in
+ * AetherStrandDftlSolver.cs): returns the pushed-out world position and outward normal, or null when the point is clear.
+ */
+export interface DftlCollider {
+  resolve(worldPos: Vec3): { pos: Vec3; normal: Vec3 } | null;
+}
+
 export interface BodyCapsuleCollider {
   /** Capsule endpoint A in head-local or world space (world space supplied per frame) */
   a: Vec3;
@@ -342,7 +350,8 @@ export function stepDftlGuideChain(
   headSdf: HeadSphereSdf,
   bodyCapsules: BodyCapsuleCollider[],
   config: DftlSolverConfig,
-  teleportReset: boolean = false
+  teleportReset: boolean = false,
+  collider: DftlCollider | null = null
 ): void {
   const n = state.nodeCount;
   if (n < 2 || dt <= 1e-7) return;
@@ -469,6 +478,20 @@ export function stepDftlGuideChain(
     if (segRes.collided) {
       collided[i] = true;
       colNormals[i] = segRes.normal;
+    }
+
+    // 4) Extra collider: push out, then restore the exact segment length (twice, as in the C# solver).
+    if (collider) {
+      const parent = predPos[i - 1];
+      for (let k = 0; k < 2; k++) {
+        const res = collider.resolve(p);
+        if (!res) break;
+        collided[i] = true;
+        colNormals[i] = res.normal;
+        const seg = sub(res.pos, parent);
+        const segLen = length(seg);
+        p = segLen > 1e-8 ? add(parent, scale(seg, state.restSegLengths[i] / segLen)) : res.pos;
+      }
     }
 
     predPos[i] = p;
