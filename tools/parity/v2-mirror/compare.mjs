@@ -394,6 +394,8 @@ console.log(`Preset ${preset.presetId} (seed ${preset.seed})`);
 console.log(`Float32 epsilon budget ${epsilon.toExponential(4)}; counts, topology and IDs exact.`);
 console.log(`Bridson roots TS=${tsRoots.length} C#=${cs.roots.length} (ordered comparison)`);
 compare("roots.count", [tsRoots.length], [cs.roots.length], { exact: true });
+compare("roots.hairlineRow", tsRoots.map(root => Number(root.isHairlineRow === true)),
+  cs.roots.map(root => Number(root.isHairlineRow === true)), { exact: true });
 compare("roots.weightedArea", [estimateWeightedScalpArea(preset, surface)], [cs.weightedArea]);
 for (const key of ["u", "v", "radius"]) compare(`roots.${key}`, components(tsRoots, key), components(cs.roots, key));
 compareVectors("roots.position", components(tsRoots, "position"), components(cs.roots, "position"));
@@ -424,6 +426,8 @@ for (const key of ["guideCount", "vertexCount", "triangleCount", "shellClampedPo
 }
 console.log(`  Compiler max Bishop normal step (degrees) TS=${ts.stats.maxBishopNormalStepDeg} C#=${cs.stats.maxBishopNormalStepDeg}`);
 compareVectors("compile.guide.rootUv", components(ts.guides, "rootUv"), components(cs.guides, "rootUv"), ["x", "y"]);
+compare("compile.guide.hairlineRow", ts.guides.map(guide => Number(guide.isHairlineRow === true)),
+  cs.guides.map(guide => Number(guide.isHairlineRow === true)), { exact: true });
 compareVectors("compile.guide.rootNormal", components(ts.guides, "rootScalpNormal"), components(cs.guides, "rootScalpNormal"));
 for (const key of ["seed", "targetLength", "clumpDensity"]) {
   compare(`compile.guide.${key}`, components(ts.guides, key), components(cs.guides, key));

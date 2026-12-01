@@ -6,7 +6,66 @@ None for the current handoff. Claude posts Codex's Linear updates while the exec
 
 Codex lane log for `codex-lane` in `C:\Dev\scratch\AetherStrand-v2-codex`.
 
-### 2026-12-01 · AET-49 code nits · ready commit on `7407370`
+### AET-8 round 2 of 5 · `d5d7d53`
+
+The compiler appends the contour guides after Bridson tuning and thinning. The 256 ordinary guides retain their order and seeds, and the modifier stack processes the row separately so clump leader selection cannot change the ordinary curves. Row children stay inside the configured front region and on the paint side of the contour. The row does not contribute InnerMass.
+
+The shipped contour stays at mask 0.34. Spacing is 0.415× the initial mask-adjusted Bridson radius. The shipped `hairlineRow.halfWidth` is 0.1875 turns (67.5° each side) and the minimum keep is 0.015. The TS and C# defaults for omitted half-width remain 0.125 turns (45°).
+
+| Measurement | Round 1 | Round 2 |
+|---|---:|---:|
+| Guides on the contour | 9 | 25 |
+| Contour guides in the original front sector | 9 | 13 |
+| Contour guides in the temples | 0 | 12 |
+| Largest adjacent root chord, preset units | 0.04295 | 0.02927 |
+| Emitted row child cards | 6 | 20 |
+| Low-keep nape guide and child cards | 21 | 10 (s2 count) |
+
+The contour extends from `u = 0.3125` to `u = 0.6875`, at both limits of the configured span. For each adjacent pair, projecting the generated tufts along the line between the roots gives a largest gap of 0.00912 preset units, 44% of the narrower tuft in that pair. The first five mesh rings alone give a largest gap of 0.01209, 65% of the narrower tuft. The root rings alone still show wider gaps where the temple contour turns. Claude judges the visible spacing and paint-edge coverage in Unity.
+
+CX-3 passed on shipped, `fadeLayFlat`, row disabled, and omitted half-width. The TS and C# toggle probes found all 256 ordered ordinary roots and all 187 non-front roots byte-identical with the row on and off. The TS roots also matched the `7407370` s2 source exactly. Ordinary compiled guide curves matched in both runtimes. TS ordinary children and InnerMass matched as well.
+
+Queued `work/unity-jobs/a8r2.json` for Claude's back, CL-6 hairline, and close front renders at MSAA 4. The ready manifest covers the AET-8 changes. The parked AET-5 files remain in the worktree and outside that manifest.
+
+### 2026-12-01 · AET-8 front hairline roots · ready commit on `d5d7d53`
+
+Read Claude's diagnosis and inspected the s2 CL-6 sheet in the main checkout. The debug hairline has a red band below the root dots. The compiler now samples the first rising mask contour in frontal columns, seeds guides center-out before interior Bridson, and retains them through guide thinning and card emission. Interior candidates still use the normal separation against the row. The fixed guide budget stays at 256.
+
+The shipped preset uses mask 0.34, close to the diagnosed full-paint edge at the front center, and 0.75× the local radius between row guides. That tighter row-only spacing fills the narrow frontal edge while interior spacing stays at 1×. The scope is the frontal 45° on either side of the nose, with effective keep ≥0.45, where the shipped contour's retained guides have keep 0.488–0.576. Temple-edge keep in the diagnosis is only a few percent. The optional config defaults to disabled, mask `minFollicleMask`, spacing 1, and minKeep 0.5. Paint and shaders were unchanged.
+
+Row children keep the usual layer check and reject candidates below mask 0.34, outside the front sector, or below the keep floor. On the final guides the legacy child gate would admit 16 candidates, three below the row contour. The stricter gate admits 12 and the existing fade-card gate emits six of them.
+
+| Azimuth region | All guides before → after | Row guides | Accepted row children | Ordinary and row guide/child cards at local keep <0.45 before → after |
+|---|---:|---:|---:|---:|
+| Front, 0–45° from nose | 39 → 45 | 9 | 12 | 0 → 0 |
+| Temple, 45–67.5° | 30 → 23 | 0 | 0 | 6 → 5 |
+| Side, 67.5–135° | 113 → 112 | 0 | 0 | 26 → 24 |
+| Nape/back sector, 135–180° | 74 → 76 | 0 | 0 | 10 → 21 |
+
+The back-sector increase comes from ordinary Bridson resampling and thinning under the fixed guide budget. It merits looking closely at the back view for low-fade chips even though zero row roots or row children land there.
+
+TS probe of the lowest guide root in each front X bin, using scalp positions with `z > 0.12`. Entries are `v / mask` in preset coordinates.
+
+| X bin | Before | After |
+|---|---:|---:|
+| −0.24 to −0.18 | 0.3745 / 0.4179 | 0.4289 / 0.3924 |
+| −0.18 to −0.12 | 0.5202 / 0.7523 | 0.4780 / 0.3400 |
+| −0.12 to −0.06 | 0.4922 / 0.4114 | 0.4829 / 0.3400 |
+| −0.06 to 0 | 0.4952 / 0.4248 | 0.4864 / 0.3400 |
+| 0 to 0.06 | 0.5368 / 0.8231 | 0.4864 / 0.3400 |
+| 0.06 to 0.12 | 0.5393 / 0.8531 | 0.4829 / 0.3400 |
+| 0.12 to 0.18 | 0.4902 / 0.5008 | 0.4780 / 0.3400 |
+| 0.18 to 0.24 | 0.3942 / 0.3794 | 0.3620 / 0.3767 |
+
+Done check: CX-3 passed on shipped, lay-flat, disabled, and an enabled fixture with omitted defaults. Root and guide row flags matched exactly. The TS probe checked that every row root hits the contour, all nine are eligible to emit a card, all accepted row children pass the contour and scope gates, and all root pairs meet their applicable spacing. Omitted and explicitly disabled presets matched the base's ordered 256 roots exactly, including UVs, positions, and radii.
+
+Queued `a8r1` on the Codex tree with `SC_V2_CL6CHECK=1`, `SC_V2_MSAA=1`, `SC_V2_ALPHA=0`. The two scripts are `V2LookRender.cs` and `ParityRender.cs`; confirmed the harness writes `a8r1_back.png` and `a8r1_dbg_hairline.png`. The existing scratch project has the coverage marker shader. AET-5's files are parked in place and excluded from the ready manifest. For an isolated job snapshot, park them before approving the tree as for landing. Claude checks the four top-zone floors and the hairline and back against s2 and the game reference.
+
+#### Pending Linear write for Claude
+
+> AET-8 hairline root row is ready on `d5d7d53`. The shipped compiler adds nine protected guides at mask 0.34 in the frontal sector. No row guide or row child lands at temple, side or nape. The child gate rejects roots outside the row's mask and keep region. CX-3 passed on shipped and lay-flat, and disabling the row preserves the baseline exactly. The TS front-bin and regional results are in CODEX_LOG. Ordinary low-keep cards in the back sector increased from 10 to 21, so please check for stray cards in the back render. Unity job `a8r1` is queued for the visual review and coverage floors. Codex thread `01a22ecf-b564-7c93-9bad-a70b009cbeda`.
+
+### 2026-12-01 · AET-49 code nits · landed `3a8c95b` (Codex `d5d7d53`)
 
 - **Thin-band seeding.** Both builders now submit side and contour-crossing row candidates as numerator/denominator pairs. The precheck rejects zero and subnormal divisors, which a flush-to-zero execution mode could treat as zero. It also rejects pairs with different signs or a numerator magnitude at least as large as the denominator. These cannot produce an interior row. Small normal coefficients can still produce valid rows, so the check avoids an absolute authoring epsilon that would erase valid narrow bands. The per-row horizontal bounds still divide only after finding opposite inside/outside endpoints.
 - **UV probe.** `SC_V2_UVPROBE` writes the vertex-color channels through the unlit `ScalpMarker` shader into the single-sample linear `ARGBHalf` coverage target. Post-processing is disabled. `Grab` copies into `RGBAHalf` and bins `GetPixels()` directly. The bin input bypasses the beauty tone map and the coverage PNG's 8-bit palette. Unity treats floating-point render targets as linear data. Half-precision rounding is at most about 0.000244 for coordinates in [0, 1] with round-to-nearest, much smaller than the 1/16 and 1/12 bins, but it can move a sample near a boundary. A numerical check gave `u=0.4999 → 0.5`, so bin 7 becomes bin 8. This is a source and numeric check. No GPU readback calibration was run. [Unity floating-point render targets](https://docs.unity3d.com/en-us/engine/6000.0/script-reference/unityengine/rendertexturereadwrite)
@@ -14,9 +73,7 @@ Codex lane log for `codex-lane` in `C:\Dev\scratch\AetherStrand-v2-codex`.
 
 Done check: rebuilt the mirror with zero warnings or errors. CX-3 passed on shipped, `fadeLayFlat`, and a scratch 2×129 field whose valid bands fall between area-probe rows and whose authored nodes all fail the joint mask/length test. Both vertical mask slopes are exactly zero in the qualifying cells. Both mirrors recovered two roots, at `u ≈ 0.20833 / 0.79167`, `v = 0.013671875`. TS ordered shipped roots matched `7407370` exactly, including UV, 3D position and radius for all 256 roots. SHA-256 of the ordered JSON matches before and after at `732aa537c6ca8fb0625ad02d7e877911fc84f6cc904eda46629b48cfcb3be63c`. The manifest lists the two compiler files and this log. No Unity job for these nits.
 
-#### Pending Linear write for Claude
-
-> AET-49's two low review items are checked. Ready commit on `7407370` guards the thin-band seed divisors in both compilers. Shipped and lay-flat CX-3 passed, all 256 ordered TS roots matched baseline exactly, and the zero-slope thin band returned two roots in both runtimes. The UV probe bypasses sRGB and tone mapping on the traced path. Half precision can shift bin-boundary samples, and raw wrapped U can mis-bin seam triangles. The log proposes the readback and unwrap changes for the harness owner. Items 2 and 3 remain with Claude.
+Claude reviewed and landed the guards with CX-3 passing again. The UV readback and wrapping proposal is recorded on AET-49 for Claude to apply when the probe is next needed. Items 2 and 3 remain with Claude.
 
 ### 2026-12-01 · AET-52 step 1 · landed `7c6f000`
 

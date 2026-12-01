@@ -67,6 +67,21 @@ namespace AetherStrand.V2
         public double LiftFalloff;
         /// <summary>Crown whorl in the growth flow (AET-45). Null or Radius &lt;= 0 = none. Mirrors CrownWhorlConfig in universalCompiler.ts.</summary>
         public CrownWhorlConfig CrownWhorl;
+        public HairlineRowConfig HairlineRow;
+    }
+
+    /// <summary>Optional protected guide row along the frontal paint contour.</summary>
+    [Serializable]
+    public sealed class HairlineRowConfig
+    {
+        public bool Enabled;
+        // Negative means the root gate's MinFollicleMask.
+        public double Mask = -1.0;
+        public double Spacing = 1.0;
+        public double MinKeep = 0.5;
+        // Azimuth half-width about U = 0.5 in turns (45 degrees by default).
+        public const double DefaultHalfWidth = 0.125;
+        public double HalfWidth = DefaultHalfWidth;
     }
 
     /// <summary>Crown whorl (AET-45): crown hair grows out from (U, V) with a slight spiral (TurnDeg), full inside InnerRadius,
@@ -224,6 +239,7 @@ namespace AetherStrand.V2
         public double ClumpDensity;
         /// <summary>Blue-noise radius of the guide root (m, preset space); sizes child offsets.</summary>
         public double RootRadius;
+        public bool IsHairlineRow;
         /// <summary>Index of the parent guide for a child card, -1 for a guide.</summary>
         public int ParentIndex = -1;
         public Vector3d[] Points;
@@ -336,7 +352,7 @@ namespace AetherStrand.V2
         /// children, InnerMass), so tools that walk the mesh per card skip the curves this rejects.</summary>
         public static bool CurveMeshesCard(RibbonStyleConfig style, CompiledGuideCurve g, bool isInner)
         {
-            return isInner || g.TargetLength >= style.LengthLayerThreshold || g.Seed < FadeCardKeep(style, g.TargetLength);
+            return isInner || g.IsHairlineRow || g.TargetLength >= style.LengthLayerThreshold || g.Seed < FadeCardKeep(style, g.TargetLength);
         }
 
         private static Vector3d[] ResamplePolyline(IReadOnlyList<Vector3d> points, int targetCount)
@@ -389,6 +405,7 @@ namespace AetherStrand.V2
             public double V;
             public Vector3d Position;
             public double Radius;
+            public bool IsHairlineRow;
         }
 
         private const int k_BridsonAttempts = 24;
@@ -398,12 +415,13 @@ namespace AetherStrand.V2
         private const double k_BridsonMinMaskForRadius = 0.05;
         // Random close packing of Poisson disks: N ≈ 0.891 · A / r² (disk radius r/2, ~70% fill).
         private const double k_BridsonPacking = 0.891;
+        private const double k_MinRootLength = 0.008;
 
         private static double RootMask(HairPresetV2 preset, double u, double v)
         {
             if (v < 0.0 || v > 1.0) return -1.0;
             ScalpFieldSample field = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, u, v);
-            if (field.FollicleMask < preset.GuideGeneration.MinFollicleMask || field.Length < 0.008) return -1.0;
+            if (field.FollicleMask < preset.GuideGeneration.MinFollicleMask || field.Length < k_MinRootLength) return -1.0;
             return field.FollicleMask;
         }
 
@@ -418,6 +436,72 @@ namespace AetherStrand.V2
             double length = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, u, v).Length;
             if (length < style.LengthLayerThreshold && !(FadeCardKeep(style, length) > 0.0)) return -1.0;
             return mask;
+        }
+
+        private static HairlineRowConfig ResolveHairlineRow(GuideGenerationConfig gen)
+        {
+            HairlineRowConfig row = gen.HairlineRow;
+            if (row == null || !row.Enabled) return null;
+            double mask = Math.Max(gen.MinFollicleMask, row.Mask);
+            if (!(mask > 0.0 && mask <= 1.0) || !double.IsFinite(row.Spacing) || row.Spacing <= 0.0 || !double.IsFinite(row.MinKeep) ||
+                !(row.HalfWidth > 0.0 && row.HalfWidth <= 0.5))
+                return null;
+            return new HairlineRowConfig { Enabled = true, Mask = mask, Spacing = row.Spacing, MinKeep = Mathd.Clamp01(row.MinKeep), HalfWidth = row.HalfWidth };
+        }
+
+        private static bool HairlineAllowsRoot(double u, double length, RibbonStyleConfig style, HairlineRowConfig row)
+        {
+            return u >= 0.5 - row.HalfWidth && u <= 0.5 + row.HalfWidth &&
+                   (length >= style.LengthLayerThreshold || FadeCardKeep(style, length) >= row.MinKeep);
+        }
+
+        private static List<GuideRootSample> FrontHairlineRoots(HairPresetV2 preset, ScalpSurfaceConfig surface,
+            HairlineRowConfig row, double baseRadius, int target)
+        {
+            ScalpFieldGrid2D grid = preset.ScalpFields;
+            int rows = grid.Height - 1;
+            var roots = new List<GuideRootSample>();
+            double radius = baseRadius / Math.Sqrt(Math.Max(row.Mask, k_BridsonMinMaskForRadius));
+            double minDistance = radius * row.Spacing;
+            double MaskAt(double u, double v) => AetherStrandScalpFields.SampleGridBilinear(
+                grid.FollicleMask, grid.Width, grid.Height, u, v);
+            // Oversample the authored front columns so the 3D distance test can space
+            // the row. Scale the sampling density with the guide budget as well.
+            int steps = Math.Max(4 * grid.Width, target);
+            void SampleColumn(double u)
+            {
+                double low = MaskAt(u, 0.0);
+                if (low >= row.Mask) return; // Already inside paint at the bottom of the domain.
+                for (int j = 1; j <= rows; j++)
+                {
+                    double high = MaskAt(u, (double)j / rows);
+                    if (low < row.Mask && high >= row.Mask)
+                    {
+                        // A few binary64 ULPs toward the inside protect a threshold-equal root.
+                        const double roundInward = 4.0 * 2.2204460492503131e-16;
+                        double v = Math.Min((double)j / rows, (j - 1 + (row.Mask - low) / (high - low)) / rows + roundInward);
+                        ScalpFieldSample field = AetherStrandScalpFields.SampleScalpFields(grid, u, v);
+                        if (field.FollicleMask >= row.Mask && field.Length >= k_MinRootLength &&
+                            HairlineAllowsRoot(u, field.Length, preset.RibbonStyle, row))
+                        {
+                            Vector3d position = AetherStrandScalpFields.EvalScalpSurface(u, v, surface).Position;
+                            foreach (GuideRootSample root in roots)
+                                if (Vector3d.Distance(position, root.Position) < minDistance) return;
+                            roots.Add(new GuideRootSample { U = u, V = v, Position = position, Radius = radius, IsHairlineRow = true });
+                        }
+                        return; // Only the first entry into the paint.
+                    }
+                    low = high;
+                }
+            }
+            SampleColumn(0.5);
+            for (int i = 1; i <= steps; i++)
+            {
+                double offset = row.HalfWidth * ((double)i / steps);
+                SampleColumn(0.5 - offset);
+                SampleColumn(0.5 + offset);
+            }
+            return roots;
         }
 
         // Probe authored nodes first, then look for overlap of the mask and length thresholds inside cells.
@@ -441,8 +525,8 @@ namespace AetherStrand.V2
             RibbonStyleConfig style = preset.RibbonStyle;
             double full = style.FadeCardKeepFull;
             double minLength = full > 0.0
-                ? Math.Max(0.008, Math.Min(style.LengthLayerThreshold, Math.Min(full, style.FadeCardKeepStart)))
-                : 0.008;
+                ? Math.Max(k_MinRootLength, Math.Min(style.LengthLayerThreshold, Math.Min(full, style.FadeCardKeepStart)))
+                : k_MinRootLength;
             double minMask = preset.GuideGeneration.MinFollicleMask;
             if (minMask > 1.0 || (minMask > 0.0 && (grid.FollicleMask == null || grid.FollicleMask.Length < width * height)))
                 return seeds;
@@ -738,7 +822,8 @@ namespace AetherStrand.V2
             var (area, authoredSeeds) = EstimateBridsonArea(preset, surface);
             if (area <= 0.0) return new List<GuideRootSample>();
 
-            double radius = Math.Sqrt(k_BridsonPacking * area / target);
+            double baseRadius = Math.Sqrt(k_BridsonPacking * area / target);
+            double radius = baseRadius;
             List<GuideRootSample> best = null;
             List<GuideRootSample> largest = new List<GuideRootSample>();
             IReadOnlyList<Vector2d> seeds = authoredSeeds;
@@ -762,7 +847,11 @@ namespace AetherStrand.V2
             }
 
             // If tuning never reached the target the mask has too little valid area; return what fits.
-            return best != null ? ThinToCount(best, target) : largest;
+            List<GuideRootSample> result = best != null ? ThinToCount(best, target) : largest;
+            // Append the independent row after thinning to preserve the base roots and guide RNG order.
+            HairlineRowConfig row = ResolveHairlineRow(preset.GuideGeneration);
+            if (row != null) result.AddRange(FrontHairlineRoots(preset, surface, row, baseRadius, target));
+            return result;
         }
 
         private struct ResolvedCrownWhorl
@@ -899,6 +988,7 @@ namespace AetherStrand.V2
                     TargetLength = field.Length,
                     ClumpDensity = field.ClumpDensity,
                     RootRadius = root.Radius,
+                    IsHairlineRow = root.IsHairlineRow,
                     Points = points
                 });
             }
@@ -1125,6 +1215,18 @@ namespace AetherStrand.V2
             uint baseSeed)
         {
             if (modifiers == null) return;
+            int firstRow = guides.FindIndex(guide => guide.IsHairlineRow);
+            if (firstRow >= 0)
+            {
+                // Clump leader selection depends on the whole input, and other modifiers consume RNG in guide order.
+                ApplyGuideModifiers(guides.GetRange(0, firstRow), modifiers, baseSeed);
+                ApplyGuideModifiers(guides.GetRange(firstRow, guides.Count - firstRow), modifiers, baseSeed);
+            }
+            else ApplyGuideModifiers(guides, modifiers, baseSeed);
+        }
+
+        private static void ApplyGuideModifiers(List<CompiledGuideCurve> guides, IReadOnlyList<HairModifierConfig> modifiers, uint baseSeed)
+        {
             for (int idx = 0; idx < modifiers.Count; idx++)
             {
                 HairModifierConfig mod = modifiers[idx];
@@ -1211,6 +1313,7 @@ namespace AetherStrand.V2
             double tipClump = Mathd.Clamp01(cfg.TipClump);
             double jitter = Mathd.Clamp01(cfg.LengthJitter);
             double rootOffset = preset.GuideGeneration.RootOffset;
+            HairlineRowConfig row = ResolveHairlineRow(preset.GuideGeneration);
 
             for (int gi = 0; gi < guides.Count; gi++)
             {
@@ -1237,11 +1340,14 @@ namespace AetherStrand.V2
                     double dist = cfg.Spread * g.RootRadius * Math.Sqrt(0.25 + 0.75 * rDist);
                     Vector3d cand = gsp.Position + gsp.TangentU * (Math.Cos(ang) * dist) + gsp.TangentV * (Math.Sin(ang) * dist);
                     Vector2d uv = AetherStrandScalpFields.WorldToScalpUv(cand, surface);
-                    if (RootMask(preset, uv.x, uv.y) < 0.0) continue;
+                    double childMask = RootMask(preset, uv.x, uv.y);
+                    if (childMask < 0.0) continue;
                     // A child takes its parent's layer and width, so it must not root across the main-lock / fade
                     // boundary: that would start a full-width lock inside the authored fade (or a fade cap among
                     // the locks).
                     double childFieldLength = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, uv.x, uv.y).Length;
+                    if (g.IsHairlineRow && row != null && (childMask < row.Mask ||
+                        !HairlineAllowsRoot(uv.x, childFieldLength, preset.RibbonStyle, row))) continue;
                     if ((childFieldLength < threshold) != parentFade) continue;
 
                     ScalpSurfacePoint csp = AetherStrandScalpFields.EvalScalpSurface(uv.x, uv.y, surface);
@@ -1429,7 +1535,8 @@ namespace AetherStrand.V2
             {
                 CompiledGuideCurve g = guides[gi];
                 int n = g.Points.Length;
-                if (g.TargetLength < threshold || n < 2) continue;
+                // Only the regular clumps own the InnerMass layer. Boundary guides add contour coverage.
+                if (g.IsHairlineRow || g.TargetLength < threshold || n < 2) continue;
 
                 ScalpSurfacePoint gsp = AetherStrandScalpFields.EvalScalpSurface(g.RootUv.x, g.RootUv.y, surface);
                 // Length budget from the guide as it is meshed (after its shell clamp); the unclamped curve

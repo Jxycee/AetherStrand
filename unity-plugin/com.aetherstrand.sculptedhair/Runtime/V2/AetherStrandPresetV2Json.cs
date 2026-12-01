@@ -87,6 +87,17 @@ namespace AetherStrand.V2
                 if (!cwKeys.ContainsKey("LiftScale")) preset.GuideGeneration.CrownWhorl.LiftScale = 1.0;
             }
             else preset.GuideGeneration.CrownWhorl = null;
+            if (ggKeys.TryGetValue("HairlineRow", out int rowOpen) && pascal[rowOpen] == '{')
+            {
+                Dictionary<string, int> keys = DirectKeys(pascal, rowOpen);
+                HairlineRowConfig row = preset.GuideGeneration.HairlineRow ?? new HairlineRowConfig();
+                if (!keys.TryGetValue("Mask", out int maskAt) || pascal[maskAt] == 'n') row.Mask = preset.GuideGeneration.MinFollicleMask;
+                if (!keys.TryGetValue("Spacing", out int spacingAt) || pascal[spacingAt] == 'n') row.Spacing = 1.0;
+                if (!keys.TryGetValue("MinKeep", out int keepAt) || pascal[keepAt] == 'n') row.MinKeep = 0.5;
+                if (!keys.TryGetValue("HalfWidth", out int widthAt) || pascal[widthAt] == 'n') row.HalfWidth = HairlineRowConfig.DefaultHalfWidth;
+                preset.GuideGeneration.HairlineRow = row;
+            }
+            else preset.GuideGeneration.HairlineRow = null;
             if (!rsKeys.ContainsKey("TipTaperPower")) preset.RibbonStyle.TipTaperPower = AetherStrandRibbonGeometry.DefaultTipTaperPower;
             // Fade-cap overrides fall back to the (resolved) main-lock values.
             if (!rsKeys.ContainsKey("FadeTipTaper")) preset.RibbonStyle.FadeTipTaper = preset.RibbonStyle.TipTaper;

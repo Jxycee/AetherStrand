@@ -45,6 +45,7 @@ import {
   defaultWebBustScalpSurface,
   evalScalpSurface,
   GuideShellGrid,
+  sampleGridBilinear,
   sampleScalpFields,
   ScalpFieldGrid2D,
   ScalpSurfaceConfig,
@@ -179,6 +180,20 @@ export interface GuideGenerationConfig {
   liftFalloff?: number;
   /** Crown whorl in the growth flow (AET-45). Absent or radius <= 0 = none. */
   crownWhorl?: CrownWhorlConfig;
+  /** Optional protected boundary guides on the frontal paint contour. */
+  hairlineRow?: HairlineRowConfig;
+}
+
+export interface HairlineRowConfig {
+  enabled?: boolean;
+  /** Defaults to minFollicleMask. */
+  mask?: number;
+  /** Row-to-row spacing relative to the initial Bridson radius at the contour mask. Defaults to 1. */
+  spacing?: number;
+  /** Azimuth half-width about u = 0.5 in turns. Defaults to 0.125 (45 degrees). */
+  halfWidth?: number;
+  /** Minimum fade-card keep at a boundary root. Defaults to 0.5. */
+  minKeep?: number;
 }
 
 /**
@@ -353,6 +368,7 @@ export interface CompiledGuideCurve {
   clumpDensity: number;
   /** Blue-noise radius of the guide root (m, preset space); sizes child offsets. */
   rootRadius: number;
+  isHairlineRow?: boolean;
   /** Index of the parent guide for a child card, -1 for a guide. */
   parentIndex: number;
   points: Vec3[];
@@ -442,7 +458,7 @@ export function fadeCardKeep(style: RibbonStyleConfig, length: number): number {
  * walk the mesh per card skip the curves this rejects.
  */
 export function curveMeshesCard(style: RibbonStyleConfig, g: CompiledGuideCurve, isInner: boolean): boolean {
-  return isInner || g.targetLength >= style.lengthLayerThreshold || g.seed < fadeCardKeep(style, g.targetLength);
+  return isInner || g.isHairlineRow === true || g.targetLength >= style.lengthLayerThreshold || g.seed < fadeCardKeep(style, g.targetLength);
 }
 
 function normalize3(v: Vec3): Vec3 {
@@ -515,6 +531,7 @@ export interface GuideRootSample {
   v: number;
   position: Vec3;
   radius: number;
+  isHairlineRow?: boolean;
 }
 
 const BRIDSON_ATTEMPTS = 24;
@@ -524,11 +541,12 @@ const BRIDSON_MAX_TUNING_RUNS = 8;
 const BRIDSON_MIN_MASK_FOR_RADIUS = 0.05;
 /** Random close packing of Poisson disks: N ≈ 0.891 · A / r² (disk radius r/2, ~70% fill). */
 const BRIDSON_PACKING = 0.891;
+const MIN_ROOT_LENGTH = 0.008;
 
 function rootIsValid(preset: HairPresetV2, u: number, v: number): number {
   if (v < 0 || v > 1) return -1;
   const field = sampleScalpFields(preset.scalpFields, u, v);
-  if (field.follicleMask < preset.guideGeneration.minFollicleMask || field.length < 0.008) return -1;
+  if (field.follicleMask < preset.guideGeneration.minFollicleMask || field.length < MIN_ROOT_LENGTH) return -1;
   return field.follicleMask;
 }
 
@@ -544,6 +562,65 @@ function guideRootIsValid(preset: HairPresetV2, u: number, v: number): number {
   const length = sampleScalpFields(preset.scalpFields, u, v).length;
   if (length < style.lengthLayerThreshold && !(fadeCardKeep(style, length) > 0)) return -1;
   return mask;
+}
+
+function resolveHairlineRow(gen: GuideGenerationConfig): Required<HairlineRowConfig> | null {
+  const row = gen.hairlineRow;
+  if (row?.enabled !== true) return null;
+  const mask = Math.max(gen.minFollicleMask, row.mask ?? gen.minFollicleMask);
+  const spacing = row.spacing ?? 1;
+  const minKeep = row.minKeep ?? 0.5;
+  const halfWidth = row.halfWidth ?? 0.125;
+  return mask > 0 && mask <= 1 && Number.isFinite(spacing) && spacing > 0 && Number.isFinite(minKeep)
+    && halfWidth > 0 && halfWidth <= 0.5
+    ? { enabled: true, mask, spacing, halfWidth, minKeep: clamp01(minKeep) } : null;
+}
+
+function hairlineAllowsRoot(u: number, length: number, style: RibbonStyleConfig, row: Required<HairlineRowConfig>): boolean {
+  return u >= 0.5 - row.halfWidth && u <= 0.5 + row.halfWidth
+    && (length >= style.lengthLayerThreshold || fadeCardKeep(style, length) >= row.minKeep);
+}
+
+function frontHairlineRoots(
+  preset: HairPresetV2, surface: ScalpSurfaceConfig, row: Required<HairlineRowConfig>, baseRadius: number, target: number
+): GuideRootSample[] {
+  const grid = preset.scalpFields;
+  const rows = grid.height - 1;
+  const { mask, halfWidth, spacing } = row;
+  const roots: GuideRootSample[] = [];
+  const radius = baseRadius / Math.sqrt(Math.max(mask, BRIDSON_MIN_MASK_FOR_RADIUS));
+  const minDistance = radius * spacing;
+  const maskAt = (u: number, v: number): number => sampleGridBilinear(grid.follicleMask, grid.width, grid.height, u, v);
+  // Oversample the authored front columns so the 3D distance test can space
+  // the row. Scale the sampling density with the guide budget as well.
+  const steps = Math.max(4 * grid.width, target);
+  const sampleColumn = (u: number): void => {
+    let low = maskAt(u, 0);
+    if (low >= mask) return; // This column enters the scalp domain already inside the paint.
+    for (let j = 1; j <= rows; j++) {
+      const high = maskAt(u, j / rows);
+      if (low < mask && high >= mask) {
+        // At fixed U the field is linear within a grid row. Round to the inside
+        // by a few binary64 ULPs so a threshold-equal root survives resampling.
+        const v = Math.min(j / rows, (j - 1 + (mask - low) / (high - low)) / rows + 4 * Number.EPSILON);
+        const field = sampleScalpFields(grid, u, v);
+        if (field.follicleMask >= mask && field.length >= MIN_ROOT_LENGTH && hairlineAllowsRoot(u, field.length, preset.ribbonStyle, row)) {
+          const position = evalScalpSurface(u, v, surface).position;
+          if (!roots.some(root => dist3(position, root.position) < minDistance))
+            roots.push({ u, v, position, radius, isHairlineRow: true });
+        }
+        return; // Use the first paint edge, never a higher hole or secondary band.
+      }
+      low = high;
+    }
+  };
+  sampleColumn(0.5);
+  for (let i = 1; i <= steps; i++) {
+    const offset = halfWidth * (i / steps);
+    sampleColumn(0.5 - offset);
+    sampleColumn(0.5 + offset);
+  }
+  return roots;
 }
 
 type FieldCell = readonly [number, number, number, number];
@@ -565,8 +642,8 @@ function findBridsonSeeds(preset: HairPresetV2): Vec2[] {
   const style = preset.ribbonStyle;
   const full = style.fadeCardKeepFull ?? 0;
   const minLength = full > 0
-    ? Math.max(0.008, Math.min(style.lengthLayerThreshold, full, style.fadeCardKeepStart ?? 0))
-    : 0.008;
+    ? Math.max(MIN_ROOT_LENGTH, Math.min(style.lengthLayerThreshold, full, style.fadeCardKeepStart ?? 0))
+    : MIN_ROOT_LENGTH;
   const minMask = preset.guideGeneration.minFollicleMask;
   if (minMask > 1 || (minMask > 0 && follicleMask.length < width * height)) return seeds;
   for (let j = 0; j < rows; j++) {
@@ -821,7 +898,8 @@ export function sampleGuideRootsBridson(preset: HairPresetV2, surface: ScalpSurf
   const { area, authoredSeeds } = estimateBridsonArea(preset, surface);
   if (area <= 0) return [];
 
-  let radius = Math.sqrt((BRIDSON_PACKING * area) / target);
+  const baseRadius = Math.sqrt((BRIDSON_PACKING * area) / target);
+  let radius = baseRadius;
   let best: GuideRootSample[] | null = null;
   let largest: GuideRootSample[] = [];
   let seeds = authoredSeeds;
@@ -843,7 +921,10 @@ export function sampleGuideRootsBridson(preset: HairPresetV2, surface: ScalpSurf
   }
 
   // If tuning never reached the target the mask has too little valid area; return what fits.
-  return best ? thinToCount(best, target) : largest;
+  const roots = best ? thinToCount(best, target) : largest;
+  // Append the independent row after thinning to preserve the base roots and guide RNG order.
+  const row = resolveHairlineRow(preset.guideGeneration);
+  return row ? roots.concat(frontHairlineRoots(preset, surface, row, baseRadius, target)) : roots;
 }
 
 interface ResolvedCrownWhorl {
@@ -994,6 +1075,7 @@ export function generateBaseGuides(
       targetLength: field.length,
       clumpDensity: field.clumpDensity,
       rootRadius: root.radius,
+      ...(root.isHairlineRow ? { isHairlineRow: true } : {}),
       parentIndex: -1,
       points,
     });
@@ -1241,6 +1323,21 @@ export function applyModifierStack(
   modifiers: readonly HairModifierConfig[],
   baseSeed: number
 ): void {
+  const firstRow = guides.findIndex(guide => guide.isHairlineRow === true);
+  if (firstRow >= 0) {
+    // Clump leader selection depends on the whole input, and other modifiers consume RNG in guide order.
+    applyGuideModifiers(guides.slice(0, firstRow), modifiers, baseSeed);
+    applyGuideModifiers(guides.slice(firstRow), modifiers, baseSeed);
+  } else {
+    applyGuideModifiers(guides, modifiers, baseSeed);
+  }
+}
+
+function applyGuideModifiers(
+  guides: CompiledGuideCurve[],
+  modifiers: readonly HairModifierConfig[],
+  baseSeed: number
+): void {
   for (let idx = 0; idx < modifiers.length; idx++) {
     const mod = modifiers[idx];
     if (!mod.enabled) continue;
@@ -1361,6 +1458,7 @@ export function generateChildCards(
   const tipClump = clamp01(cfg.tipClump);
   const jitter = clamp01(cfg.lengthJitter);
   const rootOffset = preset.guideGeneration.rootOffset;
+  const row = resolveHairlineRow(preset.guideGeneration);
 
   for (let gi = 0; gi < guides.length; gi++) {
     const g = guides[gi];
@@ -1391,10 +1489,13 @@ export function generateChildCards(
         z: gsp.position.z + gsp.tangentU.z * ca + gsp.tangentV.z * sa,
       };
       const uv = worldToScalpUv(cand, surface);
-      if (rootIsValid(preset, uv.x, uv.y) < 0) continue;
+      const childMask = rootIsValid(preset, uv.x, uv.y);
+      if (childMask < 0) continue;
       // A child takes its parent's layer and width, so it must not root across the main-lock / fade
       // boundary: that would start a full-width lock inside the authored fade (or a fade cap among the locks).
       const childFieldLength = sampleScalpFields(preset.scalpFields, uv.x, uv.y).length;
+      if (g.isHairlineRow && row && (childMask < row.mask
+        || !hairlineAllowsRoot(uv.x, childFieldLength, preset.ribbonStyle, row))) continue;
       if ((childFieldLength < threshold) !== parentFade) continue;
 
       const csp = evalScalpSurface(uv.x, uv.y, surface);
@@ -1584,7 +1685,8 @@ export function generateInnerMassCards(
   for (let gi = 0; gi < guides.length; gi++) {
     const g = guides[gi];
     const n = g.points.length;
-    if (g.targetLength < threshold || n < 2) continue;
+    // Only the regular clumps own the InnerMass layer. Boundary guides add contour coverage.
+    if (g.isHairlineRow || g.targetLength < threshold || n < 2) continue;
 
     const gsp = evalScalpSurface(g.rootUv.x, g.rootUv.y, surface);
     // Length budget from the guide as it is meshed (after its shell clamp); the unclamped curve stays

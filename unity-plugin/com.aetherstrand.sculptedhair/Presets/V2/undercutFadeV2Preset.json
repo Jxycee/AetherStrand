@@ -1477,6 +1477,13 @@
     "minFollicleMask": 0.25,
     "sdfMargin": 0.01,
     "sdfIterations": 4,
+    "hairlineRow": {
+      "enabled": true,
+      "mask": 0.34,
+      "spacing": 0.415,
+      "halfWidth": 0.1875,
+      "minKeep": 0.015
+    },
     "crownWhorl": {
       "u": 0.0,
       "v": 0.84,
