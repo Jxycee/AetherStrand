@@ -6,6 +6,30 @@ None for the current handoff. Claude posts Codex's Linear updates while the exec
 
 Codex lane log for `codex-lane` in `C:\Dev\scratch\AetherStrand-v2-codex`.
 
+### 2026-11-30 · AET-32 round 1 of 5 · ready commit on `49b8a4f`
+
+`compileHairPresetV2Lods(preset)` compiles the five meshes from one set of curves and Bishop frames. Each level returns its mesh and the surviving LOD0 card indices in emission order. The shuffle hashes the float32 seed in UV1.w with the layer in UV3.w, sorts within each layer, and merges those orders with layer priority. One global midpoint rank per card drives the 100/75/50/25/0% cutoffs. The cutoffs round to the nearest whole-card count, with exact half-card ties rounding down.
+
+AET-32 says “budget triangles first, then clumps.” This pass prioritizes triangles that contribute to coverage and silhouette, and drops whole ribbons. From fastest to slowest thinning, StrandCards (flyaways) give up detail first, then FadeCaps (short hair backed by paint), EdgeCards (edge breakup), MainLocks (silhouette), and InnerMass (core scalp coverage). The shipped compiler emits MainLocks, InnerMass, and FadeCaps. The 75/50/25% cutoffs are card targets. Triangle totals depend on which card profiles survive. [AET-32](https://linear.app/aetherstrand/issue/AET-32/full-8-channel-card-atlas-baker-2048-32-tile-and-consistent-lod)
+
+Width multiplies by the reciprocal of the realized per-layer keep fraction. The maximum scales are 2× for MainLocks and InnerMass, 1.5× for EdgeCards and StrandCards, and 1.4× for FadeCaps. Widening preserves arch depth and the compiler recomputes the InnerMass width caps at the larger width. The existing ribbon UV inputs carry through generation. LOD4 supplies an empty card mesh for the paint-only level.
+
+| LOD | Cards (InnerMass / MainLocks / FadeCaps) | Triangles | Top ray coverage | Fade ray coverage |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 1,200 (237 / 722 / 241) | 62,520 | 99.23% | 31.26% |
+| 1 | 900 (199 / 575 / 126) | 46,040 | 99.12% | 27.79% |
+| 2 | 600 (148 / 387 / 65) | 30,080 | 98.64% | 20.40% |
+| 3 | 300 (88 / 188 / 24) | 14,480 | 96.62% | 12.57% |
+| 4 | 0 | 0 | 0% | 0% |
+
+The geometry probe casts double-sided rays from a 128×64 midpoint grid on the preset's analytical scalp, using a 0.0005-unit start offset and a 0.2-unit reach in preset space. The follicle-mask cutoff of 0.5 and the preset length threshold give 3,518 top and 2,530 fade samples. The numbers measure triangle coverage with no alpha or paint sampling. At LOD3, the eight azimuth sectors each retain 19.3–30.2% of their original cards. The head SDF probe found zero inside vertices at LOD0–3 on the shipped preset.
+
+The targeted TypeScript check and all three tests passed. Both LOD0 paths match the pre-change mesh bytes for shipped and `fadeLayFlat`. Tests also cover deterministic ranks and meshes, nested card identities, layer ordering, width bounds, mesh validity, and shipped top coverage and sector retention. Run `node node_modules/tsx/dist/cli.mjs --test src/v2/cardLod.test.ts`. Tobin transition capture and Unity verification carry forward to the C# round.
+
+The TypeScript L1 SH baker processed the five shipped meshes with its default 64 rays per vertex and the preset's head SDF. One PC run took 45.84, 28.36, 13.45, 4.10, and under 0.01 seconds for LOD0–4 respectively. The output coefficients were finite and the baker preserved layer IDs.
+
+The ready manifest lists the four AET-32 paths. The parked AET-5 edits block `land.ps1 -Review` because the script requires the clone's changes to match the manifest exactly.
+
 ### AET-8 round 2 of 5 · `d5d7d53`
 
 The compiler appends the contour guides after Bridson tuning and thinning. The 256 ordinary guides retain their order and seeds, and the modifier stack processes the row separately so clump leader selection cannot change the ordinary curves. Row children stay inside the configured front region and on the paint side of the contour. The row does not contribute InnerMass.

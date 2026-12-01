@@ -39,6 +39,7 @@ import {
   defaultDomeNormalConfig,
   DomeNormalConfig,
 } from "./domeNormalTransfer";
+import { planCardLods } from "./cardLod";
 import {
   clampPointToGuideShell,
   clampSplineToGuideShell,
@@ -1772,11 +1773,10 @@ export function generateInnerMassCards(
   return out;
 }
 
-// The optional observer receives each card's Bishop frames in mesh order.
-export function compileHairPresetV2(
+function prepareHairPresetV2(
   preset: HairPresetV2,
   onCardFrames?: (curve: CompiledGuideCurve, frames: readonly RibbonFrame[]) => void
-): HairCompileResult {
+) {
   const surface = resolveCustomBlock(preset.useCustomScalpSurface, preset.scalpSurface, defaultWebBustScalpSurface);
   const headSdf = resolveCustomBlock(preset.useCustomHeadSdf, preset.headSdf, defaultWebBustHeadSdf);
   const domeNormals = resolveCustomBlock(preset.useCustomDomeNormals, preset.domeNormals, defaultDomeNormalConfig);
@@ -1809,7 +1809,7 @@ export function compileHairPresetV2(
   let minControlPointSdf = Infinity;
   let maxBishopNormalStepDeg = 0.0;
 
-  const cards: RibbonCardInput[] = [];
+  const cards: (RibbonCardInput & { frames: readonly RibbonFrame[] })[] = [];
 
   const shellExcess = preset.guideShell.clampStrength > 0
     ? (p: Vec3) => clampPointToGuideShell(p, surface, preset.guideShell).excess : undefined;
@@ -1919,6 +1919,18 @@ export function compileHairPresetV2(
     onCardFrames?.(g, frames);
   }
 
+  return {
+    cards, guides, children, innerMass, surface, headSdf, domeNormals,
+    shellClampedPoints, sdfPushedPoints, minControlPointSdf, maxBishopNormalStepDeg,
+  };
+}
+
+function finishHairCompile(prepared: ReturnType<typeof prepareHairPresetV2>): HairCompileResult {
+  const {
+    cards, guides, children, innerMass, headSdf, domeNormals,
+    shellClampedPoints, sdfPushedPoints, minControlPointSdf, maxBishopNormalStepDeg,
+  } = prepared;
+
   // Step 6: Bishop ribbon meshing (AET-25)
   const mesh = buildRibbonMesh(cards);
 
@@ -1956,4 +1968,40 @@ export function compileHairPresetV2(
       validationErrors: validation.errors,
     },
   };
+}
+
+// The optional observer receives each card's Bishop frames in mesh order.
+export function compileHairPresetV2(
+  preset: HairPresetV2,
+  onCardFrames?: (curve: CompiledGuideCurve, frames: readonly RibbonFrame[]) => void,
+): HairCompileResult {
+  return finishHairCompile(prepareHairPresetV2(preset, onCardFrames));
+}
+
+/** Compile LOD0 once, then build four nested meshes from the same ribbon inputs. */
+export function compileHairPresetV2Lods(preset: HairPresetV2) {
+  const prepared = prepareHairPresetV2(preset);
+  const result = finishHairCompile(prepared);
+  // The ribbon builder skips splines shorter than two points.
+  const cards = prepared.cards.filter(card => card.points.length >= 2);
+  const { ranks, levels } = planCardLods(cards);
+  const lods = levels.map(({ keepFraction, cardIndices, widthScales }, level) => {
+    if (level === 0) return { keepFraction, cardIndices, mesh: result.mesh };
+
+    const survivors = cardIndices.map(index => {
+      const card = cards[index];
+      const scale = widthScales.get(card.layerId) ?? 1;
+      if (scale === 1) return card;
+      const width = card.width * scale;
+      // Keep InnerMass inside the main-lock zone and keep the original arch depth.
+      const pointMaxWidth = card.pointMaxWidth
+        ? innerMassWidthCaps(preset, prepared.surface, card.points, card.frames.map(f => f.binormal), width)
+        : undefined;
+      return { ...card, width, archRatio: card.archRatio / scale, pointMaxWidth };
+    });
+    const mesh = buildRibbonMesh(survivors);
+    applySmoothDomeDualNormals(mesh, prepared.domeNormals);
+    return { keepFraction, cardIndices, mesh };
+  });
+  return { ...result, lods, ranks };
 }
