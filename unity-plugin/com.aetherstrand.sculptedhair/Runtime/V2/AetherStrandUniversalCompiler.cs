@@ -481,18 +481,29 @@ namespace AetherStrand.V2
             (double, double, double, double) len, Func<double, double, Vector2d?> validAt)
         {
             var rows = new List<double> { 0.0, 1.0 };
-            void AddRow(double y) { if (y > 0.0 && y < 1.0) rows.Add(y); }
+            void AddRatioRow(double numerator, double denominator)
+            {
+                // Avoid division by zero or a subnormal divisor. A small normal coefficient
+                // can still give a valid interior row when the numerator is smaller.
+                double magnitude = Math.Abs(denominator);
+                if (!(magnitude >= 2.2250738585072014e-308 && Math.Abs(numerator) < magnitude)) return;
+                if ((numerator > 0.0 && denominator > 0.0) || (numerator < 0.0 && denominator < 0.0))
+                {
+                    double y = numerator / denominator;
+                    if (y > 0.0 && y < 1.0) rows.Add(y);
+                }
+            }
             var (ml, mr, ml1, mr1) = mask;
             var (ll, lr, ll1, lr1) = len;
             double dmL = ml1 - ml, dmR = mr1 - mr, dlL = ll1 - ll, dlR = lr1 - lr;
             // On each row both thresholds bound x linearly. Their overlap can change only when a
             // contour hits a side of the cell or the two contours cross (the determinant is zero).
-            AddRow(-ml / dmL); AddRow(-mr / dmR);
-            AddRow(-ll / dlL); AddRow(-lr / dlR);
+            AddRatioRow(-ml, dmL); AddRatioRow(-mr, dmR);
+            AddRatioRow(-ll, dlL); AddRatioRow(-lr, dlR);
             double a = dmL * dlR - dmR * dlL;
             double b = ml * dlR + dmL * lr - mr * dlL - dmR * ll;
             double c = ml * lr - mr * ll;
-            if (a == 0.0) AddRow(-c / b);
+            if (a == 0.0) AddRatioRow(-c, b);
             else
             {
                 double discriminant = b * b - 4.0 * a * c;
@@ -500,7 +511,7 @@ namespace AetherStrand.V2
                 {
                     double root = Math.Sqrt(discriminant);
                     double q = -0.5 * (b + (b >= 0.0 ? root : -root));
-                    AddRow(q / a); AddRow(c / q);
+                    AddRatioRow(q, a); AddRatioRow(c, q);
                 }
             }
             rows.Sort();

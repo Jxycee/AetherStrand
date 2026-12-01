@@ -6,7 +6,19 @@ None for the current handoff. Claude posts Codex's Linear updates while the exec
 
 Codex lane log for `codex-lane` in `C:\Dev\scratch\AetherStrand-v2-codex`.
 
-### 2026-12-01 · AET-52 step 1 · ready commit on `be8e72f`
+### 2026-12-01 · AET-49 code nits · ready commit on `7407370`
+
+- **Thin-band seeding.** Both builders now submit side and contour-crossing row candidates as numerator/denominator pairs. The precheck rejects zero and subnormal divisors, which a flush-to-zero execution mode could treat as zero. It also rejects pairs with different signs or a numerator magnitude at least as large as the denominator. These cannot produce an interior row. Small normal coefficients can still produce valid rows, so the check avoids an absolute authoring epsilon that would erase valid narrow bands. The per-row horizontal bounds still divide only after finding opposite inside/outside endpoints.
+- **UV probe.** `SC_V2_UVPROBE` writes the vertex-color channels through the unlit `ScalpMarker` shader into the single-sample linear `ARGBHalf` coverage target. Post-processing is disabled. `Grab` copies into `RGBAHalf` and bins `GetPixels()` directly. The bin input bypasses the beauty tone map and the coverage PNG's 8-bit palette. Unity treats floating-point render targets as linear data. Half-precision rounding is at most about 0.000244 for coordinates in [0, 1] with round-to-nearest, much smaller than the 1/16 and 1/12 bins, but it can move a sample near a boundary. A numerical check gave `u=0.4999 → 0.5`, so bin 7 becomes bin 8. This is a source and numeric check. No GPU readback calibration was run. [Unity floating-point render targets](https://docs.unity3d.com/en-us/engine/6000.0/script-reference/unityengine/rendertexturereadwrite)
+- **Harness proposal for Claude.** Make the `Grab` readback texture explicitly linear with the five-argument `Texture2D` constructor. Keep half precision for coarse bins and add a known-value swatch around a bin boundary if the probe is used as a gate. The larger diagnostic risk is geometric: the marker projects raw wrapped U at each vertex, so seam triangles can interpolate across the middle of the atlas. For seam-sensitive use, reuse the fitter's triangle unwrapping and wrap U after interpolation, before binning. `V2LookRender.cs` and the marker shader were left alone.
+
+Done check: rebuilt the mirror with zero warnings or errors. CX-3 passed on shipped, `fadeLayFlat`, and a scratch 2×129 field whose valid bands fall between area-probe rows and whose authored nodes all fail the joint mask/length test. Both vertical mask slopes are exactly zero in the qualifying cells. Both mirrors recovered two roots, at `u ≈ 0.20833 / 0.79167`, `v = 0.013671875`. TS ordered shipped roots matched `7407370` exactly, including UV, 3D position and radius for all 256 roots. SHA-256 of the ordered JSON matches before and after at `732aa537c6ca8fb0625ad02d7e877911fc84f6cc904eda46629b48cfcb3be63c`. The manifest lists the two compiler files and this log. No Unity job for these nits.
+
+#### Pending Linear write for Claude
+
+> AET-49's two low review items are checked. Ready commit on `7407370` guards the thin-band seed divisors in both compilers. Shipped and lay-flat CX-3 passed, all 256 ordered TS roots matched baseline exactly, and the zero-slope thin band returned two roots in both runtimes. The UV probe bypasses sRGB and tone mapping on the traced path. Half precision can shift bin-boundary samples, and raw wrapped U can mis-bin seam triangles. The log proposes the readback and unwrap changes for the harness owner. Items 2 and 3 remain with Claude.
+
+### 2026-12-01 · AET-52 step 1 · landed `7c6f000`
 
 Wrote the [scalp paint material decision](decisions/scalp-paint-material.md) for Claude review round 1. It compares a color-only skinned overlay, a material append or Renderer Feature, skin-property copying, and an integration in an owned skin shader. It recommends the separate overlay and a shared per-hairstyle shading state. The note keeps avatar-owner setup choices with Jaycee and specifies shader variant retention and the rendering and Windows x64 IL2CPP checks for the build step.
 
@@ -14,13 +26,11 @@ Done check: traced the material factory, UV selector, `PaintHead` and `MatchHair
 
 Claude's round 1 review added A2. The revised note recommends a dedicated paint submesh on the existing fitted head copy. It retains the original skin slots, adds one draw and one material slot, and shares the existing skinning. The separate renderer remains the fallback with an Editor-baked overlay, subject to strict depth matching. Verified against the bake's existing submesh copy, the core's `AlphaTest` depth write, and the tips' `Transparent` queue. The note now records core → paint → tips order, the 7× variant cost for the color pass, and the Inspector material-slot question for Jaycee. The two-file ready manifest remains in place for round 2 of 5.
 
-#### Pending Linear write for Claude
-
-> AET-52 step 1 is ready at `docs/v2-split/decisions/scalp-paint-material.md` for review round 2. It recommends an extra paint submesh and material on the fitted head's existing SkinnedMeshRenderer, preserving the skin slots and pass behavior. Paint follows the depth-writing card core and precedes the transparent tips. The decision compares the separate-renderer fallback, documents the seven-way UV variant cost, and records a shared shading state and the textured-head and IL2CPP proof plan. Step 2 and visual verification remain open.
+Claude approved round 2, landed and pushed `7c6f000`, and posted the Linear update. Step 2 waits for Jaycee's answers to the note's avatar-owner questions.
 
 ### 2026-12-01 · Claude shader fixes · Sol review round 2
 
-Claude reported that Sol round 2 left one partial finding for raw light-direction `normalize` in `HairShVisibility` and one comment nit. Claude fixed both in the main checkout. They are pending Claude's next commit.
+Claude reported that Sol round 2 left one partial finding for raw light-direction `normalize` in `HairShVisibility` and one comment nit. Claude's fixes are now in `7407370`.
 
 ### 2026-12-01 · AET-50 · landed `be8e72f`
 

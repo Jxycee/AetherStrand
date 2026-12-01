@@ -594,23 +594,32 @@ function findBridsonSeeds(preset: HairPresetV2): Vec2[] {
 
 function findSeedInFieldCell(mask: FieldCell, len: FieldCell, validAt: (x: number, y: number) => Vec2 | undefined): Vec2 | undefined {
   const rows = [0, 1];
-  const addRow = (y: number): void => { if (y > 0 && y < 1) rows.push(y); };
+  const addRatioRow = (numerator: number, denominator: number): void => {
+    // Avoid division by zero or a subnormal divisor. A small normal coefficient
+    // can still give a valid interior row when the numerator is smaller.
+    const magnitude = Math.abs(denominator);
+    if (!(magnitude >= 2.2250738585072014e-308 && Math.abs(numerator) < magnitude)) return;
+    if ((numerator > 0 && denominator > 0) || (numerator < 0 && denominator < 0)) {
+      const y = numerator / denominator;
+      if (y > 0 && y < 1) rows.push(y);
+    }
+  };
   const [ml, mr, ml1, mr1] = mask, [ll, lr, ll1, lr1] = len;
   const dmL = ml1 - ml, dmR = mr1 - mr, dlL = ll1 - ll, dlR = lr1 - lr;
   // On each row both thresholds bound x linearly. Their overlap can change only when a
   // contour hits a side of the cell or the two contours cross (the determinant is zero).
-  addRow(-ml / dmL); addRow(-mr / dmR);
-  addRow(-ll / dlL); addRow(-lr / dlR);
+  addRatioRow(-ml, dmL); addRatioRow(-mr, dmR);
+  addRatioRow(-ll, dlL); addRatioRow(-lr, dlR);
   const a = dmL * dlR - dmR * dlL;
   const b = ml * dlR + dmL * lr - mr * dlL - dmR * ll;
   const c = ml * lr - mr * ll;
-  if (a === 0) addRow(-c / b);
+  if (a === 0) addRatioRow(-c, b);
   else {
     const discriminant = b * b - 4 * a * c;
     if (discriminant >= 0) {
       const root = Math.sqrt(discriminant);
       const q = -0.5 * (b + (b >= 0 ? root : -root));
-      addRow(q / a); addRow(c / q);
+      addRatioRow(q, a); addRatioRow(c, q);
     }
   }
   rows.sort((x, y) => x - y);
