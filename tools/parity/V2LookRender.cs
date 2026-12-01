@@ -26,7 +26,8 @@
 //    30 deg; pose_*, dbgpose_*) and AET-43 nape views under head yaw +/-45 and pitch +/-30.
 //  - SC_V2_LIGHTS: comma list of key, fill, rim, amb (default all four). The lights left out are not created and
 //    "amb" off zeroes the trilight ambient, so "key" alone shows what the key light gives paint and cards (AET-53).
-//    The log line "V2LOOK render path" names the active URP asset, its renderer and the renderer's rendering mode.
+//    The log line "V2LOOK render path" names the active URP asset, its renderer and the renderer's configured rendering
+//    mode (URP can still fall back from Deferred to Forward on a frame; the log does not see that).
 // RunV1: V1 (web export through ApplyLive) on the same cameras and pixel coverage, zones from the V2 preset.
 // Output: <out>/<tag>_{front,34,side,back}.png, <tag>_close_{front,34}.png, <tag>_look.json, "V2LOOK ..." log lines.
 using System;
@@ -252,11 +253,26 @@ public static class V2LookRender
         // (the shader default is white, every card solid), for before/after sheets.
         if (ParityRender.Env("SC_V2_ALPHA", "1") != "0")
         {
-            const string alphaPath = "Packages/com.aetherstrand.sculptedhair/Textures/AetherStrand_AlphaCard.png";
+            // SC_V2_ATLAS=1 (AET-32): the per-card clump atlas (src/v2/cardAtlas.ts, baked by tools/cards/bake_atlas.ts),
+            // one tile per card picked from its seed and layer, instead of the stock strip stretched across every card.
+            bool atlas = ParityRender.Env("SC_V2_ATLAS", "0") == "1";
+            string alphaPath = atlas
+                ? "Packages/com.aetherstrand.sculptedhair/Textures/AetherStrand_V2CardAtlas.png"
+                : "Packages/com.aetherstrand.sculptedhair/Textures/AetherStrand_AlphaCard.png";
             var alphaTex = AssetDatabase.LoadAssetAtPath<Texture2D>(alphaPath);
             if (alphaTex == null) throw new Exception("strand alpha not found: " + alphaPath);
             core.SetTexture("_AlphaMap", alphaTex); tips.SetTexture("_AlphaMap", alphaTex);
-            Debug.Log("V2LOOK strand alpha " + alphaPath + " " + alphaTex.width + "x" + alphaTex.height);
+            foreach (var m in new[] { core, tips })
+            {
+                m.SetFloat("_AtlasMode", atlas ? 1f : 0f);
+                // Layout of CARD_ATLAS_DEFAULTS: 8 x 4 tiles, 16 px margin, half-texel inset; mass 0-3, locks 4-15,
+                // edge 16-19, strand 20-23, fade caps 24-31.
+                m.SetVector("_AtlasGrid", new Vector4(8, 4, 16, 0.5f));
+                m.SetVector("_AtlasLayerStart", new Vector4(0, 4, 16, 20));
+                m.SetVector("_AtlasLayerCount", new Vector4(4, 12, 4, 4));
+                m.SetVector("_AtlasFadeTiles", new Vector4(24, 8, 0, 0));
+            }
+            Debug.Log("V2LOOK strand alpha " + alphaPath + " " + alphaTex.width + "x" + alphaTex.height + " wrap " + alphaTex.wrapModeU + "/" + alphaTex.wrapModeV + (atlas ? " (card atlas)" : ""));
             // Diagnostic: SC_V2_ALPHA_TILE="0.12" maps each card's width to that share of the texture (_AlphaMap_ST.x),
             // standing in for a narrow per-card clump tile (AET-32 atlas) instead of the whole 512 px strand sheet.
             string tile = ParityRender.Env("SC_V2_ALPHA_TILE", "");
@@ -375,7 +391,7 @@ public static class V2LookRender
         Shot("front", 0.68f, 0.08f, 0f); Shot("34", 0.68f, 0.08f, 35f); Shot("side", 0.68f, 0.08f, 90f); Shot("back", 0.68f, 0.08f, 180f);
         Shot("close_front", 0.408f, 0.06f, 0f); Shot("close_34", 0.408f, 0.06f, 35f);
         if (ParityRender.Env("SC_V2_CL6CHECK", "") == "1")
-            Cl6Check(tobin, head, fit, surfaceCfg, surface.Renderer, hairRenderer, curves, roots, innerStart, preset, cam, rt, bg, outDir, tag);
+            Cl6Check(tobin, head, fit, surfaceCfg, surface, hairRenderer, curves, roots, innerStart, preset, cam, rt, bg, outDir, tag);
         RenderTexture.active = null;
         // Paint-only runs (SC_V2_HAIR=0) have no cards in their shots, so no card coverage is measured for them.
         string pixLog = "";
@@ -438,7 +454,7 @@ public static class V2LookRender
                 if (m != null) mode = m.enumDisplayNames.Length > m.enumValueIndex && m.enumValueIndex >= 0 ? m.enumDisplayNames[m.enumValueIndex] : m.intValue.ToString(CultureInfo.InvariantCulture);
             }
         }
-        Debug.Log("V2LOOK render path asset " + (rp != null ? rp.name : "none") + " renderer " + rendererName + " mode " + mode + " | lights " + lights);
+        Debug.Log("V2LOOK render path asset " + (rp != null ? rp.name : "none") + " renderer " + rendererName + " configured mode " + mode + " | lights " + lights);
     }
 
     // The assets a run creates under its tag. Cleared before a run as well as after it: a run that threw leaves them
@@ -450,9 +466,10 @@ public static class V2LookRender
     }
 
     // CL-6 memo visual check (see SC_V2_CL6CHECK in the header).
-    static void Cl6Check(GameObject tobin, Transform head, HeadFit.Fit fit, ScalpSurfaceConfig cfg, SkinnedMeshRenderer headR, Renderer hairR, List<CompiledGuideCurve> curves,
+    static void Cl6Check(GameObject tobin, Transform head, HeadFit.Fit fit, ScalpSurfaceConfig cfg, AetherStrandV2HeadBinding.HeadSurface skin, Renderer hairR, List<CompiledGuideCurve> curves,
         Vector3[] roots, int innerStart, HairPresetV2 preset, Camera cam, RenderTexture rt, Color bg, string outDir, string tag)
     {
+        SkinnedMeshRenderer headR = skin.Renderer;
         Action<string, float, float, float, float> Shot = (name, radius, up, yawDeg, pitchDeg) =>
         {
             Vector3 target = head.position + head.up * up;
@@ -505,16 +522,23 @@ public static class V2LookRender
         Material mMain = Dot(new Color(0.1f, 0.9f, 0.2f)), mFade = Dot(new Color(0.15f, 0.45f, 1f)), mInner = Dot(new Color(1f, 0.85f, 0.1f));
         var dotsGo = new GameObject("CL6Roots"); dotsGo.transform.SetParent(head, false);
         float dotLocal = 0.0024f / Mathf.Max(head.lossyScale.x, 1e-6f);
+        // A root under Tobin's skin (the affine fit sinks the web scalp in places; the card's push-out lifts the card,
+        // not this dot) would hide its dot, so a sunk dot is drawn 0.6 mm above the closest skin point instead.
+        int sunk = 0;
         for (int i = 0; i < curves.Count; i++)
         {
+            Vector3 at = roots[i];
+            var hit = AetherStrandV2HeadBinding.Closest(skin, at);
+            if (hit.Triangle >= 0 && hit.SignedDistance < 0.0006f) { at = hit.Point + hit.Normal * 0.0006f; sunk++; }
             var d = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             UnityEngine.Object.DestroyImmediate(d.GetComponent<Collider>());
             d.transform.SetParent(dotsGo.transform, false);
-            d.transform.localPosition = roots[i]; d.transform.localScale = Vector3.one * dotLocal;
+            d.transform.localPosition = at; d.transform.localScale = Vector3.one * dotLocal;
             d.GetComponent<Renderer>().sharedMaterial = i >= innerStart ? mInner
                 : curves[i].TargetLength < preset.RibbonStyle.LengthLayerThreshold ? mFade : mMain;
         }
         dotsGo.SetActive(false);
+        Debug.Log("V2LOOK cl6 root dots " + curves.Count + ", lifted to the skin (root under or within 0.6 mm of it) " + sunk);
         Renderer headDraw = headR, hairDraw = hairR;
         bool showHair = hairR.enabled;
         Action<bool> Debug_ = on => { headDraw.sharedMaterial = on ? dbg : paint; hairDraw.enabled = !on && showHair; dotsGo.SetActive(on); };

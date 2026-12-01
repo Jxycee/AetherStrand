@@ -11,6 +11,11 @@ Shader "AetherStrand/HairV2Tips_URP"
         _BaseColor ("Base Color", Color) = (0.28, 0.20, 0.16, 1.0)
         _BaseMap ("Base Map (RGBA)", 2D) = "white" {}
         _AlphaMap ("Alpha Map (R)", 2D) = "white" {}
+        [Toggle] _AtlasMode ("Alpha Map Is A Card Atlas (one tile per card)", Float) = 0.0
+        _AtlasGrid ("Atlas Grid (cols, rows, margin px, inset px)", Vector) = (8, 4, 16, 0.5)
+        _AtlasLayerStart ("Atlas First Tile, Layers 0-3", Vector) = (0, 4, 16, 20)
+        _AtlasLayerCount ("Atlas Tile Count, Layers 0-3", Vector) = (4, 12, 4, 4)
+        _AtlasFadeTiles ("Atlas Fade-Cap Tiles (first, count)", Vector) = (24, 8, 0, 0)
         _A2CCutoff ("A2C / Depth Alpha Cutoff (mid)", Range(0.2, 0.8)) = 0.5
         _TipCutoff ("Tips Shader Lower Alpha Cutoff", Range(0.01, 0.5)) = 0.05
         _ShadowCutoff ("Shadow Caster Cutoff", Range(0.05, 0.95)) = 0.50
@@ -108,7 +113,7 @@ Shader "AetherStrand/HairV2Tips_URP"
             float4 HairFragTips(VaryingsV2 IN, bool isFrontFace : SV_IsFrontFace) : SV_Target
             {
                 ClipHatCulled(IN.hatMask);
-                float alpha = SampleHairAlphaWithMipBoost(IN.uv0.xy);
+                float alpha = SampleHairAlphaWithMipBoost(IN.uv0.xy, float2(IN.uv1.w, IN.uv3.w));
                 clip(alpha - _TipCutoff);
                 clip(_A2CCutoff - alpha);
                 return float4(ShadeHairForwardPlus(IN, isFrontFace), alpha);

@@ -18,6 +18,14 @@ CBUFFER_START(UnityPerMaterial)
     float4 _ShiftMap_ST;
     float4 _AngelRingMaskTex_ST;
 
+    // Card atlas (AET-32): _AtlasMode 0 = one alpha strip stretched across every card (TRANSFORM_TEX), 1 = each card
+    // samples one tile of an atlas, picked from its seed (UV1.w) and layer (UV3.w); see HairAlphaUV.
+    float _AtlasMode;
+    float4 _AtlasGrid;          // cols, rows, tile margin px, inset px
+    float4 _AtlasLayerStart;    // first tile for layers 0..3 (InnerMass, MainLocks, EdgeCards, StrandCards)
+    float4 _AtlasLayerCount;    // tile count for layers 0..3
+    float4 _AtlasFadeTiles;     // first tile, tile count for layer 4 (FadeCaps)
+
     float _A2CCutoff;
     float _TipCutoff;
     float _ShadowCutoff;
@@ -151,9 +159,35 @@ float ComputeHashedAlphaThreshold(float3 posOS, float hashScale)
 // ---------------------------------------------------------------------
 // Alpha Sampling with Mip Coverage Boost & Golus fwidth Sharpening
 // ---------------------------------------------------------------------
-float SampleHairAlphaWithMipBoost(float2 uv0)
+// Tile pick for a card (mirrored in src/v2/cardAtlas.ts atlasTileForCard). The card seed alone is biased for fade
+// caps (only seeds under the keep fraction emit a card), so it is re-hashed with the layer.
+float AS_AtlasHash(float seed, float layer)
 {
-    float2 alphaUV = TRANSFORM_TEX(uv0, _AlphaMap);
+    return frac((seed + layer * 0.1373) * 97.31);
+}
+
+// Alpha UV for a card. cardKey = (seed UV1.w, layer UV3.w): both constant per card, so the UV stays continuous across
+// the card and the mip estimate and fwidth sharpening below are unaffected. A tile's content (inside its margin, inset
+// by _AtlasGrid.w texels so bilinear filtering never reads the margin at the top mip) holds the card's u 0..1 across
+// and v root 0 .. tip 1.
+float2 HairAlphaUV(float2 uv0, float2 cardKey)
+{
+    if (_AtlasMode < 0.5) return TRANSFORM_TEX(uv0, _AlphaMap);
+    float layer = clamp(round(cardKey.y), 0.0, 4.0);
+    int li = (int)min(layer, 3.0);
+    float first = layer < 3.5 ? _AtlasLayerStart[li] : _AtlasFadeTiles.x;
+    float count = max(1.0, layer < 3.5 ? _AtlasLayerCount[li] : _AtlasFadeTiles.y);
+    float tile = first + min(count - 1.0, floor(AS_AtlasHash(cardKey.x, layer) * count));
+    float2 grid = max(_AtlasGrid.xy, 1.0);
+    float2 tileSize = 1.0 / grid;
+    float2 origin = float2(tile - grid.x * floor(tile / grid.x), floor(tile / grid.x)) * tileSize;
+    float2 margin = _AlphaMap_TexelSize.xy * (_AtlasGrid.z + _AtlasGrid.w);
+    return origin + margin + saturate(uv0) * (tileSize - 2.0 * margin);
+}
+
+float SampleHairAlphaWithMipBoost(float2 uv0, float2 cardKey)
+{
+    float2 alphaUV = HairAlphaUV(uv0, cardKey);
     float rawAlpha = SAMPLE_TEXTURE2D(_AlphaMap, sampler_AlphaMap, alphaUV).r;
 
     // Approximate mip level from UV screen-space derivatives
