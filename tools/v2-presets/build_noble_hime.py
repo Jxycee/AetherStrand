@@ -82,6 +82,10 @@ g['segmentsPerGuide'] = 24
 g['gravity'] = 1.0
 g['stiffness'] = 0.3
 g['drape'] = 1.0                 # fall from the widest point of the head, do not wrap under it
+# Hair resting on the shoulders spreads out along them: half of that sideways spread is kept (Jaycee, Dec 1: some
+# outward spread reads natural, V1 hugged too tight; aim between the current width and the reference). Side tips
+# |x| p50: 0.388 at 0, 0.345 at 0.5, 0.308 at 1 (tools/parity/v2-body-fan.ts).
+g['bodySpreadTaper'] = 0.5
 g.pop('crownWhorl', None)
 p['guideShell']['scalpOnly'] = True  # long hair below the scalp hangs free of the shell
 

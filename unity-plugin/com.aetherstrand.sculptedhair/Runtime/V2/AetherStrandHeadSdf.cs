@@ -147,12 +147,26 @@ namespace AetherStrand.V2
             bool preserveSegmentLengths = true,
             bool lockRoot = true,
             Func<Vector3d, double> shellExcess = null,
-            double shellStrength = 1.0)
+            double shellStrength = 1.0,
+            double bodySpreadTaper = 0.0)
         {
             int n = points.Length;
             var result = new Vector3d[n];
             Array.Copy(points, result, n);
             if (n == 0) return result;
+            // Body spread taper (mirrors pushSplineOutsideHeadSdf): at a body capsule hit, the push normal's x part is
+            // scaled by 1 - taper.
+            CapsulePrimitive[] bodyCaps = cfg.Body;
+            double taper = bodyCaps != null && bodyCaps.Length > 0 ? Math.Max(0.0, Math.Min(1.0, bodySpreadTaper)) : 0.0;
+            HeadSdfConfig headOnly = cfg;
+            headOnly.Body = null;
+            bool BodyHit(Vector3d p)
+            {
+                if (taper <= 0.0) return false;
+                double nearest = double.PositiveInfinity;
+                for (int b = 0; b < bodyCaps.Length; b++) nearest = Math.Min(nearest, SdfCapsule(p, bodyCaps[b]));
+                return nearest < EvalDistance(p, headOnly);
+            }
 
             int startIdx = lockRoot ? 1 : 0;
 
@@ -209,6 +223,11 @@ namespace AetherStrand.V2
                     {
                         if (Clears(End(preferred))) return preferred;
                         Vector3d normal = Forward(Eval(End(preferred), head, 0.001).Gradient);
+                        if (taper > 0.0 && BodyHit(End(preferred)))
+                        {
+                            Vector3d tapered = Forward(new Vector3d(normal.x * (1.0 - taper), normal.y, normal.z).Normalized);
+                            if (Clears(End(tapered)) && (tapered + preferred).Length > 1e-6) return Refine(preferred, tapered, Clears);
+                        }
                         if (Clears(End(normal)) && (normal + preferred).Length > 1e-6)
                             return Refine(preferred, normal, Clears);
 

@@ -1552,7 +1552,8 @@
       "halfWidth": 0.1875,
       "minKeep": 0.015
     },
-    "drape": 1.0
+    "drape": 1.0,
+    "bodySpreadTaper": 0.5
   },
   "modifiers": [
     {

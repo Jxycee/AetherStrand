@@ -187,10 +187,17 @@ export function pushSplineOutsideHeadSdf(
   preserveSegmentLengths = true,
   lockRoot = true,
   shellExcess?: (p: Vec3) => number,
-  shellStrength = 1
+  shellStrength = 1,
+  bodySpreadTaper = 0
 ): Vec3[] {
   const n = points.length;
   if (n === 0) return [];
+  // Body spread taper: where a body capsule, not the head, is what a segment hits, the push normal's sideways (x)
+  // part is scaled by 1 - taper, so the strand turns over the front or back of the shoulder rather than out along it.
+  const taper = cfg.body && cfg.body.length > 0 ? Math.max(0, Math.min(1, bodySpreadTaper)) : 0;
+  const headOnly: HeadSdfConfig | undefined = taper > 0 ? { ...cfg, body: undefined } : undefined;
+  const bodyHit = (p: Vec3) => headOnly !== undefined
+    && Math.min(...(cfg.body as CapsulePrimitive[]).map((c) => sdfCapsule(p, c))) < evalHeadSdfDistance(p, headOnly);
 
   const out: Vec3[] = points.map((p) => ({ x: p.x, y: p.y, z: p.z }));
   const startIdx = lockRoot ? 1 : 0;
@@ -245,6 +252,10 @@ export function pushSplineOutsideHeadSdf(
       const clearHead = (preferred: Vec3) => {
         if (clears(end(preferred))) return preferred;
         const normal = forward(evalHeadSdf(end(preferred), cfg, 0.001).gradient);
+        if (taper > 0 && bodyHit(end(preferred))) {
+          const tapered = forward(normalize({ x: normal.x * (1 - taper), y: normal.y, z: normal.z }));
+          if (clears(end(tapered)) && length(add(tapered, preferred)) > 1e-6) return refine(preferred, tapered, clears);
+        }
         if (clears(end(normal)) && length(add(normal, preferred)) > 1e-6)
           return refine(preferred, normal, clears);
 

@@ -192,6 +192,12 @@ export interface GuideGenerationConfig {
    * from the widest point of the head instead of wrapping under it. Absent or 0 = none (short styles hug the head).
    */
   drape?: number;
+  /**
+   * 0..1: how much less hair spreads sideways where it rests on the body (headSdf.body). The collision push-out turns a
+   * strand that hits a body capsule toward the surface; this scales the sideways part of that turn, so long hair goes
+   * over the front or back of the shoulders instead of fanning out along them. Absent or 0 = full spread; 1 = none.
+   */
+  bodySpreadTaper?: number;
   /** Optional protected boundary guides on the frontal paint contour. */
   hairlineRow?: HairlineRowConfig;
 }
@@ -1914,7 +1920,8 @@ function prepareHairPresetV2(
       true,
       false,
       isInner ? undefined : shellExcess,
-      preset.guideShell.clampStrength
+      preset.guideShell.clampStrength,
+      gen.bodySpreadTaper ?? 0
     );
     if (hemCut && !isInner) g.points = trimAtPlane(g.points, hemCut.tipTrimPlaneY as number);
 

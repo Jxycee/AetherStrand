@@ -74,6 +74,9 @@ namespace AetherStrand.V2
         /// is removed, so long hair falls from the widest point of the head instead of wrapping under it. 0 = none.
         /// Mirrors GuideGenerationConfig.drape.</summary>
         public double Drape;
+        /// <summary>0..1: how much less hair spreads sideways where it rests on the body; scales the sideways part of the
+        /// collision push-out's turn at a body capsule. 0 = full spread, 1 = none. Mirrors GuideGenerationConfig.bodySpreadTaper.</summary>
+        public double BodySpreadTaper;
         public HairlineRowConfig HairlineRow;
     }
 
@@ -1784,7 +1787,7 @@ namespace AetherStrand.V2
                 // reroute it: the push only guards the margin.
                 g.Points = AetherStrandHeadSdf.PushSplineOutside(
                     shellPts, headSdf, gen.SdfMargin, gen.SdfIterations, true, false,
-                    isInner ? null : shellExcess, preset.GuideShell.ClampStrength);
+                    isInner ? null : shellExcess, preset.GuideShell.ClampStrength, gen.BodySpreadTaper);
                 if (hemCut != null && !isInner) g.Points = TrimAtPlane(g.Points, hemCut.TipTrimPlaneY);
 
                 var pointScalpNormals = new Vector3d[g.Points.Length];
