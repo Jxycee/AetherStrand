@@ -255,6 +255,9 @@ function Test-Job($j, [string]$name) {
                     $errs.Add("env $k value not allowed: '$v'"); continue
                 }
                 if ($v.Contains('/') -and -not $v.StartsWith("Packages/$PackageName/", [System.StringComparison]::Ordinal)) { $errs.Add("env $k value '$v' is a path outside Packages/$PackageName/ (the approved snapshot)"); continue }
+                # A bare file name would resolve against the live project (Unity's working directory), outside the approval.
+                $namesFile = ($k -match '_(PRESET|RECIPE|GEO|PATH|FILE|JSON)\z') -or ($v -match '(?i)\.(json|asset|png|jpg|exr|txt|mat|prefab|fbx|obj|cs|shader|hlsl)(\z|[;,])')
+                if ($namesFile -and $v.Length -gt 0 -and -not $v.StartsWith("Packages/$PackageName/", [System.StringComparison]::Ordinal)) { $errs.Add("env $k value '$v' names a file; give it as Packages/$PackageName/... (the approved snapshot)"); continue }
                 if ($k -ceq 'SC_V2_TAG' -and $v -cnotmatch '\A[A-Za-z0-9_-]{1,64}\z') { $errs.Add('SC_V2_TAG must be [A-Za-z0-9_-]{1,64}'); continue }
                 $envMap[$k] = $v
             }
@@ -297,7 +300,9 @@ function Read-JobFile([System.IO.FileInfo]$f) {
 # The project's own code, which Unity compiles alongside the job: relative path + sha256 of each code file, sorted.
 # The editor scripts the job replaces and the package junction are left out (their bytes come from the snapshot).
 function Get-ProjectCodeHash([string[]]$jobLeaves) {
-    $exts = @('.cs', '.asmdef', '.asmref', '.shader', '.hlsl', '.cginc', '.compute', '.rsp', '.dll')
+    # .asset covers the URP pipeline and renderer assets the render reads; package sources are pinned by the manifest
+    # and lock file (Library/PackageCache is Unity's copy of those).
+    $exts = @('.cs', '.asmdef', '.asmref', '.shader', '.hlsl', '.cginc', '.compute', '.rsp', '.dll', '.asset')
     $names = @('package.json', 'manifest.json', 'packages-lock.json')
     $lines = New-Object System.Collections.Generic.List[string]
     $stack = New-Object System.Collections.Generic.Stack[string]
@@ -609,35 +614,39 @@ try {
         $nFiles = Export-Snapshot $script:Trees[$j.tree] $a.treeSha $snap
         if (-not [System.IO.File]::Exists((Join-Path $snapPkg 'package.json'))) { Fail "the approved tree has no package.json in $pkgRel" }
         [System.IO.File]::WriteAllBytes($snapRig, $a.rigBytes)
+        Write-Host "unity-jobs: exported $nFiles file(s) of tree $($a.treeSha.Substring(0, 12)) to $snap"
+
+        # Plan the editor-script copies before touching anything. $verify holds every job script, kept or copied, so
+        # the last check before Unity starts can compare the live file with the snapshot.
+        $plan = New-Object System.Collections.Generic.List[object]
+        $verify = New-Object System.Collections.Generic.List[object]
+        foreach ($s in $j.editorScripts) {
+            $src = Join-Path $snap ($s -replace '/', '\')
+            if (-not [System.IO.File]::Exists($src)) { Fail "editor script $s is not in the approved $($j.tree) tree" }
+            $leaf = Split-Path $src -Leaf
+            $dst = Join-Path $script:EditorDir $leaf
+            if (Test-Reparse $dst) { Fail "$dst is a reparse point" }
+            $srcBytes = [System.IO.File]::ReadAllBytes($src)
+            $verify.Add(@{ dest = $dst; sha = (Get-Sha256Hex $srcBytes) })
+            $hadMeta = [System.IO.File]::Exists("$dst.meta")
+            if ([System.IO.File]::Exists($dst)) {
+                if ((Get-Sha256Hex ([System.IO.File]::ReadAllBytes($dst))) -eq (Get-Sha256Hex $srcBytes)) {
+                    # Identical: left alone. Recorded only when it has no .meta, so one Unity makes is removed again.
+                    if (-not $hadMeta) { $plan.Add(@{ src = $src; dest = $dst; backup = $null; hadMeta = $false; keep = $true }) }
+                    continue
+                }
+                if (Test-Reparse "$dst.meta") { Fail "$dst.meta is a reparse point" }
+                $plan.Add(@{ src = $src; dest = $dst; backup = (Join-Path $script:BackupDir $leaf); hadMeta = $hadMeta; keep = $false })
+            }
+            else { $plan.Add(@{ src = $src; dest = $dst; backup = $null; hadMeta = $hadMeta; keep = $false }) }
+        }
     }
     catch {
-        # Nothing has changed in the project yet: drop the partial snapshot and the empty result folder, keep the job queued.
+        # Nothing has changed in the project yet: drop the partial snapshot, leave a not-run result, keep the job queued.
+        $prepErr = $_.Exception.Message
         try { Remove-PlainTree $snap } catch { }
-        if (@(Get-ChildItem -LiteralPath $out -Force).Count -eq 0) { [System.IO.Directory]::Delete($out) }
+        try { Write-JsonAtomic (Join-Path $out 'result.json') ([ordered]@{ id = $Only; issue = $j.issue; status = 'not-run'; reasons = @("runner error before any project change: $prepErr"); approval = $a.approval; finished = (Get-Date).ToString('o') }) } catch { }
         throw
-    }
-    Write-Host "unity-jobs: exported $nFiles file(s) of tree $($a.treeSha.Substring(0, 12)) to $snap"
-
-    # Plan the editor-script copies before touching anything.
-    $plan = New-Object System.Collections.Generic.List[object]
-    foreach ($s in $j.editorScripts) {
-        $src = Join-Path $snap ($s -replace '/', '\')
-        if (-not [System.IO.File]::Exists($src)) { Fail "editor script $s is not in the approved $($j.tree) tree" }
-        $leaf = Split-Path $src -Leaf
-        $dst = Join-Path $script:EditorDir $leaf
-        if (Test-Reparse $dst) { Fail "$dst is a reparse point" }
-        $srcBytes = [System.IO.File]::ReadAllBytes($src)
-        $hadMeta = [System.IO.File]::Exists("$dst.meta")
-        if ([System.IO.File]::Exists($dst)) {
-            if ((Get-Sha256Hex ([System.IO.File]::ReadAllBytes($dst))) -eq (Get-Sha256Hex $srcBytes)) {
-                # Identical: left alone. Recorded only when it has no .meta, so one Unity makes is removed again.
-                if (-not $hadMeta) { $plan.Add(@{ src = $src; dest = $dst; backup = $null; hadMeta = $false; keep = $true }) }
-                continue
-            }
-            if (Test-Reparse "$dst.meta") { Fail "$dst.meta is a reparse point" }
-            $plan.Add(@{ src = $src; dest = $dst; backup = (Join-Path $script:BackupDir $leaf); hadMeta = $hadMeta; keep = $false })
-        }
-        else { $plan.Add(@{ src = $src; dest = $dst; backup = $null; hadMeta = $hadMeta; keep = $false }) }
     }
 
     $state = [ordered]@{ version = 3; job = $Only; started = (Get-Date).ToString('o'); project = $script:ProjectFull; junction = $script:Junction
@@ -678,11 +687,19 @@ try {
         $psi.EnvironmentVariables['SC_PARITY_RIG'] = $snapRig
         Write-Host "unity-jobs: $($j.id) ($($j.issue)) running on the $($j.tree) tree, timeout $($j.timeout) min"
         if ((Get-ProjectCodeHash (Get-JobLeaves $j)) -ne $a.codeSha) { Fail "the project's code changed after approval; Unity was not started. List the job again." }
+        # The job's own scripts are left out of that hash (their bytes come from the snapshot): check each live file,
+        # copied or kept, still matches the snapshot.
+        foreach ($v in $verify) {
+            if (Test-Reparse $v.dest) { Fail "$($v.dest) became a reparse point; Unity was not started" }
+            if (-not [System.IO.File]::Exists($v.dest) -or (Get-Sha256Hex ([System.IO.File]::ReadAllBytes($v.dest))) -ne $v.sha) { Fail "$($v.dest) no longer matches the approved snapshot; Unity was not started" }
+        }
         $proc = [System.Diagnostics.Process]::Start($psi)
-        # Short sleeps instead of one blocking WaitForExit, so Ctrl+C ends the wait at once.
-        $deadline = (Get-Date).AddMinutes($j.timeout)
+        # Short sleeps instead of one blocking WaitForExit, so Ctrl+C ends the wait at once. A stopwatch, not the wall
+        # clock, so a daylight-saving change cannot stretch the timeout.
+        $clock = [System.Diagnostics.Stopwatch]::StartNew()
+        $limit = [TimeSpan]::FromMinutes($j.timeout)
         while (-not $proc.HasExited) {
-            if ((Get-Date) -ge $deadline) { $timedOut = $true; $cleanup.kill = Stop-ProcessTree $proc; break }
+            if ($clock.Elapsed -ge $limit) { $timedOut = $true; $cleanup.kill = Stop-ProcessTree $proc; break }
             Start-Sleep -Milliseconds 500
         }
         if ($proc.HasExited) { $proc.WaitForExit(); $exit = $proc.ExitCode }
@@ -693,6 +710,8 @@ try {
         # Ctrl+C or an error while Unity runs: stop it before restoring anything it may be reading.
         if ($proc -and -not $proc.HasExited) { $cleanup.kill = Stop-ProcessTree $proc }
         $live = $(if ($proc -and -not $proc.HasExited) { $true } else { $false })
+        # Ctrl+C can land after Save-State's move and before $stateSaved is set: the file on disk decides.
+        if (-not $stateSaved -and [System.IO.File]::Exists($script:StateFile)) { $stateSaved = $true }
         if (-not $stateSaved) {
             # Stopped before the recovery record (for example a backup could not be made): the project is untouched.
             $cleanup.restore = 'not needed: stopped before any project change'
@@ -747,7 +766,12 @@ try {
                     seconds = [int]((Get-Date) - $t0).TotalSeconds; tree = $j.tree; treeSha = $a.treeSha; rigSha256 = $a.rigSha; approval = $a.approval
                     files = $produced; logLines = $lines; cleanup = $cleanup; finished = (Get-Date).ToString('o')
                 })
-            if ($bodyDone) { Move-Item -LiteralPath $f.FullName -Destination (Join-Path $doneDir $f.Name) -Force }
+            if ($bodyDone) {
+                # Only the job that ran: a corrected job saved under the same id during the run stays queued.
+                $nowBytes = $(try { [System.IO.File]::ReadAllBytes($f.FullName) } catch { $null })
+                if ($null -ne $nowBytes -and (Get-Sha256Hex $nowBytes) -eq (Get-Sha256Hex $r.bytes)) { Move-Item -LiteralPath $f.FullName -Destination (Join-Path $doneDir $f.Name) -Force }
+                else { Write-Host "unity-jobs: $($j.id).json changed during the run; left queued (the result is for the version that ran)" }
+            }
             Write-Host ("unity-jobs: {0} {1}{2}, {3} file(s) -> {4}" -f $j.id, $status, $(if ($why.Count) { ' (' + ($why -join '; ') + ')' } else { '' }), $produced.Count, $out)
             if ($status -ne 'ok') { $exitCode = 3 }
         }
