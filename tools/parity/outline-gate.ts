@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { encodePng } from '../cards/png';
 import { compareMasks, decodePng, fillMaskHoles, fitSimilarity, loadRefSheet, refHairMask, refSilhouetteMask, type RefView } from '../preview/outline';
+import { blurThreshold, contourProfile, findLockTips, type LockTipStats } from './lockTips';
 
 type Point = [number, number];
 type PixelPoint = { x: number; y: number };
@@ -85,6 +86,43 @@ function restrictToHeadAndHair(silhouette: Uint8Array, hair: Uint8Array, width: 
   }
 }
 
+// AET-45 lock tips on render and reference alike (see lockTips.ts), in head units (ear top to chin).
+function lockTips(view: CaptureView, renderHair: Uint8Array, warpedRef: Uint8Array, refSize: { w: number; h: number }, fit: { s: number; tx: number; ty: number }) {
+  const { width: w, height: h, landmarks: lm } = view;
+  const panel = compareMasks(new Uint8Array(w * h), w, h, { ...refSize, mask: new Uint8Array(refSize.w * refSize.h).fill(1) }, fit, true).warped;
+  const ears = ['earTopL', 'earTopR'].map((k) => lm[k]).filter((p) => p && Number.isFinite(p.x));
+  const earTop = lm.earTop;
+  const bilateral = view.name === 'front' || view.name === 'back';
+  const cx = bilateral && ears.length === 2 ? (ears[0].x + ears[1].x) / 2 : (earTop.x + lm.chin.x) / 2;
+  const cy = bilateral && ears.length === 2 ? (ears[0].y + ears[1].y) / 2 : earTop.y;
+  const unit = Math.abs(lm.chin.y - cy);
+  const sigma = fit.s / 2;
+  const minProminence = Math.max(2 * fit.s, 0.03 * unit);
+  const score = (mask: Uint8Array) => findLockTips(contourProfile(blurThreshold(mask, w, h, sigma), panel, w, h, cx, cy), unit, cy, minProminence);
+  const clippedRender = renderHair.map((v, i) => v & panel[i]);
+  return { render: score(clippedRender), reference: score(warpedRef), refHeadPx: unit / fit.s };
+}
+
+function tipsText(t: LockTipStats) {
+  return `tips top/lower ${t.count.top}/${t.count.lower} width ${t.medianWidth.toFixed(3)} depth ${t.medianDepth.toFixed(3)}`;
+}
+
+function writeTipsOverlay(dir: string, file: string, w: number, h: number, render: Uint8Array, warped: Uint8Array, tips: { render: LockTipStats; reference: LockTipStats }) {
+  const overlay = new Uint8Array(render.length * 4);
+  for (let i = 0; i < render.length; i++) overlay.set(overlayColors[render[i] + 2 * warped[i]], i * 4);
+  const mark = (x0: number, y0: number, color: number[]) => {
+    for (let d = -14; d <= 14; d++) for (let t = -1; t <= 1; t++) for (const [x, y] of [[x0 + d, y0 + t], [x0 + t, y0 + d]]) {
+      const xi = Math.round(x), yi = Math.round(y);
+      if (xi >= 0 && yi >= 0 && xi < w && yi < h) overlay.set(color, (yi * w + xi) * 4);
+    }
+  };
+  for (const t of tips.render.tips) mark(t.x, t.y, [255, 230, 0, 255]);
+  for (const t of tips.reference.tips) mark(t.x, t.y, [0, 255, 230, 255]);
+  const output = path.join(dir, path.basename(file, '.png') + '_tips.png');
+  fs.writeFileSync(output, encodePng(overlay, w, h, 3));
+  return output;
+}
+
 function metrics({ iou, over, under }: { iou: number; over: number; under: number }) {
   return `IoU=${iou.toFixed(4)} over=${over.toFixed(4)} under=${under.toFixed(4)}`;
 }
@@ -122,6 +160,7 @@ function main() {
   console.log('Silhouette scores use the head and visible hair, excluding neck and clothing below the chin.');
   console.log('Overlay colors: coral render, blue reference, gray overlap.');
   console.log('Scores count only pixels inside each reference panel (the crop is all the reference shows).');
+  console.log('Locks: silhouette tips (yellow render, cyan reference on _tips.png); width at half depth and depth in head units (ear top to chin).');
   for (const { view, ref, p, q, scale } of prepared) {
     const s = ref.ownScale ? scale : sharedScale ?? scale;
     if (!Number.isFinite(s) || s <= 0) {
@@ -147,8 +186,13 @@ function main() {
     const silhouette = compareMasks(renderShape, w, h, refShape, fit, true);
     const shapeOverlay = writeOverlay(dir, view.silhouetteMask, w, h, renderShape, silhouette.warped);
 
+    const tips = lockTips(view, renderHair, hair.warped, referenceHair, fit);
+    const tipsOverlay = writeTipsOverlay(dir, view.mask, w, h, renderHair, hair.warped, tips);
+
     console.log(`${view.name} (${view.yawDeg} deg) hair ${metrics(hair)} scale=${s.toFixed(4)} ${hairOverlay}`);
     console.log(`${view.name} (${view.yawDeg} deg) silhouette ${metrics(silhouette)} scale=${s.toFixed(4)} ${shapeOverlay}`);
+    console.log(`${view.name} (${view.yawDeg} deg) locks render ${tipsText(tips.render)} | reference ${tipsText(tips.reference)}`
+      + ` (reference head ${tips.refHeadPx.toFixed(0)} px) ${tipsOverlay}`);
   }
 }
 
