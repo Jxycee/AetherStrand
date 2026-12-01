@@ -11,7 +11,11 @@
 //                           "landmarks": { "chin": [x, y], "earTopL": [x, y], "earTopR": [x, y] },  // crop pixels
 //                           "mirror": false,          // flip the panel left-right first (a profile facing the other way)
 //                           "hairLumMax": 95,         // optional: pixels darker than this (0-255) can be hair
-//                           "hairRowsBelowLobe": 0.3  // optional: hair may reach this far below the ear lobe (x ear height)
+//                           "hairRowsBelowLobe": 0.3, // optional: hair may reach this far below the ear lobe (x ear height)
+//                           "exclude": [[x, y, w, h]], // optional: crop-pixel rects (unmirrored, like landmarks) never hair, for
+//                                                      // dark features the hair touches (eyes under blunt bangs, neck shadow)
+//                           "minComponentShare": 1    // optional: also keep dark regions at least this share of the largest
+//                                                      // (hair split by a shoulder or a cheek; default 1 = largest only)
 //                         }, "3q": {...}, "left": {...}, "back": {...} } }
 // Landmark names: chin; earTop / earLobe (the ear nearest the camera); earTopL / earTopR / earLobeL / earLobeR (the ear on
 // the image's left / right). At least two per view.
@@ -26,6 +30,10 @@ export interface RefView {
   mirror?: boolean;
   hairLumMax?: number;
   hairRowsBelowLobe?: number;
+  /** Crop-pixel rects (unmirrored panel, like landmarks) that are never hair: dark features the hair touches, such as eyes under bangs. */
+  exclude?: [number, number, number, number][];
+  /** Keep every dark region at least this share of the largest one (default 1: the largest only). */
+  minComponentShare?: number;
   /** Max per-channel RGB distance from the flat backdrop for silhouette extraction (0?255). */
   silhouetteBgTolerance?: number;
   /** Fit this view's own scale instead of the shared head size (see cpu_preview.ts). */
@@ -97,7 +105,14 @@ export function refHairMask(img: Img, v: RefView): { w: number; h: number; mask:
   const thr = v.hairLumMax ?? 95;
   const dark = new Uint8Array(w * h);
   for (let y = 0; y < Math.min(h, lowRow); y++) for (let x = 0; x < w; x++) if (lum[y * w + x] < thr) dark[y * w + x] = 1;
-  const mask = largestComponent(dark, w, h);
+  const clearExcluded = (m: Uint8Array) => {
+    for (const [ex, ey, ew, eh] of v.exclude ?? []) {
+      const x0 = v.mirror ? w - ex - ew : ex;
+      for (let y = Math.max(0, ey); y < Math.min(h, ey + eh); y++) for (let x = Math.max(0, x0); x < Math.min(w, x0 + ew); x++) m[y * w + x] = 0;
+    }
+  };
+  clearExcluded(dark);
+  const mask = largestComponent(dark, w, h, v.minComponentShare ?? 1);
   // close small holes (highlights inside the hair): a pixel with dark neighbours on both sides in a row or column
   const out = mask.slice();
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
@@ -106,12 +121,17 @@ export function refHairMask(img: Img, v: RefView): { w: number; h: number; mask:
     const span = (dx: number, dy: number) => { for (let k = 1; k <= 4; k++) { const xx = x + dx * k, yy = y + dy * k; if (xx < 0 || yy < 0 || xx >= w || yy >= h) return false; if (mask[yy * w + xx]) return true; } return false; };
     if ((span(1, 0) && span(-1, 0)) || (span(0, 1) && span(0, -1))) out[i] = 1;
   }
+  clearExcluded(out);
   return { w, h, mask: out };
 }
 
-/** Keep the largest 4-connected foreground region, dropping detached lettering or dark facial features. */
-function largestComponent(mask: Uint8Array, w: number, h: number): Uint8Array {
+/**
+ * Keep the largest 4-connected foreground region, dropping detached lettering or dark facial features; with `share` < 1,
+ * also keep every region at least that share of the largest (hair the shoulder or cheek splits off).
+ */
+function largestComponent(mask: Uint8Array, w: number, h: number, share = 1): Uint8Array {
   const visited = new Uint8Array(mask.length);
+  const regions: number[][] = [];
   let best: number[] = [];
   for (let i = 0; i < mask.length; i++) {
     if (!mask[i] || visited[i]) continue;
@@ -124,10 +144,11 @@ function largestComponent(mask: Uint8Array, w: number, h: number): Uint8Array {
         region.push(next);
       }
     }
+    regions.push(region);
     if (region.length > best.length) best = region;
   }
   const result = new Uint8Array(mask.length);
-  for (const i of best) result[i] = 1;
+  for (const region of regions) if (region === best || region.length >= share * best.length) for (const i of region) result[i] = 1;
   return result;
 }
 
@@ -263,13 +284,17 @@ export function resolveLandmarks(names: string[], pts: Record<string, THREE.Vect
  * Returns IoU, `over` (hair the render has and the reference doesn't, as a share of the reference's hair) and `under`
  * (reference hair the render misses, same share), plus the warped reference mask for the overlay.
  */
-export function compareMasks(render: Uint8Array, W: number, H: number, ref: { w: number; h: number; mask: Uint8Array }, fit: { s: number; tx: number; ty: number }): OutlineResult & { warped: Uint8Array } {
+export function compareMasks(render: Uint8Array, W: number, H: number, ref: { w: number; h: number; mask: Uint8Array }, fit: { s: number; tx: number; ty: number }, clipToPanel = false): OutlineResult & { warped: Uint8Array } {
+  // clipToPanel: render pixels that land outside the reference panel are not scored. The panel is all the reference
+  // says; a crop that ends at the image edge or at clothing would otherwise count long hair past it as "over".
   const warped = new Uint8Array(W * H);
   let both = 0, rOnly = 0, fOnly = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const px = (x + 0.5 - fit.tx) / fit.s, py = (y + 0.5 - fit.ty) / fit.s;
     const ix = Math.floor(px), iy = Math.floor(py);
-    const f = ix >= 0 && iy >= 0 && ix < ref.w && iy < ref.h ? ref.mask[iy * ref.w + ix] : 0;
+    const inside = ix >= 0 && iy >= 0 && ix < ref.w && iy < ref.h;
+    if (clipToPanel && !inside) continue;
+    const f = inside ? ref.mask[iy * ref.w + ix] : 0;
     warped[y * W + x] = f;
     const r = render[y * W + x];
     if (r && f) both++; else if (r) rOnly++; else if (f) fOnly++;

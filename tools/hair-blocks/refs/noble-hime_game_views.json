@@ -1,0 +1,176 @@
+{
+  "image": "noble-hime_game_views.png",
+  "source": "Cropped at native pixels from the stylised (game) column of the long black hime panels in docs/hair-renders/overview_all8_vs_refs.png (overview x 865-926, y 845-1356). To use a larger reference sheet later, replace the image and update each view's crop and landmarks; nothing else reads these values.",
+  "note": "Game (stylised) column, the target look. Landmarks are crop pixels in the unmirrored panel, placed by eye at 5x zoom. Crops end where the source image ends or where dark clothing starts (front below the collar, 3/4 at the jacket), so hair past that is not scored. The 3/4 panel faces the same way as the render; the profile faces the other way, so it is mirrored. Landmarks listed under 'estimated' are hidden by hair and were placed from proportions: front ears from the profile panel (ear top 0.08 of eye-to-chin above the eye line, lobe 0.42 below, just outside the face edge); back lobes 12 px below the visible ear tips, the profile's ear height. hairRowsBelowLobe is 99 on every view: long hair is scored down to the crop edge. 'exclude' rects (crop pixels, unmirrored) mark dark pixels that touch the hair but are not hair, read from a luminance map: eyes and brows under the blunt bangs (front, 3/4, profile), the neck shadow below the chin (front), the jaw shadow and collar shadow (3/4). The 3/4 view keeps dark regions at least 5% of the largest (minComponentShare), because the far side's hair over the shoulder is cut off from the main mass by the face.",
+  "views": {
+    "front": {
+      "crop": [
+        0,
+        0,
+        61,
+        78
+      ],
+      "hairLumMax": 100,
+      "estimated": [
+        "earTopL",
+        "earTopR",
+        "earLobeL",
+        "earLobeR"
+      ],
+      "landmarks": {
+        "chin": [
+          31,
+          55.6
+        ],
+        "earTopL": [
+          17,
+          35.5
+        ],
+        "earTopR": [
+          51,
+          35.5
+        ],
+        "earLobeL": [
+          18,
+          44.6
+        ],
+        "earLobeR": [
+          50,
+          44.6
+        ]
+      },
+      "hairRowsBelowLobe": 99,
+      "exclude": [
+        [
+          18,
+          33,
+          25,
+          5
+        ],
+        [
+          20,
+          55,
+          21,
+          14
+        ]
+      ]
+    },
+    "3q": {
+      "crop": [
+        0,
+        140,
+        61,
+        73
+      ],
+      "mirror": false,
+      "hairLumMax": 100,
+      "landmarks": {
+        "chin": [
+          40,
+          55
+        ],
+        "earTop": [
+          16,
+          30
+        ],
+        "earLobe": [
+          18,
+          41
+        ]
+      },
+      "hairRowsBelowLobe": 99,
+      "exclude": [
+        [
+          30,
+          29,
+          8,
+          1
+        ],
+        [
+          30,
+          30,
+          20,
+          5
+        ],
+        [
+          23,
+          48,
+          18,
+          13
+        ],
+        [
+          36,
+          61,
+          6,
+          8
+        ]
+      ],
+      "minComponentShare": 0.05
+    },
+    "left": {
+      "crop": [
+        0,
+        265,
+        61,
+        115
+      ],
+      "mirror": true,
+      "hairLumMax": 100,
+      "landmarks": {
+        "chin": [
+          10,
+          67
+        ],
+        "earTop": [
+          30,
+          41
+        ],
+        "earLobe": [
+          30,
+          53
+        ]
+      },
+      "hairRowsBelowLobe": 99,
+      "exclude": [
+        [
+          7,
+          40,
+          7,
+          7
+        ]
+      ]
+    },
+    "back": {
+      "crop": [
+        0,
+        405,
+        61,
+        103
+      ],
+      "hairLumMax": 100,
+      "estimated": [
+        "earLobeL",
+        "earLobeR"
+      ],
+      "landmarks": {
+        "earTopL": [
+          11,
+          36
+        ],
+        "earTopR": [
+          51,
+          36
+        ],
+        "earLobeL": [
+          12,
+          48
+        ],
+        "earLobeR": [
+          50,
+          48
+        ]
+      },
+      "hairRowsBelowLobe": 99
+    }
+  }
+}

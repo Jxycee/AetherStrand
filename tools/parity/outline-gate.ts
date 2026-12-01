@@ -121,6 +121,7 @@ function main() {
   console.log(`Landmark source ${run.landmarkSource}`);
   console.log('Silhouette scores use the head and visible hair, excluding neck and clothing below the chin.');
   console.log('Overlay colors: coral render, blue reference, gray overlap.');
+  console.log('Scores count only pixels inside each reference panel (the crop is all the reference shows).');
   for (const { view, ref, p, q, scale } of prepared) {
     const s = ref.ownScale ? scale : sharedScale ?? scale;
     if (!Number.isFinite(s) || s <= 0) {
@@ -134,7 +135,7 @@ function main() {
     const { width: w, height: h } = view;
     const renderHair = readMask(dir, view.mask, view);
     const referenceHair = refHairMask(img, ref);
-    const hair = compareMasks(renderHair, w, h, referenceHair, fit);
+    const hair = compareMasks(renderHair, w, h, referenceHair, fit, true);
     const hairOverlay = writeOverlay(dir, view.mask, w, h, renderHair, hair.warped);
 
     const renderShape = fillMaskHoles(readMask(dir, view.silhouetteMask, view), w, h);
@@ -143,7 +144,7 @@ function main() {
     const chinY = view.landmarks.chin.y;
     restrictToHeadAndHair(renderShape, renderHair, w, chinY);
     restrictToHeadAndHair(refShape.mask, referenceHair.mask, refShape.w, (chinY - fit.ty) / fit.s);
-    const silhouette = compareMasks(renderShape, w, h, refShape, fit);
+    const silhouette = compareMasks(renderShape, w, h, refShape, fit, true);
     const shapeOverlay = writeOverlay(dir, view.silhouetteMask, w, h, renderShape, silhouette.warped);
 
     console.log(`${view.name} (${view.yawDeg} deg) hair ${metrics(hair)} scale=${s.toFixed(4)} ${hairOverlay}`);
