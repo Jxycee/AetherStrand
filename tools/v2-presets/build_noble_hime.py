@@ -92,6 +92,10 @@ p['guideShell']['scalpOnly'] = True  # long hair below the scalp hangs free of t
 for m in p['modifiers']:
     if m['type'] == 'cut':
         m.update(minLengthScale=0.97, maxLengthScale=1.0, tipTrimPlaneY=HEM_Y, planeAfterCollision=True)
+    # Pinned: the undercut moved to 50 clumps of r 0.11 for its crown locks (AET-45, Dec 1); the hime's look was judged
+    # at 30 of r 0.14 and keeps it.
+    if m['type'] == 'clump':
+        m.update(clumpCount=30, radius=0.14)
 
 # Body for long hair to rest on, fitted to the avatar the harness renders (Tobin) as measured by the look harness's
 # body profile (SC_V2_BODYPROFILE=1: bind-pose skin in web units through the inverse head fit, back/front depth per
