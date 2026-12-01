@@ -70,10 +70,11 @@ public static class V2LookRender
         float margin = float.Parse(ParityRender.Env("SC_V2_MARGIN", "0.003"), CultureInfo.InvariantCulture);
         Directory.CreateDirectory(outDir);
         Directory.CreateDirectory("Assets/Parity");
-        DeleteTagAssets(tag);
 
         HairPresetV2 preset = AetherStrandPresetV2Json.FromJson(File.ReadAllText(presetPath));
         if (preset == null) throw new Exception("preset failed to load: " + presetPath);
+        // Stale tag assets are cleared only once the preset has loaded, so a bad preset cannot cost an existing run's assets.
+        DeleteTagAssets(tag);
         var cardFrames = new Dictionary<CompiledGuideCurve, IReadOnlyList<RibbonFrame>>();
         var sw = System.Diagnostics.Stopwatch.StartNew();
         HairCompileResult result = AetherStrandUniversalCompiler.Compile(preset, (curve, frames) => cardFrames.Add(curve, frames));
