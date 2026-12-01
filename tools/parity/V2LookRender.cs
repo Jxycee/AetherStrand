@@ -70,6 +70,7 @@ public static class V2LookRender
         float margin = float.Parse(ParityRender.Env("SC_V2_MARGIN", "0.003"), CultureInfo.InvariantCulture);
         Directory.CreateDirectory(outDir);
         Directory.CreateDirectory("Assets/Parity");
+        DeleteTagAssets(tag);
 
         HairPresetV2 preset = AetherStrandPresetV2Json.FromJson(File.ReadAllText(presetPath));
         if (preset == null) throw new Exception("preset failed to load: " + presetPath);
@@ -365,11 +366,15 @@ public static class V2LookRender
                   " | inside after push " + after.VerticesInside + " | bishop max " + F(result.Stats.MaxBishopNormalStepDeg));
 
         // Clean the generated assets so the scratch project stays as it was.
-        AssetDatabase.DeleteAsset("Assets/Parity/V2Look_" + tag + ".asset");
-        AssetDatabase.DeleteAsset("Assets/Parity/V2Look_" + tag + "_Core.mat");
-        AssetDatabase.DeleteAsset("Assets/Parity/V2Look_" + tag + "_Tips.mat");
-        AssetDatabase.DeleteAsset("Assets/Parity/V2Look_" + tag + "_Head.asset");
-        AssetDatabase.DeleteAsset("Assets/Parity/V2Look_" + tag + "_Paint.mat");
+        DeleteTagAssets(tag);
+    }
+
+    // The assets a run creates under its tag. Cleared before a run as well as after it: a run that threw leaves them
+    // behind, and CreateAsset over a stale mesh or material left the next run with that tag drawing no cards (rj1).
+    static void DeleteTagAssets(string tag)
+    {
+        foreach (string suffix in new[] { ".asset", "_Core.mat", "_Tips.mat", "_Head.asset", "_Paint.mat" })
+            AssetDatabase.DeleteAsset("Assets/Parity/V2Look_" + tag + suffix);
     }
 
     // CL-6 memo visual check (see SC_V2_CL6CHECK in the header).
