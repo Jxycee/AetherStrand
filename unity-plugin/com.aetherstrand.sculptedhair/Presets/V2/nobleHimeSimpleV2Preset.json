@@ -1553,7 +1553,11 @@
       "minKeep": 0.015
     },
     "drape": 1.0,
-    "bodySpreadTaper": 0.5
+    "bodySpreadTaper": 0.5,
+    "layerStack": {
+      "perArc": 0.4,
+      "max": 0.04
+    }
   },
   "modifiers": [
     {

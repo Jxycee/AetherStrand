@@ -78,6 +78,25 @@ namespace AetherStrand.V2
         /// collision push-out's turn at a body capsule. 0 = full spread, 1 = none. Mirrors GuideGenerationConfig.bodySpreadTaper.</summary>
         public double BodySpreadTaper;
         public HairlineRowConfig HairlineRow;
+        /// <summary>Layer stacking: locks combed over other locks' roots lie on top of them. PerArc 0 (absent) = none.
+        /// Mirrors GuideGenerationConfig.layerStack.</summary>
+        public LayerStackConfig LayerStack;
+    }
+
+    /// <summary>
+    /// Before the head push-out, each card point sinks toward the head along the head SDF gradient by
+    /// Max - Min(Max, PerArc * arc), where arc is the length the card has run over hair-bearing scalp (RootMask at the
+    /// point's scalp projection) since its root, so hair from a root further up the comb lies over the hair rooted below
+    /// it and the top layer keeps its place. The root and the first point past it do not move. Mirrors LayerStackConfig
+    /// in universalCompiler.ts.
+    /// </summary>
+    [Serializable]
+    public struct LayerStackConfig
+    {
+        /// <summary>Rise per unit of arc over hair-bearing scalp, from Max below the top layer up to it.</summary>
+        public double PerArc;
+        /// <summary>Depth of the stack: how far the hair with the shortest scalp run sinks (preset units).</summary>
+        public double Max;
     }
 
     /// <summary>Optional protected guide row along the frontal paint contour.</summary>
@@ -1534,6 +1553,32 @@ namespace AetherStrand.V2
                 && AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, u, v).Length >= threshold;
         }
 
+        private const double k_LayerStackGradientEps = 1e-3;
+
+        /// <summary>Layer stacking (LayerStackConfig): the points moved out, or the input itself when it is off.
+        /// Mirrors applyLayerStack in universalCompiler.ts.</summary>
+        public static Vector3d[] ApplyLayerStack(
+            HairPresetV2 preset, in ScalpSurfaceConfig surface, in HeadSdfConfig headSdf, Vector3d[] points)
+        {
+            LayerStackConfig cfg = preset.GuideGeneration.LayerStack;
+            if (!(cfg.PerArc > 0.0) || points == null || points.Length < 2) return points;
+            double cap = Math.Max(0.0, cfg.Max);
+            var output = new Vector3d[points.Length];
+            output[0] = points[0];
+            double arc = 0.0;
+            for (int i = 1; i < points.Length; i++)
+            {
+                Vector3d a = points[i - 1];
+                Vector3d b = points[i];
+                Vector2d uv = AetherStrandScalpFields.WorldToScalpUv((a + b) * 0.5, surface);
+                if (RootMask(preset, uv.x, uv.y) >= 0.0) arc += Vector3d.Distance(a, b);
+                double sink = i < 2 ? 0.0 : cap - Math.Min(cap, cfg.PerArc * arc);
+                Vector3d n = AetherStrandHeadSdf.Eval(b, headSdf, k_LayerStackGradientEps).Gradient;
+                output[i] = b - n * sink;
+            }
+            return output;
+        }
+
         private static bool PointInMainZone(HairPresetV2 preset, Vector3d p, in ScalpSurfaceConfig surface, double threshold)
         {
             Vector2d uv = AetherStrandScalpFields.WorldToScalpUv(p, surface);
@@ -1819,6 +1864,8 @@ namespace AetherStrand.V2
                         sdfPushedPoints++;
                 }
 
+                // InnerMass is the bottom layer: it lies on the head at its own clearance and does not stack.
+                if (!isInner) shellPts = ApplyLayerStack(preset, surface, headSdf, shellPts);
                 // InnerMass lies under the shell by construction, so the outer silhouette constraint must not
                 // reroute it: the push only guards the margin.
                 g.Points = AetherStrandHeadSdf.PushSplineOutside(

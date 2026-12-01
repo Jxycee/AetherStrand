@@ -86,6 +86,12 @@ g['drape'] = 1.0                 # fall from the widest point of the head, do no
 # outward spread reads natural, V1 hugged too tight; aim between the current width and the reference). Side tips
 # |x| p50: 0.388 at 0, 0.345 at 0.5, 0.308 at 1 (tools/parity/v2-body-fan.ts).
 g['bodySpreadTaper'] = 0.5
+# Layer stacking (AET-45): bang locks from rows 6-9 and the hairline row lay on one surface and cut through each other,
+# drawn as dark diamond chips where their highlights differ (front-ray probe: 12% of top hits had another card within
+# ~0.5 mm, tangents > 3 deg apart). Hair with a shorter run over the scalp sinks up to 0.04 under the top layer, so the
+# locks stack in comb order with the outer volume unchanged (gate hair IoU within 0.01 of before). 0.3/0.03 left chips
+# on the lower bangs; outward stacking at the same strength added volume (front over 0.32 -> 0.46). Renders himeSK3/SK4.
+g['layerStack'] = {'perArc': 0.4, 'max': 0.04}
 g.pop('crownWhorl', None)
 p['guideShell']['scalpOnly'] = True  # long hair below the scalp hangs free of the shell
 

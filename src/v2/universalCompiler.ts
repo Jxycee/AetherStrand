@@ -198,6 +198,12 @@ export interface GuideGenerationConfig {
    * over the front or back of the shoulders instead of fanning out along them. Absent or 0 = full spread; 1 = none.
    */
   bodySpreadTaper?: number;
+  /**
+   * Layer stacking: locks combed over other locks' roots lie on top of them. Absent or perArc <= 0 = every card
+   * clears the head by sdfMargin alone, so locks from neighbouring rows that comb the same way share one surface and
+   * cut through each other (the bang "chips", AET-45).
+   */
+  layerStack?: LayerStackConfig;
   /** Optional protected boundary guides on the frontal paint contour. */
   hairlineRow?: HairlineRowConfig;
 }
@@ -222,6 +228,49 @@ export interface HairlineRowConfig {
  * hairline) the turn yields, so the top flows back over the whorl and the crown fans out down and to the sides.
  * Root lift is scaled toward liftScale by the same weight, so crown locks lie flat and shingle.
  */
+/**
+ * Before the head push-out, each card point sinks toward the head along the head SDF gradient by
+ * max - min(max, perArc * arc), where arc is the length the card has run over hair-bearing scalp (rootIsValid at the
+ * point's scalp projection) since its root. Hair from a root further up the comb has crossed more scalp and sinks
+ * less, so at any spot it lies over the hair rooted below it, as real layers do. The top layer (arc >= max / perArc)
+ * keeps its place, so the outer volume is unchanged; the push-out still holds every point at sdfMargin. A minimum
+ * clearance cannot do this: lifted locks float above the margin and cross each other there. The arc stops growing where
+ * the strand leaves the scalp (forehead, below the low ring), so long lengths keep a constant offset. The root and the
+ * first point past it do not move (the root sits on the scalp; the first segment keeps its root angle).
+ */
+export interface LayerStackConfig {
+  /** Rise per unit of arc over hair-bearing scalp, from max below the top layer up to it (preset units per unit). */
+  perArc: number;
+  /** Depth of the stack: how far the hair with the shortest scalp run sinks (preset units). */
+  max: number;
+}
+
+/** Layer stacking (see LayerStackConfig): the points moved out, or the input itself when it is off. */
+export function applyLayerStack(
+  preset: HairPresetV2,
+  surface: ScalpSurfaceConfig,
+  headSdf: HeadSdfConfig,
+  points: Vec3[],
+): Vec3[] {
+  const cfg = preset.guideGeneration.layerStack;
+  if (!cfg || !(cfg.perArc > 0) || points.length < 2) return points;
+  const cap = Math.max(0, cfg.max);
+  const out: Vec3[] = [{ ...points[0] }];
+  let arc = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const uv = worldToScalpUv({ x: 0.5 * (a.x + b.x), y: 0.5 * (a.y + b.y), z: 0.5 * (a.z + b.z) }, surface);
+    if (rootIsValid(preset, uv.x, uv.y) >= 0) arc += dist3(a, b);
+    const sink = i < 2 ? 0 : cap - Math.min(cap, cfg.perArc * arc);
+    const n = evalHeadSdf(b, headSdf, LAYER_STACK_GRADIENT_EPS).gradient;
+    out.push({ x: b.x - n.x * sink, y: b.y - n.y * sink, z: b.z - n.z * sink });
+  }
+  return out;
+}
+
+const LAYER_STACK_GRADIENT_EPS = 1e-3;
+
 export interface CrownWhorlConfig {
   /** Centre in canonical scalp coordinates (u 0/1 = back, 0.5 = front; v 1 = near the crown pole). */
   u: number;
@@ -1952,6 +2001,8 @@ function prepareHairPresetV2(
     // Analytical Head SDF push-out (lockRoot = false guarantees zero root penetration near ears/jaw).
     // InnerMass lies under the shell by construction, so the outer silhouette constraint must not
     // reroute it: the push only guards the margin.
+    // InnerMass is the bottom layer: it lies on the head at its own clearance and does not stack.
+    if (!isInner) shellPoints = applyLayerStack(preset, surface, headSdf, shellPoints);
     g.points = pushSplineOutsideHeadSdf(
       shellPoints,
       headSdf,
