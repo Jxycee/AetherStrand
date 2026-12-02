@@ -281,3 +281,12 @@ CX-3 now replays frozen pre-push points for guide 143 at margins `0.034880813211
 Distances are in preset units. Guide 140's final head clearance was `0.03036373`. The timing run used three warmups and nine paired measurements per version and preset, alternating execution order in a single Node process. The median rose about 4% on each preset.
 
 The standalone mirror built with zero warnings and errors. CX-3 reported zero failures on shipped, `p_inner`, `p_seed99`, `p_clamp6`, `p_flow56`, `p_im_shell`, `p_col006`, and `p_notaper`. Across TS guide, child and InnerMass curves, both shipped and `p_seed99` had zero turns over 90°. Their maxima were 83.75° and 77.42°, respectively, before and after the change.
+
+
+### 2026-12-02 · AET-45 / AET-26 · Soft hairline and right-temple highlight
+
+Code commit c585999 leaves hairline-row guides out of lockStage body and shade in both compilers. Lock cards use the rounded per-lock highlight on their front faces and standard two-sided hair shading underneath.
+
+The Unity renders show the broad hairline cards in og18, the restored soft transition in og19, and the dimmed right-temple shard in og20. Term 13 captures og19d and og20d show the specular change. The og20 and og20d Unity logs both passed, with 558 cards, 15,070 vertices, zero invalid roots, and zero remaining penetrations after push-out. See [the local comparison sheet](../previews/v2-slice2/work/aet45-aet26-temple-hairline.png).
+
+CX-3 passed on undercutLocks (558 cards), undercutFade (1,200), nobleHime (2,078), nobleHimeSimple (767), and a temporary nobleHimeSimple input with lockStage body and shade enabled (767). The shipped nobleHime, nobleHimeSimple, and undercutFade outputs matched 0297e61 byte for byte in both compilers, including all five LODs. Repeated runs of the unchanged Noble Hime baseline produced different Node V8 serialization hashes with JIT enabled, so the TypeScript byte comparison ran in one process with JIT disabled.
