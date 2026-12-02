@@ -2307,7 +2307,8 @@ namespace AetherStrand.V2
                 // Clean locks: a main-lock guide's card takes the width of the clump whose children were merged into it.
                 else if (!isFade && lockClean > 0.0) cardWidth += lockClean * 2.0 * preset.ChildCards.Spread * g.RootRadius;
                 // Lock bodies: a main lock is at least Overlap x its root spacing wide, so neighbouring locks overlap.
-                bool isMainLock = !isInner && !isFade && g.ParentIndex < 0;
+                // Hairline-row guides keep their own fine cards: they draw the soft hairline edge, not lock bodies.
+                bool isMainLock = !isInner && !isFade && g.ParentIndex < 0 && !g.IsHairlineRow;
                 if (isMainLock && hasLockBody) cardWidth = Math.Max(cardWidth, lockBody.Overlap * g.RootRadius);
                 // Children of main locks are strand detail under the lock body: they draw from the strand tiles.
                 bool strandChild = !isInner && !isFade && g.ParentIndex >= 0 && hasLockBody && lockBody.StrandChildren;

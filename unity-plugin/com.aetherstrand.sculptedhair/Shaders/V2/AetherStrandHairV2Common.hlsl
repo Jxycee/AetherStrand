@@ -467,9 +467,10 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
 
     // One highlight per lock (lockStage.shade.highlight, UV0.w): on these cards the highlights take the lock's rounded
     // smooth normal instead of the card's own tilt, keep no per-strand jitter, and fade toward the card's side edges,
-    // so each lock carries one highlight shaped to it. Other cards (h = 0) are shaded exactly as before.
+    // so each lock carries one highlight shaped to it. Other cards (h = 0) are shaded exactly as before. Only the lock's
+    // outer (front) face takes it: the underside of a lifted lock keeps the card's flipped normal and stays in shade.
     float specScale = 1.0;
-    float lockH = AS_LockHighlight(IN.uv0.w);
+    float lockH = isFrontFace ? AS_LockHighlight(IN.uv0.w) : 0.0;
     if (lockH > 0.0)
     {
         N_geo = AS_SafeNormalize(lerp(N_geo, N_smooth, lockH), N_smooth);

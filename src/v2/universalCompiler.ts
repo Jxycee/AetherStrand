@@ -2419,8 +2419,9 @@ function prepareHairPresetV2(
     else if (g.parentIndex >= 0) cardWidth *= childWidth;
     // Clean locks: a main-lock guide's card takes the width of the clump whose children were merged into it.
     else if (!isFade && lockClean > 0 && preset.childCards) cardWidth += lockClean * 2 * preset.childCards.spread * g.rootRadius;
-    // Lock bodies: a main lock is at least overlap x its root spacing wide, so neighbouring locks overlap.
-    const isMainLock = !isInner && !isFade && g.parentIndex < 0;
+    // Lock bodies: a main lock is at least overlap x its root spacing wide, so neighbouring locks overlap. Hairline-row
+    // guides keep their own fine cards: they draw the soft hairline edge, not lock bodies.
+    const isMainLock = !isInner && !isFade && g.parentIndex < 0 && g.isHairlineRow !== true;
     if (isMainLock && lockBody) cardWidth = Math.max(cardWidth, lockBody.overlap * g.rootRadius);
     // Children of main locks are strand detail under the lock body: they draw from the strand tiles.
     const strandChild = !isInner && !isFade && g.parentIndex >= 0 && lockBody !== null && lockBody.strandChildren === true;
