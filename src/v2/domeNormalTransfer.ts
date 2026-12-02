@@ -76,13 +76,21 @@ export function applySmoothDomeDualNormals(
     };
 
     const dn = sampleDomeNormal(pos, cfg);
-    const gnX = mesh.normals[v3];
-    const gnY = mesh.normals[v3 + 1];
-    const gnZ = mesh.normals[v3 + 2];
+    let gnX = mesh.normals[v3];
+    let gnY = mesh.normals[v3 + 1];
+    let gnZ = mesh.normals[v3 + 2];
+    let b = blend, ib = invBlend;
+    // Lock shading: a rounded per-lock source normal and its own dome blend, where the mesh carries them.
+    const src = mesh.shadeSource;
+    if (src && (src[v3] !== 0 || src[v3 + 1] !== 0 || src[v3 + 2] !== 0)) {
+      gnX = src[v3]; gnY = src[v3 + 1]; gnZ = src[v3 + 2];
+      const own = mesh.shadeBlend ? mesh.shadeBlend[i] : -1;
+      if (own > 0) { b = Math.min(1, own); ib = 1 - b; }
+    }
 
-    const sx = gnX * invBlend + dn.x * blend;
-    const sy = gnY * invBlend + dn.y * blend;
-    const sz = gnZ * invBlend + dn.z * blend;
+    const sx = gnX * ib + dn.x * b;
+    const sy = gnY * ib + dn.y * b;
+    const sz = gnZ * ib + dn.z * b;
 
     const oct = encodeOctNormal(sx, sy, sz);
 

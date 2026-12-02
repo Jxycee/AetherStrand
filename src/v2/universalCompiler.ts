@@ -319,6 +319,53 @@ export interface LockStageConfig {
    * children is merged and the card widens by the same share. Fade-zone guides and InnerMass are unchanged.
    */
   cleanTips: number;
+  /** Lock bodies: each main lock reads as one solid shape over its neighbours. Absent = off. */
+  body?: LockBodyConfig;
+  /** Lock shading: each lock shades as one rounded body with its own highlight. Absent = off. */
+  shade?: LockShadeConfig;
+}
+
+/**
+ * Lock bodies (AET-45), the way stylised game hair builds a lock: one wide card whose alpha is a solid body with
+ * strand breakup only at its edges and tip, laid over its neighbours, with thin strand cards as detail under it.
+ */
+export interface LockBodyConfig {
+  /**
+   * A main-lock card is at least overlap x its blue-noise root radius wide (the radius is the root spacing, so 1
+   * meets the neighbouring lock at the root and above 1 overlaps it). Narrower authored widths grow to it; wider
+   * ones are kept. 0 or below = widths as authored.
+   */
+  overlap: number;
+  /** Children of main locks draw from the strand tiles (StrandCards layer) instead of the lock tiles. */
+  strandChildren?: boolean;
+  /**
+   * Solid core, as a fraction of the card's width (0..0.95, in steps of 0.05): the hair shader fills that middle band
+   * of a main-lock card opaque under the tile's strands. Its edges run along the card's edges to 60 % of its length
+   * (the mesh's taper makes the lock's outline there), then it narrows to a point at 95 %, so each lock ends in one
+   * point and the tile only breaks up the edges and the tip. Carried in UV0.w (ribbonGeometry encodeLockStyle).
+   * 0 or absent = the tile's alpha only.
+   */
+  core?: number;
+}
+
+/**
+ * Lock shading (AET-26): the smooth shading normal (UV2.xy, which drives diffuse, ambient and the angel ring) of a
+ * main-lock card turns across the card's width, from roundDeg toward one edge to roundDeg
+ * toward the other about the card's centre normal, before the dome blend. Each lock then shades as a rounded body
+ * (lit along its middle, darker at the edges that tuck under its neighbours) instead of taking the head's smooth
+ * shading across its whole width. The real card normal and the flow tangent are unchanged.
+ */
+export interface LockShadeConfig {
+  /** Turn of the shading normal at the card's edges, degrees (0 = off). */
+  roundDeg: number;
+  /** Dome blend for these cards; 0 or below = the preset's domeNormals.domeBlend. */
+  domeBlend?: number;
+  /**
+   * 0..1 (absent = 0), written to UV0.w of these cards: the hair shader's highlights (Kajiya-Kay and angel ring) take
+   * the rounded smooth normal and fade toward the card's side edges, so each lock carries one highlight shaped to it
+   * instead of breaking up with every card's tilt. 0 = the shading normal is rounded, the highlights are not.
+   */
+  highlight?: number;
 }
 
 /**
@@ -410,6 +457,18 @@ export function resolveShortLockStage(preset: HairPresetV2): ShortLockStageConfi
 /** Main-lock tip taper from ribbonStyle.tipTaperGrid at a guide root (never below 0). */
 function lockTipTaper(grid: number[], sf: ScalpFieldGrid2D, rootUv: { x: number; y: number }): number {
   return Math.max(0, sampleGridBilinear(grid, sf.width, sf.height, rootUv.x, rootUv.y));
+}
+
+/** Lock-body stage (lockStage.body), or null when absent or overlap <= 0. */
+export function resolveLockBody(preset: HairPresetV2): LockBodyConfig | null {
+  const b = preset.lockStage?.body;
+  return b && b.overlap > 0 ? b : null;
+}
+
+/** Lock-shade stage (lockStage.shade), or null when absent or roundDeg <= 0. */
+export function resolveLockShade(preset: HairPresetV2): LockShadeConfig | null {
+  const s = preset.lockStage?.shade;
+  return s && s.roundDeg > 0 ? s : null;
 }
 
 /** Share of a main-lock guide's children merged into its card (lockStage.cleanTips, clamped). */
@@ -2256,6 +2315,8 @@ function prepareHairPresetV2(
   const im = preset.innerMass;
   const childWidth = preset.childCards && preset.childCards.widthScale > 0 ? preset.childCards.widthScale : 1;
   const lockClean = lockCleanShare(preset);
+  const lockBody = resolveLockBody(preset);
+  const lockShade = resolveLockShade(preset);
   const sf = preset.scalpFields;
   const tipGrid = style.tipTaperGrid && style.tipTaperGrid.length === sf.width * sf.height ? style.tipTaperGrid : undefined;
 
@@ -2358,6 +2419,11 @@ function prepareHairPresetV2(
     else if (g.parentIndex >= 0) cardWidth *= childWidth;
     // Clean locks: a main-lock guide's card takes the width of the clump whose children were merged into it.
     else if (!isFade && lockClean > 0 && preset.childCards) cardWidth += lockClean * 2 * preset.childCards.spread * g.rootRadius;
+    // Lock bodies: a main lock is at least overlap x its root spacing wide, so neighbouring locks overlap.
+    const isMainLock = !isInner && !isFade && g.parentIndex < 0;
+    if (isMainLock && lockBody) cardWidth = Math.max(cardWidth, lockBody.overlap * g.rootRadius);
+    // Children of main locks are strand detail under the lock body: they draw from the strand tiles.
+    const strandChild = !isInner && !isFade && g.parentIndex >= 0 && lockBody !== null && lockBody.strandChildren === true;
     // InnerMass edges stay in the main-lock zone: the ribbon narrows where the zone edge is closer than
     // half its width (the centre line was already cut at the edge).
     const pointMaxWidth = isInner
@@ -2381,10 +2447,17 @@ function prepareHairPresetV2(
       bluntTip: style.bluntTip,
       scalpAlignBias: alignBias,
       crossSection: layFlat ? CrossSectionType.Flat2 : style.crossSection,
-      layerId: isInner ? CardLayerId.InnerMass : isFade ? CardLayerId.FadeCaps : CardLayerId.MainLocks,
+      layerId: isInner ? CardLayerId.InnerMass : isFade ? CardLayerId.FadeCaps : strandChild ? CardLayerId.StrandCards : CardLayerId.MainLocks,
       rootUv: g.rootUv,
       seed: g.seed,
       pointMaxWidth,
+      // Lock shading: each main lock shades as one rounded body with its own highlight.
+      ...(isMainLock && lockShade ? {
+        shadeRoundDeg: lockShade.roundDeg,
+        shadeDomeBlend: lockShade.domeBlend ?? 0,
+        lockHighlight: clamp01(lockShade.highlight ?? 0),
+      } : {}),
+      ...(isMainLock && lockBody && (lockBody.core ?? 0) > 0 ? { lockCore: lockBody.core } : {}),
       frames,
     });
     onCardFrames?.(g, frames);
@@ -2407,6 +2480,8 @@ function finishHairCompile(prepared: ReturnType<typeof prepareHairPresetV2>): Ha
 
   // Step 7: Smooth-Dome dual normal transfer into UV2 (AET-26)
   applySmoothDomeDualNormals(mesh, domeNormals);
+  delete mesh.shadeSource;
+  delete mesh.shadeBlend;
 
   // Step 8: Verification stats
   let minVertexSdf = Infinity;
@@ -2472,6 +2547,8 @@ export function compileHairPresetV2Lods(preset: HairPresetV2) {
     });
     const mesh = buildRibbonMesh(survivors);
     applySmoothDomeDualNormals(mesh, prepared.domeNormals);
+    delete mesh.shadeSource;
+    delete mesh.shadeBlend;
     return { keepFraction, cardIndices, mesh };
   });
   return { ...result, lods, ranks };

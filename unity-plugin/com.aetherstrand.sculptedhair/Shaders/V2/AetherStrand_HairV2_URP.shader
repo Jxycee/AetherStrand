@@ -94,7 +94,7 @@ Shader "AetherStrand/HairV2_URP"
         float4 HairFragDepthCoverage(VaryingsV2 IN) : SV_Target
         {
             ClipHatCulled(IN.hatMask);
-            float alpha = SampleHairAlphaWithMipBoost(IN.uv0.xy, float2(IN.uv1.w, IN.uv3.w));
+            float alpha = SampleHairAlphaCard(IN.uv0, float2(IN.uv1.w, IN.uv3.w));
             float coverage = HairDepthCoverage(alpha, IN.positionOS);
             // R carries depth for DepthOnly (ColorMask R); A drives alpha-to-coverage.
             return float4(IN.positionCS.z, 0.0, 0.0, coverage);
@@ -183,7 +183,7 @@ Shader "AetherStrand/HairV2_URP"
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionOS : TEXCOORD0;
-                float2 uv0        : TEXCOORD1;
+                float4 uv0        : TEXCOORD1;
                 float  hatMask    : TEXCOORD2;
                 float2 cardKey    : TEXCOORD3;  // seed (UV1.w), layer (UV3.w): the atlas tile
             };
@@ -210,7 +210,7 @@ Shader "AetherStrand/HairV2_URP"
 
                 OUT.positionCS = posCS;
                 OUT.positionOS = IN.positionOS.xyz;
-                OUT.uv0 = IN.uv0.xy;
+                OUT.uv0 = IN.uv0;
                 OUT.cardKey = float2(IN.uv1.w, IN.uv3.w);
                 return OUT;
             }
@@ -218,7 +218,7 @@ Shader "AetherStrand/HairV2_URP"
             float4 ShadowFrag(ShadowVaryings IN) : SV_Target
             {
                 ClipHatCulled(IN.hatMask);
-                float alpha = SampleHairAlphaWithMipBoost(IN.uv0, IN.cardKey);
+                float alpha = SampleHairAlphaCard(IN.uv0, IN.cardKey);
                 #if defined(_USE_HASHED_TAA)
                     clip(alpha - ComputeHashedAlphaThreshold(IN.positionOS, _HashScale));
                 #else
@@ -274,7 +274,7 @@ Shader "AetherStrand/HairV2_URP"
             float4 DepthNormalsFrag(VaryingsV2 IN) : SV_Target
             {
                 ClipHatCulled(IN.hatMask);
-                float alpha = SampleHairAlphaWithMipBoost(IN.uv0.xy, float2(IN.uv1.w, IN.uv3.w));
+                float alpha = SampleHairAlphaCard(IN.uv0, float2(IN.uv1.w, IN.uv3.w));
                 HairDepthCoverage(alpha, IN.positionOS);
                 return float4(NormalizeNormalPerPixel(IN.normalSmoWS), 0.0);
             }
@@ -316,7 +316,7 @@ Shader "AetherStrand/HairV2_URP"
                 float4 curPositionCS  : TEXCOORD0;
                 float4 prevPositionCS : TEXCOORD1;
                 float3 positionOS     : TEXCOORD2;
-                float2 uv0            : TEXCOORD3;
+                float4 uv0            : TEXCOORD3;
                 float  hatMask        : TEXCOORD4;
                 float2 cardKey        : TEXCOORD5;
             };
@@ -334,7 +334,7 @@ Shader "AetherStrand/HairV2_URP"
                 OUT.curPositionCS = mul(_NonJitteredViewProjMatrix, float4(posWS, 1.0));
                 OUT.prevPositionCS = mul(_PrevViewProjMatrix, float4(prevPosWS, 1.0));
                 OUT.positionOS = IN.positionOS.xyz;
-                OUT.uv0 = IN.uv0.xy;
+                OUT.uv0 = IN.uv0;
                 OUT.cardKey = float2(IN.uv1.w, IN.uv3.w);
                 return OUT;
             }
@@ -342,7 +342,7 @@ Shader "AetherStrand/HairV2_URP"
             float4 MotionFrag(MotionVaryings IN) : SV_Target
             {
                 ClipHatCulled(IN.hatMask);
-                float alpha = SampleHairAlphaWithMipBoost(IN.uv0, IN.cardKey);
+                float alpha = SampleHairAlphaCard(IN.uv0, IN.cardKey);
                 HairDepthCoverage(alpha, IN.positionOS);
 
                 if (unity_MotionVectorsParams.y == 0.0) return float4(0.0, 0.0, 0.0, 0.0);

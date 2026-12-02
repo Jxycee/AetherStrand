@@ -9,7 +9,7 @@ namespace AetherStrand.V2
     /// AetherStrand 2.0 — Canonical Vertex &amp; UV Schema (AET-24). Mirrors TypeScript `meshSchema.ts`
     /// (same layout; values agree within float32 tolerance, not bit for bit).
     /// - Position / Normal / Tangent : Real geometric normal + root-to-tip flow tangent (w = handedness)
-    /// - UV0 (Vector4)               : [cardU, coordU (0=root .. 1=tip), bakedAO, reserved(0)]
+    /// - UV0 (Vector4)               : [cardU, coordU (0=root .. 1=tip), bakedAO, lockStyle (0 unless LockStage; EncodeLockStyle)]
     /// - UV1 (Vector4)               : [rootU, rootV, shL0, perStrandSeed]
     /// - UV2 (Vector4)               : [octSmoothNx, octSmoothNy, ringU, ringV]
     /// - UV3 (Vector4)               : [shL1x, shL1y, shL1z, layerId]
@@ -52,6 +52,11 @@ namespace AetherStrand.V2
         public Vector4[] Uv3;
         public Color[] Colors;
         public int[] Indices;
+        /// <summary>Build-time only (not uploaded): per-vertex source normal for the smooth normal (lock shading); a zero
+        /// vector = the real card normal. Null = every vertex uses the real card normal.</summary>
+        public Vector3[] ShadeSource;
+        /// <summary>Build-time only: per-vertex dome blend for the smooth normal; below 0 = the dome config's.</summary>
+        public float[] ShadeBlend;
 
         public int VertexCount => Positions != null ? Positions.Length : 0;
 

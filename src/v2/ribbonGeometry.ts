@@ -68,6 +68,27 @@ export interface RibbonCardInput {
   seed: number;
   /** Atlas tile U range [uMin, uMax] in UV0.x (default [0, 1]) */
   atlasU?: [number, number];
+  /**
+   * Lock shading (lockStage.shade): the smooth shading normal turns across the card's width, from shadeRoundDeg
+   * toward one edge to shadeRoundDeg toward the other about the frame normal (written to mesh.shadeSource for the
+   * dome transfer). Absent or 0 = the real card normal, as before.
+   */
+  shadeRoundDeg?: number;
+  /** Dome blend for this card's smooth normal (mesh.shadeBlend); absent or <= 0 = the dome config's. */
+  shadeDomeBlend?: number;
+  /** Lock highlight weight 0..1 in UV0.w: the shader's highlights follow the card across its width. Absent = 0. */
+  lockHighlight?: number;
+  /** Solid lock core width, fraction of the card width (0..0.95, quantised to 0.05) for the shader. Absent = none. */
+  lockCore?: number;
+}
+
+/**
+ * UV0.w lock style: 2 * K + h, where K = round(core * 20) is the solid core width in steps of 0.05 (0 = no core) and
+ * h is the lock highlight weight 0..1. The hair shader decodes K = floor(w / 2), h = w - 2K. Cards without either = 0.
+ */
+export function encodeLockStyle(core: number, highlight: number): number {
+  const k = Math.max(0, Math.min(19, Math.round(Math.max(0, core) * 20)));
+  return 2 * k + Math.max(0, Math.min(1, highlight));
 }
 
 function normalize3(v: Vec3): Vec3 {
@@ -278,6 +299,11 @@ export function buildRibbonMesh(cards: readonly RibbonCardInput[]): CompiledHair
   }
 
   const mesh = allocateCompiledHairMesh(totalVerts, totalIndices);
+  // Lock shading inputs for the dome transfer, only when a card asks for them (meshes without it are unchanged).
+  if (cards.some((c) => (c.shadeRoundDeg ?? 0) > 0)) {
+    mesh.shadeSource = new Float32Array(totalVerts * 3);
+    mesh.shadeBlend = new Float32Array(totalVerts).fill(-1);
+  }
   let vCursor = 0;
   let iCursor = 0;
 
@@ -299,6 +325,8 @@ export function buildRibbonMesh(cards: readonly RibbonCardInput[]): CompiledHair
     const tipTaperPower = card.tipTaperPower ?? 1.35;
     const uMin = card.atlasU ? card.atlasU[0] : 0.0;
     const uMax = card.atlasU ? card.atlasU[1] : 1.0;
+    const roundRad = mesh.shadeSource && (card.shadeRoundDeg ?? 0) > 0 ? ((card.shadeRoundDeg as number) * Math.PI) / 180 : 0;
+    const lockStyle = encodeLockStyle(card.lockCore ?? 0, card.lockHighlight ?? 0);
 
     // Precompute normalized arc-length coordU [0..1]
     const arc = new Float32Array(n);
@@ -358,11 +386,20 @@ export function buildRibbonMesh(cards: readonly RibbonCardInput[]): CompiledHair
         mesh.tangents[v4 + 2] = f.tangent.z;
         mesh.tangents[v4 + 3] = 1.0;
 
-        // UV0: cardU, coordU, bakedAO (heuristic root darkening, ambient light only), reserved
+        // UV0: cardU, coordU, bakedAO (heuristic root darkening, ambient light only), lock style (encodeLockStyle)
         mesh.uv0[v4] = uMin + (uMax - uMin) * s.u;
         mesh.uv0[v4 + 1] = coordU;
         mesh.uv0[v4 + 2] = bakedAo;
-        mesh.uv0[v4 + 3] = 0.0;
+        mesh.uv0[v4 + 3] = lockStyle;
+
+        if (roundRad > 0 && mesh.shadeSource && mesh.shadeBlend) {
+          // Rounded lock: the shading normal turns with the position across the card (u 0 .. 1 = -round .. +round).
+          const a = (2 * s.u - 1) * roundRad, ca = Math.cos(a), sa = Math.sin(a);
+          mesh.shadeSource[v3] = f.normal.x * ca + f.binormal.x * sa;
+          mesh.shadeSource[v3 + 1] = f.normal.y * ca + f.binormal.y * sa;
+          mesh.shadeSource[v3 + 2] = f.normal.z * ca + f.binormal.z * sa;
+          mesh.shadeBlend[vCursor] = (card.shadeDomeBlend ?? 0) > 0 ? (card.shadeDomeBlend as number) : -1;
+        }
 
         // UV1: rootU, rootV, shL0, seed
         mesh.uv1[v4] = card.rootUv.x;

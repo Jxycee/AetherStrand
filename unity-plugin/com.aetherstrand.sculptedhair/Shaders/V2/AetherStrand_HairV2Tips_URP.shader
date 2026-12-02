@@ -113,7 +113,7 @@ Shader "AetherStrand/HairV2Tips_URP"
             float4 HairFragTips(VaryingsV2 IN, bool isFrontFace : SV_IsFrontFace) : SV_Target
             {
                 ClipHatCulled(IN.hatMask);
-                float alpha = SampleHairAlphaWithMipBoost(IN.uv0.xy, float2(IN.uv1.w, IN.uv3.w));
+                float alpha = SampleHairAlphaCard(IN.uv0, float2(IN.uv1.w, IN.uv3.w));
                 clip(alpha - _TipCutoff);
                 clip(_A2CCutoff - alpha);
                 return float4(ShadeHairForwardPlus(IN, isFrontFace), alpha);

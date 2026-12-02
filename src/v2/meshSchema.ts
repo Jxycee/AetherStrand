@@ -6,7 +6,7 @@
  * values agree within float32 tolerance, not bit for bit):
  *
  * - Position / Normal / Tangent : Real geometric normal (specular/transmission) + root-to-tip flow tangent (w = handedness)
- * - UV0 (float4)                : [cardU, coordU (0=root .. 1=tip), bakedAO, reserved(0)]
+ * - UV0 (float4)                : [cardU, coordU (0=root .. 1=tip), bakedAO, lockStyle (0 unless lockStage; ribbonGeometry encodeLockStyle)]
  * - UV1 (float4)                : [rootU, rootV, shL0, perStrandSeed]
  * - UV2 (float4)                : [octSmoothNx, octSmoothNy, ringU, ringV] (uncompressed oct-encoded smoothed normal + front-ortho highlight UV)
  * - UV3 (float4)                : [shL1x, shL1y, shL1z, layerId] (offline L1 SH self-shadow or bent normal + CardLayerId)
@@ -64,7 +64,7 @@ export interface CompiledHairMesh {
   normals: Float32Array;
   /** Root-to-tip flow tangents (xyz + handedness w); length = vertexCount * 4 */
   tangents: Float32Array;
-  /** UV0: [cardU, coordU, bakedAO (ambient only), reserved]; length = vertexCount * 4 */
+  /** UV0: [cardU, coordU, bakedAO (ambient only), lockStyle (encodeLockStyle; 0 unless lockStage)]; length = vertexCount * 4 */
   uv0: Float32Array;
   /** UV1: [rootU, rootV, shL0 (direct only, 1 when unbaked), seed]; length = vertexCount * 4 */
   uv1: Float32Array;
@@ -76,6 +76,13 @@ export interface CompiledHairMesh {
   colors: Float32Array;
   /** Triangle indices */
   indices: Uint32Array;
+  /**
+   * Build-time only (not exported): per-vertex source normal for the smooth normal (lock shading), length =
+   * vertexCount * 3; a zero vector = the real card normal. Absent = every vertex uses the real card normal.
+   */
+  shadeSource?: Float32Array;
+  /** Build-time only: per-vertex dome blend for the smooth normal; below 0 = the dome config's. Absent = all default. */
+  shadeBlend?: Float32Array;
 }
 
 export function allocateCompiledHairMesh(

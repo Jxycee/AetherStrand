@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "presetId": "undercut_locks_v2",
   "displayName": "Short-Lock Undercut Fade",
-  "description": "AetherStrand 2.0 short cut built on the short-lock stage: about 32 wide-root locks tapering to points, lifted off the scalp along a sweep from the crown whorl and laid along a shell above the head (fringe up and forward, crown back, nape down and back); the fringe lift covers the front 35 degrees around the head, so the temples sweep back with the crown instead of standing up. The hairline row keeps its own guides. Locks at the undercut stop at a ledge above the fade; the fringe runs on over the hairline. Thin child strands sit under the locks; the sides and nape keep the clipper fade.",
+  "description": "AetherStrand 2.0 short cut built on the short-lock stage: about 32 wide-root locks tapering to points, lifted off the scalp along a sweep from the crown whorl and laid along a shell above the head (fringe up and forward, crown back, nape down and back); the fringe lift covers the front 35 degrees around the head, so the temples sweep back with the crown instead of standing up. The hairline row keeps its own guides. Locks at the undercut stop at a ledge above the fade; the fringe runs on over the hairline. Each lock is one solid body (a solid core under the tile's strands, narrowing to its point) that overlaps its neighbours and shades as one rounded body with its own highlight; thin strand cards sit under the locks. The sides and nape keep the clipper fade.",
   "seed": 20261127,
   "useCustomScalpSurface": true,
   "useCustomHeadSdf": true,
@@ -1611,6 +1611,18 @@
       "fringe": 0.15,
       "crown": 0.04,
       "nape": 0.02
+    }
+  },
+  "lockStage": {
+    "cleanTips": 0,
+    "body": {
+      "overlap": 1.5,
+      "strandChildren": true,
+      "core": 0.6
+    },
+    "shade": {
+      "roundDeg": 45,
+      "highlight": 1
     }
   }
 }

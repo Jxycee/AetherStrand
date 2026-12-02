@@ -249,6 +249,46 @@ namespace AetherStrand.V2
         /// blue-noise radius). Between, that share of the children is merged and the card widens by the same share.
         /// Fade-zone guides and InnerMass are unchanged.</summary>
         public double CleanTips;
+        /// <summary>Lock bodies: each main lock reads as one solid shape over its neighbours. Overlap 0 = off.</summary>
+        public LockBodyConfig Body;
+        /// <summary>Lock shading: each lock shades as one rounded body with its own highlight. RoundDeg 0 = off.</summary>
+        public LockShadeConfig Shade;
+    }
+
+    /// <summary>
+    /// Lock bodies (AET-45): one wide card per main lock, laid over its neighbours, with thin strand cards as detail
+    /// under it. Mirrors LockBodyConfig in universalCompiler.ts.
+    /// </summary>
+    [Serializable]
+    public struct LockBodyConfig
+    {
+        /// <summary>A main-lock card is at least Overlap x its blue-noise root radius wide (1 meets the neighbouring
+        /// lock at the root, above 1 overlaps it). Wider authored widths are kept. 0 or below = off.</summary>
+        public double Overlap;
+        /// <summary>Children of main locks draw from the strand tiles (StrandCards layer) instead of the lock tiles.</summary>
+        public bool StrandChildren;
+        /// <summary>Solid core, fraction of the card's width (0..0.95, steps of 0.05): the hair shader fills that middle
+        /// band of a main-lock card opaque under the tile's strands: along the card's edges to 60 % of its length, then
+        /// narrowing to a point at 95 %. Carried in UV0.w (AetherStrandRibbonGeometry.EncodeLockStyle). 0 = the tile's
+        /// alpha only.</summary>
+        public double Core;
+    }
+
+    /// <summary>
+    /// Lock shading (AET-26): the smooth shading normal (UV2.xy) of a main-lock card and its children turns across the
+    /// card's width by +-RoundDeg about the card's centre normal before the dome blend, so each lock shades as a rounded
+    /// body. Mirrors LockShadeConfig in universalCompiler.ts.
+    /// </summary>
+    [Serializable]
+    public struct LockShadeConfig
+    {
+        /// <summary>Turn of the shading normal at the card's edges, degrees (0 = off).</summary>
+        public double RoundDeg;
+        /// <summary>Dome blend for these cards; 0 or below = the preset's DomeNormals.DomeBlend.</summary>
+        public double DomeBlend;
+        /// <summary>0..1 (absent = 0), written to UV0.w of these cards: the hair shader's highlights take the rounded
+        /// smooth normal and fade toward the card's side edges, so each lock carries one highlight shaped to it.</summary>
+        public double Highlight;
     }
 
     /// <summary>
@@ -2170,6 +2210,10 @@ namespace AetherStrand.V2
             InnerMassConfig im = preset.InnerMass;
             double childWidth = preset.ChildCards.WidthScale > 0.0 ? preset.ChildCards.WidthScale : 1.0;
             double lockClean = LockCleanShare(preset);
+            LockBodyConfig lockBody = preset.LockStage.Body;
+            bool hasLockBody = lockBody.Overlap > 0.0;
+            LockShadeConfig lockShade = preset.LockStage.Shade;
+            bool hasLockShade = lockShade.RoundDeg > 0.0;
             ScalpFieldGrid2D sf = preset.ScalpFields;
             double[] tipGrid = style.TipTaperGrid != null && style.TipTaperGrid.Length == sf.Width * sf.Height ? style.TipTaperGrid : null;
 
@@ -2262,6 +2306,11 @@ namespace AetherStrand.V2
                 else if (g.ParentIndex >= 0) cardWidth *= childWidth;
                 // Clean locks: a main-lock guide's card takes the width of the clump whose children were merged into it.
                 else if (!isFade && lockClean > 0.0) cardWidth += lockClean * 2.0 * preset.ChildCards.Spread * g.RootRadius;
+                // Lock bodies: a main lock is at least Overlap x its root spacing wide, so neighbouring locks overlap.
+                bool isMainLock = !isInner && !isFade && g.ParentIndex < 0;
+                if (isMainLock && hasLockBody) cardWidth = Math.Max(cardWidth, lockBody.Overlap * g.RootRadius);
+                // Children of main locks are strand detail under the lock body: they draw from the strand tiles.
+                bool strandChild = !isInner && !isFade && g.ParentIndex >= 0 && hasLockBody && lockBody.StrandChildren;
                 // InnerMass edges stay in the main-lock zone: the ribbon narrows where the zone edge is closer
                 // than half its width (the centre line was already cut at the edge).
                 double[] pointMaxWidth = isInner ? InnerMassWidthCaps(preset, surface, g.Points, frames, cardWidth) : null;
@@ -2284,9 +2333,14 @@ namespace AetherStrand.V2
                     BluntTip = style.BluntTip,
                     ScalpAlignBias = alignBias,
                     CrossSection = layFlat ? CrossSectionType.Flat2 : style.CrossSection,
-                    LayerId = isInner ? CardLayerId.InnerMass : isFade ? CardLayerId.FadeCaps : CardLayerId.MainLocks,
+                    LayerId = isInner ? CardLayerId.InnerMass : isFade ? CardLayerId.FadeCaps : strandChild ? CardLayerId.StrandCards : CardLayerId.MainLocks,
                     RootUv = g.RootUv,
                     Seed = g.Seed,
+                    // Lock shading: each main lock shades as one rounded body with its own highlight.
+                    ShadeRoundDeg = isMainLock && hasLockShade ? lockShade.RoundDeg : 0.0,
+                    ShadeDomeBlend = isMainLock && hasLockShade ? lockShade.DomeBlend : 0.0,
+                    LockHighlight = isMainLock && hasLockShade ? Mathd.Clamp01(lockShade.Highlight) : 0.0,
+                    LockCore = isMainLock && hasLockBody && lockBody.Core > 0.0 ? lockBody.Core : 0.0,
                     AtlasURange = new Vector2d(0.0, 1.0),
                     PointMaxWidth = pointMaxWidth,
                     Frames = frames
@@ -2303,6 +2357,8 @@ namespace AetherStrand.V2
 
             // Step 7: Smooth-Dome dual normal transfer into UV2 (AET-26)
             AetherStrandDomeNormals.ApplySmoothDomeDualNormals(mesh, domeNormals);
+            mesh.ShadeSource = null;
+            mesh.ShadeBlend = null;
 
             // Step 8: Validation & metrics
             double minVertexSdf = double.PositiveInfinity;
@@ -2370,6 +2426,8 @@ namespace AetherStrand.V2
                 }
                 var mesh = AetherStrandRibbonGeometry.BuildRibbonMesh(survivors);
                 AetherStrandDomeNormals.ApplySmoothDomeDualNormals(mesh, domeNormals);
+                mesh.ShadeSource = null;
+                mesh.ShadeBlend = null;
                 result.Lods[level] = (plan, mesh);
             }
         }

@@ -62,7 +62,15 @@ namespace AetherStrand.V2
                 Vector3d dn = SampleDomeNormal(pos, cfg);
                 // The transfer starts from the packed position and geometric normal.
                 Vector3d geometricNormal = data.Normals[i];
-                Vector3d blended = geometricNormal * invBlend + dn * blend;
+                double b = blend, ib = invBlend;
+                // Lock shading: a rounded per-lock source normal and its own dome blend, where the mesh carries them.
+                if (data.ShadeSource != null && (data.ShadeSource[i].x != 0f || data.ShadeSource[i].y != 0f || data.ShadeSource[i].z != 0f))
+                {
+                    geometricNormal = data.ShadeSource[i];
+                    float own = data.ShadeBlend != null ? data.ShadeBlend[i] : -1f;
+                    if (own > 0f) { b = Math.Min(1.0, own); ib = 1.0 - b; }
+                }
+                Vector3d blended = geometricNormal * ib + dn * b;
                 Vector2d oct = AetherStrandMeshSchema.EncodeOctNormal64(blended);
 
                 double ringU = Mathd.Clamp01((pos.x - cfg.DomeCenter.x) * invW + 0.5);

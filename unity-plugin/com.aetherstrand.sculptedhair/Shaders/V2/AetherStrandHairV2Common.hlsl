@@ -83,7 +83,7 @@ struct AttributesV2
     float4 positionOS : POSITION;
     float3 normalOS   : NORMAL;     // Real geometric normal N_geo
     float4 tangentOS  : TANGENT;    // Root-to-tip flow tangent T
-    float4 uv0        : TEXCOORD0;  // [cardU, coordU (0=root..1=tip), bakedAO (ambient only), reserved]
+    float4 uv0        : TEXCOORD0;  // [cardU, coordU (0=root..1=tip), bakedAO (ambient only), lockStyle (0 unless lockStage)]
     float4 uv1        : TEXCOORD1;  // [rootU, rootV, shL0 (direct only), perStrandSeed]
     float4 uv2        : TEXCOORD2;  // [octSmoothNx, octSmoothNy, ringU, ringV]
     float4 uv3        : TEXCOORD3;  // [shL1x, shL1y, shL1z, CardLayerId]
@@ -198,6 +198,29 @@ float SampleHairAlphaWithMipBoost(float2 uv0, float2 cardKey)
     float mipLevel = max(0.0, 0.5 * log2(max(deltaMaxSq, 1.0)));
 
     return saturate(rawAlpha * (1.0 + mipLevel * _MipCoverageScale));
+}
+
+// Lock style in UV0.w (lockStage; ribbonGeometry.ts encodeLockStyle): 2 * K + h, K = solid core width in steps of 0.05
+// of the card's width (0 = none), h = lock highlight weight 0..1. Cards without a lock stage carry 0.
+float AS_LockCoreSteps(float lockStyle) { return floor(lockStyle * 0.5); }
+float AS_LockHighlight(float lockStyle) { return saturate(lockStyle - 2.0 * floor(lockStyle * 0.5)); }
+
+// Solid lock core (lockStage.body.core): a middle band of the card, K * 0.05 of its width. Its edges follow the card's
+// edges from the root to 60 % of its length (the mesh's taper makes the lock's outline there), then it narrows to a
+// point at 95 %, so each lock ends in one point and the tile's strands break up its edges and the tip.
+float AS_LockCoreAlpha(float4 uv0)
+{
+    float k = AS_LockCoreSteps(uv0.w);
+    if (k < 0.5) return 0.0;
+    float halfW = k * 0.025 * saturate((0.95 - uv0.y) / 0.35);
+    float d = abs(saturate(uv0.x) - 0.5);
+    return 1.0 - smoothstep(halfW - 0.03, halfW + 0.01, d);
+}
+
+// Card alpha: the atlas tile (with the mip coverage boost) and, on lock-stage cards, the solid lock core under it.
+float SampleHairAlphaCard(float4 uv0, float2 cardKey)
+{
+    return max(SampleHairAlphaWithMipBoost(uv0.xy, cardKey), AS_LockCoreAlpha(uv0));
 }
 
 float GolusSharpenAlpha(float alpha, float cutoff)
@@ -330,7 +353,8 @@ float3 EvaluateHairLight(
     float3 albedo,
     float strandJitter,
     float2 ringUV,
-    float shOcclusion)
+    float shOcclusion,
+    float specScale)
 {
     float3 L = AS_SafeNormalize(light.direction, N_smooth);
     float3 H = AS_SafeNormalize(L + V, N_smooth);
@@ -400,7 +424,7 @@ float3 EvaluateHairLight(
 
     // Direct light is occluded only by shadows and the L1 SH term (shOcclusion inside atten).
     // bakedAO is ambient-only (see ShadeHairForwardPlus), so nothing is occluded twice.
-    return (finalDiffuse + specularSum * saturate(ndlGeo * 0.5 + 0.5)) * light.color * atten;
+    return (finalDiffuse + specularSum * specScale * saturate(ndlGeo * 0.5 + 0.5)) * light.color * atten;
 }
 
 // ---------------------------------------------------------------------
@@ -441,6 +465,19 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
     float shiftTex = SAMPLE_TEXTURE2D(_ShiftMap, sampler_ShiftMap, TRANSFORM_TEX(IN.uv0.xy, _ShiftMap)).r - 0.5;
     float strandJitter = ((perStrandSeed - 0.5) * 2.0 + shiftTex) * _StrandJitterAmp;
 
+    // One highlight per lock (lockStage.shade.highlight, UV0.w): on these cards the highlights take the lock's rounded
+    // smooth normal instead of the card's own tilt, keep no per-strand jitter, and fade toward the card's side edges,
+    // so each lock carries one highlight shaped to it. Other cards (h = 0) are shaded exactly as before.
+    float specScale = 1.0;
+    float lockH = AS_LockHighlight(IN.uv0.w);
+    if (lockH > 0.0)
+    {
+        N_geo = AS_SafeNormalize(lerp(N_geo, N_smooth, lockH), N_smooth);
+        strandJitter *= 1.0 - lockH;
+        float lockU = saturate(IN.uv0.x);
+        specScale = lerp(1.0, smoothstep(0.0, 0.4, lockU) * smoothstep(0.0, 0.4, 1.0 - lockU), lockH);
+    }
+
     // Main directional light
     float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
     Light mainLight = GetMainLight(shadowCoord, IN.positionWS, half4(1, 1, 1, 1));
@@ -455,7 +492,7 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
         if (_HairDebugView < 12.5) return AS_HairDiffuseApprox(albedo, N_smooth, T_flow, Ld, HairDiffuseStyle()) * mainLight.color * lightScale;
         if (_HairDebugView < 13.5)
             return AS_HairHighlightsApprox(T_flow, N_geo, N_smooth, V, Ld, albedo, strandJitter, HairHighlightStyle())
-                * saturate(dot(N_geo, Ld) * 0.5 + 0.5) * mainLight.color * lightScale;
+                * specScale * saturate(dot(N_geo, Ld) * 0.5 + 0.5) * mainLight.color * lightScale;
         if (_HairDebugView < 14.5) return SampleSH(N_smooth) * albedo * lerp(1.0, bakedAO, _BakedAOStrength);
         if (_HairDebugView < 15.5) return HairShVisibility(IN, Ld).xxx;
         if (_HairDebugView < 16.5) return N_smooth * 0.5 + 0.5;
@@ -476,15 +513,15 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
             float2 tc = aUV * _AlphaMap_TexelSize.zw;
             float mip = max(0.0, 0.5 * log2(max(max(dot(ddx(tc), ddx(tc)), dot(ddy(tc), ddy(tc))), 1.0)));
             if (_HairDebugView < 26.5) return (mip / 8.0).xxx;
-            return SampleHairAlphaWithMipBoost(IN.uv0.xy, float2(IN.uv1.w, IN.uv3.w)).xxx;
+            return SampleHairAlphaCard(IN.uv0, float2(IN.uv1.w, IN.uv3.w)).xxx;
         }
         return AS_HairHighlightsApprox(T_flow, N_geo, N_smooth, V, Ld, albedo, strandJitter, HairHighlightStyle())
-            * saturate(dot(N_geo, Ld) * 0.5 + 0.5) * mainLight.color;
+            * specScale * saturate(dot(N_geo, Ld) * 0.5 + 0.5) * mainLight.color;
     }
 
     float3 color = EvaluateHairLight(
         mainLight, N_geo, N_smooth, T_flow, V,
-        albedo, strandJitter, IN.ringUV, HairShVisibility(IN, mainLight.direction));
+        albedo, strandJitter, IN.ringUV, HairShVisibility(IN, mainLight.direction), specScale);
 
     // Indirect SH ambient
     float3 ambientSH = SampleSH(N_smooth) * albedo * lerp(1.0, bakedAO, _BakedAOStrength);
@@ -505,7 +542,7 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
                 Light dirLight = GetAdditionalLight(dirIndex, IN.positionWS, half4(1, 1, 1, 1));
                 color += EvaluateHairLight(
                     dirLight, N_geo, N_smooth, T_flow, V,
-                    albedo, strandJitter, IN.ringUV, HairShVisibility(IN, dirLight.direction));
+                    albedo, strandJitter, IN.ringUV, HairShVisibility(IN, dirLight.direction), specScale);
             }
         #endif
 
@@ -514,7 +551,7 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
             Light addLight = GetAdditionalLight(lightIndex, IN.positionWS, half4(1, 1, 1, 1));
             color += EvaluateHairLight(
                 addLight, N_geo, N_smooth, T_flow, V,
-                albedo, strandJitter, IN.ringUV, HairShVisibility(IN, addLight.direction));
+                albedo, strandJitter, IN.ringUV, HairShVisibility(IN, addLight.direction), specScale);
         LIGHT_LOOP_END
     #endif
 

@@ -40,6 +40,15 @@ namespace AetherStrand.V2
         public Vector2d? AtlasURange;
         /// <summary>Optional per-point cap on the full ribbon width (after taper). Null = no cap.</summary>
         public double[] PointMaxWidth;
+        /// <summary>Lock shading (LockStage.Shade): the smooth shading normal turns across the card's width by
+        /// +-ShadeRoundDeg about the frame normal (CompiledHairMeshData.ShadeSource). 0 = the real card normal.</summary>
+        public double ShadeRoundDeg;
+        /// <summary>Dome blend for this card's smooth normal; 0 or below = the dome config's.</summary>
+        public double ShadeDomeBlend;
+        /// <summary>Lock highlight weight 0..1 in UV0.w (see EncodeLockStyle).</summary>
+        public double LockHighlight;
+        /// <summary>Solid lock core width, fraction of the card width, in UV0.w (see EncodeLockStyle). 0 = none.</summary>
+        public double LockCore;
         internal RibbonFrame[] Frames;
     }
 
@@ -165,6 +174,17 @@ namespace AetherStrand.V2
             }
         }
 
+        /// <summary>
+        /// UV0.w lock style: 2 * K + h, where K = round(core * 20) is the solid core width in steps of 0.05 (0 = no core)
+        /// and h is the lock highlight weight 0..1. The hair shader decodes K = floor(w / 2), h = w - 2K. Mirrors
+        /// encodeLockStyle in ribbonGeometry.ts.
+        /// </summary>
+        public static double EncodeLockStyle(double core, double highlight)
+        {
+            double k = Math.Max(0.0, Math.Min(19.0, Math.Round(Math.Max(0.0, core) * 20.0, MidpointRounding.AwayFromZero)));
+            return 2.0 * k + Math.Max(0.0, Math.Min(1.0, highlight));
+        }
+
         public static CompiledHairMeshData BuildRibbonMesh(IReadOnlyList<RibbonCardInput> cards)
         {
             return BuildRibbonMesh(cards, null);
@@ -184,6 +204,15 @@ namespace AetherStrand.V2
             }
 
             var data = new CompiledHairMeshData(totalVerts, totalIndices);
+            // Lock shading inputs for the dome transfer, only when a card asks for them (meshes without it are unchanged).
+            bool anyShade = false;
+            for (int k = 0; k < cards.Count; k++) if (cards[k].ShadeRoundDeg > 0.0) { anyShade = true; break; }
+            if (anyShade)
+            {
+                data.ShadeSource = new Vector3[totalVerts];
+                data.ShadeBlend = new float[totalVerts];
+                for (int i = 0; i < totalVerts; i++) data.ShadeBlend[i] = -1f;
+            }
             int vCursor = 0, iCursor = 0;
 
             for (int k = 0; k < cards.Count; k++)
@@ -202,6 +231,8 @@ namespace AetherStrand.V2
                 double tipTaperPower = card.TipTaperPower ?? DefaultTipTaperPower;
                 double uMin = card.AtlasURange?.x ?? 0.0;
                 double uMax = card.AtlasURange?.y ?? 1.0;
+                double roundRad = data.ShadeSource != null && card.ShadeRoundDeg > 0.0 ? card.ShadeRoundDeg * Math.PI / 180.0 : 0.0;
+                float lockStyle = (float)EncodeLockStyle(card.LockCore, card.LockHighlight);
 
                 // TS stores the cumulative samples in a Float32Array but keeps the total in binary64.
                 var arc = new float[n];
@@ -234,7 +265,14 @@ namespace AetherStrand.V2
                         data.Positions[vCursor] = (p + f.Binormal * (s.Bx * w) + f.Normal * (s.Ny * w)).ToUnityVector();
                         data.Normals[vCursor] = (f.Binormal * s.Nbx + f.Normal * s.Nny).Normalized.ToUnityVector();
                         data.Tangents[vCursor] = new Vector4((float)f.Tangent.x, (float)f.Tangent.y, (float)f.Tangent.z, 1f);
-                        data.Uv0[vCursor] = new Vector4((float)(uMin + (uMax - uMin) * s.U), (float)coordU, (float)bakedAo, 0f);
+                        data.Uv0[vCursor] = new Vector4((float)(uMin + (uMax - uMin) * s.U), (float)coordU, (float)bakedAo, lockStyle);
+                        if (roundRad > 0.0)
+                        {
+                            // Rounded lock: the shading normal turns with the position across the card (u 0 .. 1 = -round .. +round).
+                            double a = (2.0 * s.U - 1.0) * roundRad;
+                            data.ShadeSource[vCursor] = (f.Normal * Math.Cos(a) + f.Binormal * Math.Sin(a)).ToUnityVector();
+                            data.ShadeBlend[vCursor] = card.ShadeDomeBlend > 0.0 ? (float)card.ShadeDomeBlend : -1f;
+                        }
                         // Unbaked L1 SH is neutral: shL0 = 1, shL1 = 0 (red-team fix 2b). The baker overwrites both.
                         data.Uv1[vCursor] = new Vector4((float)card.RootUv.x, (float)card.RootUv.y, 1f, (float)card.Seed);
                         data.Uv3[vCursor] = new Vector4(0f, 0f, 0f, (float)card.LayerId);
