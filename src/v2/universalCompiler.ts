@@ -386,6 +386,12 @@ export interface ShortLockLiftConfig {
   nape: number;
   /** 0..1: share of the pitch the lock has lost by its tip (it bends back toward the head). */
   bend: number;
+  /**
+   * Fringe width: the fringe weight fades out between this angle and 20 degrees past it, measured round the head from
+   * straight ahead (the root's scalp normal seen from above), so the temples take crown lift and height instead of
+   * rising sideways with the fringe. Absent or <= 0 = no limit.
+   */
+  fringeHalfAngle?: number;
 }
 
 /** Sweep field: locks run outward from the whorl at (u, v) in canonical scalp coordinates, turned turnDeg about the scalp normal. */
@@ -1401,7 +1407,10 @@ export function generateShortLocks(
     // back = fringe, the forehead included, where the sweep runs down it; the back of the head (normal facing back)
     // with a sweep running down = nape; the rest = crown. On top of the head a forward sweep is crown hair running
     // toward the fringe.
-    const wFringe = smoothstep(0.25, 0.6, n0.z) * smoothstep(-0.2, 0.3, r.z);
+    const halfAngle = sl.lift?.fringeHalfAngle ?? 0;
+    const aroundDeg = (Math.atan2(Math.abs(n0.x), n0.z) * 180) / Math.PI;
+    const wFringe = smoothstep(0.25, 0.6, n0.z) * smoothstep(-0.2, 0.3, r.z)
+      * (halfAngle > 0 ? 1 - smoothstep(halfAngle, halfAngle + 20, aroundDeg) : 1);
     const wNape = smoothstep(0.2, 0.8, -r.y) * smoothstep(0.1, 0.4, -n0.z) * (1 - wFringe);
     const pitchDeg = lift.fringe * wFringe + lift.nape * wNape + lift.crown * (1 - wFringe - wNape)
       + (rPitch - 0.5) * sl.jitterDeg;

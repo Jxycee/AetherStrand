@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "presetId": "undercut_locks_v2",
   "displayName": "Short-Lock Undercut Fade",
-  "description": "AetherStrand 2.0 short cut built on the short-lock stage: about 70 wide-root locks tapering to points, lifted off the scalp along a sweep from the crown whorl and laid along a shell above the head (fringe up and forward, crown back, nape down and back). Locks at the undercut stop at a ledge above the fade; the fringe runs on over the hairline. Thin child strands sit under the locks; the sides and nape keep the clipper fade.",
+  "description": "AetherStrand 2.0 short cut built on the short-lock stage: about 32 wide-root locks tapering to points, lifted off the scalp along a sweep from the crown whorl and laid along a shell above the head (fringe up and forward, crown back, nape down and back); the fringe lift covers the front 35 degrees around the head, so the temples sweep back with the crown instead of standing up. The hairline row keeps its own guides. Locks at the undercut stop at a ledge above the fade; the fringe runs on over the hairline. Thin child strands sit under the locks; the sides and nape keep the clipper fade.",
   "seed": 20261127,
   "useCustomScalpSurface": true,
   "useCustomHeadSdf": true,
@@ -1587,7 +1587,7 @@
     "scalpEdgeOutward": 0.4
   },
   "shortLocks": {
-    "lockCount": 70,
+    "lockCount": 32,
     "rootWidth": 0.1,
     "tipPoint": 0.95,
     "lengthScale": 1.3,
@@ -1595,7 +1595,8 @@
       "fringe": 90,
       "crown": 14,
       "nape": 6,
-      "bend": 0.5
+      "bend": 0.5,
+      "fringeHalfAngle": 35
     },
     "sweep": {
       "u": 0.0,
@@ -1605,6 +1606,7 @@
     "jitterDeg": 2,
     "childSink": 0.006,
     "ledge": 0.04,
+    "keepRow": true,
     "height": {
       "fringe": 0.15,
       "crown": 0.04,

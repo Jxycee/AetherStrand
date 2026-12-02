@@ -316,6 +316,11 @@ namespace AetherStrand.V2
         public double Nape;
         /// <summary>0..1: share of the pitch the lock has lost by its tip (it bends back toward the head).</summary>
         public double Bend;
+        /// <summary>
+        /// Fringe width: the fringe weight fades out between this angle and 20 degrees past it, measured round the head
+        /// from straight ahead, so the temples take crown lift and height. Zero or below (absent) = no limit.
+        /// </summary>
+        public double FringeHalfAngle;
     }
 
     /// <summary>Sweep field: locks run outward from the whorl at (U, V) in canonical scalp coordinates, turned TurnDeg about the scalp normal.</summary>
@@ -1607,7 +1612,10 @@ namespace AetherStrand.V2
                 r = ShortLockNormalize(r * Math.Cos(yaw) + Vector3d.Cross(n0, r) * Math.Sin(yaw));
                 // Region by root and sweep: the front of the head with a sweep not running back = fringe (the forehead
                 // included, where the sweep runs down it); the back of the head sweeping down = nape; the rest = crown.
-                double wFringe = Smoothstep(0.25, 0.6, n0.z) * Smoothstep(-0.2, 0.3, r.z);
+                double halfAngle = sl.Lift.FringeHalfAngle;
+                double aroundDeg = Math.Atan2(Math.Abs(n0.x), n0.z) * 180.0 / Math.PI;
+                double wFringe = Smoothstep(0.25, 0.6, n0.z) * Smoothstep(-0.2, 0.3, r.z)
+                    * (halfAngle > 0.0 ? 1.0 - Smoothstep(halfAngle, halfAngle + 20.0, aroundDeg) : 1.0);
                 double wNape = Smoothstep(0.2, 0.8, -r.y) * Smoothstep(0.1, 0.4, -n0.z) * (1.0 - wFringe);
                 double pitchDeg = sl.Lift.Fringe * wFringe + sl.Lift.Nape * wNape + sl.Lift.Crown * (1.0 - wFringe - wNape)
                     + (rPitch - 0.5) * sl.JitterDeg;
