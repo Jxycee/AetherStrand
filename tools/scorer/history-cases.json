@@ -1,0 +1,28 @@
+{
+  "comparisons": [
+    {
+      "name": "undercut front before and after short spike-lock stage",
+      "style": "undercutFade",
+      "before": "og4",
+      "after": "sl11",
+      "views": ["front"],
+      "evidence": "og4 is the earlier undercut; sl11 is the committed short-lock preset identified in pushed og15d_outline_gate_tobin.png (f796e0a). Compare ordering only."
+    },
+    {
+      "name": "reviewed tighter undercut front silhouette",
+      "style": "undercutFade",
+      "before": "og16",
+      "after": "og17",
+      "views": ["front"],
+      "evidence": "bdd8dca and AET-45 review dated Dec 1: the comb over the forehead is gone and the front silhouette is tighter and closer. Both use the shared-framing capture fix."
+    },
+    {
+      "name": "simplified clean-lock hime over earlier hime",
+      "style": "nobleHime",
+      "before": "hime7",
+      "after": "himeS4",
+      "views": ["front", "34", "side", "back"],
+      "evidence": "hime7 is the earlier noble hime (ed82b60); himeS4 is the pointed-bang simplified hime recorded in 756a5a4 and pushed og11_simple_hime_pointed_bangs.png."
+    }
+  ]
+}

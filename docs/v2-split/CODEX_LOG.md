@@ -27,6 +27,123 @@ The first hime pass missed three views. Its lowest hair IoU was 0.93546, and 3,7
 
 The two jobs exported byte-identical Tobin fit samples, binding surfaces and render geometry including scalp UVs. Frozen files live in `tools/scorer/heads/`. `tools/scorer/cameras/tobin.json` is the hime manifest, whose framing has room for the longer cards. Reports and hair, silhouette, cards and paint overlays are in `work/scorer/stop1/`. The existing outline-gate test passed. Stop 2 awaits the next go-ahead. [Unity texture filtering documentation](https://docs.unity3d.com/jp/current/ScriptReference/Texture-anisoLevel.html)
 
+### 2026-12-03 · Stop 3 · CLI, evaluator protection, bundle, E/F/G
+
+Built on scorer/stop2 from 0b74829. Compiler and both training presets are unchanged in this delivery. Added the Node-native CLI, byte-hash inventory, candidate protection, editable dependency-free bundle and history diagnostics. No term formula, numeric threshold, anchor, camera, head export or existing reference was changed. The only evaluate.ts change adds optional overlays and the existing unweighted dome-normal proxy to the output path.
+
+The CLI prints one JSON line with total, perStyle, terms, guards and evaluatorHash. It writes score.json plus per-seed/view outline, tips, flow and lock-ID PNGs. Timings are deliberately separate in timings.json so the entire score output can repeat bit for bit. Production terms remain bounded; every unclamped term is also reported, including disabled hime detail diagnostics.
+
+Evaluator protection runs before candidate code loads: frozen scorer, references, shared helpers and atlas must match the trusted evaluator, including added/deleted files. Candidate compiler identity reads and known style-name literals are rejected. The expected evaluator hash must be pinned outside the candidate. Frozen evaluator code/inputs are checked again afterward. The separate candidate supplies compiler code and training presets; scoring code and reference data always come from the frozen evaluator. This is an evaluator integrity policy, not an OS sandbox for hostile code.
+
+Jaycee selected the supplied mullet as the next training style after Stop 3. The original image is saved unchanged at tools/hair-blocks/refs/mullet_game_views.png (SHA256 6F7294DFAFA9AA72E30908861267807987C011D7CE27ED2E98285B17E4D899DE). It has no new preset, landmarks or anchors yet, and is not added to styles.json. The two separately supplied layered-fringe sheets are held out. Their raw pixels stay in ignored private storage work/scorer/private-held-out/, outside Git and the search bundle. reference-roles.json fixes their digests: on-head F2E6D4B8BADAE2FDC15B2DCC6894F8966BB761B305A9D86472C0E1AC3EC4E7D0; hair-only E198F1740D9342CD934743797A1A5CE37CF9457E08FAA576797A0B1840069B9D. Search mode requires these private inputs and a supplied frozen held-out preset. No held-out preset has been supplied, so searchReady remains false and search/candidate scoring is blocked. No search or Qualia run occurred.
+
+E: current-metric ordering only. Captures were identified from the pushed og15/og11 sheets and commits f796e0a / 756a5a4. The additional og16-to-og17 front comparison comes from the explicitly positive AET-45 visual review of bdd8dca. The later AET-45 correction about mixed capture framing was read before reporting; the old numeric values are not pass targets. Raw archive source: C:/Dev/scratch/AetherStrand-v2/docs/previews/v2-slice2/work. Copies under work/scorer/stop3/history-inputs/ retain the original manifest/mask bytes. The report records their SHA256 values.
+
+| Historical comparison | Earlier capture | Later capture | Earlier current Outline | Later current Outline | Ranking |
+| --- | --- | --- | ---: | ---: | --- |
+| undercut front before and after short spike-lock stage | og4 | sl11 | -0.344317281 | -0.343168083 | pass |
+| reviewed tighter undercut front silhouette | og16 | og17 | -0.288235388 | -0.196835505 | pass |
+| simplified clean-lock hime over earlier hime | hime7 | himeS4 | 0.285370231 | 0.297165897 | pass |
+
+All three archived-mask ranking orders pass. E is still partial as calibrated-capture reproduction: the six legacy manifests do not record atlas, MSAA or anisotropic-filtering mode. The strict capture loader rejects them. Their scores above are labelled historical-mask diagnostics, not admitted as calibrated atlas-1 / MSAA-1 inputs. No missing metadata was fabricated and no archived reference/mask was replaced. These captures cannot be reproduced as calibrated inputs from the retained evidence:
+
+- og4: Cannot reproduce as a calibrated capture: Capture requires atlas=1, msaa=1 and anisotropicFiltering=ForceEnable. Recapture missing or incompatible metadata.
+- sl11: Cannot reproduce as a calibrated capture: Capture requires atlas=1, msaa=1 and anisotropicFiltering=ForceEnable. Recapture missing or incompatible metadata.
+- og16: Cannot reproduce as a calibrated capture: Capture requires atlas=1, msaa=1 and anisotropicFiltering=ForceEnable. Recapture missing or incompatible metadata.
+- og17: Cannot reproduce as a calibrated capture: Capture requires atlas=1, msaa=1 and anisotropicFiltering=ForceEnable. Recapture missing or incompatible metadata.
+- hime7: Cannot reproduce as a calibrated capture: Capture requires atlas=1, msaa=1 and anisotropicFiltering=ForceEnable. Recapture missing or incompatible metadata.
+- himeS4: Cannot reproduce as a calibrated capture: Capture requires atlas=1, msaa=1 and anisotropicFiltering=ForceEnable. Recapture missing or incompatible metadata.
+
+F: **pass**. Two complete runs on Node v22.23.5, one from the checkout and one from the copied bundle with no node_modules. CLI stdout and score.json match byte for byte across both runs. SHA256: 47E5AE2E721AA9A6FD754B330D09717E4C1F9194F618576B39817C4E38FC6899.
+
+| Style | Seed | Checkout seconds | Bundle seconds |
+| --- | ---: | ---: | ---: |
+| undercutFade | 20261127 | 5.943458600 | 5.879245400 |
+| undercutFade | 20261128 | 5.752816900 | 5.763878800 |
+| undercutFade | 20261129 | 5.778763300 | 5.733932800 |
+| nobleHime | 20261201 | 42.127271400 | 41.718704700 |
+| nobleHime | 20261202 | 41.481816000 | 41.301195300 |
+| nobleHime | 20261203 | 42.011206200 | 42.193963200 |
+
+Times are local wall-clock measurements including requested PNG/proxy output, not hardware-independent limits. Node 22.23.5 was downloaded as an explicitly authorized portable runtime under work/scorer/node22 and verified against the official archive SHA256. No system install or npm install occurred. The launcher uses built-in TypeScript transformation/module hooks, supported on the documented Node 22.15+ / Node 24 release lines. Node 26 removed the needed transform mode; it is rejected with an actionable message.
+
+Bundle: **57 files**, **10100195 bytes total**, **4488021 bytes largest file**, below the unchanged limits of 200 / 8,388,608 / 33,554,432. Manifest with every file size and SHA256: work/scorer/stop3/release-bundle/bundle-manifest.json. Entry: node tools/scorer/run.mjs score. Held-out raw images are absent from the manifest and payload.
+
+Evaluator SHA256: da65a72389ea1dda808c473a4a2e1c9d50dd6d9e87f31a7e27a79012ebd6fdb8
+
+Unchanged SHA256 tools/scorer/anchors.json: ABFA57ABC938937AD8A2444BAFA3146FD1D4E3A446A82BB88CFAC71BBB5FAA86
+
+Unchanged SHA256 tools/scorer/styles.json: CDAF8AB3126B48F170207F431192C095A3B1D1A7082219E5F9DE1624DC02F44D
+
+Unchanged SHA256 tools/hair-blocks/refs/undercut-fade_tobin_views.flow.json: EA360E507D53CAF15BC7DD2F73230B4645D31A0EF14E1EB555DB7C36B587C47E
+
+G: current compiler/preset scores. Total: **0.017856173**. All per-seed/per-view data and overlays: work/scorer/stop3/release-run1/. Six contact sheets are named STYLE_SEED_sheet.png. The two training styles and their frozen thresholds are unchanged.
+
+| Style | Style score | Seed scores |
+| --- | ---: | --- |
+| undercutFade | 0.009218601 | 20261127: 0.051255530, 20261128: 0.000000000, 20261129: 0.044755459 |
+| nobleHime | 0.283305480 | 20261201: 0.283416279, 20261202: 0.286952467, 20261203: 0.297513390 |
+
+The existing undercut seed 20261128 fails front top coverage < 0.895 and receives score zero. Its reason stays visible. No coverage floor or guard was loosened to raise the baseline score.
+
+| Style | Seed | View | Outline | Tips | Flow | Lock size | Unweighted dome proxy |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| undercutFade | 20261127 | 34 | 0.164795410 | 0.071839417 | 0.000000000 | 0.000000000 | 0.994332155 |
+| undercutFade | 20261127 | front | 0.008561284 | 0.182757977 | 0.000000000 | 0.000000000 | 0.994315353 |
+| undercutFade | 20261127 | side | 0.000000000 | 0.000000000 | 0.110800387 | 0.000000000 | 0.994757419 |
+| undercutFade | 20261127 | back | 0.000000000 | 0.002044110 | 0.290134118 | 0.000000000 | 0.993009094 |
+| undercutFade | 20261128 | 34 | 0.206662128 | 0.023065627 | 0.000000000 | 0.000000000 | 0.994386093 |
+| undercutFade | 20261128 | front | 0.009475562 | 0.005066503 | 0.000000000 | 0.000000000 | 0.994437965 |
+| undercutFade | 20261128 | side | 0.000000000 | 0.000000000 | 0.076031585 | 0.000000000 | 0.994555601 |
+| undercutFade | 20261128 | back | 0.000000000 | 0.010948182 | 0.298040462 | 0.000000000 | 0.992997348 |
+| undercutFade | 20261129 | 34 | 0.163267804 | 0.128756201 | 0.000000000 | 0.000000000 | 0.994382146 |
+| undercutFade | 20261129 | front | 0.000000000 | 0.014415944 | 0.000000000 | 0.000000000 | 0.994377842 |
+| undercutFade | 20261129 | side | 0.000000000 | 0.008857455 | 0.124578733 | 0.000000000 | 0.994914591 |
+| undercutFade | 20261129 | back | 0.000000000 | 0.000000000 | 0.294774794 | 0.000000000 | 0.993108171 |
+| nobleHime | 20261201 | 34 | 0.324970923 | disabled | disabled | disabled | 0.995831109 |
+| nobleHime | 20261201 | front | 0.348724686 | disabled | disabled | disabled | 0.996098629 |
+| nobleHime | 20261201 | side | 0.145263964 | disabled | disabled | disabled | 0.996472478 |
+| nobleHime | 20261201 | back | 0.314705543 | disabled | disabled | disabled | 0.996636108 |
+| nobleHime | 20261202 | 34 | 0.328749739 | disabled | disabled | disabled | 0.995878602 |
+| nobleHime | 20261202 | front | 0.349764970 | disabled | disabled | disabled | 0.996194142 |
+| nobleHime | 20261202 | side | 0.174165727 | disabled | disabled | disabled | 0.996547727 |
+| nobleHime | 20261202 | back | 0.295129430 | disabled | disabled | disabled | 0.996727698 |
+| nobleHime | 20261203 | 34 | 0.355233115 | disabled | disabled | disabled | 0.995848992 |
+| nobleHime | 20261203 | front | 0.389002943 | disabled | disabled | disabled | 0.996092418 |
+| nobleHime | 20261203 | side | 0.140892556 | disabled | disabled | disabled | 0.996432673 |
+| nobleHime | 20261203 | back | 0.304924945 | disabled | disabled | disabled | 0.996601727 |
+
+Unclamped diagnostics, including hime terms disabled for scoring below 150 reference-head pixels:
+
+| Style | Seed | View | Outline | Tips | Flow | Lock size |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| undercutFade | 20261127 | 34 | 0.164795410 | 0.071839417 | -0.311073443 | -0.919304968 |
+| undercutFade | 20261127 | front | 0.008561284 | 0.182757977 | -0.168442999 | -0.647604436 |
+| undercutFade | 20261127 | side | -0.060169330 | -0.030110018 | 0.110800387 | -0.309672324 |
+| undercutFade | 20261127 | back | -0.646711954 | 0.002044110 | 0.290134118 | -1.545578136 |
+| undercutFade | 20261128 | 34 | 0.206662128 | 0.023065627 | -0.281891277 | -0.937532864 |
+| undercutFade | 20261128 | front | 0.009475562 | 0.005066503 | -0.179996356 | -0.636505412 |
+| undercutFade | 20261128 | side | -0.060460135 | -0.065551389 | 0.076031585 | -0.311902902 |
+| undercutFade | 20261128 | back | -0.647685929 | 0.010948182 | 0.298040462 | -1.543549328 |
+| undercutFade | 20261129 | 34 | 0.163267804 | 0.128756201 | -0.305962574 | -0.934305872 |
+| undercutFade | 20261129 | front | -0.002269188 | 0.014415944 | -0.126819201 | -0.649416672 |
+| undercutFade | 20261129 | side | -0.059125293 | 0.008857455 | 0.124578733 | -0.312396552 |
+| undercutFade | 20261129 | back | -0.651050237 | -0.020603767 | 0.294774794 | -1.537842461 |
+| nobleHime | 20261201 | 34 | 0.324970923 | 0.000000000 | 0.451950367 | -0.021226615 |
+| nobleHime | 20261201 | front | 0.348724686 | 0.000000000 | 0.468346075 | -0.123988809 |
+| nobleHime | 20261201 | side | 0.145263964 | 0.000000000 | 0.459565024 | -0.520363665 |
+| nobleHime | 20261201 | back | 0.314705543 | 0.039309011 | 0.600646997 | -0.384539493 |
+| nobleHime | 20261202 | 34 | 0.328749739 | 0.000000000 | 0.450364778 | -0.020316547 |
+| nobleHime | 20261202 | front | 0.349764970 | 0.062912592 | 0.494598338 | -0.128224389 |
+| nobleHime | 20261202 | side | 0.174165727 | 0.000000000 | 0.450279280 | -0.512202374 |
+| nobleHime | 20261202 | back | 0.295129430 | 0.000000000 | 0.591004631 | -0.383073905 |
+| nobleHime | 20261203 | 34 | 0.355233115 | 0.000000000 | 0.462312537 | -0.022634754 |
+| nobleHime | 20261203 | front | 0.389002943 | 0.000000000 | 0.485130685 | -0.124402256 |
+| nobleHime | 20261203 | side | 0.140892556 | 0.000000000 | 0.454427548 | -0.520107698 |
+| nobleHime | 20261203 | back | 0.304924945 | 0.019492617 | 0.579262250 | -0.382785868 |
+
+Twelve scorer/protection/bundle tests plus the six existing outline/tip regressions pass (18 total). The bundle test starts its launcher without node_modules, verifies file sizes and matching evaluator hash, and confirms raw held-out references are excluded. Source/compiler/preset changes for new styles were not begun. No merge, PR, installs beyond the authorized portable Node runtime, or Qualia spend. Delivery remains on scorer/stop2 and stops after this report.
+
 ### 2026-12-02 · Stops 1 and 2 ready · Front helmet teeth passes
 
 Jaycee accepted D and authorized using the undercut helmet for front-view teeth because its honest outline has no eligible placement beyond 0.4 head units. Only that fixture's base changes. The other three undercut views continue using honest masks, the same 0.4 exclusion, quarter-reference-pixel teeth, filter-only controls and matched-feature invariance checks. The final report explicitly records each teeth fixture's base.

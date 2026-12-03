@@ -6,7 +6,7 @@ import type { HairPresetV2 } from '../../src/v2/universalCompiler';
 import { readCapture } from './capture';
 import { loadHead, loadAtlas, prepareHair, projectHeadLandmarks, rasterView, type Raster, type CaptureView } from './raster';
 import { boundary, mean, referenceFeatures, rawTerms, normalizeTerms, weightedScore, type Anchor, type ImageFields } from './terms';
-import { checkGuards, measureGuards, type GuardMeasurements } from './guards';
+import { checkGuards, measureGuards, domeSmoothness, type GuardMeasurements } from './guards';
 import { readFlowRegions, applyFlowRegion } from './flow';
 
 export function createContext() {
@@ -135,14 +135,20 @@ export function acceptsCandidate(previous: number[], next: number[]) {
 }
 
 export function evaluatePreset(context: Context, preset: HairPresetV2, references: PreparedReference[],
-  anchors: Record<string, Anchor>, shippedBySeed: Record<string, GuardMeasurements>, offsets = [0, 1, 2]) {
+  anchors: Record<string, Anchor>, shippedBySeed: Record<string, GuardMeasurements>, offsets = [0, 1, 2],
+  output?: { onView?: (image: ImageFields, reference: PreparedReference, seed: number) => void; proxy?: boolean }) {
   const seeds = offsets.map(offset => {
     const started = performance.now();
     const seeded = { ...preset, seed: preset.seed + offset };
     const hair = prepareHair(seeded, context.head);
     const rasters = references.map(ref => rasterView(context.head, hair, context.atlas, ref.view));
     const guards = checkGuards(measureGuards(context, hair, seeded, rasters), shippedBySeed[String(offset)]);
-    const views = references.map((ref, i) => scoreView(nativeRaster(rasters[i], ref), ref, anchors[ref.view.name]));
+    const views = references.map((ref, i) => {
+      const image = nativeRaster(rasters[i], ref);
+      const result = scoreView(image, ref, anchors[ref.view.name]);
+      output?.onView?.(image, ref, seeded.seed);
+      return { ...result, ...(output?.proxy ? { proxy: domeSmoothness(hair, rasters[i]) } : {}) };
+    });
     return { seed: seeded.seed, views, guards, score: guards.pass ? mean(views.map(view => view.score)) : 0, seconds: (performance.now() - started) / 1000 };
   });
   return { seeds, score: Math.max(0, aggregateStyle(seeds.map(seed => seed.score))) };

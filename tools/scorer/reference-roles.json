@@ -1,0 +1,17 @@
+{
+  "nextTrainingStyle": {
+    "name": "mullet",
+    "image": "tools/hair-blocks/refs/mullet_game_views.png",
+    "sha256": "6f7294dfafa9aa72e30908861267807987c011d7ce27ed2e98285b17e4d899de",
+    "status": "Jaycee selected this as the next training style after Stop 3. Preset, landmarks and anchors are not authored yet."
+  },
+  "heldOut": {
+    "name": "layered fringe",
+    "preset": null,
+    "assets": [
+      { "path": "work/scorer/private-held-out/layered_fringe_game_views.png", "sha256": "f2e6d4b8badae2fdc15b2dcc6894f8966bb761b305a9d86472c0e1ac3ec4e7d0" },
+      { "path": "work/scorer/private-held-out/layered_fringe_hair_only_views.png", "sha256": "e198f1740d9342cd934743797a1a5ce37cf9457e08faa576797a0b1840069b9d" }
+    ],
+    "status": "Jaycee supplied the on-head and hair-only sheets. Keep the assets outside the search bundle. A supplied frozen preset remains mandatory before a search run."
+  }
+}
