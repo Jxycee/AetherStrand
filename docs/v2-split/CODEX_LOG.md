@@ -27,6 +27,12 @@ The first hime pass missed three views. Its lowest hair IoU was 0.93546, and 3,7
 
 The two jobs exported byte-identical Tobin fit samples, binding surfaces and render geometry including scalp UVs. Frozen files live in `tools/scorer/heads/`. `tools/scorer/cameras/tobin.json` is the hime manifest, whose framing has room for the longer cards. Reports and hair, silhouette, cards and paint overlays are in `work/scorer/stop1/`. The existing outline-gate test passed. Stop 2 awaits the next go-ahead. [Unity texture filtering documentation](https://docs.unity3d.com/jp/current/ScriptReference/Texture-anisoLevel.html)
 
+### 2026-12-03 · Stop 3 approved · Check E remains partial
+
+Jaycee approved Stop 3 at 86b1683 on scorer/stop2. Check E is **partial**: **3/3 reproducible rankings match** using the current metric and ranking order. og4, sl11, og16, og17, hime7 and himeS4 cannot be reproduced as calibrated captures because they predate the atlas/MSAA/filtering pins. The archived-mask ranking diagnostics below are retained; missing capture metadata is not fabricated.
+
+scorer/stop2 remains unmerged, with no PR. Search stays blocked until the held-out preset is frozen. The supplied held-out reference sheets do not constitute a frozen preset. No scorer code, threshold, anchor or frozen evaluator input changed for this approval record.
+
 ### 2026-12-03 · Stop 3 · CLI, evaluator protection, bundle, E/F/G
 
 Built on scorer/stop2 from 0b74829. Compiler and both training presets are unchanged in this delivery. Added the Node-native CLI, byte-hash inventory, candidate protection, editable dependency-free bundle and history diagnostics. No term formula, numeric threshold, anchor, camera, head export or existing reference was changed. The only evaluate.ts change adds optional overlays and the existing unweighted dome-normal proxy to the output path.
@@ -45,7 +51,7 @@ E: current-metric ordering only. Captures were identified from the pushed og15/o
 | reviewed tighter undercut front silhouette | og16 | og17 | -0.288235388 | -0.196835505 | pass |
 | simplified clean-lock hime over earlier hime | hime7 | himeS4 | 0.285370231 | 0.297165897 | pass |
 
-All three archived-mask ranking orders pass. E is still partial as calibrated-capture reproduction: the six legacy manifests do not record atlas, MSAA or anisotropic-filtering mode. The strict capture loader rejects them. Their scores above are labelled historical-mask diagnostics, not admitted as calibrated atlas-1 / MSAA-1 inputs. No missing metadata was fabricated and no archived reference/mask was replaced. These captures cannot be reproduced as calibrated inputs from the retained evidence:
+3/3 reproducible archived-mask ranking orders match. E remains partial as calibrated-capture reproduction: og4, sl11, og16, og17, hime7 and himeS4 predate the atlas/MSAA/filtering pins, and their legacy manifests do not record those settings. The strict capture loader rejects them. Their scores above are labelled historical-mask diagnostics, not admitted as calibrated atlas-1 / MSAA-1 inputs. No missing metadata was fabricated and no archived reference/mask was replaced. These captures cannot be reproduced as calibrated inputs from the retained evidence:
 
 - og4: Cannot reproduce as a calibrated capture: Capture requires atlas=1, msaa=1 and anisotropicFiltering=ForceEnable. Recapture missing or incompatible metadata.
 - sl11: Cannot reproduce as a calibrated capture: Capture requires atlas=1, msaa=1 and anisotropicFiltering=ForceEnable. Recapture missing or incompatible metadata.
