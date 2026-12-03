@@ -446,6 +446,10 @@ export interface ShortLockSweepConfig {
   u: number;
   v: number;
   turnDeg: number;
+  /** Optional guide-space comb axis. Zero/absent keeps the original radial whorl sweep. */
+  direction?: Vec3;
+  /** Blend toward that axis by root region, using the existing fringe/crown/nape classification. Absent = off. */
+  directionBlend?: ShortLockHeightConfig;
 }
 
 /** The short-lock stage when it is on (lockCount >= 1), else null. */
@@ -1478,6 +1482,12 @@ export function generateShortLocks(
     const shellH = sl.height
       ? (sl.height.fringe ?? 0) * wFringe + (sl.height.nape ?? 0) * wNape + (sl.height.crown ?? 0) * (1 - wFringe - wNape)
       : 0;
+    const axis = sl.sweep?.direction;
+    const axisLength = axis ? len3(axis) : 0;
+    const axisBlend = axis && Number.isFinite(axisLength) && axisLength > 1e-6 && sl.sweep?.directionBlend
+      ? clamp01((sl.sweep.directionBlend.fringe ?? 0) * wFringe
+        + (sl.sweep.directionBlend.nape ?? 0) * wNape
+        + (sl.sweep.directionBlend.crown ?? 0) * (1 - wFringe - wNape)) : 0;
     // The guide's own length after the modifier stack (a cut or trim plane shortens it), not the raw length field.
     // A row guide keeps its own length (lengthScale sizes the locks).
     const ds = (arcLength(g.points) * (isRow ? 1 : lengthScale)) / segs;
@@ -1493,6 +1503,17 @@ export function generateShortLocks(
       const n = here.normal;
       // The sweep carried along: the root direction laid into the local tangent plane.
       let rl = sub3(r, scale3(n, dot3(r, n)));
+      if (axisBlend > 0) {
+        let directed = sub3(axis!, scale3(n, dot3(axis!, n)));
+        if (len3(directed) > 1e-6) {
+          directed = normalize3(directed);
+          directed = add3(scale3(directed, Math.cos(yaw)), scale3(cross3(n, directed), Math.sin(yaw)));
+          const radial = len3(rl) > 1e-6 ? normalize3(rl) : directed;
+          const blended = add3(scale3(radial, 1 - axisBlend), scale3(directed, axisBlend));
+          // Opposite tangent directions can cancel at half weight; retain a full-length axis step.
+          rl = len3(blended) > 1e-6 ? blended : directed;
+        }
+      }
       const laid = len3(rl) > 1e-6;
       rl = laid ? normalize3(rl) : r;
       let pitch = pitch0 * (1 - lift.bend * t);

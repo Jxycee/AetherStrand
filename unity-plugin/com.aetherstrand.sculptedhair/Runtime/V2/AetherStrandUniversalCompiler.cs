@@ -370,6 +370,10 @@ namespace AetherStrand.V2
         public double U;
         public double V;
         public double TurnDeg;
+        /// <summary>Optional guide-space comb axis. Zero/absent keeps the radial whorl sweep.</summary>
+        public Vector3d Direction;
+        /// <summary>Blend toward Direction by the existing fringe/crown/nape root regions. Absent = off.</summary>
+        public ShortLockHeightConfig DirectionBlend;
     }
 
     /// <summary>
@@ -1662,6 +1666,12 @@ namespace AetherStrand.V2
                 double pitch0 = pitchDeg * Math.PI / 180.0;
                 // Shell height for this root (blended like lift); <= 0 = no shell.
                 double shellH = sl.Height.Fringe * wFringe + sl.Height.Nape * wNape + sl.Height.Crown * (1.0 - wFringe - wNape);
+                Vector3d axis = sl.Sweep.Direction;
+                double axisLength = axis.Length;
+                double axisBlend = !double.IsNaN(axisLength) && !double.IsInfinity(axisLength) && axisLength > 1e-6
+                    ? Mathd.Clamp01(sl.Sweep.DirectionBlend.Fringe * wFringe
+                        + sl.Sweep.DirectionBlend.Nape * wNape
+                        + sl.Sweep.DirectionBlend.Crown * (1.0 - wFringe - wNape)) : 0.0;
                 // A row guide keeps its own length (LengthScale sizes the locks).
                 double ds = ArcLength(g.Points) * (isRow ? 1.0 : lengthScale) / segs;
 
@@ -1676,6 +1686,18 @@ namespace AetherStrand.V2
                     Vector3d n = here.Normal;
                     // The sweep carried along: the root direction laid into the local tangent plane.
                     Vector3d rl = r - n * Vector3d.Dot(r, n);
+                    if (axisBlend > 0.0)
+                    {
+                        Vector3d directed = axis - n * Vector3d.Dot(axis, n);
+                        if (directed.Length > 1e-6)
+                        {
+                            directed = ShortLockNormalize(directed);
+                            directed = directed * Math.Cos(yaw) + Vector3d.Cross(n, directed) * Math.Sin(yaw);
+                            Vector3d radial = rl.Length > 1e-6 ? ShortLockNormalize(rl) : directed;
+                            Vector3d blended = radial * (1.0 - axisBlend) + directed * axisBlend;
+                            rl = blended.Length > 1e-6 ? blended : directed;
+                        }
+                    }
                     bool laid = rl.Length > 1e-6;
                     rl = laid ? ShortLockNormalize(rl) : r;
                     double pitch = pitch0 * (1.0 - bend * t);

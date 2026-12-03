@@ -6,6 +6,26 @@ None for the current handoff. Claude posts Codex's Linear updates while the exec
 
 Codex lane log for `codex-lane` in `C:\Dev\scratch\AetherStrand-v2-codex`.
 
+### 2026-12-03 · AET-45 · Authorized WIP publication for review only
+
+Jaycee explicitly approved committing the existing prototype as `WIP: not accepted` and pushing only `codex/aet45-shape`, despite Claude's unavailable review. Added [the full review handoff](aet45-review-handoff.md): owning folder/branch/parent commit, all changed files, checks and frozen inputs, local evidence, the cross-view comb-direction questions, and the child-card Bishop kink questions. Corrected the checkpoint's worst-frame location: baseline child parentIndex 62 has frames 0→1; corrected prototype child parentIndex 52 has frames 2→3. No geometry, test, evaluator, reference or threshold changes were made for this publication.
+
+The prototype remains unaccepted and its guarded score remains 0. Publication is for read-only review, with no merge or PR. `scorer/stop2` remains at `e9b37ce833d39799a0ff1dae52168620859cebca`. Search remains blocked until the supplied held-out preset is frozen. Stop after the authorized WIP push and report its commit hash.
+
+### 2026-12-03 · AET-45 · Measured baseline and unadopted comb-direction prototype
+
+Started on `codex/aet45-shape` from approved scorer commit `e9b37ce`; `scorer/stop2` remains unmerged with no PR. Search remains blocked until a supplied held-out preset is frozen. The other dirty worktree was read-only.
+
+Measured actual undercutLocks against the existing frozen undercutFade anchors/guards, explicitly retaining that distinction. Both baseline and corrected prototype pass check A on pinned Unity captures: hair IoU 0.9969185–0.9991039, silhouette IoU 0.9992589–0.9996262, maximum landmark error below 0.00027 px. Atlas=1, MSAA=1 and ForceEnable are in the manifests and capture logs. No capture code, camera rule, reference, anchor, evaluator or threshold changed.
+
+Added an optional projected comb axis with existing fringe/crown/nape blend weights in TS/C#, off by default. All four shipped meshes remain byte-identical. Kept lock count=32 and root width=0.1. The first fixed prototype worsened front Flow (-0.1493 → -0.4471). Correcting axis direction and lowering the 90-degree fringe lift to 35 degrees raises front Flow to 0.0704, but 3/4 remains -0.1511 and the Unity views still show hooks, short-looking bodies and patchy back. The corrected prototype is **not adopted**.
+
+All three honest and prototype seeds have guarded score 0. Seed 20261127 Bishop/push share are 45.31499°/0.46908 unchanged and 49.28630°/0.45971 corrected, exceeding the frozen limits; the corrected seed also fails 3/4 coverage. The worst Bishop frame pair is on a child card. Full unclamped terms for every view/seed/run, guards, exact check A numbers, four shipped mesh hashes and review details are in [the checkpoint](decisions/aet45-shape-checkpoint.md). Local visual and scorer sheets are `work/aet45/shape-sheet.png` and `work/aet45/overlay-sheet.png` and were inspected.
+
+CX-3 passes for baseline and prototypes; the mirror builds cleanly. Three focused direction tests, seven existing scorer tests and five Stop 3 protection/bundle tests pass. Evaluator hash remains `da65a72389ea1dda808c473a4a2e1c9d50dd6d9e87f31a7e27a79012ebd6fdb8`.
+
+Claude is still at its weekly limit. Logged [AET-57](https://linear.app/aetherstrand/issue/AET-57/cannot-reach-claude-aet-45-scorer-measured-shape-review) with the folder, branch, commit, files and read-only diagnosis request. No shared shape changes were staged or committed. AET-45 remains unfinished: the next causal work is cross-view trajectory design and the child root/first-segment kink, preserving the soft hairline and every card layer.
+
 ### 2026-12-02 · V2 scorer stop 1 · Check A passed
 
 Pinned the compiler and both presets to `df1608b` (Dec 2 handoff fix and verification). The Unity queue ran `V2LookRender.Run` on snapshot tree `b54ed3e3af17` for both styles with LOD0, atlas alpha, scalp paint, and a single 1024 × 1024 sample per pixel. Each TS comparison used the matching Unity capture's matrices. The independent TS landmark measurement matched the avatar-mesh landmark path in Unity.
