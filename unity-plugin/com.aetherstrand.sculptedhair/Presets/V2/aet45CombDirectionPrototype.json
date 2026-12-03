@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "presetId": "aet45_comb_direction_prototype",
-  "displayName": "AET-45 comb direction prototype (experimental)",
-  "description": "Unadopted AET-45 diagnostic. UndercutLocks with optional x=1,y=0,z=-1 comb axis on fringe/crown and fringe root lift 35 degrees. Count, width and other geometry settings stay fixed. Guarded score is zero; this is not an improved shipped preset.",
+  "displayName": "AET-45 inherited-whorl prototype",
+  "description": "AET-45 review follow-up: shared crown-whorl centre and turn; optional arc ramp authored from layerStack.max/perArc. Existing fringe lift 35 degrees, all lock/card counts and widths retained. Guarded score remains subject to the unchanged scorer guards.",
   "seed": 20261127,
   "useCustomScalpSurface": true,
   "useCustomHeadSdf": true,
@@ -1494,7 +1494,8 @@
     },
     "layerStack": {
       "perArc": 0.4,
-      "max": 0.05
+      "max": 0.05,
+      "rampArc": 0.125
     }
   },
   "modifiers": [
@@ -1598,21 +1599,7 @@
       "bend": 0.5,
       "fringeHalfAngle": 35
     },
-    "sweep": {
-      "u": 0,
-      "v": 0.84,
-      "turnDeg": 0,
-      "direction": {
-        "x": 1,
-        "y": 0,
-        "z": -1
-      },
-      "directionBlend": {
-        "crown": 1,
-        "nape": 0,
-        "fringe": 1
-      }
-    },
+    "sweep": {},
     "jitterDeg": 2,
     "childSink": 0.006,
     "ledge": 0.04,

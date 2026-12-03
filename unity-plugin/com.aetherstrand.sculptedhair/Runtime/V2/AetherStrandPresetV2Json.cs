@@ -91,6 +91,17 @@ namespace AetherStrand.V2
                 if (!cwKeys.ContainsKey("LiftScale")) preset.GuideGeneration.CrownWhorl.LiftScale = 1.0;
             }
             else preset.GuideGeneration.CrownWhorl = null;
+            // Short locks inherit each omitted centre/turn field from the same authored whorl as base guides.
+            // JsonUtility cannot distinguish omission from numeric zero; inspect only direct sweep keys so explicit
+            // zeroes and independent per-field overrides remain intact. Nested metadata must not supply a value.
+            Dictionary<string, int> shortKeys = rootKeys.TryGetValue("ShortLocks", out int shortOpen) && pascal[shortOpen] == '{'
+                ? DirectKeys(pascal, shortOpen) : new Dictionary<string, int>();
+            Dictionary<string, int> sweepKeys = shortKeys.TryGetValue("Sweep", out int sweepOpen) && pascal[sweepOpen] == '{'
+                ? DirectKeys(pascal, sweepOpen) : new Dictionary<string, int>();
+            CrownWhorlConfig inheritedWhorl = preset.GuideGeneration.CrownWhorl;
+            if (!sweepKeys.TryGetValue("U", out int sweepU) || pascal[sweepU] == 'n') preset.ShortLocks.Sweep.U = inheritedWhorl?.U ?? 0.0;
+            if (!sweepKeys.TryGetValue("V", out int sweepV) || pascal[sweepV] == 'n') preset.ShortLocks.Sweep.V = inheritedWhorl?.V ?? 0.0;
+            if (!sweepKeys.TryGetValue("TurnDeg", out int sweepTurn) || pascal[sweepTurn] == 'n') preset.ShortLocks.Sweep.TurnDeg = inheritedWhorl?.TurnDeg ?? 0.0;
             if (ggKeys.TryGetValue("HairlineRow", out int rowOpen) && pascal[rowOpen] == '{')
             {
                 Dictionary<string, int> keys = DirectKeys(pascal, rowOpen);

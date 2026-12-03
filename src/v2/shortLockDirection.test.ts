@@ -21,7 +21,8 @@ function fixture(axis: { x: number; y: number; z: number }) {
   const preset = read('undercutLocks'), surface = defaultWebBustScalpSurface();
   preset.shortLocks = { ...preset.shortLocks!, lockCount: 2, lengthScale: 1, jitterDeg: 0,
     lift: { fringe: 0, crown: 0, nape: 0, bend: 0 }, height: { fringe: 0, crown: 0, nape: 0 },
-    sweep: { ...preset.shortLocks!.sweep, direction: axis, directionBlend: { fringe: 1, crown: 1, nape: 1 } } };
+    // This synthetic axis fixture asserts an unrotated projected axis, independent of the artist preset's whorl.
+    sweep: { ...preset.shortLocks!.sweep, turnDeg: 0, direction: axis, directionBlend: { fringe: 1, crown: 1, nape: 1 } } };
   delete preset.shortLocks.ledge;
   const guides: CompiledGuideCurve[] = [0.35,0.65].map((u,i) => {
     const sp = evalScalpSurface(u,0.65,surface);

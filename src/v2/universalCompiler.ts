@@ -235,14 +235,19 @@ export interface HairlineRowConfig {
  * less, so at any spot it lies over the hair rooted below it, as real layers do. The top layer (arc >= max / perArc)
  * keeps its place, so the outer volume is unchanged; the push-out still holds every point at sdfMargin. A minimum
  * clearance cannot do this: lifted locks float above the margin and cross each other there. The arc stops growing where
- * the strand leaves the scalp (forehead, below the low ring), so long lengths keep a constant offset. The root and the
- * first point past it do not move (the root sits on the scalp; the first segment keeps its root angle).
+ * the strand leaves the scalp (forehead, below the low ring), so long lengths keep a constant offset. By default the
+ * root and first point past it do not move, preserving the legacy path. Optional rampArc instead multiplies the sink
+ * at every point by smoothstep(0, rampArc, arc): the root stays fixed without a point-index jump into the stack.
+ * Choosing rampArc = max / perArc finishes the ramp where the original sink reaches zero, bounding the positive sink
+ * slope to 11/16 * perArc (about 0.69); it is authored in preset units, not selected from the avatar or camera.
  */
 export interface LayerStackConfig {
   /** Rise per unit of arc over hair-bearing scalp, from max below the top layer up to it (preset units per unit). */
   perArc: number;
   /** Depth of the stack: how far the hair with the shortest scalp run sinks (preset units). */
   max: number;
+  /** Arc length for the smooth root-to-stack ramp (preset units). Absent or <= 0 retains the legacy index gate. */
+  rampArc?: number;
 }
 
 /** Layer stacking (see LayerStackConfig): the points moved out, or the input itself when it is off. */
@@ -262,7 +267,9 @@ export function applyLayerStack(
     const b = points[i];
     const uv = worldToScalpUv({ x: 0.5 * (a.x + b.x), y: 0.5 * (a.y + b.y), z: 0.5 * (a.z + b.z) }, surface);
     if (rootIsValid(preset, uv.x, uv.y) >= 0) arc += dist3(a, b);
-    const sink = i < 2 ? 0 : cap - Math.min(cap, cfg.perArc * arc);
+    const sink = cfg.rampArc > 0
+      ? (cap - Math.min(cap, cfg.perArc * arc)) * smoothstep(0, cfg.rampArc, arc)
+      : i < 2 ? 0 : cap - Math.min(cap, cfg.perArc * arc);
     const n = evalHeadSdf(b, headSdf, LAYER_STACK_GRADIENT_EPS).gradient;
     out.push({ x: b.x - n.x * sink, y: b.y - n.y * sink, z: b.z - n.z * sink });
   }
@@ -386,7 +393,7 @@ export interface ShortLockStageConfig {
   /** Lock length relative to the length of the main-lock guide it regrows (after the modifier stack). 0 means 1. */
   lengthScale: number;
   lift: ShortLockLiftConfig;
-  sweep: ShortLockSweepConfig;
+  sweep?: ShortLockSweepConfig;
   /** Random turn of each lock about the scalp normal (+/- jitterDeg) and of its pitch (+/- half that), degrees. */
   jitterDeg: number;
   /** How far a lock's child strands lie under it (preset units, along the head SDF gradient). */
@@ -441,11 +448,12 @@ export interface ShortLockLiftConfig {
   fringeHalfAngle?: number;
 }
 
-/** Sweep field: locks run outward from the whorl at (u, v) in canonical scalp coordinates, turned turnDeg about the scalp normal. */
+/** Sweep field: outward from the canonical whorl. Omitted centre/turn fields inherit guideGeneration.crownWhorl,
+ * then fall back to 0 when there is no whorl. Explicit zeroes remain overrides. */
 export interface ShortLockSweepConfig {
-  u: number;
-  v: number;
-  turnDeg: number;
+  u?: number;
+  v?: number;
+  turnDeg?: number;
   /** Optional guide-space comb axis. Zero/absent keeps the original radial whorl sweep. */
   direction?: Vec3;
   /** Blend toward that axis by root region, using the existing fringe/crown/nape classification. Absent = off. */
@@ -1433,10 +1441,11 @@ export function generateShortLocks(
 
   const segs = Math.max(2, Math.floor(preset.guideGeneration.segmentsPerGuide));
   const rng = new DeterministicRng((preset.seed ^ SHORT_LOCK_SEED_SALT) >>> 0);
-  const whorl = evalScalpSurface(sl.sweep?.u ?? 0, sl.sweep?.v ?? 0, surface).position;
-  const turn = ((sl.sweep?.turnDeg ?? 0) * Math.PI) / 180;
+  const crownWhorl = preset.guideGeneration.crownWhorl;
+  const whorl = evalScalpSurface(sl.sweep?.u ?? crownWhorl?.u ?? 0, sl.sweep?.v ?? crownWhorl?.v ?? 0, surface).position;
+  const turn = ((sl.sweep?.turnDeg ?? crownWhorl?.turnDeg ?? 0) * Math.PI) / 180;
   const lengthScale = sl.lengthScale > 0 ? sl.lengthScale : 1;
-  // Omitted lift or sweep fields read as 0, as the C# struct defaults do.
+  // Omitted lift fields read as 0; sweep centre/turn inherit the base-guide whorl above.
   const lift = { fringe: sl.lift?.fringe ?? 0, crown: sl.lift?.crown ?? 0, nape: sl.lift?.nape ?? 0, bend: clamp01(sl.lift?.bend ?? 0) };
   const out: CompiledGuideCurve[] = [];
   let dropped = 0;

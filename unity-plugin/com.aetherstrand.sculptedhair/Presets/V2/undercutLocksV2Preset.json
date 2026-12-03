@@ -1494,7 +1494,8 @@
     },
     "layerStack": {
       "perArc": 0.4,
-      "max": 0.05
+      "max": 0.05,
+      "rampArc": 0.125
     }
   },
   "modifiers": [
@@ -1598,11 +1599,7 @@
       "bend": 0.5,
       "fringeHalfAngle": 35
     },
-    "sweep": {
-      "u": 0.0,
-      "v": 0.84,
-      "turnDeg": 0
-    },
+    "sweep": {},
     "jitterDeg": 2,
     "childSink": 0.006,
     "ledge": 0.04,

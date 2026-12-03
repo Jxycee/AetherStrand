@@ -87,8 +87,10 @@ namespace AetherStrand.V2
     /// Before the head push-out, each card point sinks toward the head along the head SDF gradient by
     /// Max - Min(Max, PerArc * arc), where arc is the length the card has run over hair-bearing scalp (RootMask at the
     /// point's scalp projection) since its root, so hair from a root further up the comb lies over the hair rooted below
-    /// it and the top layer keeps its place. The root and the first point past it do not move. Mirrors LayerStackConfig
-    /// in universalCompiler.ts.
+    /// it and the top layer keeps its place. Legacy mode leaves the root and first point fixed. RampArc > 0 instead
+    /// multiplies every point's sink by Smoothstep(0, RampArc, arc), keeping the root fixed without an index jump.
+    /// RampArc = Max / PerArc ends the ramp at zero sink, bounding its positive sink slope to 11/16 * PerArc (about 0.69).
+    /// Distances are preset units, independent of avatar/camera. Mirrors LayerStackConfig in universalCompiler.ts.
     /// </summary>
     [Serializable]
     public struct LayerStackConfig
@@ -97,6 +99,8 @@ namespace AetherStrand.V2
         public double PerArc;
         /// <summary>Depth of the stack: how far the hair with the shortest scalp run sinks (preset units).</summary>
         public double Max;
+        /// <summary>Smooth root-to-stack ramp length. Zero/absent preserves the legacy point-index gate.</summary>
+        public double RampArc;
     }
 
     /// <summary>Optional protected guide row along the frontal paint contour.</summary>
@@ -367,6 +371,8 @@ namespace AetherStrand.V2
     [Serializable]
     public struct ShortLockSweepConfig
     {
+        // The JSON loader resolves omitted U/V/TurnDeg from GuideGeneration.CrownWhorl (then zero).
+        // Explicit authored zeroes remain overrides. Direct C# callers supply the resolved values.
         public double U;
         public double V;
         public double TurnDeg;
@@ -1609,7 +1615,8 @@ namespace AetherStrand.V2
 
             int segs = Math.Max(2, preset.GuideGeneration.SegmentsPerGuide);
             var rng = new DeterministicRng(preset.Seed ^ k_ShortLockSeedSalt);
-            // Omitted lift and sweep fields use their zero-valued struct defaults.
+            // Omitted lift fields use their zero-valued struct defaults.
+            // Missing JSON sweep fields have inherited the base-guide whorl in AetherStrandPresetV2Json.
             Vector3d whorl = AetherStrandScalpFields.EvalScalpSurface(sl.Sweep.U, sl.Sweep.V, surface).Position;
             double turn = sl.Sweep.TurnDeg * Math.PI / 180.0;
             double lengthScale = sl.LengthScale > 0.0 ? sl.LengthScale : 1.0;
@@ -1963,7 +1970,9 @@ namespace AetherStrand.V2
                 Vector3d b = points[i];
                 Vector2d uv = AetherStrandScalpFields.WorldToScalpUv((a + b) * 0.5, surface);
                 if (RootMask(preset, uv.x, uv.y) >= 0.0) arc += Vector3d.Distance(a, b);
-                double sink = i < 2 ? 0.0 : cap - Math.Min(cap, cfg.PerArc * arc);
+                double sink = cfg.RampArc > 0.0
+                    ? (cap - Math.Min(cap, cfg.PerArc * arc)) * Smoothstep(0.0, cfg.RampArc, arc)
+                    : i < 2 ? 0.0 : cap - Math.Min(cap, cfg.PerArc * arc);
                 Vector3d n = AetherStrandHeadSdf.Eval(b, headSdf, k_LayerStackGradientEps).Gradient;
                 output[i] = b - n * sink;
             }

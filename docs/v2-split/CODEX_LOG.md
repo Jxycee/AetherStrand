@@ -934,3 +934,23 @@ Code commit c585999 leaves hairline-row guides out of lockStage body and shade i
 The Unity renders show the broad hairline cards in og18, the restored soft transition in og19, and the dimmed right-temple shard in og20. Term 13 captures og19d and og20d show the specular change. The og20 and og20d Unity logs both passed, with 558 cards, 15,070 vertices, zero invalid roots, and zero remaining penetrations after push-out. See [the local comparison sheet](../previews/v2-slice2/work/aet45-aet26-temple-hairline.png).
 
 CX-3 passed on undercutLocks (558 cards), undercutFade (1,200), nobleHime (2,078), nobleHimeSimple (767), and a temporary nobleHimeSimple input with lockStage body and shade enabled (767). The shipped nobleHime, nobleHimeSimple, and undercutFade outputs matched 0297e61 byte for byte in both compilers, including all five LODs. Repeated runs of the unchanged Noble Hime baseline produced different Node V8 serialization hashes with JIT enabled, so the TypeScript byte comparison ran in one process with JIT disabled.
+
+
+### 2026-12-03 · AET-45 review follow-up · verified, uncommitted
+
+On `codex/aet45-shape` at `fa0da74`, implemented the specified opt-in arc ramp and per-field inheritance of the existing crown whorl in TS/C#. Only undercutLocks and the AET-45 preset enable rampArc=0.125; the prototype drops its global comb axis. No count/width sweep or layer removal. The original four absent-ramp input mesh hashes remain identical. Standalone mirror: zero warnings/errors; ten parity cases and all 19 compiler/scorer/protection tests pass. Frozen evaluator inventory remains `da65a72389ea1dda808c473a4a2e1c9d50dd6d9e87f31a7e27a79012ebd6fdb8`.
+
+Final seeds 20261127/28/29: current Bishop 21.877159/21.444133/22.483902 degrees, pushShare 0.611908559/0.607336957/0.612005857; prototype Bishop 16.651290/17.847068/16.076329 degrees, pushShare 0.624667730/0.620800395/0.624051644. Both pass all unchanged coverage floors and Bishop checks; both retain guarded score 0 because pushShare fails. The read-only flow diagnosis localizes negative front agreement to fringe/crown, with positive sides; this supports a local-direction hypothesis without establishing a remedy. No additional style tuning.
+
+Unity captured front/34/side/back after each fix separately, both together, and final repeats. Atlas 1 / MSAA 1 / ForceEnable pins hold. Unchanged check A passes all eight final views (hair IoU >=0.997035, silhouette IoU >=0.999584, landmark error <=0.000401 px). Final repeated RGB channels are identical in all eight images. Coral excess decreases, but the prototype forehead flap and crown/lower-back blue gaps remain; the outline is not declared fixed.
+
+Strict Hime off/on no-regression check FAILS: enabled diagnostic rampArc=0.1 raises pushShare from 0.145892/0.147118/0.135629 to 0.195281/0.198375/0.188770, newly failing all three seeds, and lowers some Outline terms. Bishop remains identical. Production Hime is restored byte-for-byte and remains off. No thresholds or anchors were changed to mask this result.
+
+The separate pushShare issue is [drafted for Jaycee](drafts/aet45-push-share-guard.md), not filed. Ownership replay corrects the review's 5,876 attribution to 5,372 InnerMass + 504 direct lock-child vertices; attributing all of them to childSink is not confirmed. Full numbers, per-view/per-zone flow, inputs, capture provenance and sheets are in [the follow-up review](reviews/aet45-followup.md) and [results JSON](reviews/aet45-followup-results.json).
+
+Disposition: verification is not fully passing; leave changes uncommitted/unpushed pending Jaycee's response to the enabled-Hime regression. HEAD stays `fa0da74`; `scorer/stop2` stays `e9b37ce`. No merge or PR; frozen scorer, references, anchors, thresholds, self-tests and held-out style are untouched.
+
+### 2026-12-03 · AET-45 paused WIP saved
+
+Jaycee explicitly overrode the unavailable-Claude blocker and placed Codex in control until Claude has usage. Saving the rampArc/whorl follow-up, tests, diagnostics and rendered review as WIP: not accepted. AET-45 tuning remains paused; this branch is left alone after push. Guide M1 proceeds separately from scorer/stop2 e9b37ce on codex/guide-m1-real-head. The enabled-Hime regression and style defects above remain unresolved; no merge or PR.
+
