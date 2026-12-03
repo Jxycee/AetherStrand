@@ -1,0 +1,17 @@
+{
+  "src/v2/headSdf.ts": "508c30e77fa32f7ff176ab87a36d7e86173c1c9a781812b7200fa16b73fcc3fe",
+  "src/v2/realHead.test.ts": "b791625231162fea41441f9a661bed81ec4e7d5daaf70ff43ec0552546d37c25",
+  "src/v2/realHead.ts": "f872fd29ad24d6d898f9963b5ae62679587d0558457247614b9652315ca398cd",
+  "src/v2/ribbonGeometry.ts": "b212a5f13402b4fe9912f014b5f65ec79598398457b357ab61f0742ade407e31",
+  "src/v2/triangleSurface.ts": "e5434c36a20eb906d32d2f1dda401441a2b75700a566103c1ab6657cfef8a398",
+  "src/v2/universalCompiler.ts": "ee5e65c137451281c6a56005667e54f0f6726e736235b086153f7040105619fb",
+  "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2/nobleHimeV2Preset.json": "ab4cef52b74c64b6ca42af1df18f8ade7a4b006d5f23b56a323d38f2053aca11",
+  "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2/undercutFadeV2Preset.json": "ea45a6c30757b661ac0a28014774a5576005693fb301df4cdca3dfabe34069f3",
+  "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2/undercutLocksV2Preset.json": "6cb1996c122bc84d9809d8f17bf292d400f192cc0ea7bb50faa2d14116b5e047",
+  "unity-plugin/com.aetherstrand.sculptedhair/Runtime/V2/AetherStrandHeadSdf.cs": "e120c61f946b6a58d92d2251458ed570f780e7bf3618b8615b72ee2ff7809841",
+  "unity-plugin/com.aetherstrand.sculptedhair/Runtime/V2/AetherStrandPresetV2Json.cs": "d6b36e9110bb69296670bde9957f66c2f1ffb072fa2ef44675db5f893aa38f25",
+  "unity-plugin/com.aetherstrand.sculptedhair/Runtime/V2/AetherStrandRealHeadSurface.cs": "70e07e4907f4008edc1d49f58f3680304275f89bf5832c1215e5515651ccfcf2",
+  "unity-plugin/com.aetherstrand.sculptedhair/Runtime/V2/AetherStrandRealHeadSurface.cs.meta": "9d0df92678bf8814f192539dcc775c7cecc9e9116efe290ae69fcb6ceab1238b",
+  "unity-plugin/com.aetherstrand.sculptedhair/Runtime/V2/AetherStrandRibbonGeometry.cs": "7608bf42cfb5e8f363fef61d60ed42b688276c408cc3eea3c9a64d221e2b9034",
+  "unity-plugin/com.aetherstrand.sculptedhair/Runtime/V2/AetherStrandUniversalCompiler.cs": "2ae7fe8d03534e67b68a426afe7da4f0767848cf04973ef8928994a91aef5989"
+}

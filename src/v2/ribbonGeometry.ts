@@ -442,6 +442,11 @@ export function buildRibbonMesh(cards: readonly RibbonCardInput[]): CompiledHair
   return mesh;
 }
 
+/** Reapply the mesher's existing facing invariant after a collision deformation. */
+export function orientMeshTriangles(mesh:CompiledHairMesh):void {
+  for(let i=0;i<mesh.indices.length;i+=3)writeFacingTriangle(mesh,i,mesh.indices[i],mesh.indices[i+1],mesh.indices[i+2]);
+}
+
 function writeFacingTriangle(mesh: CompiledHairMesh, offset: number, a: number, b: number, c: number): void {
   const p = mesh.positions, n = mesh.normals;
   const i = a * 3, j = b * 3, k = c * 3;

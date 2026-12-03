@@ -1,0 +1,17 @@
+{
+  "tag": "m1-before-nobleHime", "preset": "noble_hime_v2", "onlyLayer": null,
+  "children": 1311, "innerMass": 490,
+  "guides": 277, "cards": 2078, "vertices": 183300, "triangles": 252192, "compileMs": 1141.392,
+  "compiler": { "shellClampedPoints": 11, "sdfPushedPoints": 32101, "maxBishopStepDeg": 83.336, "schemaErrors": 0 },
+  "roots": { "invalid": 0, "minMm": -8.293, "maxMm": 10.069 },
+  "rootGapMm": { "frontTop": { "n": 167, "p10": -0.458, "p50": 1.656, "p90": 2.898 }, "otherTop": { "n": 1911, "p10": -1.89, "p50": 2.873, "p90": 6.764 }, "fade": { "n": 0, "p10": null, "p50": null, "p90": null } },
+  "pushOut": { "moved": 26742, "skipped": 0 }, "penetrationAfter": 0,
+  "liftMainMm": { "cards": 1588, "p50": 232.087, "p90": 294.784, "max": 310.138 },
+  "liftFadeMm": { "cards": 0, "p50": null, "p90": null, "max": null },
+  "liftFrontTopMm": { "cards": 124, "p50": 11.175, "p90": 209.592, "max": 230.92 },
+  "liftInnerMm": { "cards": 490, "p50": 8.108, "p90": 76.968, "max": 96.749, "arcP50": 107.811 },
+  "liftBackTopMm": { "cards": 106, "p50": 292.725, "p90": 296.388, "max": 305.42 },
+  "rayCoverageGeom": { "topSamples": 428, "top": 0.998, "fadeSamples": 0, "fade": null },
+  "paint": { "channel": 1, "vertices": 7349, "out": 7349, "split": 0, "shifted": 37, "seamTris": 73, "onScalp": 3020, "maxUSpread": 0.554, "maxUSpreadPole": 0.554, "splitGapMm": 0, "splitGapShapesMm": 0, "webToMm": 342.838, "fadeStartMm": 2.057, "fadeFullMm": 14.399, "fadeCurve": 1, "zHair": { "n": 633, "p05": 0, "p25": 0, "p50": 1 } },
+  "pixelCoverage": { "front": { "topPx": 33603, "top": 1, "fadePx": 0, "fade": null }, "34": { "topPx": 63262, "top": 1, "fadePx": 0, "fade": null }, "side": { "topPx": 128764, "top": 1, "fadePx": 0, "fade": null }, "back": { "topPx": 159567, "top": 1, "fadePx": 0, "fade": null }, "all": { "top": 1, "fade": null } }
+}

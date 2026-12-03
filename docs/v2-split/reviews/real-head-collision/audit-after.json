@@ -1,0 +1,5259 @@
+{
+  "fit": {
+    "scale": [
+      0.33296453952789307,
+      0.34133201837539673,
+      0.3542175889015198
+    ],
+    "offset": [
+      -0.0006952695548534393,
+      -0.0655902847647667,
+      0.041449133306741714
+    ],
+    "height": 0.25326836109161377,
+    "width": 0.1687527596950531,
+    "depth": 0.21621441841125488,
+    "chinY": -0.0655902847647667
+  },
+  "method": "Before scorer push; signed closest-feature distance. Anatomical bands are reporting only. Compiler clear means >= sdfMargin.",
+  "cases": {
+    "undercutFade": [
+      {
+        "seed": 20261127,
+        "vertices": 47586,
+        "inside": 0,
+        "pushedShare": 0,
+        "pushP95mm": 0,
+        "stats": {
+          "guideCount": 281,
+          "childCount": 1012,
+          "vertexCount": 47586,
+          "triangleCount": 62520,
+          "shellClampedPoints": 302,
+          "sdfPushedPoints": 3594,
+          "minControlPointSdf": 0.009999999999850278,
+          "minVertexSdf": 0.010000001004646345,
+          "maxBishopNormalStepDeg": 39.7205941766995,
+          "validationErrors": []
+        },
+        "worstBishop": {
+          "degrees": 39.7205941766995,
+          "card": 521,
+          "kind": "child",
+          "point": 9,
+          "rootUv": {
+            "x": 0.48608448477220934,
+            "y": 0.8242447763357945
+          },
+          "region": "cranium",
+          "points": [
+            {
+              "x": -0.0046167918864016425,
+              "y": 0.8248633201781176,
+              "z": 0.01486123632042606
+            },
+            {
+              "x": -0.0024643455070540205,
+              "y": 0.8257426716210887,
+              "z": -0.003680133303706576
+            }
+          ],
+          "normals": [
+            {
+              "x": -0.016742229007107926,
+              "y": 0.9939228644147028,
+              "z": 0.10879814962372285
+            },
+            {
+              "x": 0.0638215545636848,
+              "y": 0.8348060124396246,
+              "z": -0.5468324521896338
+            }
+          ]
+        },
+        "examples": [],
+        "groups": {
+          "all": {
+            "count": 47586,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 47586,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:main guide": {
+            "count": 5412,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5412,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/cranium": {
+            "count": 5412,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5412,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:fade": {
+            "count": 3564,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 3564,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/cranium": {
+            "count": 3282,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 3282,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/face": {
+            "count": 282,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 282,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:lock": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/cranium": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:child": {
+            "count": 33396,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 33396,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/cranium": {
+            "count": 33277,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 33277,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/face": {
+            "count": 119,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 119,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:inner mass": {
+            "count": 5214,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5214,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/cranium": {
+            "count": 5214,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5214,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:cranium": {
+            "count": 47185,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 47185,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:face": {
+            "count": 401,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 401,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:main guide": {
+            "count": 5412,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5412,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:fade": {
+            "count": 3564,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 3564,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:child": {
+            "count": 33396,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 33396,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:inner mass": {
+            "count": 5214,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5214,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          }
+        }
+      },
+      {
+        "seed": 20261128,
+        "vertices": 47894,
+        "inside": 0,
+        "pushedShare": 0,
+        "pushP95mm": 0,
+        "stats": {
+          "guideCount": 281,
+          "childCount": 1022,
+          "vertexCount": 47894,
+          "triangleCount": 62880,
+          "shellClampedPoints": 331,
+          "sdfPushedPoints": 3529,
+          "minControlPointSdf": 0.009999999999317381,
+          "minVertexSdf": 0.010000000061272529,
+          "maxBishopNormalStepDeg": 36.5535769199858,
+          "validationErrors": []
+        },
+        "worstBishop": {
+          "degrees": 36.5535769199858,
+          "card": 356,
+          "kind": "child",
+          "point": 5,
+          "rootUv": {
+            "x": 0.45340635756020786,
+            "y": 0.9249502849943695
+          },
+          "region": "cranium",
+          "points": [
+            {
+              "x": -0.007676351815361756,
+              "y": 0.8048892737169147,
+              "z": 0.007072497396823384
+            },
+            {
+              "x": -0.002780428872674683,
+              "y": 0.8128246203623952,
+              "z": -0.007348021181867439
+            }
+          ],
+          "normals": [
+            {
+              "x": -0.11801931632901111,
+              "y": 0.8352557050348987,
+              "z": 0.5370468770786098
+            },
+            {
+              "x": 0.06746764317835015,
+              "y": 0.9969236754557225,
+              "z": -0.039891132345572095
+            }
+          ]
+        },
+        "examples": [],
+        "groups": {
+          "all": {
+            "count": 47894,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 47894,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:main guide": {
+            "count": 5676,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5676,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/cranium": {
+            "count": 5676,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5676,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:fade": {
+            "count": 3256,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 3256,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/cranium": {
+            "count": 2924,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 2924,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/face": {
+            "count": 332,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 332,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:lock": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/cranium": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:child": {
+            "count": 33616,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 33616,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/cranium": {
+            "count": 33508,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 33508,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/face": {
+            "count": 108,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 108,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:inner mass": {
+            "count": 5346,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5346,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/cranium": {
+            "count": 5346,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5346,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:cranium": {
+            "count": 47454,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 47454,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:face": {
+            "count": 440,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 440,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:main guide": {
+            "count": 5676,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5676,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:fade": {
+            "count": 3256,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 3256,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:child": {
+            "count": 33616,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 33616,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:inner mass": {
+            "count": 5346,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5346,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          }
+        }
+      },
+      {
+        "seed": 20261129,
+        "vertices": 48422,
+        "inside": 0,
+        "pushedShare": 0,
+        "pushP95mm": 0,
+        "stats": {
+          "guideCount": 281,
+          "childCount": 1020,
+          "vertexCount": 48422,
+          "triangleCount": 63560,
+          "shellClampedPoints": 372,
+          "sdfPushedPoints": 3692,
+          "minControlPointSdf": 0.009999999999924044,
+          "minVertexSdf": 0.010000001071466178,
+          "maxBishopNormalStepDeg": 35.66398256016214,
+          "validationErrors": []
+        },
+        "worstBishop": {
+          "degrees": 35.66398256016214,
+          "card": 306,
+          "kind": "child",
+          "point": 6,
+          "rootUv": {
+            "x": 0.5271021107346583,
+            "y": 0.9209746431038367
+          },
+          "region": "cranium",
+          "points": [
+            {
+              "x": 0.018328413382478766,
+              "y": 0.809692060548997,
+              "z": 0.0063571104972721375
+            },
+            {
+              "x": 0.01633308592248535,
+              "y": 0.8127220067776619,
+              "z": -0.008083443114616434
+            }
+          ],
+          "normals": [
+            {
+              "x": -0.008108462301488241,
+              "y": 0.9159325881166379,
+              "z": 0.4012502297383301
+            },
+            {
+              "x": -0.028321801987103122,
+              "y": 0.9777744184768378,
+              "z": -0.2077379650051596
+            }
+          ]
+        },
+        "examples": [],
+        "groups": {
+          "all": {
+            "count": 48422,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 48422,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:main guide": {
+            "count": 5720,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5720,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/cranium": {
+            "count": 5720,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5720,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:fade": {
+            "count": 3256,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 3256,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/cranium": {
+            "count": 2959,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 2959,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/face": {
+            "count": 297,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 297,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:lock": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/cranium": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:child": {
+            "count": 34012,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 34012,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/cranium": {
+            "count": 33891,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 33891,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/face": {
+            "count": 121,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 121,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:inner mass": {
+            "count": 5434,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5434,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/cranium": {
+            "count": 5434,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5434,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:cranium": {
+            "count": 48004,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 48004,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:face": {
+            "count": 418,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 418,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:main guide": {
+            "count": 5720,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5720,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:fade": {
+            "count": 3256,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 3256,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:child": {
+            "count": 34012,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 34012,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:inner mass": {
+            "count": 5434,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5434,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          }
+        }
+      }
+    ],
+    "nobleHime": [
+      {
+        "seed": 20261201,
+        "vertices": 183250,
+        "inside": 0,
+        "pushedShare": 0,
+        "pushP95mm": 0,
+        "stats": {
+          "guideCount": 277,
+          "childCount": 1311,
+          "vertexCount": 183250,
+          "triangleCount": 252144,
+          "shellClampedPoints": 11,
+          "sdfPushedPoints": 34563,
+          "minControlPointSdf": 0.009999999999674337,
+          "minVertexSdf": 0.008275437524345853,
+          "maxBishopNormalStepDeg": 177.8766234347477,
+          "validationErrors": []
+        },
+        "worstBishop": {
+          "degrees": 177.8766234347477,
+          "card": 1046,
+          "kind": "child",
+          "point": 23,
+          "rootUv": {
+            "x": 0.17687308955373793,
+            "y": 0.44575874479731903
+          },
+          "region": "neck",
+          "points": [
+            {
+              "x": -0.29109965629641316,
+              "y": -0.4914835946665964,
+              "z": 0.15225067704104014
+            },
+            {
+              "x": -0.29067745028645486,
+              "y": -0.5457394936101624,
+              "z": 0.1523435401900997
+            }
+          ],
+          "normals": [
+            {
+              "x": -0.9952514818656211,
+              "y": -0.014899539572904897,
+              "z": 0.09618987246483283
+            },
+            {
+              "x": 0.9943393155073187,
+              "y": -0.02129364195500396,
+              "z": -0.1040956600859478
+            }
+          ]
+        },
+        "examples": [],
+        "groups": {
+          "all": {
+            "count": 183250,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 177102,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:main guide": {
+            "count": 27700,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 26741,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/cranium": {
+            "count": 5478,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5478,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/ears": {
+            "count": 1058,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1058,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/nape": {
+            "count": 9738,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 9014,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/neck": {
+            "count": 7873,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 7638,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/face": {
+            "count": 3553,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 3553,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:fade": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/cranium": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:lock": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/cranium": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:child": {
+            "count": 131100,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 126316,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/cranium": {
+            "count": 26913,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 26913,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/ears": {
+            "count": 5250,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5250,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/nape": {
+            "count": 47989,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 44371,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/neck": {
+            "count": 37607,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 36441,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/face": {
+            "count": 13341,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 13341,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:inner mass": {
+            "count": 24450,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 24045,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/cranium": {
+            "count": 13979,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 13979,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/ears": {
+            "count": 1300,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1300,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/nape": {
+            "count": 7694,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 7293,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/neck": {
+            "count": 155,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 151,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/face": {
+            "count": 1322,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1322,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:cranium": {
+            "count": 46370,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 46370,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:ears": {
+            "count": 7608,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 7608,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:nape": {
+            "count": 65421,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 60678,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:neck": {
+            "count": 45635,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 44230,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:face": {
+            "count": 18216,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 18216,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:main guide": {
+            "count": 27700,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 26741,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:child": {
+            "count": 131100,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 126316,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:inner mass": {
+            "count": 24450,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 24045,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          }
+        }
+      },
+      {
+        "seed": 20261202,
+        "vertices": 183400,
+        "inside": 0,
+        "pushedShare": 0,
+        "pushP95mm": 0,
+        "stats": {
+          "guideCount": 277,
+          "childCount": 1312,
+          "vertexCount": 183400,
+          "triangleCount": 252336,
+          "shellClampedPoints": 7,
+          "sdfPushedPoints": 34630,
+          "minControlPointSdf": 0.009999999999084281,
+          "minVertexSdf": 0.008281258280222279,
+          "maxBishopNormalStepDeg": 175.10068918114484,
+          "validationErrors": []
+        },
+        "worstBishop": {
+          "degrees": 175.10068918114484,
+          "card": 285,
+          "kind": "child",
+          "point": 17,
+          "rootUv": {
+            "x": 0.84955033392103,
+            "y": 0.8843649494869196
+          },
+          "region": "nape",
+          "points": [
+            {
+              "x": 0.24113767416957296,
+              "y": -0.0928534796035559,
+              "z": -0.4322619081858473
+            },
+            {
+              "x": 0.24230770196828688,
+              "y": -0.14616081030228112,
+              "z": -0.4701688715718355
+            }
+          ],
+          "normals": [
+            {
+              "x": 0.9337101454462543,
+              "y": 0.26511907934541096,
+              "z": -0.24061844912179184
+            },
+            {
+              "x": -0.8997967502088906,
+              "y": -0.3270875592621772,
+              "z": 0.28875515041195554
+            }
+          ]
+        },
+        "examples": [],
+        "groups": {
+          "all": {
+            "count": 183400,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 177494,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:main guide": {
+            "count": 27700,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 26780,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/cranium": {
+            "count": 5482,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5482,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/ears": {
+            "count": 1114,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1114,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/nape": {
+            "count": 9372,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 8705,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/neck": {
+            "count": 8112,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 7859,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/face": {
+            "count": 3620,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 3620,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:fade": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/cranium": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:lock": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/cranium": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:child": {
+            "count": 131200,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 126607,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/cranium": {
+            "count": 27098,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 27098,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/ears": {
+            "count": 5515,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5515,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/nape": {
+            "count": 45981,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 42559,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/neck": {
+            "count": 38427,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 37256,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/face": {
+            "count": 14179,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 14179,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:inner mass": {
+            "count": 24500,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 24107,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/cranium": {
+            "count": 14328,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 14328,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/ears": {
+            "count": 1384,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1384,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/nape": {
+            "count": 7341,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 6948,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/neck": {
+            "count": 112,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 112,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/face": {
+            "count": 1335,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1335,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:cranium": {
+            "count": 46908,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 46908,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:ears": {
+            "count": 8013,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 8013,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:nape": {
+            "count": 62694,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 58212,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:neck": {
+            "count": 46651,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 45227,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:face": {
+            "count": 19134,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 19134,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:main guide": {
+            "count": 27700,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 26780,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:child": {
+            "count": 131200,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 126607,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:inner mass": {
+            "count": 24500,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 24107,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          }
+        }
+      },
+      {
+        "seed": 20261203,
+        "vertices": 184100,
+        "inside": 0,
+        "pushedShare": 0,
+        "pushP95mm": 0,
+        "stats": {
+          "guideCount": 277,
+          "childCount": 1317,
+          "vertexCount": 184100,
+          "triangleCount": 253248,
+          "shellClampedPoints": 18,
+          "sdfPushedPoints": 34643,
+          "minControlPointSdf": 0.009999999999053995,
+          "minVertexSdf": 0.008281832913081228,
+          "maxBishopNormalStepDeg": 175.07838293205683,
+          "validationErrors": []
+        },
+        "worstBishop": {
+          "degrees": 175.07838293205683,
+          "card": 193,
+          "kind": "main guide",
+          "point": 13,
+          "rootUv": {
+            "x": 0.9937726950863502,
+            "y": 0.1931050219051349
+          },
+          "region": "nape",
+          "points": [
+            {
+              "x": 0.012622278046204785,
+              "y": -0.0813798024319112,
+              "z": -0.4512608653880604
+            },
+            {
+              "x": 0.012106724960964894,
+              "y": -0.12048601403189252,
+              "z": -0.4766926966888691
+            }
+          ],
+          "normals": [
+            {
+              "x": 0.09449219591413643,
+              "y": 0.5984455726526692,
+              "z": -0.795571569051926
+            },
+            {
+              "x": -0.14918870156261957,
+              "y": -0.6455212664171082,
+              "z": 0.749029389229363
+            }
+          ]
+        },
+        "examples": [],
+        "groups": {
+          "all": {
+            "count": 184100,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 177904,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:main guide": {
+            "count": 27700,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 26692,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/cranium": {
+            "count": 5240,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5240,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/ears": {
+            "count": 1143,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1143,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/nape": {
+            "count": 9593,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 8835,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/neck": {
+            "count": 8199,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 7949,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/face": {
+            "count": 3525,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 3525,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:fade": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/cranium": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:lock": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/cranium": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:child": {
+            "count": 131700,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 126919,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/cranium": {
+            "count": 26001,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 26001,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/ears": {
+            "count": 5600,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5600,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/nape": {
+            "count": 47000,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 43483,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/neck": {
+            "count": 39166,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 37902,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/face": {
+            "count": 13933,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 13933,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:inner mass": {
+            "count": 24700,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 24293,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/cranium": {
+            "count": 14187,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 14187,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/ears": {
+            "count": 1315,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1315,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/nape": {
+            "count": 7517,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 7118,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/neck": {
+            "count": 157,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 149,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/face": {
+            "count": 1524,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1524,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:cranium": {
+            "count": 45428,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 45428,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:ears": {
+            "count": 8058,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 8058,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:nape": {
+            "count": 64110,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 59436,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:neck": {
+            "count": 47522,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 46000,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:face": {
+            "count": 18982,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 18982,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:main guide": {
+            "count": 27700,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 26692,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:child": {
+            "count": 131700,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 126919,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:inner mass": {
+            "count": 24700,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 24293,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          }
+        }
+      }
+    ],
+    "undercutLocks": [
+      {
+        "seed": 20261127,
+        "vertices": 15092,
+        "inside": 0,
+        "pushedShare": 0,
+        "pushP95mm": 0,
+        "stats": {
+          "guideCount": 104,
+          "childCount": 207,
+          "vertexCount": 15092,
+          "triangleCount": 16260,
+          "shellClampedPoints": 0,
+          "sdfPushedPoints": 1623,
+          "minControlPointSdf": 0.01000000000390244,
+          "minVertexSdf": 0.010000000065500366,
+          "maxBishopNormalStepDeg": 73.97774908981758,
+          "validationErrors": []
+        },
+        "worstBishop": {
+          "degrees": 73.97774908981758,
+          "card": 115,
+          "kind": "child",
+          "point": 3,
+          "rootUv": {
+            "x": 0.7237063094441509,
+            "y": 0.5894299492241566
+          },
+          "region": "cranium",
+          "points": [
+            {
+              "x": 0.24050688244129964,
+              "y": 0.5901729864625641,
+              "z": 0.039761613981365046
+            },
+            {
+              "x": 0.24484052717440616,
+              "y": 0.5886224673094098,
+              "z": 0.040969539550761096
+            }
+          ],
+          "normals": [
+            {
+              "x": 0.8492155654852066,
+              "y": 0.5071547564395789,
+              "z": 0.1470611313649954
+            },
+            {
+              "x": -0.25556625939513844,
+              "y": 0.966600628380945,
+              "z": 0.019212294822312615
+            }
+          ]
+        },
+        "examples": [],
+        "groups": {
+          "all": {
+            "count": 15092,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 15092,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:main guide": {
+            "count": 924,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 924,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/cranium": {
+            "count": 856,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 856,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/face": {
+            "count": 68,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 68,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:fade": {
+            "count": 616,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 616,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/cranium": {
+            "count": 485,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 485,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/face": {
+            "count": 131,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 131,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:lock": {
+            "count": 1408,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1408,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/cranium": {
+            "count": 1369,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1369,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/face": {
+            "count": 39,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 39,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:child": {
+            "count": 4620,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 4620,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/cranium": {
+            "count": 4458,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 4458,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/face": {
+            "count": 162,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 162,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:inner mass": {
+            "count": 7524,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 7524,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/cranium": {
+            "count": 7524,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 7524,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:cranium": {
+            "count": 14692,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 14692,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:face": {
+            "count": 400,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 400,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:lock": {
+            "count": 1408,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1408,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:fade": {
+            "count": 616,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 616,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:main guide": {
+            "count": 924,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 924,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:lock child": {
+            "count": 2420,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 2420,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:child": {
+            "count": 2200,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 2200,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:inner mass": {
+            "count": 7524,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 7524,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          }
+        }
+      },
+      {
+        "seed": 20261128,
+        "vertices": 16148,
+        "inside": 0,
+        "pushedShare": 0,
+        "pushP95mm": 0,
+        "stats": {
+          "guideCount": 105,
+          "childCount": 210,
+          "vertexCount": 16148,
+          "triangleCount": 17360,
+          "shellClampedPoints": 0,
+          "sdfPushedPoints": 1725,
+          "minControlPointSdf": 0.010000000000598487,
+          "minVertexSdf": 0.010000000125418313,
+          "maxBishopNormalStepDeg": 72.07203416368962,
+          "validationErrors": []
+        },
+        "worstBishop": {
+          "degrees": 72.07203416368962,
+          "card": 139,
+          "kind": "child",
+          "point": 3,
+          "rootUv": {
+            "x": 0.041670946457310676,
+            "y": 0.4997632300445912
+          },
+          "region": "cranium",
+          "points": [
+            {
+              "x": -0.05800284832963631,
+              "y": 0.5372442209747464,
+              "z": -0.29150522486350183
+            },
+            {
+              "x": -0.0575319880249716,
+              "y": 0.5356834980145647,
+              "z": -0.29523187198051404
+            }
+          ],
+          "normals": [
+            {
+              "x": -0.11095263427553974,
+              "y": 0.26743942531079473,
+              "z": -0.9571654333169112
+            },
+            {
+              "x": -0.764496153341231,
+              "y": 0.6424056596799272,
+              "z": -0.053484576633439626
+            }
+          ]
+        },
+        "examples": [],
+        "groups": {
+          "all": {
+            "count": 16148,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 16148,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:main guide": {
+            "count": 924,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 924,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/cranium": {
+            "count": 853,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 853,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/face": {
+            "count": 71,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 71,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:fade": {
+            "count": 682,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 682,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/cranium": {
+            "count": 507,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 507,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/face": {
+            "count": 175,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 175,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:lock": {
+            "count": 1408,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1408,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/cranium": {
+            "count": 1362,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1362,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/face": {
+            "count": 46,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 46,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:child": {
+            "count": 5126,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 5126,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/cranium": {
+            "count": 4880,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 4880,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/face": {
+            "count": 246,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 246,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:inner mass": {
+            "count": 8008,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 8008,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/cranium": {
+            "count": 8008,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 8008,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:cranium": {
+            "count": 15610,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 15610,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:face": {
+            "count": 538,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 538,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:lock": {
+            "count": 1408,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1408,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:fade": {
+            "count": 682,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 682,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:main guide": {
+            "count": 924,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 924,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:lock child": {
+            "count": 2640,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 2640,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:child": {
+            "count": 2486,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 2486,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:inner mass": {
+            "count": 8008,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 8008,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          }
+        }
+      },
+      {
+        "seed": 20261129,
+        "vertices": 15004,
+        "inside": 0,
+        "pushedShare": 0,
+        "pushP95mm": 0,
+        "stats": {
+          "guideCount": 101,
+          "childCount": 198,
+          "vertexCount": 15004,
+          "triangleCount": 16180,
+          "shellClampedPoints": 0,
+          "sdfPushedPoints": 1596,
+          "minControlPointSdf": 0.010000000009703826,
+          "minVertexSdf": 0.01000000020975124,
+          "maxBishopNormalStepDeg": 81.60895087466854,
+          "validationErrors": []
+        },
+        "worstBishop": {
+          "degrees": 81.60895087466854,
+          "card": 145,
+          "kind": "child",
+          "point": 3,
+          "rootUv": {
+            "x": 0.26005452110124977,
+            "y": 0.5589150213573043
+          },
+          "region": "cranium",
+          "points": [
+            {
+              "x": -0.24594109980742887,
+              "y": 0.5686758931324691,
+              "z": 0.006430659481228498
+            },
+            {
+              "x": -0.24890818939049675,
+              "y": 0.5677321861662014,
+              "z": 0.004518334968925251
+            }
+          ],
+          "normals": [
+            {
+              "x": -0.9167706118111674,
+              "y": 0.391594697046002,
+              "z": 0.07864628767353267
+            },
+            {
+              "x": 0.24009104321081248,
+              "y": 0.8354519202151865,
+              "z": 0.49434439410061215
+            }
+          ]
+        },
+        "examples": [],
+        "groups": {
+          "all": {
+            "count": 15004,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 15004,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:main guide": {
+            "count": 924,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 924,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/cranium": {
+            "count": 854,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 854,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "main guide/face": {
+            "count": 70,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 70,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:fade": {
+            "count": 572,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 572,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/cranium": {
+            "count": 399,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 399,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "fade/face": {
+            "count": 173,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 173,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:lock": {
+            "count": 1408,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1408,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/cranium": {
+            "count": 1354,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1354,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "lock/face": {
+            "count": 54,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 54,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:child": {
+            "count": 4422,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 4422,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/cranium": {
+            "count": 4275,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 4275,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "child/face": {
+            "count": 147,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 147,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "kind:inner mass": {
+            "count": 7678,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 7678,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/cranium": {
+            "count": 7678,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 7678,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "inner mass/face": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:cranium": {
+            "count": 14560,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 14560,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:ears": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:nape": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:neck": {
+            "count": 0,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 0,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "region:face": {
+            "count": 444,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 444,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:lock": {
+            "count": 1408,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1408,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:fade": {
+            "count": 572,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 572,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:main guide": {
+            "count": 924,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 924,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:lock child": {
+            "count": 2508,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 2508,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:child": {
+            "count": 1914,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 1914,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          },
+          "detail:inner mass": {
+            "count": 7678,
+            "within3mm": 0,
+            "inside": 0,
+            "compilerClear": 7678,
+            "pushedCompilerClear": 0,
+            "depthMm": {
+              "min": null,
+              "p05": null,
+              "p50": null,
+              "p95": null
+            }
+          }
+        }
+      }
+    ]
+  }
+}

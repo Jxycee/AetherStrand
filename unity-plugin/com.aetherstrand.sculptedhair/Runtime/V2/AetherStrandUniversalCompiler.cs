@@ -221,6 +221,8 @@ namespace AetherStrand.V2
         public ScalpSurfaceConfig ScalpSurface;
         public bool UseCustomHeadSdf;
         public HeadSdfConfig HeadSdf;
+        public bool UseCustomRealHead;
+        public RealHeadGrid RealHead;
         public bool UseCustomDomeNormals;
         public DomeNormalConfig DomeNormals;
         public ScalpFieldGrid2D ScalpFields;
@@ -2165,6 +2167,11 @@ namespace AetherStrand.V2
             HeadSdfConfig headSdf = preset.UseCustomHeadSdf
                 ? preset.HeadSdf
                 : HeadSdfConfig.DefaultWebBust();
+            // Only the preset's explicit custom block can enable the runtime surface. JsonUtility
+            // may construct omitted inline classes; runtime caches/flags never come from JSON.
+            headSdf.RealHead = preset.UseCustomRealHead ? preset.RealHead : null;
+            headSdf.ExactRealHead = false;
+            headSdf.SolidRealHead = false;
             DomeNormalConfig domeNormals = preset.UseCustomDomeNormals
                 ? preset.DomeNormals
                 : DomeNormalConfig.Default();
@@ -2267,6 +2274,8 @@ namespace AetherStrand.V2
                     shellPts, headSdf, gen.SdfMargin, gen.SdfIterations, true, false,
                     isInner || stageShaped ? null : shellExcess, preset.GuideShell.ClampStrength, gen.BodySpreadTaper);
                 if (hemCut != null && !isInner) g.Points = TrimAtPlane(g.Points, hemCut.TipTrimPlaneY);
+                if (headSdf.RealHead != null)
+                    for (int i = 0; i < g.Points.Length; i++) g.Points[i] = AetherStrandHeadSdf.ProjectOutsideRealHead(g.Points[i], headSdf, gen.SdfMargin);
 
                 var pointScalpNormals = new Vector3d[g.Points.Length];
                 for (int i = 0; i < g.Points.Length; i++)
@@ -2357,6 +2366,8 @@ namespace AetherStrand.V2
             });
 
             // Step 7: Smooth-Dome dual normal transfer into UV2 (AET-26)
+            AetherStrandHeadSdf.ConformMeshToRealHead(mesh, headSdf, gen.SdfMargin);
+            if(headSdf.RealHead!=null)AetherStrandRibbonGeometry.OrientTriangles(mesh);
             AetherStrandDomeNormals.ApplySmoothDomeDualNormals(mesh, domeNormals);
             mesh.ShadeSource = null;
             mesh.ShadeBlend = null;
@@ -2395,13 +2406,13 @@ namespace AetherStrand.V2
             {
                 // The ribbon builder skips splines shorter than two points.
                 cards.RemoveAll(card => card.Points == null || card.Points.Length < 2);
-                BuildLods(result, cards, preset, surface, domeNormals);
+                BuildLods(result, cards, preset, surface, domeNormals, headSdf);
             }
             return result;
         }
 
         private static void BuildLods(HairCompileResult result, List<RibbonCardInput> cards,
-            HairPresetV2 preset, in ScalpSurfaceConfig surface, in DomeNormalConfig domeNormals)
+            HairPresetV2 preset, in ScalpSurfaceConfig surface, in DomeNormalConfig domeNormals, in HeadSdfConfig headSdf)
         {
             var (ranks, levels) = AetherStrandCardLod.PlanCardLods(cards);
             result.LodRanks = ranks;
@@ -2426,6 +2437,8 @@ namespace AetherStrand.V2
                     survivors[i] = card;
                 }
                 var mesh = AetherStrandRibbonGeometry.BuildRibbonMesh(survivors);
+                AetherStrandHeadSdf.ConformMeshToRealHead(mesh, headSdf, preset.GuideGeneration.SdfMargin);
+                if(headSdf.RealHead!=null)AetherStrandRibbonGeometry.OrientTriangles(mesh);
                 AetherStrandDomeNormals.ApplySmoothDomeDualNormals(mesh, domeNormals);
                 mesh.ShadeSource = null;
                 mesh.ShadeBlend = null;

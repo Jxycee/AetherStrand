@@ -1,0 +1,82 @@
+TAP version 13
+# Subtest: unclamped normalization retains values below zero and above one
+ok 1 - unclamped normalization retains values below zero and above one
+  ---
+  duration_ms: 3.0756
+  type: 'test'
+  ...
+# Subtest: axial flow is aligned 1, perpendicular -1 and balanced directions zero
+ok 2 - axial flow is aligned 1, perpendicular -1 and balanced directions zero
+  ---
+  duration_ms: 2.0784
+  type: 'test'
+  ...
+# Subtest: uniform fade has zero tensor coherence and zero flow weight
+ok 3 - uniform fade has zero tensor coherence and zero flow weight
+  ---
+  duration_ms: 10.0109
+  type: 'test'
+  ...
+# Subtest: zero-coherence reference pixels contribute no flow weight
+ok 4 - zero-coherence reference pixels contribute no flow weight
+  ---
+  duration_ms: 0.9562
+  type: 'test'
+  ...
+# Subtest: four-ribbon fixture cuts geometry into four separated U bands and preserves guide ownership
+ok 5 - four-ribbon fixture cuts geometry into four separated U bands and preserves guide ownership
+  ---
+  duration_ms: 1.2266
+  type: 'test'
+  ...
+# Subtest: reference blob uses the fixed dilation radius and fills the convex hull
+ok 6 - reference blob uses the fixed dilation radius and fills the convex hull
+  ---
+  duration_ms: 0.7987
+  type: 'test'
+  ...
+# Subtest: explicit reference fade and nape exclusions retain lock coherence and carry zero flow weight
+ok 7 - explicit reference fade and nape exclusions retain lock coherence and carry zero flow weight
+  ---
+  duration_ms: 0.5196
+  type: 'test'
+  ...
+# Subtest: search refuses missing held-out input and requires an externally pinned evaluator hash
+ok 8 - search refuses missing held-out input and requires an externally pinned evaluator hash
+  ---
+  duration_ms: 100.5062
+  type: 'test'
+  ...
+# Subtest: identity-dependent compiler branches are rejected while schemas and comments remain legal
+ok 9 - identity-dependent compiler branches are rejected while schemas and comments remain legal
+  ---
+  duration_ms: 1.0381
+  type: 'test'
+  ...
+# Subtest: hash includes frozen asset bytes and supplied held-out bytes
+ok 10 - hash includes frozen asset bytes and supplied held-out bytes
+  ---
+  duration_ms: 67.1887
+  type: 'test'
+  ...
+# Subtest: candidate changes to frozen files, extra evaluator files and missing files are rejected before execution
+ok 11 - candidate changes to frozen files, extra evaluator files and missing files are rejected before execution
+  ---
+  duration_ms: 728.3371
+  type: 'test'
+  ...
+# Subtest: bundle file list matches its bytes and starts on Node without node_modules
+ok 12 - bundle file list matches its bytes and starts on Node without node_modules
+  ---
+  duration_ms: 473.3876
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1397.337

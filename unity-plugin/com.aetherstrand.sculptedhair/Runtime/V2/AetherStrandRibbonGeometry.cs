@@ -300,6 +300,11 @@ namespace AetherStrand.V2
             return data;
         }
 
+        internal static void OrientTriangles(CompiledHairMeshData data)
+        {
+            for(int i=0;i<data.Indices.Length;i+=3)WriteFacingTriangle(data,i,data.Indices[i],data.Indices[i+1],data.Indices[i+2]);
+        }
+
         private static void WriteFacingTriangle(CompiledHairMeshData data, int offset, int a, int b, int c)
         {
             Vector3d origin = data.Positions[a];

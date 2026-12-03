@@ -1,0 +1,6 @@
+# Convex quad with slash indices, negative references and an inline comment.
+v 0 0 0
+v 1 0 0
+v 1 1 0
+v 0 1 0
+f -4/1/1 -3/2/1 -2/3/1 -1/4/1 # surface

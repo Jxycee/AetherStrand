@@ -1,0 +1,26 @@
+{
+  "id": "m1-json-native",
+  "issue": "AET-58",
+  "status": "ok",
+  "reasons": [],
+  "exitCode": 0,
+  "seconds": 46,
+  "tree": "codex",
+  "treeSha": "bb2914743853d4f597d5d72e6b6fe333af9dfb9f",
+  "rigSha256": "bf387c96dd651de323e8381b507e3c0ee97f1460a07870d86ec189194a98f234",
+  "approval": "ddb072a897f05d4e07bffd54fefc0770156bca11030027b6c32cd3f61587fd4a",
+  "files": [
+    "serialization-check.json"
+  ],
+  "logLines": [],
+  "cleanup": {
+    "junction": "restored",
+    "scripts": [
+      "removed C:\\Dev\\scratch\\aetherstrand-test\\Assets\\Editor\\V2RealHeadJsonCheck.cs",
+      "removed C:\\Dev\\scratch\\aetherstrand-test\\Assets\\Editor\\V2RealHeadJsonCheck.cs.meta"
+    ],
+    "stateFile": "removed",
+    "snapshot": "removed"
+  },
+  "finished": "2026-12-03T15:12:44.6771421-06:00"
+}

@@ -27,9 +27,12 @@ import {
   evalHeadSdfDistance,
   HeadSdfConfig,
   pushSplineOutsideHeadSdf,
+  projectOutsideRealHead,
+  conformMeshToRealHead,
 } from "./headSdf";
 import {
   buildRibbonMesh,
+  orientMeshTriangles,
   computeBishopFrames,
   RibbonCardInput,
   RibbonFrame,
@@ -594,6 +597,8 @@ export interface HairPresetV2 {
   useCustomDomeNormals?: boolean;
   scalpSurface?: ScalpSurfaceConfig;
   headSdf?: HeadSdfConfig;
+  useCustomRealHead?: boolean;
+  realHead?: import('./realHead').RealHeadGrid;
   domeNormals?: DomeNormalConfig;
   scalpFields: ScalpFieldGrid2D;
   guideShell: GuideShellGrid;
@@ -2281,7 +2286,11 @@ function prepareHairPresetV2(
   onCardFrames?: (curve: CompiledGuideCurve, frames: readonly RibbonFrame[]) => void
 ) {
   const surface = resolveCustomBlock(preset.useCustomScalpSurface, preset.scalpSurface, defaultWebBustScalpSurface);
-  const headSdf = resolveCustomBlock(preset.useCustomHeadSdf, preset.headSdf, defaultWebBustHeadSdf);
+  let headSdf = resolveCustomBlock(preset.useCustomHeadSdf, preset.headSdf, defaultWebBustHeadSdf);
+  // Runtime-only query state is supplied by the outer custom block, never by headSdf JSON.
+  if(headSdf.realHead||headSdf.exactRealHead||headSdf.solidRealHead)
+    headSdf={...headSdf,realHead:undefined,exactRealHead:undefined,solidRealHead:undefined};
+  if (preset.useCustomRealHead !== false && preset.realHead) headSdf = { ...headSdf, realHead: preset.realHead };
   const domeNormals = resolveCustomBlock(preset.useCustomDomeNormals, preset.domeNormals, defaultDomeNormalConfig);
   const gen = preset.guideGeneration;
   const style = preset.ribbonStyle;
@@ -2376,6 +2385,7 @@ function prepareHairPresetV2(
       gen.bodySpreadTaper ?? 0
     );
     if (hemCut && !isInner) g.points = trimAtPlane(g.points, hemCut.tipTrimPlaneY as number);
+    if (headSdf.realHead) g.points = g.points.map(p => projectOutsideRealHead(p, headSdf, gen.sdfMargin));
 
     // Measure post-push SDF clearance + per-point scalp normals for Bishop alignment
     const pointScalpNormals: Vec3[] = new Array(g.points.length);
@@ -2465,7 +2475,7 @@ function prepareHairPresetV2(
   }
 
   return {
-    cards, guides, children, innerMass, surface, headSdf, domeNormals,
+    cards, guides, children, innerMass, surface, headSdf, domeNormals, margin: gen.sdfMargin,
     shellClampedPoints, sdfPushedPoints, minControlPointSdf, maxBishopNormalStepDeg,
   };
 }
@@ -2478,6 +2488,8 @@ function finishHairCompile(prepared: ReturnType<typeof prepareHairPresetV2>): Ha
 
   // Step 6: Bishop ribbon meshing (AET-25)
   const mesh = buildRibbonMesh(cards);
+  conformMeshToRealHead(mesh, headSdf, prepared.margin);
+  if(headSdf.realHead)orientMeshTriangles(mesh);
 
   // Step 7: Smooth-Dome dual normal transfer into UV2 (AET-26)
   applySmoothDomeDualNormals(mesh, domeNormals);
@@ -2547,6 +2559,8 @@ export function compileHairPresetV2Lods(preset: HairPresetV2) {
       return { ...card, width, archRatio: card.archRatio / scale, pointMaxWidth };
     });
     const mesh = buildRibbonMesh(survivors);
+    conformMeshToRealHead(mesh, prepared.headSdf, prepared.margin);
+    if(prepared.headSdf.realHead)orientMeshTriangles(mesh);
     applySmoothDomeDualNormals(mesh, prepared.domeNormals);
     delete mesh.shadeSource;
     delete mesh.shadeBlend;

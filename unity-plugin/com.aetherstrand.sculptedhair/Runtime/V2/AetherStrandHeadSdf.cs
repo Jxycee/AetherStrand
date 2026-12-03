@@ -4,6 +4,97 @@ using UnityEngine;
 
 namespace AetherStrand.V2
 {
+    [Serializable] public sealed class RealHeadRun { public int Start; public int[] Values; }
+    [Serializable] public sealed class RealHeadRange { public int Start; public int Count; }
+    [Serializable] public sealed class RealHeadGrid
+    {
+        public int Version;
+        public Vector3d Origin;
+        public int Width, Height, Depth;
+        public double Cell, Quantum, Band;
+        public RealHeadRun[] Runs;
+        public RealHeadRange[] Inside;
+        public RealHeadSource Source;
+        [NonSerialized] private double[] samples;
+        private double[] Samples()
+        {
+            if (samples != null) return samples;
+            long count = (long)Width * Height * Depth;
+            if (Version != 1 || Width < 2 || Height < 2 || Depth < 2 || count > int.MaxValue ||
+                !(Cell > 0 && Quantum > 0 && Band > Cell * 2) ||
+                double.IsNaN(Cell + Quantum + Band + Origin.x + Origin.y + Origin.z) ||
+                double.IsInfinity(Cell + Quantum + Band + Origin.x + Origin.y + Origin.z))
+                throw new ArgumentException("Invalid real-head grid");
+            var a = new double[(int)count];
+            for (int i = 0; i < a.Length; i++) a[i] = Band;
+            foreach (var r in Inside)
+            {
+                if (r.Start < 0 || r.Count < 1 || (long)r.Start + r.Count > count) throw new ArgumentException("Invalid real-head inside range");
+                for (int i = r.Start; i < r.Start + r.Count; i++) a[i] = -Band;
+            }
+            int end = 0;
+            foreach (var r in Runs)
+            {
+                if (r.Start < end || r.Values == null || r.Values.Length == 0 || (long)r.Start + r.Values.Length > count)
+                    throw new ArgumentException("Invalid real-head sample run");
+                for (int i = 0; i < r.Values.Length; i++)
+                {
+                    double v = r.Values[i] * Quantum;
+                    if (Math.Abs(v) > Band + Quantum) throw new ArgumentException("Invalid real-head distance");
+                    a[r.Start + i] = v;
+                }
+                end = r.Start + r.Values.Length;
+            }
+            samples = a;
+            return samples;
+        }
+        public double Distance(Vector3d p)
+        {
+            var a = Samples();
+            double qx = (p.x - Origin.x) / Cell, qy = (p.y - Origin.y) / Cell, qz = (p.z - Origin.z) / Cell;
+            double ox = Math.Max(0, Math.Max(-qx, qx - Width + 1));
+            double oy = Math.Max(0, Math.Max(-qy, qy - Height + 1));
+            double oz = Math.Max(0, Math.Max(-qz, qz - Depth + 1));
+            double outside2 = ox * ox + oy * oy + oz * oz;
+            if (outside2 > 0) return Math.Sqrt(outside2) * Cell + Band - Cell * Math.Sqrt(3) / 2 - Quantum / 2;
+            int ix = Math.Min(Width - 2, (int)Math.Floor(qx)), iy = Math.Min(Height - 2, (int)Math.Floor(qy)), iz = Math.Min(Depth - 2, (int)Math.Floor(qz));
+            double tx = qx - ix, ty = qy - iy, tz = qz - iz, d = 0;
+            double min=double.PositiveInfinity,max=double.NegativeInfinity,minAbs=double.PositiveInfinity;
+            for (int z = 0; z < 2; z++) for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++)
+            {
+                double w = (x == 1 ? tx : 1 - tx) * (y == 1 ? ty : 1 - ty) * (z == 1 ? tz : 1 - tz);
+                double v=a[(iz + z) * Width * Height + (iy + y) * Width + ix + x];
+                d += w * v;min=Math.Min(min,v);max=Math.Max(max,v);minAbs=Math.Min(minAbs,Math.Abs(v));
+            }
+            double error=Cell*Math.Sqrt(3)/2+Quantum/2,result=d-error;
+            if(Source!=null&&d<Band-error)return Source.Distance(p,double.PositiveInfinity,true);
+            return result;
+        }
+        public Vector3d ClearEndpoint(Vector3d p, double margin, Func<Vector3d, double> distance)
+        {
+            var a = Samples();
+            double threshold = margin + Cell * Math.Sqrt(3) / 2 + Quantum / 2, best = double.PositiveInfinity;
+            Vector3d point = default;
+            (int i, double d)[] Order(int n, double o, double v)
+            {
+                var order = new (int i, double d)[n];
+                for (int i = 0; i < n; i++) { double delta = o + i * Cell - v; order[i] = (i, delta * delta); }
+                Array.Sort(order, (a, b) => a.d != b.d ? a.d.CompareTo(b.d) : a.i.CompareTo(b.i));
+                return order;
+            }
+            var zs = Order(Depth, Origin.z, p.z); var ys = Order(Height, Origin.y, p.y); var xs = Order(Width, Origin.x, p.x);
+            foreach (var zz in zs) { if (zz.d > best) break; foreach (var yy in ys) { if (zz.d + yy.d > best) break; foreach (var xx in xs)
+            {
+                double dd = xx.d + yy.d + zz.d; if (dd >= best) break;
+                int x = xx.i, y = yy.i, z = zz.i;
+                if (a[(z * Height + y) * Width + x] < threshold) continue;
+                var q = new Vector3d(Origin.x + x * Cell, Origin.y + y * Cell, Origin.z + z * Cell);
+                if (dd < best && distance(q) >= margin) { best = dd; point = q; }
+            }}}
+            if (double.IsPositiveInfinity(best)) throw new ArgumentException("Real-head bake contains no endpoint at the requested clearance; increase its band/padding");
+            return point;
+        }
+    }
     /// <summary>
     /// AetherStrand 2.0 — Analytical Head / Jaw / Neck / Ear SDF (AET-23).
     /// Mirrors `headSdf.ts` within float32 tolerance. Pushes spline control points smoothly outside
@@ -27,6 +118,9 @@ namespace AetherStrand.V2
     [Serializable]
     public struct HeadSdfConfig
     {
+        [NonSerialized] public RealHeadGrid RealHead;
+        [NonSerialized] public bool ExactRealHead;
+        [NonSerialized] public bool SolidRealHead;
         public EllipsoidPrimitive Cranium;
         public EllipsoidPrimitive Jaw;
         public CapsulePrimitive Neck;
@@ -59,6 +153,61 @@ namespace AetherStrand.V2
 
     public static class AetherStrandHeadSdf
     {
+        public static Vector3d ProjectOutsideRealHead(Vector3d input, in HeadSdfConfig cfgIn, double margin)
+        {
+            HeadSdfConfig cfg = cfgIn;
+            if (cfg.RealHead == null) return input;
+            double target = margin + 1e-6;
+            Vector3d p = input;
+            if (EvalDistance(p, cfg) >= margin - 1e-12) return p;
+            for (int i = 0; i < 8; i++)
+            {
+                SdfSample s = Eval(p, cfg);
+                double amount = target - s.Distance;
+                if (amount <= 0) return p;
+                Vector3d next = p + s.Gradient * amount;
+                if (EvalDistance(next, cfg) <= s.Distance) break;
+                p = next;
+            }
+            if (EvalDistance(p, cfg) >= target) return p;
+            Vector3d bad = p, good = cfg.RealHead.ClearEndpoint(p, target, q => EvalDistance(q, cfg));
+            for (int i = 0; i < 48; i++)
+            {
+                Vector3d mid = (bad + good) * 0.5;
+                if (EvalDistance(mid, cfg) >= target) good = mid; else bad = mid;
+            }
+            return good;
+        }
+
+        public static void ConformMeshToRealHead(CompiledHairMeshData mesh, in HeadSdfConfig inputCfg, double margin)
+        {
+            HeadSdfConfig cfg=inputCfg;cfg.ExactRealHead=true;
+            if (cfg.RealHead == null) return;
+            for (int i = 0; i < mesh.VertexCount; i++)
+            {
+                Vector3d p = mesh.Positions[i];
+                if (EvalDistance(p, cfg) >= margin - 1e-12) continue;
+                Vector3d q = ProjectOutsideRealHead(p, cfg, margin);
+                Vector3d from = Eval(p, cfg).Gradient, to = Eval(q, cfg).Gradient;
+                Vector3d axis = Vector3d.Cross(from, to);
+                double cos = Math.Max(-1, Math.Min(1, Vector3d.Dot(from, to)));
+                Vector3d Rotate(Vector3d v)
+                {
+                    if (cos < -0.999999)
+                    {
+                        Vector3d a = Vector3d.Cross(from, Math.Abs(from.x) < 0.9 ? Vector3d.Right : Vector3d.Up).Normalized;
+                        return a * (2 * Vector3d.Dot(a, v)) - v;
+                    }
+                    return v + Vector3d.Cross(axis, v) + Vector3d.Cross(axis, Vector3d.Cross(axis, v)) * (1 / (1 + cos));
+                }
+                mesh.Positions[i] = q.ToUnityVector();
+                mesh.Normals[i] = Rotate(mesh.Normals[i]).ToUnityVector();
+                var old = mesh.Tangents[i];
+                Vector3d t = Rotate(new Vector3d(old.x, old.y, old.z));
+                mesh.Tangents[i] = new Vector4((float)t.x, (float)t.y, (float)t.z, old.w);
+                if (mesh.ShadeSource != null) mesh.ShadeSource[i] = Rotate(mesh.ShadeSource[i]).ToUnityVector();
+            }
+        }
         public static double SdfEllipsoid(Vector3d p, EllipsoidPrimitive e)
         {
             Vector3d q = p - e.Center;
@@ -93,6 +242,19 @@ namespace AetherStrand.V2
 
         public static double EvalDistance(Vector3d p, in HeadSdfConfig cfg)
         {
+            if (cfg.RealHead != null)
+            {
+                const double queryScale=1073741824;
+                p=new Vector3d(Math.Floor(p.x*queryScale+.5)/queryScale,Math.Floor(p.y*queryScale+.5)/queryScale,Math.Floor(p.z*queryScale+.5)/queryScale);
+                double real = cfg.ExactRealHead && cfg.RealHead.Source != null
+                    ? Math.Min(cfg.RealHead.Source.Distance(p,cfg.RealHead.Band),cfg.RealHead.Source.Distance(p,cfg.RealHead.Band,true))
+                    : cfg.SolidRealHead && cfg.RealHead.Source!=null ? cfg.RealHead.Source.Distance(p,double.PositiveInfinity,true) : cfg.RealHead.Distance(p);
+                real = SminPoly(real, SdfCapsule(p, cfg.Neck), cfg.SmoothK);
+                real = SminPoly(real, SdfCapsule(p, cfg.EarLeft), cfg.SmoothK * 0.5);
+                real = SminPoly(real, SdfCapsule(p, cfg.EarRight), cfg.SmoothK * 0.5);
+                if (cfg.Body != null) foreach (var capsule in cfg.Body) real = SminPoly(real, SdfCapsule(p, capsule), cfg.SmoothK);
+                return real;
+            }
             double d = SminPoly(SdfEllipsoid(p, cfg.Cranium), SdfEllipsoid(p, cfg.Jaw), cfg.SmoothK);
             d = SminPoly(d, SdfCapsule(p, cfg.Neck), cfg.SmoothK);
             d = SminPoly(d, SdfCapsule(p, cfg.EarLeft), cfg.SmoothK * 0.5);
@@ -105,9 +267,10 @@ namespace AetherStrand.V2
         public static SdfSample Eval(Vector3d p, in HeadSdfConfig cfg, double eps = 1e-4)
         {
             double d = EvalDistance(p, cfg);
-            double gx = EvalDistance(new Vector3d(p.x + eps, p.y, p.z), cfg) - EvalDistance(new Vector3d(p.x - eps, p.y, p.z), cfg);
-            double gy = EvalDistance(new Vector3d(p.x, p.y + eps, p.z), cfg) - EvalDistance(new Vector3d(p.x, p.y - eps, p.z), cfg);
-            double gz = EvalDistance(new Vector3d(p.x, p.y, p.z + eps), cfg) - EvalDistance(new Vector3d(p.x, p.y, p.z - eps), cfg);
+            HeadSdfConfig gradientCfg=cfg;if(cfg.RealHead?.Source!=null)gradientCfg.SolidRealHead=true;
+            double gx = EvalDistance(new Vector3d(p.x + eps, p.y, p.z), gradientCfg) - EvalDistance(new Vector3d(p.x - eps, p.y, p.z), gradientCfg);
+            double gy = EvalDistance(new Vector3d(p.x, p.y + eps, p.z), gradientCfg) - EvalDistance(new Vector3d(p.x, p.y - eps, p.z), gradientCfg);
+            double gz = EvalDistance(new Vector3d(p.x, p.y, p.z + eps), gradientCfg) - EvalDistance(new Vector3d(p.x, p.y, p.z - eps), gradientCfg);
 
             var g = new Vector3d(gx, gy, gz);
             double len = g.Length;
@@ -185,6 +348,7 @@ namespace AetherStrand.V2
                         if (s0.Distance >= margin) break;
                         result[0] += s0.Gradient * (margin - s0.Distance);
                     }
+                    if(cfg.RealHead!=null)result[0]=ProjectOutsideRealHead(result[0],cfg,margin);
                 }
                 HeadSdfConfig head = cfg;
                 Vector3d previous = default;
@@ -372,6 +536,7 @@ namespace AetherStrand.V2
                         }
                     }
                     result[i] = End(best);
+                    if(cfg.RealHead!=null)result[i]=ProjectOutsideRealHead(result[i],cfg,margin);
                     previous = best;
                 }
             }
@@ -394,6 +559,7 @@ namespace AetherStrand.V2
                 SdfSample s = Eval(result[i], cfg);
                 if (s.Distance < margin)
                     result[i] += s.Gradient * (margin - s.Distance);
+                if (cfg.RealHead != null) result[i] = ProjectOutsideRealHead(result[i], cfg, margin);
             }
 
             return result;

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings>
+    <RuntimeSources Condition="'$(RuntimeSources)' == ''">../../../unity-plugin/com.aetherstrand.sculptedhair/Runtime/V2</RuntimeSources>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../parity/v2-mirror/UnityShim.cs" />
+    <Compile Include="$(RuntimeSources)/AetherStrandCardLod.cs;$(RuntimeSources)/AetherStrandDeterministicRng.cs;$(RuntimeSources)/AetherStrandDoubleMath.cs;$(RuntimeSources)/AetherStrandDomeNormals.cs;$(RuntimeSources)/AetherStrandHeadSdf.cs;$(RuntimeSources)/AetherStrandMeshSchema.cs;$(RuntimeSources)/AetherStrandPresetV2Json.cs;$(RuntimeSources)/AetherStrandRibbonGeometry.cs;$(RuntimeSources)/AetherStrandScalpFields.cs;$(RuntimeSources)/AetherStrandUniversalCompiler.cs" />
+    <Compile Include="$(RuntimeSources)/AetherStrandRealHeadSurface.cs" Condition="Exists('$(RuntimeSources)/AetherStrandRealHeadSurface.cs')" />
+  </ItemGroup>
+</Project>

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { planCardLods } from "../../../src/v2/cardLod.ts";
 import { applySmoothDomeDualNormals, defaultDomeNormalConfig } from "../../../src/v2/domeNormalTransfer.ts";
-import { defaultWebBustHeadSdf, evalHeadSdfDistance, pushSplineOutsideHeadSdf } from "../../../src/v2/headSdf.ts";
+import { defaultWebBustHeadSdf, evalHeadSdf, evalHeadSdfDistance, projectOutsideRealHead, pushSplineOutsideHeadSdf } from "../../../src/v2/headSdf.ts";
 import { CardLayerId, CrossSectionType, validateCompiledMesh } from "../../../src/v2/meshSchema.ts";
 import { buildRibbonMesh, computeBishopFrames } from "../../../src/v2/ribbonGeometry.ts";
 import { clampPointToGuideShell, clampSplineToGuideShell, defaultWebBustScalpSurface } from "../../../src/v2/scalpFields.ts";
@@ -180,6 +180,18 @@ const narrowCapFixture = {
   }
 };
 
+const planeGrid = {
+  version: 1, origin: vec(-2,-2,-2), width: 9, height: 9, depth: 9,
+  cell: .5, quantum: .00001, band: 3, inside: [],
+  runs: [{ start:0, values:Array.from({length:729},(_,i)=>Math.round((-2+(Math.floor(i/9)%9)*.5)/.00001)) }]
+};
+const openPlane = { ...planeGrid, source: {vertices:[-2,0,-2,-2,0,2,2,0,-2],indices:[0,1,2],scale:vec(1,1,1),offset:vec(0,0,0),winding:1} };
+const fixtureHead = {cranium:{center:far,radii:vec(.1,.1,.1)},jaw:{center:far,radii:vec(.1,.1,.1)},neck:{a:far,b:far,radius:.01},earLeft:{a:far,b:far,radius:.01},earRight:{a:far,b:far,radius:.01},smoothK:0};
+const realHeadFixtures = [planeGrid,openPlane].map(realHead=>({head:{...fixtureHead,realHead},margin:.01,
+  queries:[vec(.13,-1.8,.17),vec(.12,-.1,-.2),vec(.25,.2,.1),vec(.1,1.8,.2),vec(3,2,1)]}));
+if(preset.realHead)realHeadFixtures.push({head:{...(preset.headSdf??defaultWebBustHeadSdf()),realHead:preset.realHead},margin:preset.guideGeneration.sdfMargin,
+  queries:Array.from({length:125},(_,i)=>vec(-.25+(i%5)*.125,-.04+(Math.floor(i/5)%5)*.08,-.3+Math.floor(i/25)*.1))});
+
 async function runCSharp() {
   const dll = fileURLToPath(new URL("./bin/Debug/net10.0/V2Mirror.dll", import.meta.url));
   return new Promise((resolveResult, reject) => {
@@ -200,7 +212,7 @@ async function runCSharp() {
       }
     });
     child.stdin.end(JSON.stringify({ cards: fixtureCards, shellPush: shellPushFixtures, narrowCap: narrowCapFixture,
-      cardWeights: weightFixtures }));
+      cardWeights: weightFixtures, realHeads: realHeadFixtures }));
   });
 }
 
@@ -473,6 +485,12 @@ const flatPreset = { ...preset, ribbonStyle: { ...preset.ribbonStyle, fadeLayFla
 compareLods("fadeLayFlat", compileHairPresetV2Lods(flatPreset), cs.fadeLayFlatLods);
 
 console.log("\nShared ribbon input (all cross sections, same curves in both runtimes)");
+for(const [i,f] of realHeadFixtures.entries()){
+  const ts=f.queries.map(p=>evalHeadSdf(p,f.head)),csRun=cs.fixture.realHeads[i];
+  compare(`fixture.realHead.${i}.distance`,ts.map(s=>s.distance),csRun.samples.map(s=>s.distance));
+  compareVectors(`fixture.realHead.${i}.gradient`,ts.map(s=>s.gradient),csRun.samples.map(s=>s.gradient));
+  compareVectors(`fixture.realHead.${i}.projection`,f.queries.map(p=>projectOutsideRealHead(p,f.head,f.margin)),csRun.projected);
+}
 const head = defaultWebBustHeadSdf();
 for (const [i, { points, margin, head: fixtureHead }] of [
   { points: [vec(0.29, 0.415, -0.066), vec(0.249, 0.373, -0.021)], margin: 0.008, head },

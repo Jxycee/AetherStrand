@@ -1,0 +1,1 @@
+PASS: C# legacy meshes byte identical, all four presets and all five LODs.

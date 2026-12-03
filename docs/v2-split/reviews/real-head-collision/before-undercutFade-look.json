@@ -1,0 +1,17 @@
+{
+  "tag": "m1-before-undercutFade", "preset": "undercut_fade_textured_v2", "onlyLayer": null,
+  "children": 759, "innerMass": 237,
+  "guides": 281, "cards": 1200, "vertices": 47586, "triangles": 62520, "compileMs": 221.573,
+  "compiler": { "shellClampedPoints": 302, "sdfPushedPoints": 1721, "maxBishopStepDeg": 33.694, "schemaErrors": 0 },
+  "roots": { "invalid": 0, "minMm": -8.273, "maxMm": 8.842 },
+  "rootGapMm": { "frontTop": { "n": 210, "p10": -0.46, "p50": 1.658, "p90": 2.768 }, "otherTop": { "n": 749, "p10": -2.722, "p50": 1.48, "p90": 3.283 }, "fade": { "n": 241, "p10": -6.879, "p50": 1.264, "p90": 6.134 } },
+  "pushOut": { "moved": 13751, "skipped": 0 }, "penetrationAfter": 0,
+  "liftMainMm": { "cards": 722, "p50": 11.933, "p90": 22.765, "max": 28.236 },
+  "liftFadeMm": { "cards": 241, "p50": 4.083, "p90": 8.72, "max": 11.086 },
+  "liftFrontTopMm": { "cards": 157, "p50": 22.371, "p90": 26.26, "max": 28.236 },
+  "liftInnerMm": { "cards": 237, "p50": 2.47, "p90": 4.61, "max": 6.71, "arcP50": 27.584 },
+  "liftBackTopMm": { "cards": 124, "p50": 10.756, "p90": 12.832, "max": 13.857 },
+  "rayCoverageGeom": { "topSamples": 152, "top": 0.967, "fadeSamples": 276, "fade": 0.38 },
+  "paint": { "channel": 1, "vertices": 7349, "out": 7349, "split": 0, "shifted": 37, "seamTris": 73, "onScalp": 3020, "maxUSpread": 0.554, "maxUSpreadPole": 0.554, "splitGapMm": 0, "splitGapShapesMm": 0, "webToMm": 342.838, "fadeStartMm": 2.057, "fadeFullMm": 14.399, "fadeCurve": 1, "zHair": { "n": 633, "p05": 0, "p25": 0, "p50": 1 } },
+  "pixelCoverage": { "front": { "topPx": 19117, "top": 0.92, "fadePx": 11729, "fade": 0.674 }, "34": { "topPx": 25318, "top": 0.953, "fadePx": 34312, "fade": 0.39 }, "side": { "topPx": 35232, "top": 0.978, "fadePx": 88392, "fade": 0.243 }, "back": { "topPx": 38058, "top": 0.99, "fadePx": 115469, "fade": 0.181 }, "all": { "top": 0.967, "fade": 0.254 } }
+}

@@ -9,9 +9,11 @@
  * Clean-room, deterministic, mirrors AetherStrandHeadSdf.cs within float32 tolerance.
  */
 
-import { Vec3 } from "./meshSchema";
+import { Vec3, type CompiledHairMesh } from "./meshSchema";
+import { realHeadDistance, realHeadSourceDistance, realHeadClearEndpoint, type RealHeadGrid } from './realHead';
 
 import { add, dot, length, normalize, scale, sub, v3 } from "./dftlSolver";
+const cross=(a:Vec3,b:Vec3):Vec3=>({x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x});
 
 export interface EllipsoidPrimitive {
   center: Vec3;
@@ -25,6 +27,10 @@ export interface CapsulePrimitive {
 }
 
 export interface HeadSdfConfig {
+  realHead?: RealHeadGrid;
+  /** Runtime-only exact source query for final mesh clearance; no interpolation uncertainty. */
+  exactRealHead?: boolean;
+  solidRealHead?: boolean;
   cranium: EllipsoidPrimitive;
   jaw: EllipsoidPrimitive;
   neck: CapsulePrimitive;
@@ -127,6 +133,20 @@ export function sminPoly(a: number, b: number, k: number): number {
  * Negative = inside head, 0 = surface, Positive = outside.
  */
 export function evalHeadSdfDistance(p: Vec3, cfg: HeadSdfConfig): number {
+  if (cfg.realHead) {
+    // Stabilize closest-feature ties before iterative constraint solving. 2^-30 preset units
+    // is ~10,000 times finer than the stored field quantum and below the float32 parity budget.
+    const q=1073741824;
+    p={x:Math.floor(p.x*q+.5)/q,y:Math.floor(p.y*q+.5)/q,z:Math.floor(p.z*q+.5)/q};
+    let d = cfg.exactRealHead && cfg.realHead.source
+      ? Math.min(realHeadSourceDistance(p,cfg.realHead.source,cfg.realHead.band),realHeadSourceDistance(p,cfg.realHead.source,cfg.realHead.band,true))
+      : cfg.solidRealHead && cfg.realHead.source ? realHeadSourceDistance(p,cfg.realHead.source,Infinity,true) : realHeadDistance(p, cfg.realHead);
+    d = sminPoly(d, sdfCapsule(p, cfg.neck), cfg.smoothK);
+    d = sminPoly(d, sdfCapsule(p, cfg.earLeft), cfg.smoothK * 0.5);
+    d = sminPoly(d, sdfCapsule(p, cfg.earRight), cfg.smoothK * 0.5);
+    if (cfg.body) for (const c of cfg.body) d = sminPoly(d, sdfCapsule(p, c), cfg.smoothK);
+    return d;
+  }
   const dCranium = sdfEllipsoid(p, cfg.cranium);
   const dJaw = sdfEllipsoid(p, cfg.jaw);
   const dNeck = sdfCapsule(p, cfg.neck);
@@ -146,21 +166,70 @@ export function evalHeadSdfDistance(p: Vec3, cfg: HeadSdfConfig): number {
  */
 export function evalHeadSdf(p: Vec3, cfg: HeadSdfConfig, eps = 1e-4): SdfSample {
   const d = evalHeadSdfDistance(p, cfg);
+  const gradientCfg=cfg.realHead?.source?{...cfg,solidRealHead:true}:cfg;
   const gx =
-    evalHeadSdfDistance({ x: p.x + eps, y: p.y, z: p.z }, cfg) -
-    evalHeadSdfDistance({ x: p.x - eps, y: p.y, z: p.z }, cfg);
+    evalHeadSdfDistance({ x: p.x + eps, y: p.y, z: p.z }, gradientCfg) -
+    evalHeadSdfDistance({ x: p.x - eps, y: p.y, z: p.z }, gradientCfg);
   const gy =
-    evalHeadSdfDistance({ x: p.x, y: p.y + eps, z: p.z }, cfg) -
-    evalHeadSdfDistance({ x: p.x, y: p.y - eps, z: p.z }, cfg);
+    evalHeadSdfDistance({ x: p.x, y: p.y + eps, z: p.z }, gradientCfg) -
+    evalHeadSdfDistance({ x: p.x, y: p.y - eps, z: p.z }, gradientCfg);
   const gz =
-    evalHeadSdfDistance({ x: p.x, y: p.y, z: p.z + eps }, cfg) -
-    evalHeadSdfDistance({ x: p.x, y: p.y, z: p.z - eps }, cfg);
+    evalHeadSdfDistance({ x: p.x, y: p.y, z: p.z + eps }, gradientCfg) -
+    evalHeadSdfDistance({ x: p.x, y: p.y, z: p.z - eps }, gradientCfg);
 
   const len = Math.hypot(gx, gy, gz);
   const gradient: Vec3 =
     len > 1e-8 ? { x: gx / len, y: gy / len, z: gz / len } : { x: 0, y: 1, z: 0 };
 
   return { distance: d, gradient };
+}
+
+/** Clearance wins over rest length in the final real-head safety pass. Eight Newton steps cover
+ * ordinary smooth patches; a verified lattice bracket handles saturated/concave regions. */
+export function projectOutsideRealHead(input:Vec3,cfg:HeadSdfConfig,margin:number):Vec3 {
+  if(!cfg.realHead)return input;
+  const target=margin+1e-6; // covers float32 position storage at canonical head scale
+  let p={...input};
+  if(evalHeadSdfDistance(p,cfg)>=margin-1e-12)return p;
+  for(let i=0;i<8;i++){
+    const s=evalHeadSdf(p,cfg), amount=target-s.distance;
+    if(amount<=0)return p;
+    const next=add(p,scale(s.gradient,amount));
+    if(evalHeadSdfDistance(next,cfg)<=s.distance)break;
+    p=next;
+  }
+  if(evalHeadSdfDistance(p,cfg)>=target)return p;
+  let bad=p,good=realHeadClearEndpoint(p,cfg.realHead,target,q=>evalHeadSdfDistance(q,cfg));
+  // 48 bisections resolve a unit-scale bracket below double/float32 mesh precision.
+  for(let i=0;i<48;i++){
+    const mid=scale(add(bad,good),.5);
+    if(evalHeadSdfDistance(mid,cfg)>=target)good=mid;else bad=mid;
+  }
+  return good;
+}
+
+/** Ribbon widths can cross a concavity even when every guide point clears. Project actual
+ * float32 vertices too, transporting the authored shading frame by the surface-normal rotation. */
+export function conformMeshToRealHead(mesh:CompiledHairMesh,inputCfg:HeadSdfConfig,margin:number) {
+  if(!inputCfg.realHead)return;
+  // The exact source, when retained for an open mesh, is authoritative for final vertices.
+  // Reapplying the grid interpolation allowance here needlessly distorts already-clear ribbons.
+  const cfg={...inputCfg,exactRealHead:true};
+  for(let i=0;i<mesh.vertexCount;i++){
+    const j=i*3,k=i*4,p={x:mesh.positions[j],y:mesh.positions[j+1],z:mesh.positions[j+2]};
+    if(evalHeadSdfDistance(p,cfg)>=margin-1e-12)continue;
+    const q=projectOutsideRealHead(p,cfg,margin);
+    const from=evalHeadSdf(p,cfg).gradient,to=evalHeadSdf(q,cfg).gradient;
+    const axis=cross(from,to),cos=Math.max(-1,Math.min(1,dot(from,to)));
+    const rotate=(v:Vec3)=>{
+      if(cos<-.999999){const a=normalize(cross(from,Math.abs(from.x)<.9?v3(1,0,0):v3(0,1,0)));return sub(scale(a,2*dot(a,v)),v);}
+      return add(add(v,cross(axis,v)),scale(cross(axis,cross(axis,v)),1/(1+cos)));
+    };
+    const n=rotate({x:mesh.normals[j],y:mesh.normals[j+1],z:mesh.normals[j+2]});
+    const t=rotate({x:mesh.tangents[k],y:mesh.tangents[k+1],z:mesh.tangents[k+2]});
+    mesh.positions.set([q.x,q.y,q.z],j);mesh.normals.set([n.x,n.y,n.z],j);mesh.tangents.set([t.x,t.y,t.z],k);
+    if(mesh.shadeSource){const s=rotate({x:mesh.shadeSource[j],y:mesh.shadeSource[j+1],z:mesh.shadeSource[j+2]});mesh.shadeSource.set([s.x,s.y,s.z],j);}
+  }
 }
 
 // Fibonacci sphere directions are shared by every segment.
@@ -218,6 +287,7 @@ export function pushSplineOutsideHeadSdf(
     // no direction that clears the margin, so the final push squashed it (0.5 mm, a 70 deg kink).
     if (!lockRoot) {
       for (let k = 0; k < steps && evalHeadSdfDistance(out[0], cfg) < margin; k++) pushOut(out[0], 0.0005);
+      if(cfg.realHead)out[0]=projectOutsideRealHead(out[0],cfg,margin);
     }
     let previous = v3(0, 0, 0);
     for (let i = 1; i < n; i++) {
@@ -383,6 +453,8 @@ export function pushSplineOutsideHeadSdf(
         }
       }
       out[i] = end(best);
+      // A residual at this endpoint must be resolved before it becomes the next pivot.
+      if(cfg.realHead)out[i]=projectOutsideRealHead(out[i],cfg,margin);
       previous = best;
     }
   } else {
@@ -392,6 +464,9 @@ export function pushSplineOutsideHeadSdf(
   }
 
   // Final safety push for any residual (a few iterations of the sweep can stop just short)
-  for (let i = startIdx; i < n; i++) pushOut(out[i]);
+  for (let i = startIdx; i < n; i++) {
+    pushOut(out[i]);
+    if(cfg.realHead)out[i]=projectOutsideRealHead(out[i],cfg,margin);
+  }
   return out;
 }
