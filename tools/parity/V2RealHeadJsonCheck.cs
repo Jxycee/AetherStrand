@@ -24,7 +24,7 @@ public static class V2RealHeadJsonCheck
             using(var hash=SHA256.Create())return BitConverter.ToString(hash.ComputeHash(bytes.ToArray())).Replace("-","").ToLowerInvariant();
         }
     }
-    static string[] Hashes(HairPresetV2 p)=>AetherStrandUniversalCompiler.CompileLods(p).Lods.Select(l=>MeshHash(l.Mesh)).ToArray();
+    internal static string[] Hashes(HairPresetV2 p)=>AetherStrandUniversalCompiler.CompileLods(p).Lods.Select(l=>MeshHash(l.Mesh)).ToArray();
     public static void Run()
     {
         try

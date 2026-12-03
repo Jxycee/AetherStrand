@@ -40,6 +40,7 @@ namespace AetherStrand.V2
         public Vector2d? AtlasURange;
         /// <summary>Optional per-point cap on the full ribbon width (after taper). Null = no cap.</summary>
         public double[] PointMaxWidth;
+        public double[] PointWidthScale;
         /// <summary>Lock shading (LockStage.Shade): the smooth shading normal turns across the card's width by
         /// +-ShadeRoundDeg about the frame normal (CompiledHairMeshData.ShadeSource). 0 = the real card normal.</summary>
         public double ShadeRoundDeg;
@@ -252,7 +253,8 @@ namespace AetherStrand.V2
                     double widthScale = coordU < 0.15
                         ? rootTaper + (1.0 - rootTaper) * (coordU / 0.15)
                         : 1.0 + (tipTaper - 1.0) * Math.Pow((coordU - 0.15) / 0.85, tipTaperPower);
-                    double w = card.PointMaxWidth != null ? Math.Min(card.Width * widthScale, card.PointMaxWidth[r]) : card.Width * widthScale;
+                    double authoredWidth = card.Width * widthScale * (card.PointWidthScale != null ? card.PointWidthScale[r] : 1);
+                    double w = card.PointMaxWidth != null ? Math.Min(authoredWidth, card.PointMaxWidth[r]) : authoredWidth;
 
                     Vector3d p = card.Points[r];
                     RibbonFrame f = frames[r];

@@ -4,7 +4,9 @@ param(
   [string]$Output = 'docs/previews/v2-slice2/guide-m1-real-head',
   [string]$BeforePrefix = 'm1-before',
   [string]$AfterPrefix = 'm1-final',
-  [string[]]$Styles = @('undercutLocks','undercutFade','nobleHime')
+  [string[]]$Styles = @('undercutLocks','undercutFade','nobleHime'),
+  [hashtable]$BeforeTags = @{},
+  [hashtable]$AfterTags = @{}
 )
 # Assemble unmodified native captures; labels occupy additional pixels.
 Add-Type -AssemblyName System.Drawing
@@ -16,6 +18,8 @@ foreach ($style in $Styles) {
   $graphics.Clear([Drawing.Color]::FromArgb(24,24,28))
   foreach ($row in 0..1) {
     $tag = if ($row -eq 0) { "$BeforePrefix-$style" } else { "$AfterPrefix-$style" }
+    if ($row -eq 0 -and $BeforeTags.ContainsKey($style)) { $tag = $BeforeTags[$style] }
+    if ($row -eq 1 -and $AfterTags.ContainsKey($style)) { $tag = $AfterTags[$style] }
     $root = if ($row -eq 0) { $BeforeRoot } else { $AfterRoot }
     $phase = if ($row -eq 0) { $BeforePrefix } else { $AfterPrefix }
     $column = 0

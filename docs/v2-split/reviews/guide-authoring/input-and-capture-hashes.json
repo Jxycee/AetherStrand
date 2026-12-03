@@ -1,0 +1,210 @@
+[
+  {
+    "path": "work/unity-results/m2-proof-undercut/m2-proof-undercut_front.png",
+    "sha256": "06d5946bded98fd73cd81540b4e2e2f6aab88bb35500c1d68df0cc20dc4b3bb6"
+  },
+  {
+    "path": "work/unity-results/m2-proof-undercut/m2-proof-undercut_34.png",
+    "sha256": "98b9716ed1b44a56f38a517a038f201f74e8f7fe7691d813c83097909e8d418e"
+  },
+  {
+    "path": "work/unity-results/m2-proof-undercut/m2-proof-undercut_side.png",
+    "sha256": "d53b8a8bc884b21b73a74534cb0f8241e6428e494d8a2fcac01ba078fcc79ad5"
+  },
+  {
+    "path": "work/unity-results/m2-proof-undercut/m2-proof-undercut_back.png",
+    "sha256": "38a38bb48209d6d22d5e033ce8560221b8943eacd4f1206741d88c71c548a965"
+  },
+  {
+    "path": "work/unity-results/m2-proof-hime/m2-proof-hime_front.png",
+    "sha256": "29990bbbfd18cf3d8244d1ef1db6b1cb59333c160a728e36f8330f955a442de9"
+  },
+  {
+    "path": "work/unity-results/m2-proof-hime/m2-proof-hime_34.png",
+    "sha256": "31c7178f429384ae7bf117d092addd0cb8558ea46a4bd9e9e54403357cb8619d"
+  },
+  {
+    "path": "work/unity-results/m2-proof-hime/m2-proof-hime_side.png",
+    "sha256": "9e101ad33431b13cf7f2f7b5d7ec3944756bc2cfc7795a6e807d45edae756b5b"
+  },
+  {
+    "path": "work/unity-results/m2-proof-hime/m2-proof-hime_back.png",
+    "sha256": "ef00358c2bebfa68d8641fe5a2fd4807f2b59fa2c8f3991318dc1c62146064f8"
+  },
+  {
+    "path": "work/unity-results/m2-layout-undercut/m2-layout-undercut_front.png",
+    "sha256": "11e88881f016264b76be08afe593d70c1c5e6334c649f2f1312216bbe64da639"
+  },
+  {
+    "path": "work/unity-results/m2-layout-undercut/m2-layout-undercut_34.png",
+    "sha256": "45812154113c0193667965be7f603085a480772d47a8c3db938de3774cc444ec"
+  },
+  {
+    "path": "work/unity-results/m2-layout-undercut/m2-layout-undercut_side.png",
+    "sha256": "658b40756fc2a06bacdd37534d792a7415619a96f7686d8fff053da15d2b18c3"
+  },
+  {
+    "path": "work/unity-results/m2-layout-undercut/m2-layout-undercut_back.png",
+    "sha256": "51f21a967375ef77b95c09101c851ab5985c3e976de480cd2806928cf32450a9"
+  },
+  {
+    "path": "work/unity-results/m2-layout-hime/m2-layout-hime_front.png",
+    "sha256": "6e67df9b47dfb1bb5c6239bfb078a29cdd15c2fce921062e7c1882defa5b1906"
+  },
+  {
+    "path": "work/unity-results/m2-layout-hime/m2-layout-hime_34.png",
+    "sha256": "e9e8f4176cd782f50fb249653756410253c8adacb1e360f463c9dba7856eede7"
+  },
+  {
+    "path": "work/unity-results/m2-layout-hime/m2-layout-hime_side.png",
+    "sha256": "e83b7e4b2a086ae4811dd388e2bc82002e7f6d3c5a7a963d3d3678fd80f5299a"
+  },
+  {
+    "path": "work/unity-results/m2-layout-hime/m2-layout-hime_back.png",
+    "sha256": "ddc70de89dcbb9db931de0338fa9c442b8d017444857ef2991f0a4b0dcd9c6b0"
+  },
+  {
+    "path": "work/unity-results/m2-row-undercut/m2-row-undercut_front.png",
+    "sha256": "cc206def4d50fa6d4322fb98cc2d45bc1f445d884c2db394f7447b297a97ef79"
+  },
+  {
+    "path": "work/unity-results/m2-row-undercut/m2-row-undercut_34.png",
+    "sha256": "664805f03b6939dca8f0ad03609dbcee088ce887a285c057081837af36193d70"
+  },
+  {
+    "path": "work/unity-results/m2-row-undercut/m2-row-undercut_side.png",
+    "sha256": "c1bcc94a9f43cc473804a7b98045640cd6a6bf5da6a8407d3bf347e4677f8acf"
+  },
+  {
+    "path": "work/unity-results/m2-row-undercut/m2-row-undercut_back.png",
+    "sha256": "31d69dd4f42e146d7443912e9c5452e05bebbd447774c3e1beea4ec243d4db5a"
+  },
+  {
+    "path": "work/unity-results/m2-row-hime/m2-row-hime_front.png",
+    "sha256": "b641ea99a2a5bde26ae5af1bbd5d216104ab5c771e874ef4d469b7c8af92bd6e"
+  },
+  {
+    "path": "work/unity-results/m2-row-hime/m2-row-hime_34.png",
+    "sha256": "cad118c40feb9452324228cfbfe5b9a94ae1d805443a658d6c0eb488b7f77ec6"
+  },
+  {
+    "path": "work/unity-results/m2-row-hime/m2-row-hime_side.png",
+    "sha256": "75c5be5283012845a6ec13be3976e4f097638223493cc6fe4fe1c866e6f4b3da"
+  },
+  {
+    "path": "work/unity-results/m2-row-hime/m2-row-hime_back.png",
+    "sha256": "4a73e8959e6ebe233cb191c7efa88e0e21956af9f738a70209dae562559ab5c2"
+  },
+  {
+    "path": "work/unity-results/m2-length-undercut/m2-length-undercut_front.png",
+    "sha256": "26300cf42d05e4d47448a8533dfa5db2e5728bfdea00e52cac1e2aa622e8ff92"
+  },
+  {
+    "path": "work/unity-results/m2-length-undercut/m2-length-undercut_34.png",
+    "sha256": "20fd8fd1856aec45b590c5e6202011689907b1a330e02a35f7ed7f5369a47690"
+  },
+  {
+    "path": "work/unity-results/m2-length-undercut/m2-length-undercut_side.png",
+    "sha256": "8bbe54c7651881d4b906361b47bdc11b750cb7634aaab5b8bc5f8c5a61e63df1"
+  },
+  {
+    "path": "work/unity-results/m2-length-undercut/m2-length-undercut_back.png",
+    "sha256": "05832a4de6cd3b9885696e3b5ea76b8cc7e4fdc3a30df32cedf0d7deb7ebc465"
+  },
+  {
+    "path": "work/unity-results/m2-length-hime/m2-length-hime_front.png",
+    "sha256": "6c2a29a004aa27afae9eac682f0217fd6dfe1e1fadf47ce07c6251727d87bf8d"
+  },
+  {
+    "path": "work/unity-results/m2-length-hime/m2-length-hime_34.png",
+    "sha256": "7ec97fc4bfc370237891a8d0de8b03782cf77e0260ebdfff516fc8370cf4e086"
+  },
+  {
+    "path": "work/unity-results/m2-length-hime/m2-length-hime_side.png",
+    "sha256": "7a3659fce8bcf0ac680a8a665a92055279492aabf526205624e47693aad143d2"
+  },
+  {
+    "path": "work/unity-results/m2-length-hime/m2-length-hime_back.png",
+    "sha256": "8831df41ec0da334e3d69e4bad2178d2542f92c09ea4cc985474dc3fddfc7e79"
+  },
+  {
+    "path": "work/unity-results/m2-compatible-undercut/m2-compatible-undercut_front.png",
+    "sha256": "4a6280e70fe76f0e9a65baaff43584422430865643c603b1baf5cdb93f5021ba"
+  },
+  {
+    "path": "work/unity-results/m2-compatible-undercut/m2-compatible-undercut_34.png",
+    "sha256": "712ab09d86cb84a04bc41e3871de89ba99eec82c68a4a96a069447a514775500"
+  },
+  {
+    "path": "work/unity-results/m2-compatible-undercut/m2-compatible-undercut_side.png",
+    "sha256": "63b8dbb8194720cd128fa73568ba0700d5987632f36b7482a5fdbf46b40da14e"
+  },
+  {
+    "path": "work/unity-results/m2-compatible-undercut/m2-compatible-undercut_back.png",
+    "sha256": "9e65c60e843b167b40613344e585467e07c300e6fb6853c5a742d931bc2b6051"
+  },
+  {
+    "path": "work/unity-results/m2-compatible-hime/m2-compatible-hime_front.png",
+    "sha256": "a79c393ce6899b2aa6c8eead428d257674118083f604147693e7a30d3ede654e"
+  },
+  {
+    "path": "work/unity-results/m2-compatible-hime/m2-compatible-hime_34.png",
+    "sha256": "7939e18d34ba2fc5f7ef3e3972fd99063ec66851cb51c5bee0d0b3b42612f287"
+  },
+  {
+    "path": "work/unity-results/m2-compatible-hime/m2-compatible-hime_side.png",
+    "sha256": "eb90467dc80f1df8430208b613068eb9cd3b57639e4bff7b75945ace83dae255"
+  },
+  {
+    "path": "work/unity-results/m2-compatible-hime/m2-compatible-hime_back.png",
+    "sha256": "52b5a8c4ddb5fd162825966d2e252b9d3d5d7097270e4b9825fe952b3c4aaf94"
+  },
+  {
+    "path": "work/unity-results/m2-final-hime/m2-final-hime_front.png",
+    "sha256": "fab6bbc0852d15db2586836b9e40aa790a80cab29a2fe9d72a179b912ac63b7b"
+  },
+  {
+    "path": "work/unity-results/m2-final-hime/m2-final-hime_34.png",
+    "sha256": "d7b3590b80c19a34b7838bbd1709ec63ae99cb8f758de8cb65821149f571bbf0"
+  },
+  {
+    "path": "work/unity-results/m2-final-hime/m2-final-hime_side.png",
+    "sha256": "8df647c11ef767cfec6305bed5d6783adfcb5ee6d38fb09199a6243a40753b95"
+  },
+  {
+    "path": "work/unity-results/m2-final-hime/m2-final-hime_back.png",
+    "sha256": "31e48f9651f2ff66729971c8c4ae37ea59f78f560d69f7770619221dd2e99f66"
+  },
+  {
+    "path": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideProofs/HimeGuideProof.json",
+    "capturedPresetSha256": "c108902857cef29bc8d4513ed14281f443d4f4a077fefef0da70ec7af0727101",
+    "capturedPresetBytes": 3190986,
+    "bytes": 1459123,
+    "sha256": "0b2534a7af1a0d7269766555d78bbd6219b233a7a045a280b4b7c09b68691aa1",
+    "changeAfterCapture": "Whitespace-only collision compaction; parsed data deep-equality checked before writing."
+  },
+  {
+    "path": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideProofs/UndercutGuideProof.json",
+    "capturedPresetSha256": "63a77fd91a29d699abcd30cc5a15557f0e187983f2dbc24ab62d0fa56c8c282e",
+    "capturedPresetBytes": 3193881,
+    "bytes": 1462018,
+    "sha256": "00b2c10798d0c0278f4f23665b54a13dc1e1c11d3e35b00c9244de47c36b9b46",
+    "changeAfterCapture": "Whitespace-only collision compaction; parsed data deep-equality checked before writing."
+  },
+  {
+    "path": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideProfiles/HimeCurtainGuideProfile.json",
+    "capturedPresetSha256": "506e5177d856317f1bb464a7038238d8c2dd0b4b9863c403a724f2907e139879",
+    "capturedPresetBytes": 3212378,
+    "bytes": 1480515,
+    "sha256": "cd8c89177cf9ad6dfce7fe84897452a04d7536534062fa86cf5ce8edb73dd340",
+    "changeAfterCapture": "Whitespace-only collision compaction; parsed data deep-equality checked before writing."
+  },
+  {
+    "path": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideProfiles/UndercutSweptGuideProfile.json",
+    "capturedPresetSha256": "7b3fa589d4405288dc00593f0eb5496c9d2a5944644a897c3b0289467523fcef",
+    "capturedPresetBytes": 3216505,
+    "bytes": 1484642,
+    "sha256": "a0b0fa180c5c478a008e423114d69fc60b3f497b5f31948fdeb52428cd8169b7",
+    "changeAfterCapture": "Whitespace-only collision compaction; parsed data deep-equality checked before writing."
+  }
+]

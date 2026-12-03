@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {sampleLockGuide,guideWidth,interpolateGuideChildren,interpolateHairlineRows,validateLockGuides,type LockGuide,type LockGuidesConfig} from './lockGuides';
+
+const guide:LockGuide={id:'sweep',root:{u:.5,v:.6},points:[{x:0,y:0,z:0},{x:.01,y:0,z:0},{x:2,y:0,z:0},{x:3,y:0,z:0}],layer:0,width:[.1,.15,0],thickness:.12,tip:{shape:'point'},strands:1};
+const config:LockGuidesConfig={version:1,space:'headFrame',layerThickness:.004,guides:[guide]};
+test('centripetal guides preserve endpoints and a straight unevenly spaced path',()=>{
+  const samples=sampleLockGuide(guide,12);
+  assert.deepEqual(samples[0],guide.points[0]);assert.deepEqual(samples.at(-1),guide.points.at(-1));
+  for(let i=0;i<samples.length;i++){
+    assert.equal(samples[i].y,0);assert.equal(samples[i].z,0);
+    if(i)assert.ok(samples[i].x>=samples[i-1].x);
+  }
+});
+test('width profile carries independently authored root, middle and pointed end',()=>{
+  assert.equal(guideWidth(guide,0),.1);assert.equal(guideWidth(guide,.5),.15);assert.equal(guideWidth(guide,1),0);
+  for(let i=0;i<=100;i++)assert.ok(guideWidth(guide,i/100)>=0&&guideWidth(guide,i/100)<=.15);
+});
+test('invalid guide data is rejected with its authoring id',()=>{
+  assert.deepEqual(validateLockGuides(config),[]);
+  assert.match(validateLockGuides({...config,guides:[guide,guide]}).join('\n'),/sweep: unique/);
+  assert.match(validateLockGuides({...config,guides:[{...guide,points:[guide.points[0],guide.points[0]]}]}).join('\n'),/coincident/);
+  assert.match(validateLockGuides({...config,guides:[{...guide,tip:{shape:'point'},width:[.1,.1,.1]}]}).join('\n'),/zero width/);
+});
+test('one-guide interpolation retains a child root and its parent path without a UV seam',()=>{
+  const parent:any={rootUv:{x:.999,v:.5},points:[{x:0,y:0,z:0},{x:0,y:1,z:0},{x:0,y:2,z:0}],authoredGuide:guide};
+  const child:any={parentIndex:0,rootUv:{x:.001,v:.5},points:[{x:.1,y:0,z:0},{x:.1,y:1,z:0},{x:.1,y:2,z:0}]};
+  interpolateGuideChildren([child],[parent],{...config,interpolationGuides:1},0);
+  assert.deepEqual(child.points,[{x:.1,y:0,z:0},{x:.1,y:1,z:0},{x:.1,y:2,z:0}]);
+});
+test('hairline interpolation retains fine-card identity, roots and point count',()=>{
+  const parent:any={points:[{x:0,y:0,z:0},{x:0,y:1,z:0},{x:0,y:2,z:0}],authoredGuide:guide};
+  const root={x:.1,y:0,z:0},uv={x:.5,y:.4};
+  const row:any={parentIndex:-1,isHairlineRow:true,rootUv:uv,rootRadius:.02,points:[root,{x:.2,y:.5,z:0},{x:.3,y:1,z:0}]};
+  interpolateHairlineRows([row,parent],{...config,interpolateHairline:true,interpolationGuides:1});
+  assert.deepEqual(row.points[0],root);assert.equal(row.points.length,3);assert.equal(row.parentIndex,-1);
+  assert.equal(row.isHairlineRow,true);assert.equal(row.rootUv,uv);assert.equal(row.rootRadius,.02);
+  assert.equal(row.authoredGuide,undefined);assert.equal(row.usesGuidePath,true);
+  assert.equal(row.points.at(-1).x,.1);
+});
+test('interpolating unequal guide lengths retains the child physical length',()=>{
+  const a:any={points:[{x:0,y:0,z:0},{x:0,y:1,z:0},{x:0,y:2,z:0}],authoredGuide:guide};
+  const b:any={points:[{x:.2,y:0,z:0},{x:.2,y:.5,z:0},{x:.2,y:1,z:0}],authoredGuide:{...guide,id:'short'}};
+  const child:any={parentIndex:0,points:[{x:.1,y:0,z:0},{x:.1,y:.5,z:0},{x:.1,y:1,z:0}]};
+  interpolateGuideChildren([child],[a,b],{...config,interpolationGuides:2},0);
+  const length=child.points.slice(1).reduce((s:number,p:any,i:number)=>s+Math.hypot(p.x-child.points[i].x,p.y-child.points[i].y,p.z-child.points[i].z),0);
+  assert.ok(Math.abs(length-1)<1e-12);
+});
+test('a long hairline row follows the long guide instead of a nearby short fringe',()=>{
+  const short:any={points:[{x:0,y:0,z:0},{x:.1,y:0,z:0},{x:.2,y:0,z:0}],authoredGuide:guide};
+  const long:any={points:[{x:.2,y:0,z:0},{x:.2,y:-1,z:0},{x:.2,y:-2,z:0}],authoredGuide:{...guide,id:'curtain'}};
+  const row:any={parentIndex:-1,isHairlineRow:true,points:[{x:.001,y:0,z:0},{x:.001,y:-1,z:0},{x:.001,y:-2,z:0}]};
+  interpolateHairlineRows([row,short,long],{...config,interpolateHairline:true,interpolationGuides:2});
+  assert.ok(row.points.at(-1).y<-1.9,'a long curtain must not extrapolate a short fringe sideways');
+});

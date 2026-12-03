@@ -13,6 +13,7 @@
  * Clean-room, IP-free, deterministic, mirrors AetherStrandUniversalCompiler.cs within float32 tolerance.
  */
 
+import {createLockGuides,interpolateGuideChildren,interpolateHairlineRows,guideWidth,guideArc,type LockGuidesConfig} from './lockGuides';
 import {
   CardLayerId,
   CompiledHairMesh,
@@ -581,6 +582,8 @@ export interface RibbonStyleConfig {
 }
 
 export interface HairPresetV2 {
+  useLockGuides?: boolean;
+  lockGuides?: LockGuidesConfig;
   schemaVersion: number;
   presetId: string;
   displayName: string;
@@ -615,6 +618,9 @@ export interface HairPresetV2 {
 }
 
 export interface CompiledGuideCurve {
+  /** Runtime authoring provenance; absent on the legacy field-generated path. */
+  authoredGuide?: import('./lockGuides').LockGuide;
+  usesGuidePath?: boolean;
   rootUv: Vec2;
   rootScalpNormal: Vec3;
   seed: number;
@@ -1404,7 +1410,7 @@ const SHORT_LOCK_SEED_SALT = 0x5ec7105b;
 
 /** A curve whose height the short-lock stage set (a lock or a swept row guide): no guide shell, no shell excess. */
 function isStageShaped(g: CompiledGuideCurve): boolean {
-  return g.isShortLock === true || g.isSweptRow === true;
+  return g.usesGuidePath === true || g.authoredGuide !== undefined || g.isShortLock === true || g.isSweptRow === true;
 }
 
 /**
@@ -1958,8 +1964,8 @@ export function generateChildCards(
     for (let k = 0; k < (g.childRngSkip ?? 0) * Math.max(0, cfg.mainCount) * 4; k++) rng.nextFloat();
     // Clean locks: a main-lock guide keeps only the unmerged share of its children (its card widens instead).
     // Every slot still draws its 4 numbers, so merging never shifts the roots of later children (fade ones included).
-    const slots = g.targetLength < threshold ? cfg.fadeCount : cfg.mainCount;
-    const count = g.targetLength < threshold ? cfg.fadeCount : Math.round(cfg.mainCount * (1 - clean));
+    const slots = g.targetLength < threshold ? cfg.fadeCount : g.authoredGuide ? Math.round(cfg.mainCount * g.authoredGuide.strands) : cfg.mainCount;
+    const count = g.targetLength < threshold ? cfg.fadeCount : Math.round(slots * (1 - clean));
     if (slots <= 0 || n < 2) continue;
 
     const gsp = evalScalpSurface(g.rootUv.x, g.rootUv.y, surface);
@@ -2032,6 +2038,7 @@ export function generateChildCards(
         clumpDensity: g.clumpDensity,
         rootRadius: g.rootRadius,
         parentIndex: gi,
+        ...(g.usesGuidePath?{usesGuidePath:true}:{}),
         // Length jitter is a share of the parent's arc length; the blended child can be longer than
         // its parent, so trim to an absolute target.
         points: trimToArcLength(preparePoints ? preparePoints(pts, g) : pts, parentArc * (1 - jitter * rLen)),
@@ -2301,8 +2308,13 @@ function prepareHairPresetV2(
   // Step 3: Composable Modifier Stack
   applyModifierStack(baseGuides, preset.modifiers, preset.seed);
   // Step 3a: short-lock stage (off = the same array). Locks are grown after the modifiers: a lock is a clump itself.
-  const shortLocks = resolveShortLockStage(preset);
-  const guides = shortLocks ? generateShortLocks(preset, surface, baseGuides) : baseGuides;
+  const guideConfig = preset.useLockGuides !== false ? preset.lockGuides : undefined;
+  if(preset.useLockGuides===true&&!guideConfig)throw Error('useLockGuides requires lockGuides');
+  const shortLocks = guideConfig ? null : resolveShortLockStage(preset);
+  const guides = guideConfig
+    ? baseGuides.filter(g=>g.isHairlineRow || g.targetLength<style.lengthLayerThreshold).concat(createLockGuides(preset,guideConfig,surface,headSdf))
+    : shortLocks ? generateShortLocks(preset, surface, baseGuides) : baseGuides;
+  if(guideConfig)interpolateHairlineRows(guides,guideConfig);
 
   // Step 3b: child cards per guide (coverage)
   // Clamp the full child before shortening so the shell cannot change the trim length.
@@ -2314,6 +2326,10 @@ function prepareHairPresetV2(
     shellClampedPoints += result.clampedCount;
     return result.points;
   });
+  if(guideConfig){
+    interpolateGuideChildren(children,guides,guideConfig,preset.childCards?.tipClump??0);
+    applyModifierStack(children.filter(g=>g.authoredGuide),preset.modifiers,preset.seed);
+  }
   // Step 3c: InnerMass under-layer. It lies on the head: body capsules are collision only, never a lay surface.
   const layHeadSdf = headSdf.body && headSdf.body.length ? { ...headSdf, body: undefined } : headSdf;
   const innerMass = generateInnerMassCards(preset, surface, layHeadSdf, guides);
@@ -2340,6 +2356,7 @@ function prepareHairPresetV2(
     ? (p: Vec3) => clampPointToGuideShell(p, surface, preset.guideShell).excess : undefined;
   for (let ci = 0; ci < allCurves.length; ci++) {
     const g = allCurves[ci];
+    const curveMargin=gen.sdfMargin+(g.authoredGuide?.layer??0)*(guideConfig?.layerThickness??0);
     const isInner = ci >= innerStart;
     // Fade-cap thinning where the scalp paint carries the fade: dropped before the clamp and push-out.
     if (!curveMeshesCard(style, g, isInner)) continue;
@@ -2362,7 +2379,7 @@ function prepareHairPresetV2(
 
     // Count points inside SDF margin before push-out
     for (const pt of shellPoints) {
-      if (evalHeadSdfDistance(pt, headSdf) < gen.sdfMargin) {
+      if (evalHeadSdfDistance(pt, headSdf) < curveMargin) {
         sdfPushedPoints++;
       }
     }
@@ -2372,11 +2389,11 @@ function prepareHairPresetV2(
     // reroute it: the push only guards the margin.
     // InnerMass is the bottom layer: it lies on the head at its own clearance and does not stack.
     if (isLockChild && shortLocks && shortLocks.childSink > 0) shellPoints = sinkUnderLock(shellPoints, headSdf, shortLocks.childSink);
-    if (!isInner) shellPoints = applyLayerStack(preset, surface, headSdf, shellPoints);
+    if (!isInner && !g.authoredGuide && !g.usesGuidePath) shellPoints = applyLayerStack(preset, surface, headSdf, shellPoints);
     g.points = pushSplineOutsideHeadSdf(
       shellPoints,
       headSdf,
-      gen.sdfMargin,
+      curveMargin,
       gen.sdfIterations,
       true,
       false,
@@ -2384,8 +2401,8 @@ function prepareHairPresetV2(
       preset.guideShell.clampStrength,
       gen.bodySpreadTaper ?? 0
     );
-    if (hemCut && !isInner) g.points = trimAtPlane(g.points, hemCut.tipTrimPlaneY as number);
-    if (headSdf.realHead) g.points = g.points.map(p => projectOutsideRealHead(p, headSdf, gen.sdfMargin));
+    if (hemCut && !isInner && !g.authoredGuide) g.points = trimAtPlane(g.points, hemCut.tipTrimPlaneY as number);
+    if (headSdf.realHead) g.points = g.points.map(p => projectOutsideRealHead(p, headSdf, curveMargin));
 
     // Measure post-push SDF clearance + per-point scalp normals for Bishop alignment
     const pointScalpNormals: Vec3[] = new Array(g.points.length);
@@ -2433,6 +2450,8 @@ function prepareHairPresetV2(
     // guides keep their own fine cards: they draw the soft hairline edge, not lock bodies.
     const isMainLock = !isInner && !isFade && g.parentIndex < 0 && g.isHairlineRow !== true;
     if (isMainLock && lockBody) cardWidth = Math.max(cardWidth, lockBody.overlap * g.rootRadius);
+    if(g.authoredGuide)cardWidth=Math.max(...g.authoredGuide.width)*(g.parentIndex>=0?childWidth:1);
+    const authoredArc=g.authoredGuide?guideArc(g.points):undefined;
     // Children of main locks are strand detail under the lock body: they draw from the strand tiles.
     const strandChild = !isInner && !isFade && g.parentIndex >= 0 && lockBody !== null && lockBody.strandChildren === true;
     // InnerMass edges stay in the main-lock zone: the ribbon narrows where the zone edge is closer than
@@ -2446,22 +2465,23 @@ function prepareHairPresetV2(
       rootScalpNormal: rootNormal,
       pointScalpNormals,
       width: cardWidth,
-      archRatio: layFlat ? 0 : style.archRatio,
-      rootTaper: isLock ? 1 : style.rootTaper,
-      tipTaper: isLock && shortLocks ? Math.max(0, 1 - clamp01(shortLocks.tipPoint))
+      archRatio: layFlat ? 0 : g.authoredGuide?.thickness ?? style.archRatio,
+      rootTaper: g.authoredGuide || isLock ? 1 : style.rootTaper,
+      tipTaper: g.authoredGuide ? 1 : isLock && shortLocks ? Math.max(0, 1 - clamp01(shortLocks.tipPoint))
         : isInner && im && im.tipTaper > 0
         ? im.tipTaper
         : isFade && !isInner ? style.fadeTipTaper ?? style.tipTaper
         : !isInner && tipGrid ? lockTipTaper(tipGrid, sf, g.parentIndex >= 0 ? guides[g.parentIndex].rootUv : g.rootUv)
         : style.tipTaper,
       tipTaperPower: isFade && !isInner ? style.fadeTipTaperPower ?? style.tipTaperPower : style.tipTaperPower,
-      bluntTip: style.bluntTip,
+      bluntTip: g.authoredGuide ? g.authoredGuide.tip.shape==='blunt' : style.bluntTip,
       scalpAlignBias: alignBias,
       crossSection: layFlat ? CrossSectionType.Flat2 : style.crossSection,
       layerId: isInner ? CardLayerId.InnerMass : isFade ? CardLayerId.FadeCaps : strandChild ? CardLayerId.StrandCards : CardLayerId.MainLocks,
       rootUv: g.rootUv,
       seed: g.seed,
       pointMaxWidth,
+      ...(g.authoredGuide?{pointWidthScale:authoredArc!.map(a=>guideWidth(g.authoredGuide!,a/Math.max(authoredArc!.at(-1)!,1e-12))/Math.max(...g.authoredGuide!.width))}:{}),
       // Lock shading: each main lock shades as one rounded body with its own highlight.
       ...(isMainLock && lockShade ? {
         shadeRoundDeg: lockShade.roundDeg,

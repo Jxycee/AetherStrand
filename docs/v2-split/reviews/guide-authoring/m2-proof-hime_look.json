@@ -1,0 +1,17 @@
+{
+  "tag": "m2-proof-hime", "preset": "guide_proof_nobleHime", "onlyLayer": null,
+  "children": 102, "innerMass": 20,
+  "guides": 31, "cards": 153, "vertices": 12060, "triangles": 16912, "compileMs": 594.36,
+  "compiler": { "shellClampedPoints": 0, "sdfPushedPoints": 1454, "maxBishopStepDeg": 85.248, "schemaErrors": 0 },
+  "roots": { "invalid": 0, "minMm": 3.542, "maxMm": 8.085 },
+  "rootGapMm": { "frontTop": { "n": 30, "p10": 3.542, "p50": 4.959, "p90": 6.376 }, "otherTop": { "n": 123, "p10": 3.542, "p50": 3.543, "p90": 4.959 }, "fade": { "n": 0, "p10": null, "p50": null, "p90": null } },
+  "pushOut": { "moved": 0, "skipped": 0 }, "penetrationAfter": 0,
+  "liftMainMm": { "cards": 133, "p50": 114.027, "p90": 271.816, "max": 293.323 },
+  "liftFadeMm": { "cards": 0, "p50": null, "p90": null, "max": null },
+  "liftFrontTopMm": { "cards": 22, "p50": 171.087, "p90": 200.112, "max": 207.003 },
+  "liftInnerMm": { "cards": 20, "p50": 3.894, "p90": 9.051, "max": 18.91, "arcP50": 119.028 },
+  "liftBackTopMm": { "cards": 16, "p50": 273.132, "p90": 290.293, "max": 293.323 },
+  "rayCoverageGeom": { "topSamples": 428, "top": 0.918, "fadeSamples": 0, "fade": null },
+  "paint": { "channel": 1, "vertices": 7349, "out": 7349, "split": 0, "shifted": 37, "seamTris": 73, "onScalp": 3020, "maxUSpread": 0.554, "maxUSpreadPole": 0.554, "splitGapMm": 0, "splitGapShapesMm": 0, "webToMm": 342.838, "fadeStartMm": 2.057, "fadeFullMm": 14.399, "fadeCurve": 1, "zHair": { "n": 633, "p05": 0, "p25": 0, "p50": 1 } },
+  "pixelCoverage": { "front": { "topPx": 33603, "top": 0.815, "fadePx": 0, "fade": null }, "34": { "topPx": 63262, "top": 0.923, "fadePx": 0, "fade": null }, "side": { "topPx": 128764, "top": 0.911, "fadePx": 0, "fade": null }, "back": { "topPx": 159567, "top": 0.812, "fadePx": 0, "fade": null }, "all": { "top": 0.864, "fade": null } }
+}

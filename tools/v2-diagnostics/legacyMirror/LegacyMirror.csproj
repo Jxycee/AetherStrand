@@ -7,5 +7,6 @@
     <Compile Include="../../parity/v2-mirror/UnityShim.cs" />
     <Compile Include="$(RuntimeSources)/AetherStrandCardLod.cs;$(RuntimeSources)/AetherStrandDeterministicRng.cs;$(RuntimeSources)/AetherStrandDoubleMath.cs;$(RuntimeSources)/AetherStrandDomeNormals.cs;$(RuntimeSources)/AetherStrandHeadSdf.cs;$(RuntimeSources)/AetherStrandMeshSchema.cs;$(RuntimeSources)/AetherStrandPresetV2Json.cs;$(RuntimeSources)/AetherStrandRibbonGeometry.cs;$(RuntimeSources)/AetherStrandScalpFields.cs;$(RuntimeSources)/AetherStrandUniversalCompiler.cs" />
     <Compile Include="$(RuntimeSources)/AetherStrandRealHeadSurface.cs" Condition="Exists('$(RuntimeSources)/AetherStrandRealHeadSurface.cs')" />
+    <Compile Include="$(RuntimeSources)/AetherStrandLockGuides.cs" Condition="Exists('$(RuntimeSources)/AetherStrandLockGuides.cs')" />
   </ItemGroup>
 </Project>

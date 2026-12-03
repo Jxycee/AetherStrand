@@ -11,6 +11,7 @@
                       $(RuntimeSources)/AetherStrandDoubleMath.cs;
                       $(RuntimeSources)/AetherStrandDomeNormals.cs;
                       $(RuntimeSources)/AetherStrandHeadSdf.cs;
+                      $(RuntimeSources)/AetherStrandLockGuides.cs;
                       $(RuntimeSources)/AetherStrandRealHeadSurface.cs;
                       $(RuntimeSources)/AetherStrandMeshSchema.cs;
                       $(RuntimeSources)/AetherStrandPresetV2Json.cs;

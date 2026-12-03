@@ -1,0 +1,26 @@
+✔ centripetal guides preserve endpoints and a straight unevenly spaced path (1.446ms)
+✔ width profile carries independently authored root, middle and pointed end (0.2642ms)
+✔ invalid guide data is rejected with its authoring id (0.4795ms)
+✔ one-guide interpolation retains a child root and its parent path without a UV seam (0.4521ms)
+✔ hairline interpolation retains fine-card identity, roots and point count (0.2253ms)
+✔ interpolating unequal guide lengths retains the child physical length (0.1459ms)
+✔ a long hairline row follows the long guide instead of a nearby short fringe (0.1322ms)
+✔ conservative distance bounds a closed surface between lattice samples (3.2422ms)
+✔ far-field continuation does not introduce a collider at the bake box (0.3439ms)
+✔ saturated/concave fallback returns verified clearance (0.7759ms)
+✔ malformed sparse runs fail instead of silently changing the collision surface (0.3624ms)
+✔ a quantized local clearance must not jump to the distant head grid (1.9471ms)
+✔ disabled outer block and nested runtime state preserve legacy mesh bytes (1138.5862ms)
+✔ OBJ supports convex polygons, negative/slash indices and inline comments (1.5726ms)
+✔ non-convex boundary is triangulated without a crossing fan (0.6294ms)
+✔ capture fit uses the exact exported Unity sample set (92.2282ms)
+✔ Tobin head export seals three loops after omitting two zero-area faces (35.7218ms)
+✔ an inside stroke selects the outer clump surface rather than the nearest underside (1.0208ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1333.9285

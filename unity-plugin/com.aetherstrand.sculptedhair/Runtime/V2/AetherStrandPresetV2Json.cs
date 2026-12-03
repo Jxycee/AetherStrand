@@ -51,6 +51,13 @@ namespace AetherStrand.V2
             int root = pascal.IndexOf('{');
             Dictionary<string, int> rootKeys = root >= 0 ? DirectKeys(pascal, root) : new Dictionary<string, int>();
             if (!rootKeys.ContainsKey("UseCustomRealHead")) preset.UseCustomRealHead = rootKeys.ContainsKey("RealHead");
+            if (!rootKeys.ContainsKey("UseLockGuides")) preset.UseLockGuides = rootKeys.ContainsKey("LockGuides");
+            if (preset.UseLockGuides && preset.LockGuides != null && rootKeys.TryGetValue("LockGuides", out int lgOpen) && pascal[lgOpen] == '{')
+            {
+                var guideKeys = DirectKeys(pascal, lgOpen);
+                if (!guideKeys.ContainsKey("SamplesPerSpan")) preset.LockGuides.SamplesPerSpan = 4;
+                if (!guideKeys.ContainsKey("InterpolationGuides")) preset.LockGuides.InterpolationGuides = 3;
+            }
             // An authored short-lock ledge of zero still enables trimming.
             preset.ShortLocks.HasLedge = rootKeys.TryGetValue("ShortLocks", out int slOpen) && pascal[slOpen] == '{'
                 && DirectKeys(pascal, slOpen).TryGetValue("Ledge", out int ledgeAt)

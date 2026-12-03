@@ -212,6 +212,8 @@ namespace AetherStrand.V2
     [Serializable]
     public sealed class HairPresetV2
     {
+        public bool UseLockGuides;
+        public LockGuidesConfig LockGuides;
         public int SchemaVersion = 2;
         public string PresetId;
         public string DisplayName;
@@ -409,6 +411,8 @@ namespace AetherStrand.V2
 
     public sealed class CompiledGuideCurve
     {
+        [NonSerialized] public LockGuideDefinition AuthoredGuide;
+        [NonSerialized] public bool UsesGuidePath;
         public Vector2d RootUv;
         public Vector3d RootScalpNormal;
         public double Seed;
@@ -433,7 +437,7 @@ namespace AetherStrand.V2
         public int MeshVertexCount { get; internal set; }
 
         /// <summary>A curve whose height the short-lock stage set (a lock or a swept row guide).</summary>
-        internal bool IsStageShaped => IsShortLock || IsSweptRow;
+        internal bool IsStageShaped => UsesGuidePath || AuthoredGuide != null || IsShortLock || IsSweptRow;
 
         internal CompiledGuideCurve WithSweptRow(Vector3d rootScalpNormal, Vector3d[] points)
         {
@@ -1806,8 +1810,8 @@ namespace AetherStrand.V2
                 // Clean locks: a main-lock guide keeps only the unmerged share of its children (its card widens instead).
                 // Every slot still draws its 4 numbers, so merging never shifts the roots of later children (fade ones included).
                 // Floor(x + 0.5) matches JavaScript Math.round (Math.Round would round half to even).
-                int slots = g.TargetLength < threshold ? cfg.FadeCount : cfg.MainCount;
-                int count = g.TargetLength < threshold ? cfg.FadeCount : (int)Math.Floor(cfg.MainCount * (1.0 - clean) + 0.5);
+                int slots = g.TargetLength < threshold ? cfg.FadeCount : g.AuthoredGuide != null ? (int)Math.Floor(cfg.MainCount * g.AuthoredGuide.Strands + 0.5) : cfg.MainCount;
+                int count = g.TargetLength < threshold ? cfg.FadeCount : (int)Math.Floor(slots * (1.0 - clean) + 0.5);
                 if (slots <= 0 || n < 2) continue;
 
                 ScalpSurfacePoint gsp = AetherStrandScalpFields.EvalScalpSurface(g.RootUv.x, g.RootUv.y, surface);
@@ -1871,6 +1875,7 @@ namespace AetherStrand.V2
                         ClumpDensity = g.ClumpDensity,
                         RootRadius = g.RootRadius,
                         ParentIndex = gi,
+                    UsesGuidePath = g.UsesGuidePath,
                         // Length jitter is a share of the parent's arc length; the blended child can be
                         // longer than its parent, so trim to an absolute target.
                         Points = TrimToArcLength(preparePoints != null ? preparePoints(pts, g) : pts, parentArc * (1.0 - jitter * rLen))
@@ -2185,8 +2190,16 @@ namespace AetherStrand.V2
             // Step 3: Composable Modifier Stack
             ApplyModifierStack(guides, preset.Modifiers, preset.Seed);
             // Step 3a: short-lock stage (off = the same list). Locks are grown after the modifiers: a lock is a clump itself.
-            bool shortLocksOn = ShortLocksOn(preset);
+            LockGuidesConfig guideConfig = preset.UseLockGuides ? preset.LockGuides : null;
+            if (preset.UseLockGuides && guideConfig == null) throw new ArgumentException("UseLockGuides requires LockGuides");
+            bool shortLocksOn = guideConfig == null && ShortLocksOn(preset);
+            if (guideConfig != null)
+            {
+                guides = guides.FindAll(g => g.IsHairlineRow || g.TargetLength < preset.RibbonStyle.LengthLayerThreshold);
+                guides.AddRange(AetherStrandLockGuides.Create(preset, guideConfig, surface, headSdf));
+            }
             if (shortLocksOn) guides = GenerateShortLocks(preset, surface, guides);
+            if (guideConfig != null) AetherStrandLockGuides.InterpolateHairlineRows(guides, guideConfig);
 
             // Step 3b: child cards per guide (coverage)
             // Clamp the full child before shortening so the shell cannot change the trim length.
@@ -2200,6 +2213,11 @@ namespace AetherStrand.V2
                 shellClampedPoints += count;
                 return clamped;
             });
+            if (guideConfig != null)
+            {
+                AetherStrandLockGuides.InterpolateChildren(children, guides, guideConfig, preset.ChildCards.TipClump);
+                ApplyModifierStack(children.FindAll(g => g.AuthoredGuide != null), preset.Modifiers, preset.Seed);
+            }
             // Step 3c: InnerMass under-layer
             // InnerMass lies on the head: body capsules are collision only, never a lay surface.
             HeadSdfConfig layHeadSdf = headSdf;
@@ -2238,6 +2256,7 @@ namespace AetherStrand.V2
             for (int ci = 0; ci < allCurves.Count; ci++)
             {
                 CompiledGuideCurve g = allCurves[ci];
+                double curveMargin = gen.SdfMargin + (g.AuthoredGuide != null ? g.AuthoredGuide.Layer * guideConfig.LayerThickness : 0);
                 bool isInner = ci >= innerStart;
                 // Fade-cap thinning where the scalp paint carries the fade: dropped before the clamp and push-out.
                 if (!CurveMeshesCard(style, g, isInner)) continue;
@@ -2261,21 +2280,21 @@ namespace AetherStrand.V2
 
                 for (int i = 0; i < shellPts.Length; i++)
                 {
-                    if (AetherStrandHeadSdf.EvalDistance(shellPts[i], headSdf) < gen.SdfMargin)
+                    if (AetherStrandHeadSdf.EvalDistance(shellPts[i], headSdf) < curveMargin)
                         sdfPushedPoints++;
                 }
 
                 // InnerMass is the bottom layer: it lies on the head at its own clearance and does not stack.
                 if (isLockChild && preset.ShortLocks.ChildSink > 0.0) shellPts = SinkUnderLock(shellPts, headSdf, preset.ShortLocks.ChildSink);
-                if (!isInner) shellPts = ApplyLayerStack(preset, surface, headSdf, shellPts);
+                if (!isInner && g.AuthoredGuide == null && !g.UsesGuidePath) shellPts = ApplyLayerStack(preset, surface, headSdf, shellPts);
                 // InnerMass lies under the shell by construction, so the outer silhouette constraint must not
                 // reroute it: the push only guards the margin.
                 g.Points = AetherStrandHeadSdf.PushSplineOutside(
-                    shellPts, headSdf, gen.SdfMargin, gen.SdfIterations, true, false,
+                    shellPts, headSdf, curveMargin, gen.SdfIterations, true, false,
                     isInner || stageShaped ? null : shellExcess, preset.GuideShell.ClampStrength, gen.BodySpreadTaper);
-                if (hemCut != null && !isInner) g.Points = TrimAtPlane(g.Points, hemCut.TipTrimPlaneY);
+                if (hemCut != null && !isInner && g.AuthoredGuide == null) g.Points = TrimAtPlane(g.Points, hemCut.TipTrimPlaneY);
                 if (headSdf.RealHead != null)
-                    for (int i = 0; i < g.Points.Length; i++) g.Points[i] = AetherStrandHeadSdf.ProjectOutsideRealHead(g.Points[i], headSdf, gen.SdfMargin);
+                    for (int i = 0; i < g.Points.Length; i++) g.Points[i] = AetherStrandHeadSdf.ProjectOutsideRealHead(g.Points[i], headSdf, curveMargin);
 
                 var pointScalpNormals = new Vector3d[g.Points.Length];
                 for (int i = 0; i < g.Points.Length; i++)
@@ -2319,6 +2338,14 @@ namespace AetherStrand.V2
                 // Hairline-row guides keep their own fine cards: they draw the soft hairline edge, not lock bodies.
                 bool isMainLock = !isInner && !isFade && g.ParentIndex < 0 && !g.IsHairlineRow;
                 if (isMainLock && hasLockBody) cardWidth = Math.Max(cardWidth, lockBody.Overlap * g.RootRadius);
+                double[] pointWidthScale = null;
+                if (g.AuthoredGuide != null)
+                {
+                    double maxWidth = Math.Max(g.AuthoredGuide.Width[0], Math.Max(g.AuthoredGuide.Width[1], g.AuthoredGuide.Width[2]));
+                    cardWidth = maxWidth * (g.ParentIndex >= 0 ? childWidth : 1);
+                    double[] arc = AetherStrandLockGuides.Arc(g.Points);pointWidthScale = new double[arc.Length];
+                    for (int i = 0; i < arc.Length; i++) pointWidthScale[i] = AetherStrandLockGuides.Width(g.AuthoredGuide, arc[i] / Math.Max(arc[arc.Length - 1], 1e-12)) / maxWidth;
+                }
                 // Children of main locks are strand detail under the lock body: they draw from the strand tiles.
                 bool strandChild = !isInner && !isFade && g.ParentIndex >= 0 && hasLockBody && lockBody.StrandChildren;
                 // InnerMass edges stay in the main-lock zone: the ribbon narrows where the zone edge is closer
@@ -2332,15 +2359,15 @@ namespace AetherStrand.V2
                     RootScalpNormal = rootNormal,
                     PointScalpNormals = pointScalpNormals,
                     Width = cardWidth,
-                    ArchRatio = layFlat ? 0.0 : style.ArchRatio,
-                    RootTaper = isLock ? 1.0 : style.RootTaper,
-                    TipTaper = isLock ? Math.Max(0.0, 1.0 - Mathd.Clamp01(preset.ShortLocks.TipPoint))
+                    ArchRatio = layFlat ? 0.0 : g.AuthoredGuide != null ? g.AuthoredGuide.Thickness : style.ArchRatio,
+                    RootTaper = g.AuthoredGuide != null || isLock ? 1.0 : style.RootTaper,
+                    TipTaper = g.AuthoredGuide != null ? 1.0 : isLock ? Math.Max(0.0, 1.0 - Mathd.Clamp01(preset.ShortLocks.TipPoint))
                         : isInner && im.TipTaper > 0.0 ? im.TipTaper
                         : isFade && !isInner ? style.FadeTipTaper
                         : !isInner && tipGrid != null ? LockTipTaper(tipGrid, sf, g.ParentIndex >= 0 ? guides[g.ParentIndex].RootUv : g.RootUv)
                         : style.TipTaper,
                     TipTaperPower = isFade && !isInner ? style.FadeTipTaperPower : style.TipTaperPower,
-                    BluntTip = style.BluntTip,
+                    BluntTip = g.AuthoredGuide != null ? g.AuthoredGuide.Tip.Shape == "blunt" : style.BluntTip,
                     ScalpAlignBias = alignBias,
                     CrossSection = layFlat ? CrossSectionType.Flat2 : style.CrossSection,
                     LayerId = isInner ? CardLayerId.InnerMass : isFade ? CardLayerId.FadeCaps : strandChild ? CardLayerId.StrandCards : CardLayerId.MainLocks,
@@ -2353,6 +2380,7 @@ namespace AetherStrand.V2
                     LockCore = isMainLock && hasLockBody && lockBody.Core > 0.0 ? lockBody.Core : 0.0,
                     AtlasURange = new Vector2d(0.0, 1.0),
                     PointMaxWidth = pointMaxWidth,
+                    PointWidthScale = pointWidthScale,
                     Frames = frames
                 });
                 onCardFrames?.Invoke(g, frames);

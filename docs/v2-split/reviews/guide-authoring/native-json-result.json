@@ -1,0 +1,28 @@
+{
+  "id": "m2-final-json",
+  "issue": "AET-59",
+  "status": "ok",
+  "reasons": [],
+  "exitCode": 0,
+  "seconds": 44,
+  "tree": "codex",
+  "treeSha": "b2a4a9a0b00c91781fd4c9dd446d0e8449739bf1",
+  "rigSha256": "bf387c96dd651de323e8381b507e3c0ee97f1460a07870d86ec189194a98f234",
+  "approval": "58e2e34032d211c0d32c0dd61ac6897eeb6e71fe7a9f727bdc9c3c1ff2675c3e",
+  "files": [
+    "guide-json-check.json"
+  ],
+  "logLines": [],
+  "cleanup": {
+    "junction": "restored",
+    "scripts": [
+      "removed C:\\Dev\\scratch\\aetherstrand-test\\Assets\\Editor\\V2GuideJsonCheck.cs",
+      "removed C:\\Dev\\scratch\\aetherstrand-test\\Assets\\Editor\\V2GuideJsonCheck.cs.meta",
+      "removed C:\\Dev\\scratch\\aetherstrand-test\\Assets\\Editor\\V2RealHeadJsonCheck.cs",
+      "removed C:\\Dev\\scratch\\aetherstrand-test\\Assets\\Editor\\V2RealHeadJsonCheck.cs.meta"
+    ],
+    "stateFile": "removed",
+    "snapshot": "removed"
+  },
+  "finished": "2026-12-03T17:20:23.8804947-06:00"
+}

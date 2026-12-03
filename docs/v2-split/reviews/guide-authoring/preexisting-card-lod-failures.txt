@@ -1,0 +1,57 @@
+✖ shipped produces deterministic nested meshes and preserves the 49b8a4f LOD0 bytes (7640.7133ms)
+✖ fadeLayFlat produces deterministic nested meshes and preserves the 49b8a4f LOD0 bytes (6565.9045ms)
+✔ layer priorities bias selection and survivor width scales stay bounded (1.954ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 1
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14472.9569
+
+✖ failing tests:
+
+test at work\guide-authoring\base4e30\src\v2\cardLod.test.ts:1:2524
+✖ shipped produces deterministic nested meshes and preserves the 49b8a4f LOD0 bytes (7640.7133ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + '0d5bc8a582a739f7269af3dd88b051e7d52394fab024039a8ecd197681c6df1e'
+  - 'a87d8fb2c428fd23bb923e0624265e1931b458c5ffefe419faf8e79413a3d053'
+
+      at TestContext.<anonymous> (C:\Users\jayce\.codex\worktrees\guide-authoring\AetherStrand-v2\work\guide-authoring\base4e30\src\v2\cardLod.test.ts:74:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '0d5bc8a582a739f7269af3dd88b051e7d52394fab024039a8ecd197681c6df1e',
+    expected: 'a87d8fb2c428fd23bb923e0624265e1931b458c5ffefe419faf8e79413a3d053',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at work\guide-authoring\base4e30\src\v2\cardLod.test.ts:1:2524
+✖ fadeLayFlat produces deterministic nested meshes and preserves the 49b8a4f LOD0 bytes (6565.9045ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'bd49a7bc47bc5e324b0125cf162eb919161099be9c37177e820b964240465b9f'
+  - 'f8949903c8b9c9a876673c81103fb804c2b0ff07500413a60e4a77af17b58545'
+
+      at TestContext.<anonymous> (C:\Users\jayce\.codex\worktrees\guide-authoring\AetherStrand-v2\work\guide-authoring\base4e30\src\v2\cardLod.test.ts:74:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'bd49a7bc47bc5e324b0125cf162eb919161099be9c37177e820b964240465b9f',
+    expected: 'f8949903c8b9c9a876673c81103fb804c2b0ff07500413a60e4a77af17b58545',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

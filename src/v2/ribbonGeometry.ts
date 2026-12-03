@@ -60,6 +60,8 @@ export interface RibbonCardInput {
   layerId: CardLayerId;
   /** Optional per-point cap on the full ribbon width (after taper). Absent = no cap. */
   pointMaxWidth?: readonly number[];
+  /** Optional authored width profile, multiplying base width (including LOD compensation). */
+  pointWidthScale?: readonly number[];
   /** Optional Bishop frames for the same points and alignment inputs. */
   frames?: readonly RibbonFrame[];
   /** Canonical scalp RootUV stored in UV1.xy */
@@ -350,7 +352,8 @@ export function buildRibbonMesh(cards: readonly RibbonCardInput[]): CompiledHair
         coordU < 0.15
           ? rootTaper + (1.0 - rootTaper) * (coordU / 0.15)
           : 1.0 + (tipTaper - 1.0) * Math.pow((coordU - 0.15) / 0.85, tipTaperPower);
-      const w = card.pointMaxWidth ? Math.min(card.width * widthScale, card.pointMaxWidth[r]) : card.width * widthScale;
+      const authoredWidth=card.width*widthScale*(card.pointWidthScale?.[r]??1);
+      const w = card.pointMaxWidth ? Math.min(authoredWidth, card.pointMaxWidth[r]) : authoredWidth;
 
       const p = card.points[r];
       const f = frames[r];
