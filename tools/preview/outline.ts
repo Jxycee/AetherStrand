@@ -21,8 +21,10 @@
 // the image's left / right). At least two per view.
 import fs from 'node:fs';
 import path from 'node:path';
-import zlib from 'node:zlib';
-import * as THREE from 'three';
+import { decodePng, type Img } from '../cards/png';
+export { decodePng, type Img } from '../cards/png';
+
+type Point3 = { x: number; y: number; z: number };
 
 export interface RefView {
   crop: [number, number, number, number];
@@ -40,42 +42,7 @@ export interface RefView {
   ownScale?: boolean;
 }
 export interface RefSheet { image: string; views: Record<string, RefView> }
-export interface Img { w: number; h: number; rgb: Uint8Array }
 export interface OutlineResult { iou: number; over: number; under: number; scale: number }
-
-/** Minimal PNG decoder (8-bit greyscale, RGB, RGBA, grey+alpha; non-interlaced): enough for reference sheets. */
-export function decodePng(buf: Buffer): Img {
-  if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error('not a PNG');
-  let o = 8, w = 0, h = 0, depth = 0, ct = 0, inter = 0;
-  const idat: Buffer[] = [];
-  while (o < buf.length) {
-    const len = buf.readUInt32BE(o), type = buf.toString('ascii', o + 4, o + 8), d = buf.subarray(o + 8, o + 8 + len);
-    if (type === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); depth = d[8]; ct = d[9]; inter = d[12]; }
-    else if (type === 'IDAT') idat.push(d);
-    else if (type === 'IEND') break;
-    o += 12 + len;
-  }
-  if (depth !== 8 || inter !== 0 || ![0, 2, 4, 6].includes(ct)) throw new Error(`unsupported PNG (depth ${depth}, colour type ${ct}, interlace ${inter})`);
-  const bpp = { 0: 1, 2: 3, 4: 2, 6: 4 }[ct as 0 | 2 | 4 | 6];
-  const raw = zlib.inflateSync(Buffer.concat(idat));
-  const stride = w * bpp, px = new Uint8Array(h * stride);
-  for (let y = 0; y < h; y++) {
-    const f = raw[y * (stride + 1)], src = y * (stride + 1) + 1, dst = y * stride;
-    for (let x = 0; x < stride; x++) {
-      const a = x >= bpp ? px[dst + x - bpp] : 0, b = y > 0 ? px[dst - stride + x] : 0, c = x >= bpp && y > 0 ? px[dst - stride + x - bpp] : 0;
-      let v = raw[src + x];
-      if (f === 1) v += a; else if (f === 2) v += b; else if (f === 3) v += (a + b) >> 1;
-      else if (f === 4) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
-      px[dst + x] = v & 255;
-    }
-  }
-  const rgb = new Uint8Array(w * h * 3);
-  for (let i = 0; i < w * h; i++) {
-    if (ct === 0 || ct === 4) { rgb[i * 3] = rgb[i * 3 + 1] = rgb[i * 3 + 2] = px[i * bpp]; }
-    else { rgb[i * 3] = px[i * bpp]; rgb[i * 3 + 1] = px[i * bpp + 1]; rgb[i * 3 + 2] = px[i * bpp + 2]; }
-  }
-  return { w, h, rgb };
-}
 
 /** Loads a reference sidecar: path to the JSON, or to the image with <image>.json beside it. */
 export function loadRefSheet(p: string): { sheet: RefSheet; img: Img } {
@@ -227,17 +194,17 @@ export function fitSimilarity(p: [number, number][], q: [number, number][]): { s
 }
 
 /** Landmarks of a character head in web head-pivot-local space (chin front, both ears' top and lobe). */
-export function headLandmarkPoints(tri: Float32Array, lm: { earFrontTheta: number; earBackTheta: number; earTopPhi: number; earLobePhi: number }): Record<string, THREE.Vector3> {
-  const HC = new THREE.Vector3(0, 0.425, -0.01), RX = 0.282, RY = 0.318, RZ = 0.31;
-  let chin: THREE.Vector3 | null = null;
-  const ears: Record<string, { top: THREE.Vector3 | null; lobe: THREE.Vector3 | null; tp: number; lp: number }> = { '1': { top: null, lobe: null, tp: 9, lp: -9 }, '-1': { top: null, lobe: null, tp: 9, lp: -9 } };
-  const cand: { p: THREE.Vector3; phi: number; r: number; side: string }[] = [];
+export function headLandmarkPoints(tri: Float32Array, lm: { earFrontTheta: number; earBackTheta: number; earTopPhi: number; earLobePhi: number }): Record<string, Point3> {
+  const HC = { x: 0, y: 0.425, z: -0.01 }, RX = 0.282, RY = 0.318, RZ = 0.31;
+  let chin: Point3 | null = null;
+  const ears: Record<string, { top: Point3 | null; lobe: Point3 | null; tp: number; lp: number }> = { '1': { top: null, lobe: null, tp: 9, lp: -9 }, '-1': { top: null, lobe: null, tp: 9, lp: -9 } };
+  const cand: { p: Point3; phi: number; r: number; side: string }[] = [];
   for (let i = 0; i < tri.length; i += 3) {
     const x = tri[i], y = tri[i + 1], z = tri[i + 2];
-    if (y >= 0 && y < 0.05 && Math.abs(x) < 0.05 && (!chin || z > chin.z)) chin = new THREE.Vector3(x, y, z);
+    if (y >= 0 && y < 0.05 && Math.abs(x) < 0.05 && (!chin || z > chin.z)) chin = { x, y, z };
     const dx = (x - HC.x) / RX, dy = (y - HC.y) / RY, dz = (z - HC.z) / RZ, r = Math.hypot(dx, dy, dz);
     const th = Math.abs(Math.atan2(dx, dz)), phi = Math.acos(Math.max(-1, Math.min(1, dy / r)));
-    if (th > lm.earFrontTheta - 0.03 && th < lm.earBackTheta + 0.03 && phi > lm.earTopPhi - 0.06 && phi < lm.earLobePhi + 0.06) cand.push({ p: new THREE.Vector3(x, y, z), phi, r, side: x >= 0 ? '1' : '-1' });
+    if (th > lm.earFrontTheta - 0.03 && th < lm.earBackTheta + 0.03 && phi > lm.earTopPhi - 0.06 && phi < lm.earLobePhi + 0.06) cand.push({ p: { x, y, z }, phi, r, side: x >= 0 ? '1' : '-1' });
   }
   for (const side of ['1', '-1']) {
     const c = cand.filter((k) => k.side === side);
@@ -250,7 +217,7 @@ export function headLandmarkPoints(tri: Float32Array, lm: { earFrontTheta: numbe
       if (k.phi > e.lp) { e.lp = k.phi; e.lobe = k.p; }
     }
   }
-  const out: Record<string, THREE.Vector3> = {};
+  const out: Record<string, Point3> = {};
   if (chin) out.chin = chin;
   for (const side of ['1', '-1']) {
     if (ears[side].top) out['earTop' + side] = ears[side].top!;
@@ -263,7 +230,7 @@ export function headLandmarkPoints(tri: Float32Array, lm: { earFrontTheta: numbe
  * Projected positions of a view's reference landmark names on the head: earTop/earLobe = the ear nearer the camera,
  * ...L/...R = the ear on the image's left/right. proj returns [x, y, depth toward the camera].
  */
-export function resolveLandmarks(names: string[], pts: Record<string, THREE.Vector3>, proj: (p: THREE.Vector3) => number[]): Record<string, [number, number]> {
+export function resolveLandmarks(names: string[], pts: Record<string, Point3>, proj: (p: Point3) => number[]): Record<string, [number, number]> {
   const out: Record<string, [number, number]> = {};
   for (const n of names) {
     if (n === 'chin') { if (pts.chin) { const q = proj(pts.chin); out[n] = [q[0], q[1]]; } continue; }

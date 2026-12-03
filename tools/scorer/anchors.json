@@ -1,0 +1,259 @@
+{
+  "version": 1,
+  "styles": {
+    "undercutFade": {
+      "views": {
+        "34": {
+          "reference": {
+            "outline": 1,
+            "tips": 1,
+            "flow": 0.9999999998335363,
+            "lockSize": 1
+          },
+          "helmet": {
+            "outline": 0.4026485335718593,
+            "tips": 1.329484374418101e-10,
+            "flow": 0,
+            "lockSize": 0.49479628010369653
+          }
+        },
+        "front": {
+          "reference": {
+            "outline": 1,
+            "tips": 1,
+            "flow": 1.0000000006045968,
+            "lockSize": 1
+          },
+          "helmet": {
+            "outline": 0.5918985302533302,
+            "tips": 0.14376947061385464,
+            "flow": 0,
+            "lockSize": 0.4069480120744288
+          }
+        },
+        "side": {
+          "reference": {
+            "outline": 1,
+            "tips": 1,
+            "flow": 0.9999999996264288,
+            "lockSize": 1
+          },
+          "helmet": {
+            "outline": 0.36575571607903273,
+            "tips": 0.061518749747981924,
+            "flow": 0,
+            "lockSize": 0.24363779810357833
+          }
+        },
+        "back": {
+          "reference": {
+            "outline": 1,
+            "tips": 1,
+            "flow": 0.9999999994176713,
+            "lockSize": 1
+          },
+          "helmet": {
+            "outline": 0.602804881740337,
+            "tips": 0.0886880576082604,
+            "flow": 0,
+            "lockSize": 0.6143726640833652
+          }
+        }
+      },
+      "shipped": {
+        "validationErrors": [],
+        "nonFinite": 0,
+        "bishopStep": 33.69409671740846,
+        "inside": 0,
+        "invalidRoots": 0,
+        "pushShare": 0.2889715462530997,
+        "pushP95": 0.00878943279325308,
+        "alphaLayers": 3.990191396465208,
+        "coverage": {
+          "34": 0.95075421472937,
+          "front": 0.9179515118496323,
+          "side": 0.9777030715742896,
+          "back": 0.9896308804517031
+        }
+      },
+      "shippedBySeed": {
+        "0": {
+          "validationErrors": [],
+          "nonFinite": 0,
+          "bishopStep": 33.69409671740846,
+          "inside": 0,
+          "invalidRoots": 0,
+          "pushShare": 0.2889715462530997,
+          "pushP95": 0.00878943279325308,
+          "alphaLayers": 3.990191396465208,
+          "coverage": {
+            "34": 0.95075421472937,
+            "front": 0.9179515118496323,
+            "side": 0.9777030715742896,
+            "back": 0.9896308804517031
+          }
+        },
+        "1": {
+          "validationErrors": [],
+          "nonFinite": 0,
+          "bishopStep": 32.04465022097416,
+          "inside": 0,
+          "invalidRoots": 0,
+          "pushShare": 0.28041090742055375,
+          "pushP95": 0.008738326347183627,
+          "alphaLayers": 4.031624101864266,
+          "coverage": {
+            "34": 0.922037589739453,
+            "front": 0.8876055570689185,
+            "side": 0.9706059822429101,
+            "back": 0.9922957177910873
+          }
+        },
+        "2": {
+          "validationErrors": [],
+          "nonFinite": 0,
+          "bishopStep": 34.65226155411542,
+          "inside": 0,
+          "invalidRoots": 0,
+          "pushShare": 0.2835901036718847,
+          "pushP95": 0.008680432001955066,
+          "alphaLayers": 4.079338042385228,
+          "coverage": {
+            "34": 0.948051948051948,
+            "front": 0.9285753200762735,
+            "side": 0.9669281383788754,
+            "back": 0.9968338566264743
+          }
+        }
+      },
+      "helmetHeight": 0.017457538169189383
+    },
+    "nobleHime": {
+      "views": {
+        "34": {
+          "reference": {
+            "outline": 1,
+            "tips": 1,
+            "flow": 0.9999999967798889,
+            "lockSize": 1
+          },
+          "helmet": {
+            "outline": 0.10226693126482604,
+            "tips": 0,
+            "flow": 0,
+            "lockSize": 0.029566025276116886
+          }
+        },
+        "front": {
+          "reference": {
+            "outline": 1,
+            "tips": 1,
+            "flow": 0.9999999989672521,
+            "lockSize": 1
+          },
+          "helmet": {
+            "outline": 0.08260746124643216,
+            "tips": 0,
+            "flow": 0,
+            "lockSize": 0.12361501893052697
+          }
+        },
+        "side": {
+          "reference": {
+            "outline": 1,
+            "tips": 1,
+            "flow": 0.9999999997610789,
+            "lockSize": 1
+          },
+          "helmet": {
+            "outline": 0.15570613055093369,
+            "tips": 0,
+            "flow": 0,
+            "lockSize": 0.35187541565420816
+          }
+        },
+        "back": {
+          "reference": {
+            "outline": 1,
+            "tips": 1,
+            "flow": 0.999999998898341,
+            "lockSize": 1
+          },
+          "helmet": {
+            "outline": 0.14629577398750004,
+            "tips": 0,
+            "flow": 0,
+            "lockSize": 0.2841318857800665
+          }
+        }
+      },
+      "shipped": {
+        "validationErrors": [],
+        "nonFinite": 0,
+        "bishopStep": 83.33565199552334,
+        "inside": 0,
+        "invalidRoots": 0,
+        "pushShare": 0.14589198036006545,
+        "pushP95": 0.023996999585140538,
+        "alphaLayers": 14.104651299710248,
+        "coverage": {
+          "34": 0.9998086582157378,
+          "front": 0.9995421944147719,
+          "side": 0.9998753175506133,
+          "back": 1
+        }
+      },
+      "shippedBySeed": {
+        "0": {
+          "validationErrors": [],
+          "nonFinite": 0,
+          "bishopStep": 83.33565199552334,
+          "inside": 0,
+          "invalidRoots": 0,
+          "pushShare": 0.14589198036006545,
+          "pushP95": 0.023996999585140538,
+          "alphaLayers": 14.104651299710248,
+          "coverage": {
+            "34": 0.9998086582157378,
+            "front": 0.9995421944147719,
+            "side": 0.9998753175506133,
+            "back": 1
+          }
+        },
+        "1": {
+          "validationErrors": [],
+          "nonFinite": 0,
+          "bishopStep": 88.65041226346345,
+          "inside": 0,
+          "invalidRoots": 0,
+          "pushShare": 0.1471175347695664,
+          "pushP95": 0.021630873739032584,
+          "alphaLayers": 14.180027058381338,
+          "coverage": {
+            "34": 0.9942756916208244,
+            "front": 0.9951167404242331,
+            "side": 0.9966024032542119,
+            "back": 0.9996173101293617
+          }
+        },
+        "2": {
+          "validationErrors": [],
+          "nonFinite": 0,
+          "bishopStep": 88.78984725556698,
+          "inside": 0,
+          "invalidRoots": 0,
+          "pushShare": 0.13562856367092044,
+          "pushP95": 0.025037077162009595,
+          "alphaLayers": 14.204217101041287,
+          "coverage": {
+            "34": 0.9998564936618034,
+            "front": 1,
+            "side": 1,
+            "back": 0.9999309903511964
+          }
+        }
+      },
+      "helmetHeight": 0.010896242399549172
+    }
+  }
+}

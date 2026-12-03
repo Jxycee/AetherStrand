@@ -1,0 +1,37 @@
+{
+  "source": "undercut-fade_tobin_views.png",
+  "coordinates": "Native, unmirrored crop pixels from the existing reference sidecar. Manually traced before the D rerun.",
+  "note": "The lower edge follows visible main-lock tips. Hair below it is short fade, with the lowest section labeled nape. Coherence is retained unchanged inside the main-lock region. Zone polygons describe the visible anatomical regions for per-zone reporting.",
+  "views": {
+    "front": {
+      "lockLowerBoundary": [[0,220],[189,220],[200,211],[214,192],[231,185],[244,174],[275,172],[310,179],[340,178],[380,176],[420,175],[435,178],[447,193],[458,212],[474,216],[662,216]],
+      "napeY": 375,
+      "defaultZone": "top",
+      "zones": [
+        {"name":"sides","polygon":[[0,155],[235,155],[235,680],[0,680]]},
+        {"name":"sides","polygon":[[435,155],[662,155],[662,680],[435,680]]}
+      ]
+    },
+    "3q": {
+      "lockLowerBoundary": [[0,216],[176,216],[186,218],[199,208],[211,214],[222,208],[236,210],[251,208],[265,200],[277,190],[288,181],[310,176],[340,179],[380,179],[420,182],[451,175],[469,189],[486,213],[662,213]],
+      "napeY": 378,
+      "defaultZone": "top",
+      "zones": [{"name":"sides","polygon":[[0,150],[280,150],[280,680],[0,680]]}]
+    },
+    "left": {
+      "lockLowerBoundary": [[0,272],[160,272],[169,258],[184,248],[196,241],[211,238],[225,231],[241,224],[259,219],[277,219],[292,212],[307,209],[322,213],[337,209],[350,211],[364,204],[379,199],[394,195],[410,191],[423,188],[438,182],[462,182],[662,182]],
+      "napeY": 380,
+      "defaultZone": "top",
+      "zones": [
+        {"name":"back","polygon":[[0,175],[220,175],[220,680],[0,680]]},
+        {"name":"sides","polygon":[[220,170],[405,170],[405,680],[220,680]]}
+      ]
+    },
+    "back": {
+      "lockLowerBoundary": [[0,263],[180,263],[193,273],[206,281],[219,281],[233,289],[248,293],[262,304],[276,303],[290,310],[306,311],[321,315],[334,312],[347,307],[360,305],[374,298],[390,295],[407,288],[422,286],[438,276],[454,272],[470,260],[488,257],[662,257]],
+      "napeY": 398,
+      "defaultZone": "back",
+      "zones": [{"name":"top","polygon":[[0,0],[662,0],[662,195],[0,195]]}]
+    }
+  }
+}

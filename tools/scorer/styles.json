@@ -1,0 +1,9 @@
+{
+  "seeds": [0, 1, 2],
+  "spread": "population standard deviation",
+  "wrongStyleMaximum": 0.25,
+  "styles": [
+    { "name": "undercutFade", "preset": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2/undercutFadeV2Preset.json", "reference": "tools/hair-blocks/refs/undercut-fade_tobin_views.json" },
+    { "name": "nobleHime", "preset": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2/nobleHimeV2Preset.json", "reference": "tools/hair-blocks/refs/noble-hime_game_views.json" }
+  ]
+}

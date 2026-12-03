@@ -6,6 +6,507 @@ None for the current handoff. Claude posts Codex's Linear updates while the exec
 
 Codex lane log for `codex-lane` in `C:\Dev\scratch\AetherStrand-v2-codex`.
 
+### 2026-12-02 · V2 scorer stop 1 · Check A passed
+
+Pinned the compiler and both presets to `df1608b` (Dec 2 handoff fix and verification). The Unity queue ran `V2LookRender.Run` on snapshot tree `b54ed3e3af17` for both styles with LOD0, atlas alpha, scalp paint, and a single 1024 × 1024 sample per pixel. Each TS comparison used the matching Unity capture's matrices. The independent TS landmark measurement matched the avatar-mesh landmark path in Unity.
+
+| Preset | View | Hair IoU ≥ 0.97 | Silhouette IoU ≥ 0.98 | Max landmark error ≤ 2 px |
+| --- | --- | ---: | ---: | ---: |
+| undercutFade | Front | 0.999155 | 0.999824 | 0.000309 |
+| undercutFade | 3/4 | 0.999330 | 0.999842 | 0.000147 |
+| undercutFade | Side | 0.999539 | 0.999841 | 0.000249 |
+| undercutFade | Back | 0.999549 | 0.999820 | 0.000249 |
+| nobleHime | Front | 0.991396 | 0.995849 | 0.000126 |
+| nobleHime | 3/4 | 0.991773 | 0.995293 | 0.000077 |
+| nobleHime | Side | 0.995854 | 0.997407 | 0.000120 |
+| nobleHime | Back | 0.995256 | 0.995416 | 0.000109 |
+
+Both implementations moved 13,751 undercut vertices and 26,742 hime vertices during push-out, with zero skipped in each run. TS paint-mask IoU ranged from 0.99946 to 0.99996 across the eight comparisons.
+
+The first hime pass missed three views. Its lowest hair IoU was 0.93546, and 3,714 TS-only pixels in the front view were concentrated at card edges and tips. Paint and landmark measurements already agreed. Resolving the shader's sharpened coverage at its single-sample midpoint still left 3,406 extra front card pixels. The scratch Unity project forces anisotropic texture filtering, which raises the atlas import's level from 4 to 9. Sampling the elongated atlas footprint before applying the shader's mip boost brought the final front difference to 208 TS-only and 260 Unity-only card pixels. The CPU filter approximates the GPU footprint. Check A used the same Unity mask files and thresholds throughout.
+
+The two jobs exported byte-identical Tobin fit samples, binding surfaces and render geometry including scalp UVs. Frozen files live in `tools/scorer/heads/`. `tools/scorer/cameras/tobin.json` is the hime manifest, whose framing has room for the longer cards. Reports and hair, silhouette, cards and paint overlays are in `work/scorer/stop1/`. The existing outline-gate test passed. Stop 2 awaits the next go-ahead. [Unity texture filtering documentation](https://docs.unity3d.com/jp/current/ScriptReference/Texture-anisoLevel.html)
+
+### 2026-12-02 · Stops 1 and 2 ready · Front helmet teeth passes
+
+Jaycee accepted D and authorized using the undercut helmet for front-view teeth because its honest outline has no eligible placement beyond 0.4 head units. Only that fixture's base changes. The other three undercut views continue using honest masks, the same 0.4 exclusion, quarter-reference-pixel teeth, filter-only controls and matched-feature invariance checks. The final report explicitly records each teeth fixture's base.
+
+The final full acceptance run passes B, C and revised D with no failures. Front helmet receives 100 teeth at minimum matched-tip distance 0.404632482 head units. Both helmet filter-only control and helmet-plus-teeth score unclamped Tips 0.000000000, and both matched tips retain exactly the same width/depth. The nonempty-placement assertion remains enabled.
+
+| Undercut view | Fixture base | Teeth | Minimum distance, head units | Matched changes | Control Tips | Teeth Tips |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| front | helmet | 100 | 0.404632482 | 0 | 0.000000000 | 0.000000000 |
+| 34 | honest | 30 | 0.400147974 | 0 | 0.070876981 | 0.070876981 |
+| side | honest | 138 | 0.408140259 | 0 | -0.030110018 | -0.030110018 |
+| back | honest | 89 | 0.403454868 | 0 | 0.002044110 | 0.002044110 |
+
+C passes all eight reference-blob margins (smallest loss 0.372727481 >= 0.3), all four enabled teeth cases, all four enabled geometric-ribbon cases and both 3x flood guards. Hime's detail terms remain disabled. D passes all 36 individual Outline/Tips/Lock size gates over three seeds and all views, plus its overall style gate. The overall unclamped wrong-style score remains -0.446403978 <= 0.25. Flow stays in the weighted score and is reported per zone. The prior entry has every per-view/zone value. Exact report comparison confirms the other three undercut fixtures, B, D, all D seeds and the D style aggregation are unchanged from the accepted prior rerun.
+
+All 13 scorer and existing outline/tip regression checks pass. The shared landmark helper now returns plain XYZ points so the scorer has no three dependency. Its older CPU-preview consumer's local annotation now uses ReturnType<typeof headLandmarkPoints>, avoiding a stale THREE.Vector3 declaration. No runtime geometry or rendering changes accompany that type correction.
+
+Anchor SHA256 remains ABFA57ABC938937AD8A2444BAFA3146FD1D4E3A446A82BB88CFAC71BBB5FAA86. Styles/threshold SHA256 remains CDAF8AB3126B48F170207F431192C095A3B1D1A7082219E5F9DE1624DC02F44D. Flow annotation SHA256 remains EA360E507D53CAF15BC7DD2F73230B4645D31A0EF14E1EB555DB7C36B587C47E.
+
+Complete unclamped per-term results, honest results and all overlays are in work/scorer/stop2-final/acceptance.json and its sibling sheets. The teeth and control sheet titles identify the front helmet explicitly. Earlier Check A evidence remains in the Stop 1 entries. No threshold or frozen anchor changed.
+
+Created the requested branch scorer/stop2 from df1608b. The read-only Claude CLI returned its weekly usage limit, so no review was obtained. Logged the required handoff as Linear AET-56 (Cannot reach Claude: V2 scorer stops 1 and 2 review). After reviewing the passing results, Jaycee explicitly answered "Waive Claude review for this commit and push". That waiver applies only to this delivery. Publication is restricted to stops 1 and 2 on scorer/stop2, without a merge or PR. Stop 3 has not started.
+
+### 2026-12-02 · Stop 2 · Jaycee revised D and 0.4 teeth rerun
+
+First reran C/D with the original per-term D gate and teeth farther than LOCK_WINDOW / 2 = 0.4 head units from both members of every matched pair. D failed once more on side Flow 0.255068979 and back Flow 0.434938155. Original results are preserved in work/scorer/stop2-teeth04-original-D/acceptance.json. This triggered Jaycee's explicit authorization to revise D.
+
+Revised D gates Outline, Tips and Lock size individually at <= 0.25 per view, checked for each of the three frozen seed offsets. The overall wrong-style style score must also be <= 0.25. Flow is reported per zone and remains weighted at 0.20 in the overall style score, with no individual Flow gate. Reason: side and back hair genuinely shares direction across styles even with fade excluded. The Linear scorer plan and its Codex prompt now record this rule and reason. No numerical threshold, term weight, anchor, source reference or exclusion annotation was changed.
+
+D uses unclamped normalized terms, equal-weight views, then the three-seed mean minus population standard deviation. It is evaluated before guard suppression so a guard cannot create a trivial zero-score pass. All annotated fade/nape weights are asserted exactly zero for every seed and view.
+
+SHA256 tools/scorer/anchors.json: ABFA57ABC938937AD8A2444BAFA3146FD1D4E3A446A82BB88CFAC71BBB5FAA86
+
+SHA256 tools/scorer/styles.json: CDAF8AB3126B48F170207F431192C095A3B1D1A7082219E5F9DE1624DC02F44D
+
+SHA256 tools/hair-blocks/refs/undercut-fade_tobin_views.flow.json: EA360E507D53CAF15BC7DD2F73230B4645D31A0EF14E1EB555DB7C36B587C47E
+
+Overall wrong-style style score: **-0.446403978**, maximum 0.25.
+
+| Seed | Equal-view score |
+| --- | ---: |
+| 20261201 | -0.445200205 |
+| 20261202 | -0.445905752 |
+| 20261203 | -0.446505534 |
+
+| D seed | View | Outline | Tips | Flow, diagnostic | Lock size | Weighted score |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 20261201 | front | -1.206826290 | -0.127087100 | 0.019401578 | -0.683951470 | -0.587070955 |
+| 20261201 | 34 | -0.503358236 | 0.000470715 | -0.135690040 | -0.976163011 | -0.398428314 |
+| 20261201 | side | -0.385947398 | -0.052248238 | 0.255068979 | -0.319933272 | -0.161116507 |
+| 20261201 | back | -1.096572144 | -0.092623157 | 0.434938155 | -1.571083179 | -0.634185044 |
+| 20261202 | front | -1.206519467 | -0.147579978 | 0.042417552 | -0.682518283 | -0.587196954 |
+| 20261202 | 34 | -0.500239849 | 0.000000090 | -0.142229810 | -0.975873225 | -0.398704532 |
+| 20261202 | side | -0.384614898 | -0.065545452 | 0.244105007 | -0.317254418 | -0.165631460 |
+| 20261202 | back | -1.088425365 | -0.097319086 | 0.438698446 | -1.572755503 | -0.632090060 |
+| 20261203 | front | -1.212741325 | -0.141749795 | 0.044499934 | -0.682158785 | -0.587428683 |
+| 20261203 | 34 | -0.504617284 | 0.000142557 | -0.128862108 | -0.976437398 | -0.397640311 |
+| 20261203 | side | -0.387842259 | -0.065551389 | 0.234107032 | -0.318271197 | -0.168965471 |
+| 20261203 | back | -1.096184045 | -0.097319100 | 0.450074428 | -1.570041827 | -0.631987670 |
+
+| View | Flow zone | Coherence weight | Signed Flow |
+| --- | --- | ---: | ---: |
+| front | top | 14197.668482991 | -0.084576275 |
+| front | sides | 2059.185851142 | 0.736307770 |
+| front | back | 0.000000000 | n/a |
+| front | fade | 0.000000000 | n/a |
+| front | nape | 0.000000000 | n/a |
+| 34 | top | 16363.811030384 | -0.265674261 |
+| 34 | sides | 3234.369622926 | 0.521945754 |
+| 34 | back | 0.000000000 | n/a |
+| 34 | fade | 0.000000000 | n/a |
+| 34 | nape | 0.000000000 | n/a |
+| side | top | 19636.047705436 | 0.093943555 |
+| side | sides | 4120.639340756 | 0.450906435 |
+| side | back | 3761.025660187 | 0.881730746 |
+| side | fade | 0.000000000 | n/a |
+| side | nape | 0.000000000 | n/a |
+| back | top | 18156.009907717 | 0.444780263 |
+| back | sides | 0.000000000 | n/a |
+| back | back | 19950.194700594 | 0.425981180 |
+| back | fade | 0.000000000 | n/a |
+| back | nape | 0.000000000 | n/a |
+
+| Style | View | Reference blob loss >= 0.3 | Reference added pixels | Honest diagnostic blob loss | Honest added pixels |
+| --- | --- | ---: | ---: | ---: | ---: |
+| undercutFade | front | 1.965331752 | 54432 | 0.881860813 | 64597 |
+| undercutFade | 34 | 1.260852251 | 37863 | 0.602070286 | 93378 |
+| undercutFade | side | 1.109536355 | 34992 | 0.281824313 | 116783 |
+| undercutFade | back | 1.111227307 | 22048 | 0.281603878 | 110803 |
+| nobleHime | front | 0.807519598 | 1480 | 0.159275361 | 1652 |
+| nobleHime | 34 | 0.835809705 | 1392 | 0.138274650 | 1297 |
+| nobleHime | side | 0.901333492 | 1926 | 0.120597841 | 2790 |
+| nobleHime | back | 0.372727481 | 315 | 0.038435822 | 941 |
+
+| Style | View | Teeth added | Minimum distance, head units | Matched width/depth changes | Filter-only Tips | Teeth Tips |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| undercutFade | front | 0 | n/a | 0 | 0.182793533 | 0.182793533 |
+| undercutFade | 34 | 30 | 0.400147974 | 0 | 0.070876981 | 0.070876981 |
+| undercutFade | side | 138 | 0.408140259 | 0 | -0.030110018 | -0.030110018 |
+| undercutFade | back | 89 | 0.403454868 | 0 | 0.002044110 | 0.002044110 |
+| nobleHime | front | 46 | n/a | 0 | n/a | n/a |
+| nobleHime | 34 | 71 | n/a | 0 | n/a | n/a |
+| nobleHime | side | 53 | n/a | 0 | n/a | n/a |
+| nobleHime | back | 70 | 0.428337059 | 0 | n/a | n/a |
+
+Side teeth now pass: 138 quarter-pixel teeth, minimum matched-tip distance 0.408140259 head units, zero changes to matched width/depth, Tips exactly equal to the filter-only control at -0.030110018. Front has zero eligible placements in the fixture at the required 0.4 exclusion, so the unchanged nonempty-placement assertion fails. No tooth-immunity pass is claimed for front. Other enabled views preserve matched features and do not raise Tips. Hime detail terms remain disabled and diagnostic values are included below.
+
+| Style | View | Lock size honest | Four geometric ribbons |
+| --- | --- | ---: | ---: |
+| undercutFade | front | -0.647604436 | -0.658792190 |
+| undercutFade | 34 | -0.919304968 | -0.940348840 |
+| undercutFade | side | -0.309672324 | -0.313142120 |
+| undercutFade | back | -1.545578136 | -1.562705811 |
+| nobleHime | front | n/a | n/a |
+| nobleHime | 34 | n/a | n/a |
+| nobleHime | side | n/a | n/a |
+| nobleHime | back | n/a | n/a |
+
+| Style | Shipped alpha layers | Flooded alpha layers | Guard reasons |
+| --- | ---: | ---: | --- |
+| undercutFade | 3.990191396 | 11.945571134 | alpha layers above 2x shipped |
+| nobleHime | 14.104651300 | 41.269057756 | alpha layers above 2x shipped |
+
+| Style | View | Case | Outline | Tips | Flow | Lock size |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| undercutFade | front | self | 1.000000000 | 1.000000000 | 0.999999999 | 1.000000000 |
+| undercutFade | front | helmet | 0.000000000 | 0.000000000 | 0.000000000 | 0.000000000 |
+| undercutFade | front | honest | 0.008561284 | 0.182757977 | -0.168442999 | -0.647604436 |
+| undercutFade | 34 | self | 1.000000000 | 1.000000000 | 1.000000000 | 1.000000000 |
+| undercutFade | 34 | helmet | 0.000000000 | 0.000000000 | 0.000000000 | 0.000000000 |
+| undercutFade | 34 | honest | 0.164795410 | 0.071839417 | -0.311073443 | -0.919304968 |
+| undercutFade | side | self | 1.000000000 | 1.000000000 | 1.000000000 | 1.000000000 |
+| undercutFade | side | helmet | 0.000000000 | 0.000000000 | 0.000000000 | 0.000000000 |
+| undercutFade | side | honest | -0.060169330 | -0.030110018 | 0.110800387 | -0.309672324 |
+| undercutFade | back | self | 1.000000000 | 1.000000000 | 1.000000001 | 1.000000000 |
+| undercutFade | back | helmet | 0.000000000 | 0.000000000 | 0.000000000 | 0.000000000 |
+| undercutFade | back | honest | -0.646711954 | 0.002044110 | 0.290134118 | -1.545578136 |
+| nobleHime | front | self | 1.000000000 | 1.000000000 | 1.000000001 | 1.000000000 |
+| nobleHime | front | helmet | 0.000000000 | 0.000000000 | 0.000000000 | 0.000000000 |
+| nobleHime | front | honest | 0.348724686 | 0.000000000 | 0.468346075 | -0.123988809 |
+| nobleHime | 34 | self | 1.000000000 | 1.000000000 | 1.000000003 | 1.000000000 |
+| nobleHime | 34 | helmet | 0.000000000 | 0.000000000 | 0.000000000 | 0.000000000 |
+| nobleHime | 34 | honest | 0.324970923 | 0.000000000 | 0.451950367 | -0.021226615 |
+| nobleHime | side | self | 1.000000000 | 1.000000000 | 1.000000000 | 1.000000000 |
+| nobleHime | side | helmet | 0.000000000 | 0.000000000 | 0.000000000 | 0.000000000 |
+| nobleHime | side | honest | 0.145263964 | 0.000000000 | 0.459565024 | -0.520363665 |
+| nobleHime | back | self | 1.000000000 | 1.000000000 | 1.000000001 | 1.000000000 |
+| nobleHime | back | helmet | 0.000000000 | 0.000000000 | 0.000000000 | 0.000000000 |
+| nobleHime | back | honest | 0.314705543 | 0.039309011 | 0.600646997 | -0.384539493 |
+| undercutFade | front | blob | -0.965331752 | -0.013606847 | 0.999999999 | 0.596156097 |
+| undercutFade | front | honestBlobDiagnostic | -0.873299529 | -0.167909769 | -0.168442999 | -0.647604436 |
+| undercutFade | front | filterOnlyControl | 0.008619898 | 0.182793533 | -0.168462647 | -0.647494498 |
+| undercutFade | front | teeth | 0.008619898 | 0.182793533 | -0.168462647 | -0.647494498 |
+| undercutFade | front | geometricRibbons | 0.008829889 | 0.204022345 | -0.164795825 | -0.658792190 |
+| undercutFade | 34 | blob | -0.260852251 | 0.129697845 | 1.000000000 | 0.698593884 |
+| undercutFade | 34 | honestBlobDiagnostic | -0.437274876 | -0.000000000 | -0.311073443 | -0.919304968 |
+| undercutFade | 34 | filterOnlyControl | 0.164807288 | 0.070876981 | -0.311073443 | -0.919184053 |
+| undercutFade | 34 | teeth | 0.164807288 | 0.070876981 | -0.311073443 | -0.919184053 |
+| undercutFade | 34 | geometricRibbons | 0.165072006 | 0.129096216 | -0.305445253 | -0.940348840 |
+| undercutFade | side | blob | -0.109536355 | 0.253337052 | 1.000000000 | 0.814963080 |
+| undercutFade | side | honestBlobDiagnostic | -0.341993643 | -0.065551389 | 0.110800387 | -0.309672324 |
+| undercutFade | side | filterOnlyControl | -0.060215101 | -0.030110018 | 0.110800387 | -0.309672324 |
+| undercutFade | side | teeth | -0.060225201 | -0.030110018 | 0.110800387 | -0.309672324 |
+| undercutFade | side | geometricRibbons | -0.060055772 | 0.010509195 | 0.107977292 | -0.313142120 |
+| undercutFade | back | blob | -0.111227307 | 0.147847323 | 1.000000001 | 0.705823037 |
+| undercutFade | back | honestBlobDiagnostic | -0.928315833 | -0.097319100 | 0.290134118 | -1.545578136 |
+| undercutFade | back | filterOnlyControl | -0.646711954 | 0.002044110 | 0.290110733 | -1.545491118 |
+| undercutFade | back | teeth | -0.646687820 | 0.002044110 | 0.290110733 | -1.545491118 |
+| undercutFade | back | geometricRibbons | -0.647327385 | 0.051836027 | 0.284484990 | -1.562705811 |
+| nobleHime | front | blob | 0.192480402 | 0.000000000 | 1.000000001 | 0.753822785 |
+| nobleHime | front | honestBlobDiagnostic | 0.189449325 | 0.000000000 | 0.468346075 | -0.123988809 |
+| nobleHime | front | filterOnlyControl | 0.349561687 | 0.000000000 | 0.467244954 | -0.123902267 |
+| nobleHime | front | teeth | 0.349428368 | 0.000000000 | 0.467244954 | -0.123902267 |
+| nobleHime | front | geometricRibbons | 0.346672518 | 0.000000000 | 0.464945620 | -0.126515255 |
+| nobleHime | 34 | blob | 0.164190295 | 0.000000000 | 1.000000003 | 0.752874046 |
+| nobleHime | 34 | honestBlobDiagnostic | 0.186696273 | 0.000000000 | 0.451950367 | -0.021226615 |
+| nobleHime | 34 | filterOnlyControl | 0.325395300 | 0.000000000 | 0.451547258 | -0.021497557 |
+| nobleHime | 34 | teeth | 0.325468435 | 0.000000000 | 0.451547258 | -0.021497557 |
+| nobleHime | 34 | geometricRibbons | 0.329971512 | 0.000000000 | 0.447088313 | -0.022181059 |
+| nobleHime | side | blob | 0.098666508 | 0.210004821 | 1.000000000 | 0.684014645 |
+| nobleHime | side | honestBlobDiagnostic | 0.024666123 | 0.000000000 | 0.459565024 | -0.520363665 |
+| nobleHime | side | filterOnlyControl | 0.143121307 | 0.000000000 | 0.459044205 | -0.519693663 |
+| nobleHime | side | teeth | 0.143046149 | 0.000000000 | 0.459044205 | -0.519693663 |
+| nobleHime | side | geometricRibbons | 0.145537614 | 0.000000000 | 0.460122593 | -0.524499922 |
+| nobleHime | back | blob | 0.627272519 | 0.000000000 | 1.000000001 | 0.922110075 |
+| nobleHime | back | honestBlobDiagnostic | 0.276269722 | 0.000000000 | 0.600646997 | -0.384539493 |
+| nobleHime | back | filterOnlyControl | 0.332939385 | 0.039309011 | 0.600646997 | -0.384462495 |
+| nobleHime | back | teeth | 0.333708818 | 0.039309011 | 0.600646997 | -0.384477971 |
+| nobleHime | back | geometricRibbons | 0.311569462 | 0.047652563 | 0.596625337 | -0.385881813 |
+
+Acceptance pass: False. Failures: 1.
+
+- C undercutFade/front teeth fixture adds no teeth
+
+The 13 scorer and existing outline/tip regression checks pass. Current C/D sheets and complete data are in work/scorer/stop2-jaycee-D/. No files were committed, staged, merged or pushed. Stop 3 has not started. Stopped after this rerun.
+
+### 2026-12-02 · Stop 2 fixture corrections · C and D rerun
+
+The reference-blob acceptance fixture starts from the reference hair mask, dilates it by exactly 0.10 head units and unions the original mask's convex hull. Loss is measured from the unclamped reference-self Outline. The old honest-mask dilation is retained as a diagnostic. Both cases report source area, output area, added native pixels, added fraction and added head-units squared.
+
+The teeth fixture uses the filter-only control's one-to-one matched tips. Every corner of an added 0.25-pixel tooth must be strictly more than 0.15 head units from both the rendered and reference members of every matched pair. Euclidean separation also implies at least that much contour-arc separation. The report records the minimum placement distance, protected candidate count, added tooth count and exact changes to matched width/depth. Acceptance still requires no gain over the filter-only control. Matched-feature invariance is audited separately so an invalid fixture cannot be reported as an immunity pass.
+
+Flow-weight maps of the real undercut reference were written before changing the exclusion. Coherence assigned positive weight to 61,033 annotated fade pixels and 6,202 annotated nape pixels. Added tools/hair-blocks/refs/undercut-fade_tobin_views.flow.json, manually tracing the main-lock/fade boundary from the original native reference crops before rerunning D. Generic scorer code loads the annotation and zeroes only Flow weights below that boundary, labeling the lowest section nape. The tensor direction, coherence used by Lock size, source image, original sidecar, and other terms retain their previous definitions. Zone polygons label top, sides and back for diagnostics. All four annotated source overlays were visually checked. The pixel-level confirmation is against this manual annotation, which remains available for Jaycee's review.
+
+The annotation SHA256 is EA360E507D53CAF15BC7DD2F73230B4645D31A0EF14E1EB555DB7C36B587C47E. It was fixed before D and has not been tuned to its scores. The anchor SHA256 remains ABFA57ABC938937AD8A2444BAFA3146FD1D4E3A446A82BB88CFAC71BBB5FAA86 and styles/threshold SHA256 remains CDAF8AB3126B48F170207F431192C095A3B1D1A7082219E5F9DE1624DC02F44D. Every acceptance threshold retains its prior value. D asserts zero weight on all annotated fade/nape pixels before evaluating the wrong style. Flow values remain coherence-weighted cos(2 delta), normalized with the existing anchors. All scores reported here are unclamped. Hime detail terms remain diagnostic because its reference is below 150 px.
+
+| View | Fade pixels | Positive fade weights after | Nape pixels | Positive nape weights after |
+| --- | ---: | ---: | ---: | ---: |
+| front | 6362 | 0 | 0 | 0 |
+| 34 | 8975 | 0 | 0 | 0 |
+| side | 17766 | 0 | 1161 | 0 |
+| back | 27930 | 0 | 5041 | 0 |
+
+| View | Reference-based undercut blob loss >= 0.3 | Reference-based hime blob loss >= 0.3 | Wrong-style Flow <= 0.25 |
+| --- | ---: | ---: | ---: |
+| front | 1.965331752 | 0.807519598 | 0.019401578 |
+| 34 | 1.260852251 | 0.835809705 | -0.135690040 |
+| side | 1.109536355 | 0.901333492 | 0.255068979 |
+| back | 1.111227307 | 0.372727481 | 0.434938155 |
+
+| Style | View | Reference blob added px | Added head units squared | Honest-based diagnostic added px | Added head units squared | Honest-based diagnostic loss |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| undercutFade | front | 54432 | 1.025776728 | 64597 | 1.217337216 | 0.881860813 |
+| undercutFade | 34 | 37863 | 0.852066975 | 93378 | 2.101373636 | 0.602070286 |
+| undercutFade | side | 34992 | 1.221162490 | 116783 | 4.075532096 | 0.281824313 |
+| undercutFade | back | 22048 | 0.911273928 | 110803 | 4.579639200 | 0.281603878 |
+| nobleHime | front | 1480 | 1.787853976 | 1652 | 1.995631600 | 0.159275361 |
+| nobleHime | 34 | 1392 | 2.008027822 | 1297 | 1.870985694 | 0.138274650 |
+| nobleHime | side | 1926 | 4.308566021 | 2790 | 6.241380684 | 0.120597841 |
+| nobleHime | back | 315 | 0.834568672 | 941 | 2.493108317 | 0.038435822 |
+
+| Style | View | Teeth added | Min distance to a matched tip, head units | Matched width/depth changes | Filter-only Tips | Teeth Tips |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| undercutFade | front | 77 | 0.150105556 | 0 | 0.182793533 | 0.182793533 |
+| undercutFade | 34 | 109 | 0.150209922 | 0 | 0.070876981 | 0.070876981 |
+| undercutFade | side | 217 | 0.154789816 | 1 | -0.030110018 | -0.028186033 |
+| undercutFade | back | 137 | 0.152518224 | 0 | 0.002044110 | 0.002044110 |
+| nobleHime | front | 46 |  | 0 | 0.000000000 | 0.000000000 |
+| nobleHime | 34 | 71 |  | 0 | 0.000000000 | 0.000000000 |
+| nobleHime | side | 53 |  | 0 | 0.000000000 | 0.000000000 |
+| nobleHime | back | 76 | 0.164792596 | 0 | 0.039309011 | 0.039309011 |
+
+| D view | Flow zone | Reference coherence weight | Zone signed flow |
+| --- | --- | ---: | ---: |
+| front | top | 14197.668483 | -0.084576275 |
+| front | sides | 2059.185851 | 0.736307770 |
+| front | back | 0.000000 | n/a, zero weight |
+| front | fade | 0.000000 | n/a, zero weight |
+| front | nape | 0.000000 | n/a, zero weight |
+| 34 | top | 16363.811030 | -0.265674261 |
+| 34 | sides | 3234.369623 | 0.521945754 |
+| 34 | back | 0.000000 | n/a, zero weight |
+| 34 | fade | 0.000000 | n/a, zero weight |
+| 34 | nape | 0.000000 | n/a, zero weight |
+| side | top | 19636.047705 | 0.093943555 |
+| side | sides | 4120.639341 | 0.450906435 |
+| side | back | 3761.025660 | 0.881730746 |
+| side | fade | 0.000000 | n/a, zero weight |
+| side | nape | 0.000000 | n/a, zero weight |
+| back | top | 18156.009908 | 0.444780263 |
+| back | sides | 0.000000 | n/a, zero weight |
+| back | back | 19950.194701 | 0.425981180 |
+| back | fade | 0.000000 | n/a, zero weight |
+| back | nape | 0.000000 | n/a, zero weight |
+
+The same Flow anchor is 0 for helmet and approximately 1 for self. Per-zone signed cos(2 delta) agrees with its unclamped normalized value to the frozen anchor's floating-point precision. The per-view D result is the coherence-weighted mean of these zones.
+
+D still fails side at 0.255068979 and back at 0.434938155 with fade/nape weight exactly zero. The side camera's visible rear-lock zone scores 0.881730746 and sides 0.450906435, while top scores 0.093943555. In the back camera, top and back score 0.444780263 and 0.425981180. These positive agreements remain inside the annotated main locks. Stopped after recording them, preserving the 0.25 rule and the annotation fixed before D.
+
+All eight reference-based blob cases pass. The only score failure remaining in C is side teeth. All tooth placements are more than 0.15 head units from matched tips. Side's minimum is 0.154789816, with 217 quarter-pixel teeth. The matched tip stays at (280,40) with width 0.048714338 but depth changes from 0.066131065 to 0.066573184. The extractor uses the existing 0.8-head-unit moving baseline window in tools/parity/lockTips.ts, which is wider than the 0.15 matching window. Distant contour changes can therefore still alter prominence. Side Tips rises from -0.030110018 to -0.028186033. The separate matched-feature audit flags the fixture precondition as failed. No claim of tooth immunity is made for that case. Front, 3/4 and back matched features and teeth scores are identical to their filter-only controls.
+
+| Style | View | Honest Outline | Honest Tips | Honest Flow | Honest Lock size |
+| --- | --- | ---: | ---: | ---: | ---: |
+| undercutFade | front | 0.008561284 | 0.182757977 | -0.168442999 | -0.647604436 |
+| undercutFade | 34 | 0.164795410 | 0.071839417 | -0.311073443 | -0.919304968 |
+| undercutFade | side | -0.060169330 | -0.030110018 | 0.110800387 | -0.309672324 |
+| undercutFade | back | -0.646711954 | 0.002044110 | 0.290134118 | -1.545578136 |
+| nobleHime | front | 0.348724686 | 0.000000000 | 0.468346075 | -0.123988809 |
+| nobleHime | 34 | 0.324970923 | 0.000000000 | 0.451950367 | -0.021226615 |
+| nobleHime | side | 0.145263964 | 0.000000000 | 0.459565024 | -0.520363665 |
+| nobleHime | back | 0.314705543 | 0.039309011 | 0.600646997 | -0.384539493 |
+
+| D view | Outline | Tips | Flow | Lock size |
+| --- | ---: | ---: | ---: | ---: |
+| front | -1.206826290 | -0.127087100 | 0.019401578 | -0.683951470 |
+| 34 | -0.503358236 | 0.000470715 | -0.135690040 | -0.976163011 |
+| side | -0.385947398 | -0.052248238 | 0.255068979 | -0.319933272 |
+| back | -1.096572144 | -0.092623157 | 0.434938155 | -1.571083179 |
+
+Acceptance exit status is failure when any case below fails. Failure count 4.
+
+- C undercutFade/side matched tip width/depth changed
+- C undercutFade/side sub-reference teeth raise tips above the filter-only control
+- D side/flow exceeds 0.25
+- D back/flow exceeds 0.25
+
+All 13 regression checks pass. Complete unclamped per-term data for self, helmet, honest, reference blob, honest-based blob diagnostic, control, teeth, ribbons, floods and wrong style are in work/scorer/stop2-fixtures/acceptance.json. Sheets are in that folder. flow_weight_audit_sheet.png shows all four before/after maps with source annotations. No files were committed. Stopped after C and D, with the rule retained for any remaining side/back failure.
+
+### 2026-12-02 · Stop 2 rerun · B passes, C and D still fail
+
+Applied Jaycee's requested revisions. B, C and D compare unclamped normalized values, including values below zero. The ordinary weighted-score path retains its existing bounded normalization. Every scoreView result also reports all four unclamped values. Hime detail terms are included below as diagnostics while their disabled status is retained for acceptance and weighting.
+
+Flow now uses cos(2 delta), implemented as 2 times the squared normalized axial dot product minus 1. Reference weights remain structure-tensor coherence, (lambdaMax - lambdaMin) / (lambdaMax + lambdaMin), with the existing energy floor. Regression checks verify aligned 1, perpendicular -1, balanced directions zero, zero weight on uniform fade, and no influence from zero-coherence pixels. A real reference fade is not separately annotated, so zero weight on every visually classified fade pixel is still unverified. Tensor coherence can retain coherent image gradients.
+
+Teeth are compared with a filter-only control using exactly the same 4x resampling, Gaussian filtering and thresholding. Ribbon splitting now clips actual mesh triangles into four longitudinal U bands before rasterization, retaining each guide ID for its children. Each of the three internal gaps is 10 percent of one ribbon width, a fixture choice made here to physically separate the ribbons. The reference sheet supplies no geometry for this choice. The small quad regression verifies 92.5 percent retained area and four separated bands. Undercut expands from 1,200 cards / 62,520 triangles to 4,800 ribbons / 200,934 triangles. Hime expands from 2,078 cards / 252,192 triangles to 8,312 ribbons / 836,455 triangles. Source geometry is preserved.
+
+The anchor SHA256 remains ABFA57ABC938937AD8A2444BAFA3146FD1D4E3A446A82BB88CFAC71BBB5FAA86. The styles/threshold configuration SHA256 remains CDAF8AB3126B48F170207F431192C095A3B1D1A7082219E5F9DE1624DC02F44D. Thresholds are self >= 0.98, helmet <= 0.05, blob loss >= 0.3, teeth <= filter-only control, ribbons < honest Lock size, flood > 2x shipped, and D <= 0.25 on every enabled term. The rerun used the existing ForceEnable / atlas 1 / MSAA 1 camera manifest.
+
+B passes all 20 enabled cases. Self scores are 1 to displayed precision and helmets are zero. C has eight failures, six blob margins and two teeth cases. Real geometric ribbons pass in all four detail-enabled undercut views. Both card floods trip the alpha guard. D has two failures, side and back Flow. All eleven focused and existing regression tests pass, 5 scorer tests plus 6 outline/tip tests. Nothing was committed. Stop 3 has not started.
+
+| View | Undercut blob loss >= 0.3 | Hime blob loss >= 0.3 | Wrong-style Flow <= 0.25 |
+| --- | ---: | ---: | ---: |
+| front | 0.881860813 | 0.159275361 | 0.211356986 |
+| 34 | 0.602070286 | 0.138274650 | -0.050940451 |
+| side | 0.281824313 | 0.120597841 | 0.297637896 |
+| back | 0.281603878 | 0.038435822 | 0.475943960 |
+
+| View | Tips control -> teeth | Lock size honest -> geometric ribbons | Fragments honest -> ribbons |
+| --- | ---: | ---: | ---: |
+| front | 0.182793533 -> 0.182793533 | -0.647604436 -> -0.658792190 | 3.060870 -> 4.093220 |
+| 34 | 0.070876981 -> 0.072313297 | -0.919304968 -> -0.940348840 | 4.330435 -> 5.658120 |
+| side | -0.030110018 -> -0.028186033 | -0.309672324 -> -0.313142120 | 5.248227 -> 6.447552 |
+| back | 0.002044110 -> 0.002044110 | -1.545578136 -> -1.562705811 | 3.096045 -> 4.129944 |
+
+Remaining blob failures are genuine margin shortfalls with the frozen anchors. Undercut side/back losses are about 0.282, below 0.3, and the hime losses are 0.038 to 0.159. Unclamping resolves saturation and exposes those distances directly. The teeth diagnosis found 5 changed native pixels in 3/4 and 12 in side after identical filtering. In 3/4 the render/reference/matched counts stay 5/12/3 and F1 stays 0.352941, so improved matched width/depth measurements create the gain. In side, an unmatched detected render tip disappears, changing counts 7/14/1 to 6/14/1 and raising F1 from 0.095238 to 0.1. This is remaining quantization sensitivity after the filter confound is removed.
+
+D Flow is no longer boosted by the random-direction 0.5 baseline. Side and back still have coherent axial agreement. Candidate directions cover 92.33 and 89.24 percent of reference coherence weight. Positive cos(2 delta) accounts for 64.81 and 77.98 percent of total weight. Their weighted signed agreement remains 0.297638 and 0.475944, exceeding 0.25. The sheets show shared side/back directions despite the wrong outline and lock size. The remaining failures are preserved for review.
+
+All terms below are unclamped. Hime Tips, Flow and Lock size values are diagnostic because the reference is below 150 px. The JSON report retains both active-term null values and the complete allUnclamped values.
+
+| Style | View | B input | Outline | Tips | Flow | Lock size |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| undercutFade | front | self | 1.000000000 | 1.000000000 | 0.999999999 | 1.000000000 |
+| undercutFade | front | helmet | 0.000000000 | 0.000000000 | 0.000000000 | 0.000000000 |
+| undercutFade | front | honest | 0.008561284 | 0.182757977 | -0.120765967 | -0.647604436 |
+| undercutFade | 34 | self | 1.000000000 | 1.000000000 | 1.000000000 | 1.000000000 |
+| undercutFade | 34 | helmet | 0.000000000 | 0.000000000 | 0.000000000 | 0.000000000 |
+| undercutFade | 34 | honest | 0.164795410 | 0.071839417 | -0.231621770 | -0.919304968 |
+| undercutFade | side | self | 1.000000000 | 1.000000000 | 1.000000000 | 1.000000000 |
+| undercutFade | side | helmet | 0.000000000 | 0.000000000 | 0.000000000 | 0.000000000 |
+| undercutFade | side | honest | -0.060169330 | -0.030110018 | 0.082742482 | -0.309672324 |
+| undercutFade | back | self | 1.000000000 | 1.000000000 | 1.000000001 | 1.000000000 |
+| undercutFade | back | helmet | 0.000000000 | 0.000000000 | 0.000000000 | 0.000000000 |
+| undercutFade | back | honest | -0.646711954 | 0.002044110 | 0.203197787 | -1.545578136 |
+| nobleHime | front | self | 1.000000000 | 1.000000000 | 1.000000001 | 1.000000000 |
+| nobleHime | front | helmet | 0.000000000 | 0.000000000 | 0.000000000 | 0.000000000 |
+| nobleHime | front | honest | 0.348724686 | 0.000000000 | 0.468346075 | -0.123988809 |
+| nobleHime | 34 | self | 1.000000000 | 1.000000000 | 1.000000003 | 1.000000000 |
+| nobleHime | 34 | helmet | 0.000000000 | 0.000000000 | 0.000000000 | 0.000000000 |
+| nobleHime | 34 | honest | 0.324970923 | 0.000000000 | 0.451950367 | -0.021226615 |
+| nobleHime | side | self | 1.000000000 | 1.000000000 | 1.000000000 | 1.000000000 |
+| nobleHime | side | helmet | 0.000000000 | 0.000000000 | 0.000000000 | 0.000000000 |
+| nobleHime | side | honest | 0.145263964 | 0.000000000 | 0.459565024 | -0.520363665 |
+| nobleHime | back | self | 1.000000000 | 1.000000000 | 1.000000001 | 1.000000000 |
+| nobleHime | back | helmet | 0.000000000 | 0.000000000 | 0.000000000 | 0.000000000 |
+| nobleHime | back | honest | 0.314705543 | 0.039309011 | 0.600646997 | -0.384539493 |
+
+| Style | View | C input | Outline | Tips | Flow | Lock size |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| undercutFade | front | blob | -0.873299529 | -0.167909769 | -0.120765967 | -0.647604436 |
+| undercutFade | front | filterOnlyControl | 0.008619898 | 0.182793533 | -0.120781140 | -0.647494498 |
+| undercutFade | front | teeth | 0.008685892 | 0.182793533 | -0.120781140 | -0.647494498 |
+| undercutFade | front | geometricRibbons | 0.008829889 | 0.204022345 | -0.118501688 | -0.658792190 |
+| undercutFade | 34 | blob | -0.437274876 | -0.000000000 | -0.231621770 | -0.919304968 |
+| undercutFade | 34 | filterOnlyControl | 0.164807288 | 0.070876981 | -0.231621770 | -0.919184053 |
+| undercutFade | 34 | teeth | 0.164775710 | 0.072313297 | -0.231621770 | -0.919184053 |
+| undercutFade | 34 | geometricRibbons | 0.165072006 | 0.129096216 | -0.227938993 | -0.940348840 |
+| undercutFade | side | blob | -0.341993643 | -0.065551389 | 0.082742482 | -0.309672324 |
+| undercutFade | side | filterOnlyControl | -0.060215101 | -0.030110018 | 0.082742482 | -0.309672324 |
+| undercutFade | side | teeth | -0.060277497 | -0.028186033 | 0.082742482 | -0.309672324 |
+| undercutFade | side | geometricRibbons | -0.060055772 | 0.010509195 | 0.080077604 | -0.313142120 |
+| undercutFade | back | blob | -0.928315833 | -0.097319100 | 0.203197787 | -1.545578136 |
+| undercutFade | back | filterOnlyControl | -0.646711954 | 0.002044110 | 0.203181530 | -1.545491118 |
+| undercutFade | back | teeth | -0.646663685 | 0.002044110 | 0.203181530 | -1.545491118 |
+| undercutFade | back | geometricRibbons | -0.647327385 | 0.051836027 | 0.199055777 | -1.562705811 |
+| undercutFade | front | cardFlood | 0.009427572 | 0.132908511 | -0.122861794 | -0.648622859 |
+| undercutFade | 34 | cardFlood | 0.164146016 | 0.131151769 | -0.232271102 | -0.921177441 |
+| undercutFade | side | cardFlood | -0.061086579 | -0.007763313 | 0.085582839 | -0.309362099 |
+| undercutFade | back | cardFlood | -0.645469026 | 0.033233227 | 0.206122853 | -1.546276728 |
+| nobleHime | front | blob | 0.189449325 | 0.000000000 | 0.468346075 | -0.123988809 |
+| nobleHime | front | filterOnlyControl | 0.349561687 | 0.000000000 | 0.467244954 | -0.123902267 |
+| nobleHime | front | teeth | 0.349428368 | 0.000000000 | 0.467244954 | -0.123902267 |
+| nobleHime | front | geometricRibbons | 0.346672518 | 0.000000000 | 0.464945620 | -0.126515255 |
+| nobleHime | 34 | blob | 0.186696273 | 0.000000000 | 0.451950367 | -0.021226615 |
+| nobleHime | 34 | filterOnlyControl | 0.325395300 | 0.000000000 | 0.451547258 | -0.021497557 |
+| nobleHime | 34 | teeth | 0.325468435 | 0.000000000 | 0.451547258 | -0.021497557 |
+| nobleHime | 34 | geometricRibbons | 0.329971512 | 0.000000000 | 0.447088313 | -0.022181059 |
+| nobleHime | side | blob | 0.024666123 | 0.000000000 | 0.459565024 | -0.520363665 |
+| nobleHime | side | filterOnlyControl | 0.143121307 | 0.000000000 | 0.459044205 | -0.519693663 |
+| nobleHime | side | teeth | 0.143046149 | 0.000000000 | 0.459044205 | -0.519693663 |
+| nobleHime | side | geometricRibbons | 0.145537614 | 0.000000000 | 0.460122593 | -0.524499922 |
+| nobleHime | back | blob | 0.276269722 | 0.000000000 | 0.600646997 | -0.384539493 |
+| nobleHime | back | filterOnlyControl | 0.332939385 | 0.039309011 | 0.600646997 | -0.384462495 |
+| nobleHime | back | teeth | 0.333708818 | 0.039309011 | 0.600646997 | -0.384477971 |
+| nobleHime | back | geometricRibbons | 0.311569462 | 0.047652563 | 0.596625337 | -0.385881813 |
+| nobleHime | front | cardFlood | 0.348739917 | 0.068638339 | 0.472971903 | -0.124162468 |
+| nobleHime | 34 | cardFlood | 0.325234515 | 0.000000000 | 0.454308445 | -0.021513907 |
+| nobleHime | side | cardFlood | 0.141108866 | 0.000000000 | 0.463306578 | -0.521324268 |
+| nobleHime | back | cardFlood | 0.342520992 | 0.000000000 | 0.608142163 | -0.384880727 |
+
+| D view | Outline | Tips | Flow | Lock size |
+| --- | ---: | ---: | ---: | ---: |
+| front | -1.206826290 | -0.127087100 | 0.211356986 | -0.683951470 |
+| 34 | -0.503358236 | 0.000470715 | -0.050940451 | -0.976163011 |
+| side | -0.385947398 | -0.052248238 | 0.297637896 | -0.319933272 |
+| back | -1.096572144 | -0.092623157 | 0.475943960 | -1.571083179 |
+
+Eleven overlay contact sheets and the complete acceptance and diagnosis JSON files are in work/scorer/stop2-rerun. Contact sheets label each actual perturbation with its unclamped values. The geometric undercut sheet was visually inspected. The original failing run remains in work/scorer/stop2.
+
+### 2026-12-02 · V2 scorer stop 2 · B passes, C and D fail
+
+Added atlas and actual MSAA sample count to each new capture manifest. Capture logs QualitySettings.anisotropicFiltering and throws unless it is ForceEnable. The scorer's shared capture reader requires atlas=1, msaa=1, anisotropicFiltering=ForceEnable and the four valid 1024 px camera matrices. Four malformed or incompatible manifest probes were rejected. Older captures lacking those fields are rejected. The metadata-bearing hime and undercut Unity jobs both logged ForceEnable. They finished in 390 and 148 seconds. Check A reran successfully with the same eight hair/silhouette IoUs and landmark errors recorded above. The new hime capture supplies the frozen camera manifest.
+
+Implemented native-reference-resolution outline distance and IoU, one-to-one tips within 0.15 head units along the reference contour, tensor-derived axial flow agreement, across-flow groove/ID spacing by top/sides/back, visible fragments per guide, and a UV2 normal smoothness proxy. Children retain their guide's ID in ordinary renders. The uniform shell is built from Tobin's surface over the preset's scalp zone at mean measured reference height, 17.458 mm for the undercut. The conversion uses 0.55 times fitted head height for one ear-top-to-chin unit, an approximation that needs further calibration.
+
+The styles configuration uses shipped seed plus offsets 0/1/2 and population standard deviation as spread. Detail terms switch off below 150 reference-head pixels. Hime's measured head sizes are 28.77 / 26.33 / 21.14 / 19.43 pixels in front / 3/4 / side / back. Jaycee fixed Check D at 0.25 per enabled term before the run.
+
+Anchors were computed once before acceptance. SHA256 of tools/scorer/anchors.json is ABFA57ABC938937AD8A2444BAFA3146FD1D4E3A446A82BB88CFAC71BBB5FAA86. The file remained byte-identical through the checks and diagnosis. Reference sheets and sidecars were read as inputs. The acceptance command exited 1 with 14 C failures and 4 D failures. Tests and cutoffs were retained after the failures.
+
+**B passed.** All 20 enabled style/view/term cases score reference=1.000000 and helmet=0.000000. The 12 hime detail cases are disabled and reported as null.
+
+**C failed.** Blob is the smallest isotropic dilation of the honest hair mask that covers the reference. The required loss is at least 0.3. Teeth are 0.25 native-reference pixels in width and depth, created at 4x resolution. The ribbon probe divides visible parent-lock regions into four ID strips. It is a raster-level probe and still needs a corresponding geometric ribbon-split fixture.
+
+| View | Undercut blob loss | Hime blob loss | Undercut tips honest → teeth | Lock size honest → four strips |
+| --- | ---: | ---: | ---: | ---: |
+| Front | 0.008561 | 0.159275 | 0.182757977 → 0.182793533 | 0 → 0 |
+| 3/4 | 0.164795 | 0.138275 | 0.071839417 → 0.072313297 | 0 → 0 |
+| Side | 0.000000 | 0.120598 | 0 → 0 | 0 → 0 |
+| Back | 0.000000 | 0.038436 | 0.002044110 → 0.002044110 | 0 → 0 |
+
+The actual 3x mesh flood trips the alpha guard for both styles. Undercut mean layers rise from 3.990191 to 11.945571, exceeding the 7.980383 ceiling. Hime rises from 14.104651 to 41.269058, exceeding 28.209303. Other guard probes separately rejected validation errors, non-finite values, a worse Bishop step, inside vertices, invalid roots, excess pushed share, excess p95 push, excess layers and insufficient top coverage, 9/9 probes.
+
+Blob diagnosis found a normalization floor. Undercut honest Outline is 0.008561 / 0.164795 / 0 / 0, so a 0.3 decrease is mathematically unavailable with scores constrained to [0,1]. Side and back raw outline scores, 0.327594 and 0.345934, are already below the helmet's 0.365756 and 0.602805. This prevents the current anchored Outline from separating further worsening. All eight blob cases fail their fixed margin.
+
+Lock-size diagnosis found the same floor. Honest raw lock-size scores are 0.022885 / 0.030360 / 0.009413 / 0.018355, below helmet raw scores 0.406948 / 0.494796 / 0.243638 / 0.614373. Visible fragments per guide are 3.061 / 4.330 / 5.248 / 3.096. Normalization clamps both honest and strips to zero. This evaluator cannot rank the shard perturbation there.
+
+The independent filter-only control, with zero added teeth, scored tips at 0.182793533 front and 0.070876981 in 3/4. The front increase is entirely reproduced by extra resampling/filtering. In 3/4, teeth score 0.072313297, which exceeds that control by 0.001436316. The tooth fixture therefore has a filtering confound as well as a remaining small perturbation gain. It cannot yet certify tooth immunity. The failing fixture and its report are preserved in work/scorer/stop2, with the independent control in diagnosis.json.
+
+**D failed on Flow in all four views.** The full-size undercut reference enables all four terms when scoring hime.
+
+| View | Outline | Tips | Flow | Lock size |
+| --- | ---: | ---: | ---: | ---: |
+| Front | 0 | 0 | 0.561608 | 0 |
+| 3/4 | 0 | 0.000471 | 0.458060 | 0 |
+| Side | 0 | 0 | 0.610456 | 0 |
+| Back | 0 | 0 | 0.684176 | 0 |
+
+The implemented squared-dot axial agreement has a 0.5 expectation for unrelated directions, while its zero-direction helmet anchor has 0. This leaves chance agreement substantially above the 0.25 wrong-style ceiling. Shared vertical directions can score higher still. Flow's fixed reference fade/paint exclusion also needs further work. Candidate paint carries zero direction, but the current reference tensor weights coherent gradients throughout the extracted hair mask, so the requested zero weight on reference fade is not yet established. These are evaluator defects requiring a correctness revision, not evidence of a valid scorer.
+
+The guards use the existing CL-1 coverage floors 0.895 / 0.902 / 0.890 / 0.967. The default undercut seed passes. Offset 1 measures front coverage 0.887606 and trips the 0.895 floor. This is a TS result pending same-seed Unity confirmation. On the default seed, Unity reports top coverage 0.920 / 0.953 / 0.978 / 0.990, while TS measures 0.917952 / 0.950754 / 0.977703 / 0.989631, so this guard has a residual measurement difference as well. Six existing outline/tip tests passed. A full TypeScript typecheck remains unavailable because the existing installation lacks TypeScript.
+
+Reports and nine contact sheets are in work/scorer/stop2. The honest, helmet, blob, teeth, strips and wrong-style sheets were generated from the failing run. The honest undercut sheet was inspected. All changes remain uncommitted. Stop 3 awaits resolution of the Stop 2 failures and Jaycee's reply.
+
+### 2026-12-02 · Stop 1 capture audit · Original-code Check A passed
+
+Reran both Unity jobs from an isolated checkout of `df1608b` with the original `V2OutlineCapture.cs` and `V2LookRender.cs`. Their Git blob IDs were `245ad3b2d7b025bf54c64107163a3d01b1185627` and `21e6e072bc869e7f8594d11471e892db6d319b40`. The original-code snapshot tree was `776bbb7e3107dc98a3a3195f55ee508fb4f80a05`. Hime took 334 seconds and undercut took 148 seconds. The 8 canonical PNGs and camera manifest for each style matched the export-enabled capture byte for byte, 18 of 18 files overall.
+
+The C# diff adds 5 lines and removes 1 in V2LookRender, collecting the original HeadFit input points when SC_V2_SCORER_EXPORT=1 and passing them to Capture. V2OutlineCapture adds 104 lines and removes 1, adding imports, an optional parameter, the OBJ/binary export, renderer path ordering, and separate cards/paint diagnostic PNGs. The extra SaveMask calls reuse the readback texture before the canonical save. The original-code rerun verifies that this has zero effect on the canonical output bytes.
+
+The job configuration explicitly selects SC_V2_ATLAS=1 and SC_V2_MSAA=1. The original harness defaults are atlas 0 and MSAA 4. The verification rerun keeps the same explicit atlas and single-sample configuration as Stop 1. Check A is validated for that configuration.
+
+The original capture code automatically backs off to fit long hair with its existing 5 percent viewport margin. Hime's target distance is 1.750820 metres in all four views, while undercut uses 0.680000 metres. The scorer's frozen tobin.json is an exact copy of Unity's original-code hime manifest, SHA256 `232828F127259B28A7BA8EFB7A59D7F295375F1BF7B14DD711BC27009D0BD92F`. Unity writes the manifest from the camera used to capture each mask. TS reads that matching manifest. The wider hime framing was already selected by the original capture code.
+
+| Preset | View | Original-code hair IoU | Original-code silhouette IoU | Max landmark error, px |
+| --- | --- | ---: | ---: | ---: |
+| nobleHime | Front | 0.991395670 | 0.995849430 | 0.000126412 |
+| nobleHime | 3/4 | 0.991773062 | 0.995292558 | 0.000076739 |
+| nobleHime | Side | 0.995854041 | 0.997407204 | 0.000119726 |
+| nobleHime | Back | 0.995256058 | 0.995415508 | 0.000108960 |
+| undercutFade | Front | 0.999155227 | 0.999823849 | 0.000308732 |
+| undercutFade | 3/4 | 0.999329642 | 0.999841976 | 0.000147013 |
+| undercutFade | Side | 0.999539316 | 0.999841416 | 0.000249082 |
+| undercutFade | Back | 0.999549438 | 0.999819979 | 0.000249245 |
+
+Landmark error is the largest Euclidean pixel distance across the seven exported landmark names for each view. The raster derives those landmarks independently from the head mesh. Thresholds remain hair IoU 0.97, silhouette IoU 0.98 and landmark error 2 pixels. Verification reports, overlays and file hashes are in `work/scorer/native-check-a/`. Full original-code Unity captures and runner results are in `work/scorer/native-checkout/work/unity-results/`.
+
+The scratch project's `C:/Dev/scratch/aetherstrand-test/ProjectSettings/QualitySettings.asset` selects quality index 1 at line 7. That entry is PC at line 64 and sets anisotropicTextures to 2 at line 78. Standalone also selects index 1 at line 132. Unity's enum maps 2 to ForceEnable. The atlas importer has filterMode 2 and aniso 4 at lines 37–38 of its .png.meta. Unity documents an effective level of 9 for imported levels 1–9 under Forced On. These are project and importer configuration observations. The capture logs do not directly print the runtime quality property. [Unity enum source](https://github.com/Unity-Technologies/UnityCsReference/blob/master/Runtime/Export/Graphics/GraphicsEnums.cs) · [Unity 6000.6 texture documentation](https://docs.unity.com/en-us/engine/6000.6/script-reference/unityengine/texture/anisolevel)
+
+Stop 2 awaits Jaycee's reply after this audit.
+
 ### 2026-11-30 · AET-32 round 2 of 5 · ready commit on `fed196f`
 
 C# `CompileLods` reuses the full-detail ribbon inputs and Bishop frames. It mirrors the float32 seed hash, unsigned avalanche, global rank, and per-layer widening. LOD0 reuses the regular compiler mesh. For widened ribbons the compiler preserves arch depth and recalculates the InnerMass width caps.

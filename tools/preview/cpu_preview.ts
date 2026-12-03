@@ -230,7 +230,7 @@ const P = M([0, 0.44, 0]);
 const V2 = (a: number, b: number) => new THREE.Vector2(a, b);
 const headPath = arg('--head');
 let scalpCoreMesh: Mesh | null = null;
-let headLm: Record<string, THREE.Vector3> | null = null;
+let headLm: ReturnType<typeof headLandmarkPoints> | null = null;
 if (headPath) {
   const ch = loadCharacterHead(fs.readFileSync(headPath, 'utf8'), headPath, arg('--chin-y') ? Number(arg('--chin-y')) : undefined);
   headLm = headLandmarkPoints(ch.positions, ch.landmarks);

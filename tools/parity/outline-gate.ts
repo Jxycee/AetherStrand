@@ -26,7 +26,7 @@ const overlayColors = [
   [207, 216, 229, 255],  // both
 ];
 
-function register(view: CaptureView, ref: RefView) {
+export function register(view: CaptureView, ref: RefView) {
   // Sidecar landmarks are in the original crop. Reflect x and swap image-side names
   // so an ear on the reflected image's left is paired with the render's left ear.
   const points = Object.entries(ref.landmarks).map(([name, [x, y]]) => {
@@ -199,9 +199,11 @@ function main() {
   }
 }
 
-try {
-  main();
-} catch (error) {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  }
 }

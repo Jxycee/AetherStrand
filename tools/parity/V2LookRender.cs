@@ -116,6 +116,8 @@ public static class V2LookRender
         if (!HeadFit.TryCompute(tobin, head, out HeadFit.Fit fit)) throw new Exception("HeadFit.TryCompute failed");
         var surface = AetherStrandV2HeadBinding.BuildHeadSurface(tobin, head);
         if (surface == null) throw new Exception("no head surface");
+        var scorerFitPoints = Environment.GetEnvironmentVariable("SC_V2_SCORER_EXPORT") == "1"
+            ? HeadFit.HeadPoints(tobin, head) : null;
         if (Environment.GetEnvironmentVariable("SC_V2_BODYPROFILE") == "1") BodyProfile(tobin, head, fit);
 
         AetherStrandV2HeadBinding.FitMeshToHead(mesh, fit);
@@ -448,7 +450,9 @@ public static class V2LookRender
         }
         // AET-5 outline gate: card-only masks at front/34/side/back plus projected head landmarks, scored by
         // tools/parity/outline-gate.ts against the preset's reference sidecar.
-        if (renderCards && !hideHair) V2OutlineCapture.Capture(new Renderer[] { hairRenderer }, head, tobin.transform, fit, surface, cam, outDir, tag, frameHair);
+        if (renderCards && !hideHair)
+            V2OutlineCapture.Capture(new Renderer[] { hairRenderer }, head, tobin.transform, fit, surface, cam,
+                outDir, tag, frameHair, scorerFitPoints);
         if (renderCards && ParityRender.Env("SC_V2_CL6CHECK", "") == "1")
             Cl6Check(tobin, head, fit, surfaceCfg, surface, hairRenderer, curves, roots, innerStart, preset, cam, rt, bg, outDir, tag);
         RenderTexture.active = null;

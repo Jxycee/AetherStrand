@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Text;
 using AetherStrand.V2.Editor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -25,6 +27,8 @@ public static class V2OutlineCapture
     private sealed class Run
     {
         public string tag, landmarkSource;
+        public int atlas, msaa;
+        public string anisotropicFiltering;
         public View[] views;
     }
 
@@ -48,8 +52,13 @@ public static class V2OutlineCapture
 
     /// <summary>Capture registered card, paint and silhouette masks after the normal look shots.</summary>
     public static void Capture(Renderer[] hair, Transform head, Transform avatarRoot, HeadFit.Fit fit,
-        AetherStrandV2HeadBinding.HeadSurface headSurface, Camera camera, string outDir, string tag, Bounds? frameHair = null)
+        AetherStrandV2HeadBinding.HeadSurface headSurface, Camera camera, string outDir, string tag,
+        Bounds? frameHair = null, IReadOnlyList<Vector3> scorerFitPoints = null)
     {
+        var filtering = QualitySettings.anisotropicFiltering;
+        Debug.Log("V2OUTLINE " + tag + ": QualitySettings.anisotropicFiltering=" + filtering);
+        if (filtering != AnisotropicFiltering.ForceEnable)
+            throw new InvalidOperationException("V2 outline capture requires QualitySettings.anisotropicFiltering=ForceEnable.");
         var hairSet = new HashSet<Renderer>(hair);
         if (hairSet.Count == 0) throw new ArgumentException("Supply at least one V2 hair renderer.", nameof(hair));
         var markerShader = Shader.Find("Hidden/AetherStrand/ScalpMarker");
@@ -70,6 +79,14 @@ public static class V2OutlineCapture
         var previousPosition = camera.transform.position;
         var previousRotation = camera.transform.rotation;
         if (previousTarget == null) throw new ArgumentException("Supply the look camera after its shots.", nameof(camera));
+        int atlas = -1;
+        foreach (var renderer in hairSet)
+        foreach (var material in renderer.sharedMaterials)
+        {
+            int mode = material != null && material.HasProperty("_AtlasMode") ? Mathf.RoundToInt(material.GetFloat("_AtlasMode")) : -1;
+            if (mode < 0 || (atlas >= 0 && mode != atlas)) throw new InvalidOperationException("Capture card materials disagree on atlas mode.");
+            atlas = mode;
+        }
 
         bool measured = TryMeasureLandmarks(headSurface?.RestVertices, fit, out HeadPoints points);
         if (!measured)
@@ -148,11 +165,14 @@ public static class V2OutlineCapture
             readback = new Texture2D(Size, Size, TextureFormat.RGBA32, false, true);
             shadedReadback = new Texture2D(previousTarget.width, previousTarget.height, TextureFormat.RGBAHalf, false, true);
             Directory.CreateDirectory(outDir);
+            if (scorerFitPoints != null)
+                ExportScorerHead(outDir, tag, head, headSurface, scorerFitPoints, originals, hairSet);
             string manifest = Path.Combine(outDir, tag + "_outline.json");
             File.Delete(manifest);
             var run = new Run
             {
                 tag = tag, landmarkSource = measured ? "avatar-mesh" : "web-bust-fallback",
+                atlas = atlas, msaa = samples, anisotropicFiltering = filtering.ToString(),
                 views = new View[Views.Length],
             };
             // One framing distance for every view: the gate registers all views with one head scale (taken from the
@@ -200,6 +220,12 @@ public static class V2OutlineCapture
                     paintPixels = readback.GetPixels32();
                     foreach (var renderer in hairSet) renderer.forceRenderingOff = false;
                 }
+                if (scorerFitPoints != null)
+                {
+                    SaveMask(Path.Combine(outDir, stem + "_cards.png"), readback, (Color32[])cardPixels.Clone());
+                    if (paintPixels != null)
+                        SaveMask(Path.Combine(outDir, stem + "_paint.png"), readback, (Color32[])paintPixels.Clone());
+                }
                 SaveMask(Path.Combine(outDir, view.mask), readback, cardPixels, paintPixels);
 
                 SetMaterials(avatarShape);
@@ -229,6 +255,98 @@ public static class V2OutlineCapture
             if (shadedReadback != null) Object.DestroyImmediate(shadedReadback);
         }
     }
+
+    // Write the binding surface separately from the geometry that actually supplies occlusion in the mask pass.
+    // The little-endian stream stores the fit samples and the render vertices, UVs and triangles in draw groups.
+    private static void ExportScorerHead(string outDir, string tag, Transform head,
+        AetherStrandV2HeadBinding.HeadSurface surface, IReadOnlyList<Vector3> fitPoints,
+        Dictionary<Renderer, Material[]> renderers, HashSet<Renderer> hair)
+    {
+        using (var obj = new StreamWriter(Path.Combine(outDir, tag + "_tobin_rest.obj"), false, new UTF8Encoding(false)))
+        {
+            obj.WriteLine("# Tobin, neutral head-bone space, in metres");
+            foreach (Vector3 p in surface.RestVertices)
+                obj.WriteLine(string.Format(CultureInfo.InvariantCulture, "v {0:R} {1:R} {2:R}", p.x, p.y, p.z));
+            int[] indices = surface.Triangles;
+            for (int i = 0; i < indices.Length; i += 3)
+                obj.WriteLine(string.Format(CultureInfo.InvariantCulture, "f {0} {1} {2}", indices[i] + 1, indices[i + 1] + 1, indices[i + 2] + 1));
+        }
+
+        using var output = new BinaryWriter(File.Create(Path.Combine(outDir, tag + "_tobin_render.bin")));
+        void Vector(Vector3 p) { output.Write(p.x); output.Write(p.y); output.Write(p.z); }
+        output.Write(1);
+        output.Write(surface.WindingSign);
+        Matrix4x4 headToWorld = head.localToWorldMatrix;
+        for (int row = 0; row < 4; row++)
+        for (int column = 0; column < 4; column++)
+            output.Write(headToWorld[row, column]);
+        output.Write(fitPoints.Count);
+        foreach (Vector3 p in fitPoints) Vector(p);
+
+        var draws = new List<Renderer>();
+        foreach (var renderer in renderers.Keys)
+            if (!hair.Contains(renderer) && (renderer is SkinnedMeshRenderer || renderer.GetComponent<MeshFilter>() != null))
+                draws.Add(renderer);
+        draws.Sort((a, b) => string.CompareOrdinal(RendererPath(a.transform), RendererPath(b.transform)));
+        output.Write(draws.Count);
+        var scratch = new Mesh();
+        try
+        {
+            foreach (var renderer in draws)
+            {
+                Mesh source;
+                Vector3[] positions;
+                if (renderer is SkinnedMeshRenderer skinned)
+                {
+                    source = skinned.sharedMesh;
+                    scratch.Clear();
+                    skinned.BakeMesh(scratch, false);
+                    positions = scratch.vertices;
+                }
+                else
+                {
+                    source = renderer.GetComponent<MeshFilter>().sharedMesh;
+                    positions = source.vertices;
+                }
+
+                bool isHead = renderer == surface.Renderer;
+                Material[] materials = renderers[renderer];
+                Material paint = Array.Find(materials, material => material != null && material.HasProperty("_PaintDebugView"));
+                var scalp = new List<Vector3>();
+                if (paint != null)
+                {
+                    int channel = 1;
+                    for (int ch = 2; ch <= 7; ch++)
+                        if (paint.IsKeywordEnabled("_SCALPUV_UV" + ch)) channel = ch;
+                    source.GetUVs(channel, scalp);
+                    if (scalp.Count != positions.Length) throw new InvalidDataException("Scorer scalp UV count differs from positions.");
+                }
+                Vector2[] skin = source.uv;
+                output.Write(isHead);
+                output.Write(positions.Length);
+                for (int i = 0; i < positions.Length; i++)
+                {
+                    Vector(renderer.transform.TransformPoint(positions[i]));
+                    Vector(paint == null ? Vector3.zero : scalp[i]);
+                    Vector2 uv = skin.Length == positions.Length ? skin[i] : Vector2.zero;
+                    output.Write(uv.x); output.Write(uv.y);
+                }
+                output.Write(source.subMeshCount);
+                for (int submesh = 0; submesh < source.subMeshCount; submesh++)
+                {
+                    bool painted = paint != null && materials[Math.Min(submesh, materials.Length - 1)] == paint;
+                    output.Write(painted);
+                    int[] indices = source.GetTriangles(submesh);
+                    output.Write(indices.Length);
+                    foreach (int index in indices) output.Write(index);
+                }
+            }
+        }
+        finally { Object.DestroyImmediate(scratch); }
+    }
+
+    private static string RendererPath(Transform transform) =>
+        transform.parent == null ? transform.name : RendererPath(transform.parent) + "/" + transform.name;
 
     private static Material DebugMaterial(Material source, Dictionary<Material, Material> copies, string property)
     {
