@@ -158,18 +158,21 @@ namespace AetherStrand.V2
             HeadSdfConfig cfg = cfgIn;
             if (cfg.RealHead == null) return input;
             double target = margin + 1e-6;
+            // Accept the verified local solution within one query-lattice diagonal.
+            // Quantized progress must not send a clear body point back to the head grid.
+            double accepted = Math.Max(margin, target - Math.Sqrt(3) / 1073741824);
             Vector3d p = input;
             if (EvalDistance(p, cfg) >= margin - 1e-12) return p;
             for (int i = 0; i < 8; i++)
             {
                 SdfSample s = Eval(p, cfg);
                 double amount = target - s.Distance;
-                if (amount <= 0) return p;
+                if (s.Distance >= accepted) return p;
                 Vector3d next = p + s.Gradient * amount;
                 if (EvalDistance(next, cfg) <= s.Distance) break;
                 p = next;
             }
-            if (EvalDistance(p, cfg) >= target) return p;
+            if (EvalDistance(p, cfg) >= accepted) return p;
             Vector3d bad = p, good = cfg.RealHead.ClearEndpoint(p, target, q => EvalDistance(q, cfg));
             for (int i = 0; i < 48; i++)
             {

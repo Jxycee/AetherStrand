@@ -1,0 +1,18 @@
+✔ conservative distance bounds a closed surface between lattice samples (3.0264ms)
+✔ far-field continuation does not introduce a collider at the bake box (0.3397ms)
+✔ saturated/concave fallback returns verified clearance (0.9268ms)
+✔ malformed sparse runs fail instead of silently changing the collision surface (0.4232ms)
+✔ a quantized local clearance must not jump to the distant head grid (1.8185ms)
+✔ disabled outer block and nested runtime state preserve legacy mesh bytes (1044.4239ms)
+✔ OBJ supports convex polygons, negative/slash indices and inline comments (1.1907ms)
+✔ non-convex boundary is triangulated without a crossing fan (0.5316ms)
+✔ capture fit uses the exact exported Unity sample set (74.0305ms)
+✔ Tobin head export seals three loops after omitting two zero-area faces (31.8929ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1186.4239

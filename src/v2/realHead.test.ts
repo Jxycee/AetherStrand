@@ -33,6 +33,18 @@ test('saturated/concave fallback returns verified clearance',()=>{
 test('malformed sparse runs fail instead of silently changing the collision surface',()=>{
   const g=sphere();g.runs=[{start:728,values:[0,0]}];assert.throws(()=>realHeadSamples(g),/Invalid/);
 });
+
+test('a quantized local clearance must not jump to the distant head grid',()=>{
+  const grid=sphere();grid.origin={x:10,y:10,z:10};grid.runs[0].values.fill(400000);
+  const cfg={...defaultWebBustHeadSdf(),realHead:grid,body:[{a:{x:-.22,y:-.44,z:-.17},b:{x:-.22,y:-1.4,z:-.17},radius:.32}]};
+  for(let i=0;i<64;i++){
+    const angle=i*.123,r=.33-3e-7;
+    const p={x:-.22+r*Math.cos(angle),y:-.6,z:-.17+r*Math.sin(angle)};
+    const q=projectOutsideRealHead(p,cfg,.01);
+    assert.ok(evalHeadSdfDistance(q,cfg)>=.01);
+    assert.ok(Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)<1e-5,'a submicrometre residual needs a local correction');
+  }
+});
 test('disabled outer block and nested runtime state preserve legacy mesh bytes',()=>{
   const p=JSON.parse(fs.readFileSync('unity-plugin/com.aetherstrand.sculptedhair/Presets/V2/nobleHimeSimpleV2Preset.json','utf8'));
   const expected=compileHairPresetV2(p).mesh;

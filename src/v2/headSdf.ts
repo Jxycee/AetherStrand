@@ -189,16 +189,19 @@ export function evalHeadSdf(p: Vec3, cfg: HeadSdfConfig, eps = 1e-4): SdfSample 
 export function projectOutsideRealHead(input:Vec3,cfg:HeadSdfConfig,margin:number):Vec3 {
   if(!cfg.realHead)return input;
   const target=margin+1e-6; // covers float32 position storage at canonical head scale
+  // A snapped query can plateau one lattice-cell diagonal below the safety target.
+  // It is already clear: retain that local solution instead of jumping to the head grid.
+  const accepted=Math.max(margin,target-Math.sqrt(3)/1073741824);
   let p={...input};
   if(evalHeadSdfDistance(p,cfg)>=margin-1e-12)return p;
   for(let i=0;i<8;i++){
     const s=evalHeadSdf(p,cfg), amount=target-s.distance;
-    if(amount<=0)return p;
+    if(s.distance>=accepted)return p;
     const next=add(p,scale(s.gradient,amount));
     if(evalHeadSdfDistance(next,cfg)<=s.distance)break;
     p=next;
   }
-  if(evalHeadSdfDistance(p,cfg)>=target)return p;
+  if(evalHeadSdfDistance(p,cfg)>=accepted)return p;
   let bad=p,good=realHeadClearEndpoint(p,cfg.realHead,target,q=>evalHeadSdfDistance(q,cfg));
   // 48 bisections resolve a unit-scale bracket below double/float32 mesh precision.
   for(let i=0;i<48;i++){

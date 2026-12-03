@@ -189,6 +189,10 @@ const openPlane = { ...planeGrid, source: {vertices:[-2,0,-2,-2,0,2,2,0,-2],indi
 const fixtureHead = {cranium:{center:far,radii:vec(.1,.1,.1)},jaw:{center:far,radii:vec(.1,.1,.1)},neck:{a:far,b:far,radius:.01},earLeft:{a:far,b:far,radius:.01},earRight:{a:far,b:far,radius:.01},smoothK:0};
 const realHeadFixtures = [planeGrid,openPlane].map(realHead=>({head:{...fixtureHead,realHead},margin:.01,
   queries:[vec(.13,-1.8,.17),vec(.12,-.1,-.2),vec(.25,.2,.1),vec(.1,1.8,.2),vec(3,2,1)]}));
+realHeadFixtures.push({head:{...fixtureHead,
+  realHead:{...planeGrid,origin:vec(10,10,10),runs:[{start:0,values:Array(729).fill(300000)}]},
+  body:[{a:vec(-.22,-.44,-.17),b:vec(-.22,-1.4,-.17),radius:.32}]},margin:.01,maxMove:.00001,
+  queries:Array.from({length:64},(_,i)=>vec(-.22+(.33-3e-7)*Math.cos(i*.123),-.6,-.17+(.33-3e-7)*Math.sin(i*.123)))});
 if(preset.realHead)realHeadFixtures.push({head:{...(preset.headSdf??defaultWebBustHeadSdf()),realHead:preset.realHead},margin:preset.guideGeneration.sdfMargin,
   queries:Array.from({length:125},(_,i)=>vec(-.25+(i%5)*.125,-.04+(Math.floor(i/5)%5)*.08,-.3+Math.floor(i/25)*.1))});
 
@@ -490,6 +494,12 @@ for(const [i,f] of realHeadFixtures.entries()){
   compare(`fixture.realHead.${i}.distance`,ts.map(s=>s.distance),csRun.samples.map(s=>s.distance));
   compareVectors(`fixture.realHead.${i}.gradient`,ts.map(s=>s.gradient),csRun.samples.map(s=>s.gradient));
   compareVectors(`fixture.realHead.${i}.projection`,f.queries.map(p=>projectOutsideRealHead(p,f.head,f.margin)),csRun.projected);
+  if(f.maxMove)for(const [j,p] of f.queries.entries()){
+    for(const [runtime,q] of [['TS',projectOutsideRealHead(p,f.head,f.margin)],['C#',csRun.projected[j]]]){
+      if(Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)>f.maxMove||evalHeadSdfDistance(q,f.head)<f.margin)
+        failures.push(`fixture.realHead.${i}.${runtime}.localClearance.${j}`);
+    }
+  }
 }
 const head = defaultWebBustHeadSdf();
 for (const [i, { points, margin, head: fixtureHead }] of [

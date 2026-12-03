@@ -1,20 +1,23 @@
 param(
   [string]$BeforeRoot = 'C:/Users/jayce/.codex/worktrees/guide-m1-baseline/AetherStrand-v2/work/unity-results',
   [string]$AfterRoot = 'work/unity-results',
-  [string]$Output = 'docs/previews/v2-slice2/guide-m1-real-head'
+  [string]$Output = 'docs/previews/v2-slice2/guide-m1-real-head',
+  [string]$BeforePrefix = 'm1-before',
+  [string]$AfterPrefix = 'm1-final',
+  [string[]]$Styles = @('undercutLocks','undercutFade','nobleHime')
 )
 # Assemble unmodified native captures; labels occupy additional pixels.
 Add-Type -AssemblyName System.Drawing
 [IO.Directory]::CreateDirectory([IO.Path]::GetFullPath($Output)) | Out-Null
 $font = [Drawing.Font]::new('Arial', 16)
-foreach ($style in @('undercutLocks','undercutFade','nobleHime')) {
+foreach ($style in $Styles) {
   $sheet = [Drawing.Bitmap]::new(2048, 1104)
   $graphics = [Drawing.Graphics]::FromImage($sheet)
   $graphics.Clear([Drawing.Color]::FromArgb(24,24,28))
   foreach ($row in 0..1) {
-    $tag = if ($row -eq 0) { "m1-before-$style" } else { "m1-final-$style" }
+    $tag = if ($row -eq 0) { "$BeforePrefix-$style" } else { "$AfterPrefix-$style" }
     $root = if ($row -eq 0) { $BeforeRoot } else { $AfterRoot }
-    $phase = if ($row -eq 0) { 'Before' } else { 'Real head' }
+    $phase = if ($row -eq 0) { $BeforePrefix } else { $AfterPrefix }
     $column = 0
     foreach ($view in @('front','34','side','back')) {
       $file = Join-Path (Join-Path $root $tag) "${tag}_${view}.png"
