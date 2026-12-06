@@ -1,0 +1,115 @@
+# Claude: start here — AetherStrand weekly handoff, Nov 30–Dec 6
+
+Prepared by Codex on Dec 6 at Jaycee's request. This is the current implementation/research index, not style approval. Existing user restrictions remain in force. No merge or PR is authorized by this synchronization.
+
+## Read first
+
+1. Read this handoff, then `docs/v2-split/decisions/guide-fit-local-study.md` in the **guide-fit worktree** and its archived JSON results. Current shape work is unaccepted.
+2. Read `docs/v2-split/decisions/guide-authoring-progress.md`, `real-head-clearance-followup.md`, and `iteration-review-dec3.md` on `codex/guide-authoring` at `88f15a0`.
+3. Read the [Guide-curve plan](https://linear.app/aetherstrand/document/guide-curve-stage-plan-dec-3-4509cdb96e00). Its original “nothing built” status is historical; the dated update and this handoff describe what exists now. M1/M2 must not be rebuilt from the old AET-45 research.
+4. Review the local WIP before editing. One writer owns each worktree. This handoff is not permission to stage, stash or reset another writer's changes.
+
+## Branches, folders and publication state
+
+| Work | Branch / commit | Location and state observed Dec 6 |
+|---|---|---|
+| Frozen scorer, stops 1–3 | `scorer/stop2` / `e9b37ce833d39799a0ff1dae52168620859cebca` | Remote verified. Unmerged; no PR. Do not change it. |
+| Historical shape prototype | `codex/aet45-shape` / `19253bc1f89c88285a63217ad73edb9e73a56769` | `C:/Users/jayce/.codex/worktrees/v2-scorer/AetherStrand-v2`; clean, remote verified. WIP, not accepted. `fa0da74` is the earlier reviewed prototype. |
+| Real-head M1 | `codex/guide-m1-real-head` / `429e8da` | `C:/Users/jayce/.codex/worktrees/guide-m1/AetherStrand-v2`. Later correction `4e30b3f` is on guide-authoring. |
+| Explicit-guide M2 | `codex/guide-authoring` / `88f15a0e52760b749c09baf7b8816d17468cecee` | `C:/Users/jayce/.codex/worktrees/guide-authoring/AetherStrand-v2`; remote verified. Compiler proof and unaccepted style studies. |
+| Current offline fit work | `codex/guide-fit`, HEAD `88f15a0` plus **uncommitted WIP** | `C:/Users/jayce/.codex/worktrees/guide-fit/AetherStrand-v2`. Tools, tests, three study JSONs, reports, sheets and CODEX_LOG changes. No source commit/push. Snapshot attached to AET-60 for review. |
+| Mullet training intake | `codex/mullet-training-reference` / `75dd777f6452d4ecbbaa957e3980480c1c227d07` | Local commit verified; no matching remote branch was returned by `ls-remote`. Has not entered the frozen scorer. |
+| Claude main lane | `v2/universal-hair-studio` / `df1608b` | `C:/Dev/scratch/AetherStrand-v2`. **Dirty, untouched by this sync.** See warning below. |
+
+Claude main currently has modifications to TS schema/ribbon/compiler, C# schema/ribbon/compiler, parity compare, HairV2Common and HairV2 shader, plus untracked `src/v2/lockStage.test.ts`. Do not cherry-pick or reset over them. Their acceptance state was not inferred from the existing HEAD.
+
+## This week's implementation and decisions
+
+### Scorer: delivered and frozen
+
+Stops 1–3 were approved. Calibration, terms/guards, CLI, integrity checking and the portable Node 22 bundle exist. Check E is **partial: 3/3 reproducible ranking orders match**. `og4`, `sl11`, `og16`, `og17`, `hime7`, `himeS4` cannot be reproduced as calibrated captures because they predate atlas/MSAA/filtering pins. Do not recreate missing metadata or compare against obsolete 0.52/0.70 score values.
+
+Capture contract: atlas 1, MSAA 1, anisotropic filtering ForceEnable, logged at capture time. Wrong captures are rejected. Self-tests and Check D compare unclamped normalized terms, including negative results. Flow is axial `cos(2Δθ)`, coherence-weighted, fade/nape excluded. Accepted D gates outline, tips, lock size and overall style at 0.25; flow is reported by zone, not gated because genuine side/back directions are shared across styles. Do not change thresholds, references, anchors or self-tests to obtain a pass.
+
+Current Windows evaluator inventory: `2aa5b2ab79f57f6bfdde98099f6e6be6127566be46752f2b34390015826e557b`. Preserve historical platform inventories as separate provenance. The initial Qualia Linux/Windows inventory discrepancy was later reconciled through per-file records; do not replace the current byte inventory with an older reported digest.
+
+### Shape prototype: historical, not the active shaper
+
+Claude's Dec 3 review localized the point-2 layer-stack sink discontinuity and the global sweep's 3/4 foreshortening. Ramp/inherited-whorl experiments were retained as WIP on `codex/aet45-shape`; they are not an accepted style or a change to Bishop frames. Jaycee subsequently paused old shape tuning in favor of real-head collision and explicit guides. Current work follows the newer guide pipeline. Do not transplant those legacy fixes as if M1/M2 were absent.
+
+### M1 / AET-58: real-head collision implemented
+
+Commits `429e8da`, `4e30b3f`: generic head baker, sparse distance grid plus exact triangle residual, mirrored TS/C# queries/projector, opt-in preset block, audit and tests. All three shipped styles × three seeds have zero raw inside vertices and zero scorer pushes. Legacy twenty LOD outputs remain byte-identical; parity and twelve native Check A views pass. The later correction prevents a quantized-clearance plateau from moving a Hime hem point to a distant fallback surface.
+
+This solves the measured collision failure, **not** all guards or patchy shape. Bishop still fails multiple cases; undercut/back holes remain. The earlier “2,370 lock children” attribution was corrected: 1,982 InnerMass vertices plus 388 children, only 109 direct short-lock child vertices. Buried children were not established as the cause of visible patchiness. Full evidence is in the real-head decision docs.
+
+### M2 / AET-59: explicit path compiler works; style studies unaccepted
+
+Commit `88f15a0`: versioned named head-frame guide paths, scalp-UV roots, widths/layers/tips, child interpolation, optional hairline interpolation, native JSON checks and parity. Both styles have ten-guide proofs and fuller layouts. Original presets retain identical meshes. No style/character-specific compiler branches.
+
+Undercut fuller layout: 32 guides, 52/80 coarse footprint cells, open crown and patchy back. Hime: 29 guides, 116/128 cells, flared panels and unfinished fringe/crown. Hime hairline interpolation is **off** after a visually failed experiment despite better bend numbers. Neither profile is approved. Split-tip support and full layer/coverage validation are incomplete. Read `GUIDE_AUTHORING.md` for what is actually supported.
+
+### M3 / AET-60: current local fitting study, not complete
+
+New offline tools compose unchanged registration, fit ordered 2D curves with fixed roots, diagnose inconsistent endpoints, suggest masked structure-tensor streamlines, and lift explicitly assigned traces onto the known head. No production compiler, comb-direction or frame edits in this WIP.
+
+Two side/back paired-view fits were rejected. Assigned endpoint disagreement is 26–36 crop pixels; image-only paths entered the skull and soft clearance did not make the evidence feasible. Both hit the fixed 55-iteration budget. Do not retry those same endpoint pairs with looser limits or stronger priors.
+
+A separate **primary-back-view surface-prior** study changes only `back_3` / `back_4` control arrays. Roots, identities, guide count, widths and layers stay fixed. Assignments use existing manually traced main-lock/fade boundary vertices, not automatically detected tips. Depth is supplied by Tobin's known surface and original control clearances, **not** measured triangulation. Rootward observation gaps remain 10.694/14.220 px. Near-zero control reprojection is ray preservation, not dense curve acceptance.
+
+| Seed | Back coverage before → after | Back flow unclamped before → after | Bishop ° | Inside / pushShare |
+|---|---|---|---:|---|
+| 20261127 | 0.503177 → 0.623954 | 0.151617 → 0.222960 | 68.408 | 0 / 0 |
+| 20261128 | 0.491761 → 0.620470 | 0.149906 → 0.228810 | 63.018 | 0 / 0 |
+| 20261129 | 0.449209 → 0.590407 | 0.127025 → 0.212411 | 58.823 | 0 / 0 |
+
+Footprint 52/80 → 54/80: two posterior cells gained, none lost. The advance prediction of four gains **was not met**. Every guarded score remains zero; crown gaps and coverage/Bishop failures remain. All terms, including negative honest scores, and top/sides/back/fade/nape flow are archived. Fade/nape weights and excluded streamline points are zero. No invented fringe/crown scorer zones.
+
+Validation: 25/25 focused tests; strict core TS passes; CLI typecheck has exactly the inherited frozen `evaluate.ts:45` TS7053 diagnostic, reproduced alone. Five-LOD TS/C# parity passes on first and final candidates. All twelve native calibration views pass across three studies. Final max landmark error front/3/4/side/back: 0.000316/0.000143/0.000237/0.000245 px.
+
+Four native views were inspected. Two longer curved rear ribbons are visible, but the crown stays open. **Framing caveat:** unchanged native hair-bound auto-framing retreats about 0.040584 m for the surface study, so raw beauty sheets are not matched-framing proof. Frozen scorer comparisons retain fixed cameras. Local licensed Unity runner works; Qualia/cloud Unity did not have the local license. Scratch junction was restored to Claude main afterward.
+
+Files: `tools/v2-diagnostics/{guideStrokeFit,guideStrokeCamera,guideStrokeEpipolar,strokeStreamlines,referenceStrokeField,liftStrokeSurface}.ts` and tests; `inspectGuideStrokes.ts`, `runGuideStrokeStudy.ts`, `suggestReferenceStrokes.ts`, `liftReferencePatch.ts`, `scoreGuideStudy.ts`, `GUIDE_STROKE_FIT.md`. Candidates: `Presets/V2GuideStudies/UndercutRear{Stroke,Clearance,Surface}Wip.json`. Evidence: `docs/v2-split/reviews/guide-fit-20261206/`; renders: `docs/previews/v2-slice2/guide-fit/`; complete raw runs: `work/guide-fit/` and `work/unity-results/m3-*` in guide-fit worktree.
+
+## Qualia research: what to keep and what not to promote
+
+Workspace: [AetherStrand Qualia workspace](https://app.quadrillion.ai/w/workspace-3c3d47f2-8351-4ce8-91d1-e0aa6f3dea47). Exported `Hair Modeling` chat: `C:/Users/jayce/Downloads/Hair Modeling.md`. Original artifacts and verified downloads are in the **v2-scorer worktree's** `work/qualia-*`, not guide-fit's `work/`.
+
+- `qualia-research-handoff-20261205/aetherstrand-research-handoff.md`: SAFE-Hair pilot, GPU isolation tests, legacy authored-lock comparisons and Unity release audit. The 275-lock / audit-88 / zero-hook result belongs to a **legacy web authored path**, not the V2 compiler or frozen scorer. Its GLB is a separate lower-resolution exporter; triangle counts must not be conflated.
+- SAFE-Hair recovered coarse guide volume but softened pointed clumps. Removing the head worsened the tested raw reconstructions. Fitted source-mask IoU is not independent validation of side/back shape. No model was trained; no need to invent training success. Checkpoint-dependent assets remain research-only pending rights review; no SAFE-Hair asset was shipped.
+- `qualia-current-baseline-20261206/`: reconciles research with actual M1/M2; 78 verified payloads. Proxy facial fit RMS 2.064668 mm but held-back maximum 10.142628 mm fails unchanged 7.598053 research gate. No proxy warp or card transfer accepted.
+- `qualia-correspondence-20261206/`: 19 verified payloads; clarifies source scalp/pick ambiguity, not a repaired fit.
+- `qualia-stroke-intake-20261206/`: unfinished 47-file intake. Qwen3-VL-4B on L4 generated a fallible 439-token critique (31.321 s, peak allocation 9.24 GB), confusing guide identities and a review box with a trace. Zero approved cross-view paired stations. No model opinion is treated as correspondence proof.
+- Qualia hit its credit cap. Notebook kernels were stopped, agent moved to CPU, L4 removal confirmed. No further Qualia work or spend is needed for this handoff. The original platform record stays read-only; these exported results are the durable handoff.
+
+Do not resurrect an already-solved analytic-head audit as the next task. Qualia's public customer-workflow audit remains relevant: on the committed guide baseline, `AetherStrandHairComponent.RecompileHairMesh` still says **Estimate only**. Clean install → public Inspector compile/bind → bake/reopen → stripped player/material/pose testing is not proven by harness renders. Re-check Claude's dirty lane before implementing anything there.
+
+## AGY: separate character work and evidence limits
+
+AGY artifacts found at `C:/Users/jayce/.gemini/antigravity/scratch/tobin_character/`: `tobin_aaa_v4.blend`, split work-group blends, polish scripts, rigged FBX/GLB exports, inspection/polish images and viewer. Container metadata independently checked for final exports: LOD0 **92,996 triangles**, LOD1 **40,796**, nine meshes, one skin, zero animations in each GLB. This proves file contents exist, **not** skinning/pose/material correctness or Unity integration. Hash/size inventory: `docs/v2-split/reviews/weekly-2026-12-06/agy-artifact-inventory.json` in guide-fit.
+
+These are separate generated/polished character assets. **Do not replace the frozen scorer head, camera, references or registration with them.** No source scalp correspondence to the hair proxy was validated. The AGY↔Gemini Drive bridge exists, but its current documents contain only initialization and no substantive Gemini reply; do not invent a reviewed AGY research conversation. Other AGY chat history was not recovered in this audit; local source/scripts/exports above are the available evidence.
+
+## Neon: source research and checked review
+
+Neon's original architecture/redteam package is under `docs/aetherstrand-v2/` and [its Drive START HERE](https://docs.google.com/document/d/1zD45rnOYWrfDpfg-1EIMD6hVW2Nq65XN8c6zNuE3CaA/edit). The Nov 27 document's “100% complete” refers to research handoff claims, **not current plugin or style acceptance**. Its M1–M6 names are different from the Dec 3 guide milestones.
+
+For this week's useful Neon review, read `docs/review/2026-12-01-project-review.md`, section “Outside review (Neon, Dec 1), checked against the code.” It maps findings to AET-51 alpha, AET-53 Forward+ paint lighting, AET-44 highlight energy, AET-8 hairline gap, AET-46 chips, AET-49 whorl, AET-45 clumps and AET-48 hover. Those were checked at the dated baseline, not automatically current failures: later alpha, overlay-paint, winding and lighting commits exist. Re-read the owning code before acting. No new live Neon session or independent Neon acceptance occurred in this sync.
+
+## Mullet and private held-out state
+
+The mullet remains a **training** reference on local `75dd777`, eight-view manifest, native/Tobin hair masks, atlas1/MSAA1/ForceEnable pins and reported cross-identity landmark fit. Tobin-pixel RMS front, front-right, right, back-right, back, back-left, left, front-left: **27.704 / 34.666 / 27.099 / 21.658 / 1.689 / 19.778 / 30.937 / 38.102**. These are different-face fitting residuals, not the 2 px TS/Unity calibration test. Rear views with two ear points cannot validate hidden facial proportions. It is not a frozen scorer style or a finished mullet preset.
+
+The shag sheets remain private, excluded from public artifacts/bundles. No held-out preset has been supplied and frozen. Search remains blocked. No held-out authoring, training or acceptance was performed.
+
+## Suggested review order and exact remaining work
+
+1. Preserve Claude's dirty lane. Review this week's committed M1/M2 in their own worktrees before deciding what to land. No merge/PR requested.
+2. Review guide-fit WIP and its failed studies; it is a numerical/authoring method proof, not a complete multi-view fitter. Check root/visibility/correspondence assumptions, masked field exclusion, source-coordinate transforms and surface-prior limitations.
+3. Continue fixed-count crown/back authoring with defensible view-local clumps. Diagnose the inherited worst bend (M2 already attributes undercut's to a retained fade child). No count/width sweeps or discarded layers to hide it.
+4. Complete AET-60's actual criteria: reviewed undercut/Hime sidecars, joint layering, dense reprojection in every drawn view, main-zone hole-free coverage and reserved 3/4 validation. Hime's frozen game crop is only 61×78, below the frozen detail floor; do not invent detailed observations from it.
+5. Keep AET-45/AET-61 and AET-59 open until their remaining visual/coverage criteria pass. M1 numerical collision work has evidence; all-style guard or style acceptance has not followed from it.
+6. Separately track the customer-facing compile/bind/bake/player gap. Do not confuse a passing batch harness with a working product workflow.
+
+New handoff documentation is Codex-authored. Implementation WIP remains uncommitted pending review; Claude's input is a review, not Jaycee's approval. No frozen files or another writer's work were changed by this sync.
+
