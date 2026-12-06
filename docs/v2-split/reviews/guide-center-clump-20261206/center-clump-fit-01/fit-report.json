@@ -1,0 +1,52 @@
+{
+  "candidateSha256": "6338e1f00e880b3a8ef590c8aae9ef57d16a05e5e4de81e401c73c5d94b84997",
+  "results": [
+    {
+      "guideId": "crown_bridge_0",
+      "pixelsPerUnit": 543.5123318013157,
+      "options": {
+        "samplesPerSpan": 10,
+        "strokeSamples": 128,
+        "maxIterations": 55,
+        "finiteDifference": 0.0054351233180131575,
+        "initialDamping": 1,
+        "stepTolerance": 0.000054351233180131564,
+        "rankTolerance": 1e-7,
+        "priorWeight": 0.000018398846566843976
+      },
+      "clearances": [
+        0.041802019781385556,
+        0.04417431794208257,
+        0.020534335260114247
+      ],
+      "report": {
+        "iterations": 32,
+        "termination": "small-numerical-step",
+        "acceptedSteps": 32,
+        "objective": 0.9474678448782845,
+        "oneSidedColumns": 0,
+        "before": {
+          "view": "back",
+          "role": "fit",
+          "samples": 21,
+          "strokeSamples": 128,
+          "rmsPx": 2.1089335864684093,
+          "maxPx": 3.8423093920709004
+        },
+        "after": {
+          "view": "back",
+          "role": "fit",
+          "samples": 21,
+          "strokeSamples": 128,
+          "rmsPx": 0.9733795896644248,
+          "maxPx": 2.1429433591068507
+        },
+        "depthProvenance": "Known bound-head surface at each declared lift clearance, held fixed during fit. Single-view prior; not triangulated depth.",
+        "rootFixed": true,
+        "controlCount": 4,
+        "scope": "Single fit view with prior-supplied depth; no independent 3D correspondence, compiled clearance, dense error, coverage or style acceptance."
+      }
+    }
+  ],
+  "scope": "Fixed visible observation endpoints and depth priors; all movable controls, including visible endpoint controls, can move. Width/count/layer/root metadata and control count remain unchanged. Compiled dense audit and all frozen guards remain mandatory."
+}

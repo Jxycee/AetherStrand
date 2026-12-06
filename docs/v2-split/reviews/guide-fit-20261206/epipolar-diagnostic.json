@@ -1,0 +1,43 @@
+{
+  "note": "Exact epipolar-line residuals of the fixed artist-assigned endpoint pairs; holding one observation fixed. Not a claim about all possible clumps or every possible corrected registration.",
+  "out": [
+    {
+      "id": "back_3",
+      "assignedEndpointPairs": [
+        {
+          "station": "first-visible",
+          "source": "side",
+          "target": "back",
+          "sourceFixedTargetDistancePx": 35.7256432106559,
+          "targetFixedSourceDistancePx": 35.12988158906204
+        },
+        {
+          "station": "authoring-end",
+          "source": "side",
+          "target": "back",
+          "sourceFixedTargetDistancePx": 27.45685968251081,
+          "targetFixedSourceDistancePx": 26.22347506940241
+        }
+      ]
+    },
+    {
+      "id": "back_4",
+      "assignedEndpointPairs": [
+        {
+          "station": "first-visible",
+          "source": "side",
+          "target": "back",
+          "sourceFixedTargetDistancePx": 30.144008522435854,
+          "targetFixedSourceDistancePx": 30.184522748450547
+        },
+        {
+          "station": "authoring-end",
+          "source": "side",
+          "target": "back",
+          "sourceFixedTargetDistancePx": 30.537163006177934,
+          "targetFixedSourceDistancePx": 30.08319458322248
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,312 @@
+{
+  "capture": "m3-rear-flow-01",
+  "thresholds": {
+    "hairIoU": 0.97,
+    "silhouetteIoU": 0.98,
+    "landmarkErrorPx": 2
+  },
+  "prepareSeconds": 2.0191764,
+  "fit": {
+    "scale": [
+      0.33296453952789307,
+      0.34133201837539673,
+      0.3542175889015198
+    ],
+    "offset": [
+      -0.0006952695548534393,
+      -0.0655902847647667,
+      0.041449133306741714
+    ],
+    "height": 0.25326836109161377,
+    "width": 0.1687527596950531,
+    "depth": 0.21621441841125488,
+    "chinY": -0.0655902847647667
+  },
+  "compiler": {
+    "guideCount": 104,
+    "childCount": 221,
+    "vertexCount": 12128,
+    "triangleCount": 15076,
+    "shellClampedPoints": 0,
+    "sdfPushedPoints": 1342,
+    "minControlPointSdf": 0.009999999999725047,
+    "minVertexSdf": 0.010000000166535496,
+    "maxBishopNormalStepDeg": 20.87864808211439,
+    "validationErrors": []
+  },
+  "push": {
+    "moved": 0,
+    "skipped": 0
+  },
+  "landmarkSource": {
+    "ts": "avatar-mesh",
+    "unity": "avatar-mesh"
+  },
+  "views": [
+    {
+      "view": "front",
+      "hair": {
+        "iou": 0.9970408334477341,
+        "both": 65365,
+        "tsOnly": 111,
+        "unityOnly": 83
+      },
+      "silhouette": {
+        "iou": 0.9993946787034448,
+        "both": 325250,
+        "tsOnly": 110,
+        "unityOnly": 87
+      },
+      "cards": {
+        "iou": 0.9946568468175746,
+        "both": 55102,
+        "tsOnly": 158,
+        "unityOnly": 138
+      },
+      "coreVsUnityCards": {
+        "iou": 0.9922346227471377,
+        "both": 54944,
+        "tsOnly": 134,
+        "unityOnly": 296
+      },
+      "paint": {
+        "iou": 0.9998985801217039,
+        "both": 39436,
+        "tsOnly": 3,
+        "unityOnly": 1
+      },
+      "landmarkErrorPx": 0.00029350295033234267,
+      "landmarks": [
+        {
+          "name": "chin",
+          "px": 0.000042127230227725256
+        },
+        {
+          "name": "earTop",
+          "px": 0.00029350295033234267
+        },
+        {
+          "name": "earLobe",
+          "px": 0.0000939705302766857
+        },
+        {
+          "name": "earTopL",
+          "px": 0.00010625407469705501
+        },
+        {
+          "name": "earTopR",
+          "px": 0.00029350295033234267
+        },
+        {
+          "name": "earLobeL",
+          "px": 0.0002678222301174621
+        },
+        {
+          "name": "earLobeR",
+          "px": 0.0000939705302766857
+        }
+      ],
+      "rasterSeconds": 1.6420709000000002,
+      "pass": true
+    },
+    {
+      "view": "34",
+      "hair": {
+        "iou": 0.9977409970467669,
+        "both": 90543,
+        "tsOnly": 108,
+        "unityOnly": 97
+      },
+      "silhouette": {
+        "iou": 0.9994097840934003,
+        "both": 355592,
+        "tsOnly": 111,
+        "unityOnly": 99
+      },
+      "cards": {
+        "iou": 0.9930566139985436,
+        "both": 58639,
+        "tsOnly": 214,
+        "unityOnly": 196
+      },
+      "coreVsUnityCards": {
+        "iou": 0.9896470508497551,
+        "both": 58406,
+        "tsOnly": 182,
+        "unityOnly": 429
+      },
+      "paint": {
+        "iou": 0.9999252314087897,
+        "both": 66868,
+        "tsOnly": 3,
+        "unityOnly": 2
+      },
+      "landmarkErrorPx": 0.0004822989941493028,
+      "landmarks": [
+        {
+          "name": "chin",
+          "px": 0.00008894812816571882
+        },
+        {
+          "name": "earTop",
+          "px": 0.00013808049319495548
+        },
+        {
+          "name": "earLobe",
+          "px": 0.0001182174715644229
+        },
+        {
+          "name": "earTopL",
+          "px": 0.00013808049319495548
+        },
+        {
+          "name": "earTopR",
+          "px": 0.0004822989941493028
+        },
+        {
+          "name": "earLobeL",
+          "px": 0.0001182174715644229
+        },
+        {
+          "name": "earLobeR",
+          "px": 0.00011276345457755899
+        }
+      ],
+      "rasterSeconds": 1.7323397000000005,
+      "pass": true
+    },
+    {
+      "view": "side",
+      "hair": {
+        "iou": 0.9988003738369904,
+        "both": 143206,
+        "tsOnly": 98,
+        "unityOnly": 74
+      },
+      "silhouette": {
+        "iou": 0.9995213707940459,
+        "both": 355011,
+        "tsOnly": 97,
+        "unityOnly": 73
+      },
+      "cards": {
+        "iou": 0.992369269753513,
+        "both": 68926,
+        "tsOnly": 299,
+        "unityOnly": 231
+      },
+      "coreVsUnityCards": {
+        "iou": 0.9892087367450438,
+        "both": 68659,
+        "tsOnly": 251,
+        "unityOnly": 498
+      },
+      "paint": {
+        "iou": 0.9999500066657779,
+        "both": 120010,
+        "tsOnly": 4,
+        "unityOnly": 2
+      },
+      "landmarkErrorPx": 0.0002862780575817336,
+      "landmarks": [
+        {
+          "name": "chin",
+          "px": 0.0002862780575817336
+        },
+        {
+          "name": "earTop",
+          "px": 0.00022564937862363686
+        },
+        {
+          "name": "earLobe",
+          "px": 0.00015143702048269446
+        },
+        {
+          "name": "earTopL",
+          "px": 0.00021341145970241895
+        },
+        {
+          "name": "earTopR",
+          "px": 0.00022564937862363686
+        },
+        {
+          "name": "earLobeL",
+          "px": 0.00015399359407620262
+        },
+        {
+          "name": "earLobeR",
+          "px": 0.00015143702048269446
+        }
+      ],
+      "rasterSeconds": 1.9948932999999998,
+      "pass": true
+    },
+    {
+      "view": "back",
+      "hair": {
+        "iou": 0.9986947343184982,
+        "both": 149965,
+        "tsOnly": 106,
+        "unityOnly": 90
+      },
+      "silhouette": {
+        "iou": 0.9993430420819897,
+        "both": 299670,
+        "tsOnly": 108,
+        "unityOnly": 89
+      },
+      "cards": {
+        "iou": 0.991290898989444,
+        "both": 66017,
+        "tsOnly": 292,
+        "unityOnly": 288
+      },
+      "coreVsUnityCards": {
+        "iou": 0.9876357736279915,
+        "both": 65740,
+        "tsOnly": 258,
+        "unityOnly": 565
+      },
+      "paint": {
+        "iou": 0.9999768248499409,
+        "both": 129446,
+        "tsOnly": 2,
+        "unityOnly": 1
+      },
+      "landmarkErrorPx": 0.00022606997812387938,
+      "landmarks": [
+        {
+          "name": "chin",
+          "px": 0.00018845529275315857
+        },
+        {
+          "name": "earTop",
+          "px": 0.00010586302217775566
+        },
+        {
+          "name": "earLobe",
+          "px": 0.000054700049716146776
+        },
+        {
+          "name": "earTopL",
+          "px": 0.00022606997812387938
+        },
+        {
+          "name": "earTopR",
+          "px": 0.00010586302217775566
+        },
+        {
+          "name": "earLobeL",
+          "px": 0.00010988298654326375
+        },
+        {
+          "name": "earLobeR",
+          "px": 0.000054700049716146776
+        }
+      ],
+      "rasterSeconds": 1.7822289,
+      "pass": true
+    }
+  ],
+  "pass": true
+}

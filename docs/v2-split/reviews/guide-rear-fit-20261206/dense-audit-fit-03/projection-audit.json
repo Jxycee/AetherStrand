@@ -1,0 +1,1441 @@
+{
+  "presetFile": "work/guide-fit/rear-surface-fit-02/candidate.json",
+  "presetSha256": "a6a8357b58d0dbe21f71eec5b7841c444602afb228b38abccb21c3641e056e43",
+  "planFile": "work/guide-fit/rear-patch-03-plan.json",
+  "liftFile": "work/guide-fit/rear-patch-03/lift-report.json",
+  "rule": "Original guide plan: maximum reprojection under 1.5% head height. Head-axis height is measured through the frozen registration; no camera/reference/threshold edited.",
+  "headHeightPx": 382.02268369334655,
+  "maximumErrorPx": 5.730340255400198,
+  "maximumStepPx": 0.25,
+  "results": [
+    {
+      "guideId": "back_0",
+      "view": "back",
+      "strokeId": "back_boundary_2",
+      "rootwardGapPx": 23.689864329037523,
+      "visibleSplineParameter": [
+        0.25,
+        1
+      ],
+      "visibilityProvenance": "Original single-view lift assumption, not independently observed occlusion or hidden root",
+      "raw": [
+        {
+          "samplesPerSpan": 4,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 683,
+            "spacingPx": 0.24995922993389952,
+            "arcLengthPx": 170.47219481491948,
+            "rmsPx": 0.8896734279461441,
+            "sampledMaxPx": 3.0083865133830288,
+            "continuousMaxUpperBoundPx": 3.1333661283499783
+          },
+          "observationToCurve": {
+            "samples": 686,
+            "spacingPx": 0.24963503649635058,
+            "arcLengthPx": 171.00000000000014,
+            "rmsPx": 0.8937133067605776,
+            "sampledMaxPx": 3.0040727123662863,
+            "continuousMaxUpperBoundPx": 3.1288902306144615
+          },
+          "symmetricRmsPx": 0.8916956552194164,
+          "sampledMaxPx": 3.0083865133830288,
+          "continuousMaxUpperBoundPx": 3.1333661283499783,
+          "rootwardEndpointPx": 3.0583777891364923,
+          "tipwardEndpointPx": 1.1069145906427782,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 16,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 684,
+            "spacingPx": 0.24983098121864253,
+            "arcLengthPx": 170.63456017233284,
+            "rmsPx": 0.8816427194498221,
+            "sampledMaxPx": 3.0083865133830288,
+            "continuousMaxUpperBoundPx": 3.13330200399235
+          },
+          "observationToCurve": {
+            "samples": 686,
+            "spacingPx": 0.24963503649635058,
+            "arcLengthPx": 171.00000000000014,
+            "rmsPx": 0.8833201908002213,
+            "sampledMaxPx": 2.967002497614953,
+            "continuousMaxUpperBoundPx": 3.0918200158631284
+          },
+          "symmetricRmsPx": 0.8824818537041477,
+          "sampledMaxPx": 3.0083865133830288,
+          "continuousMaxUpperBoundPx": 3.13330200399235,
+          "rootwardEndpointPx": 3.0583777891364923,
+          "tipwardEndpointPx": 1.1069145906427782,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 64,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 684,
+            "spacingPx": 0.24984646216768025,
+            "arcLengthPx": 170.6451336605256,
+            "rmsPx": 0.8824001932995571,
+            "sampledMaxPx": 3.0083865133830288,
+            "continuousMaxUpperBoundPx": 3.1333097444668687
+          },
+          "observationToCurve": {
+            "samples": 686,
+            "spacingPx": 0.24963503649635058,
+            "arcLengthPx": 171.00000000000014,
+            "rmsPx": 0.8839722419903023,
+            "sampledMaxPx": 2.952982668692823,
+            "continuousMaxUpperBoundPx": 3.077800186940998
+          },
+          "symmetricRmsPx": 0.8831865674206263,
+          "sampledMaxPx": 3.0083865133830288,
+          "continuousMaxUpperBoundPx": 3.1333097444668687,
+          "rootwardEndpointPx": 3.0583777891364923,
+          "tipwardEndpointPx": 1.1069145906427782,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        }
+      ],
+      "compiled": {
+        "maximumStepPx": 0.25,
+        "curveToObservation": {
+          "samples": 683,
+          "spacingPx": 0.24995922993389952,
+          "arcLengthPx": 170.47219481491948,
+          "rmsPx": 0.8896734279461441,
+          "sampledMaxPx": 3.0083865133830288,
+          "continuousMaxUpperBoundPx": 3.1333661283499783
+        },
+        "observationToCurve": {
+          "samples": 686,
+          "spacingPx": 0.24963503649635058,
+          "arcLengthPx": 171.00000000000014,
+          "rmsPx": 0.8937133067605776,
+          "sampledMaxPx": 3.0040727123662863,
+          "continuousMaxUpperBoundPx": 3.1288902306144615
+        },
+        "symmetricRmsPx": 0.8916956552194164,
+        "sampledMaxPx": 3.0083865133830288,
+        "continuousMaxUpperBoundPx": 3.1333661283499783,
+        "rootwardEndpointPx": 3.0583777891364923,
+        "tipwardEndpointPx": 1.1069145906427782,
+        "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+      },
+      "geometricCriterionPass": true,
+      "initialLiftControlReprojectionMaximumPx": 1.4492285099529412e-13,
+      "currentControlDepartureFromInitialPx": 6.5622928152480995
+    },
+    {
+      "guideId": "back_1",
+      "view": "back",
+      "strokeId": "back_boundary_3",
+      "rootwardGapPx": 28.14358314181926,
+      "visibleSplineParameter": [
+        0.25,
+        1
+      ],
+      "visibilityProvenance": "Original single-view lift assumption, not independently observed occlusion or hidden root",
+      "raw": [
+        {
+          "samplesPerSpan": 4,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 687,
+            "spacingPx": 0.24986572600028373,
+            "arcLengthPx": 171.40788803619463,
+            "rmsPx": 1.0131222465080048,
+            "sampledMaxPx": 3.4456462731542175,
+            "continuousMaxUpperBoundPx": 3.5705791361543593
+          },
+          "observationToCurve": {
+            "samples": 690,
+            "spacingPx": 0.2496371552975327,
+            "arcLengthPx": 172.00000000000003,
+            "rmsPx": 1.0194479451940706,
+            "sampledMaxPx": 3.53467719477873,
+            "continuousMaxUpperBoundPx": 3.6594957724274964
+          },
+          "symmetricRmsPx": 1.0162900174974265,
+          "sampledMaxPx": 3.53467719477873,
+          "continuousMaxUpperBoundPx": 3.6594957724274964,
+          "rootwardEndpointPx": 3.594105123852633,
+          "tipwardEndpointPx": 1.9517378466710722,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 16,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 688,
+            "spacingPx": 0.24970837821249794,
+            "arcLengthPx": 171.5496558319861,
+            "rmsPx": 1.009304922053917,
+            "sampledMaxPx": 3.4456462731542175,
+            "continuousMaxUpperBoundPx": 3.5705004622604664
+          },
+          "observationToCurve": {
+            "samples": 690,
+            "spacingPx": 0.2496371552975327,
+            "arcLengthPx": 172.00000000000003,
+            "rmsPx": 1.0143947449666992,
+            "sampledMaxPx": 3.516077238692915,
+            "continuousMaxUpperBoundPx": 3.6408958163416814
+          },
+          "symmetricRmsPx": 1.011853033868634,
+          "sampledMaxPx": 3.516077238692915,
+          "continuousMaxUpperBoundPx": 3.6408958163416814,
+          "rootwardEndpointPx": 3.594105123852633,
+          "tipwardEndpointPx": 1.9517378466710722,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 64,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 688,
+            "spacingPx": 0.24972176626918746,
+            "arcLengthPx": 171.5588534269318,
+            "rmsPx": 1.010137227410794,
+            "sampledMaxPx": 3.4456462731542175,
+            "continuousMaxUpperBoundPx": 3.5705071562888113
+          },
+          "observationToCurve": {
+            "samples": 690,
+            "spacingPx": 0.2496371552975327,
+            "arcLengthPx": 172.00000000000003,
+            "rmsPx": 1.0151347645653312,
+            "sampledMaxPx": 3.5079847030384315,
+            "continuousMaxUpperBoundPx": 3.632803280687198
+          },
+          "symmetricRmsPx": 1.0126390789492268,
+          "sampledMaxPx": 3.5079847030384315,
+          "continuousMaxUpperBoundPx": 3.632803280687198,
+          "rootwardEndpointPx": 3.594105123852633,
+          "tipwardEndpointPx": 1.9517378466710722,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        }
+      ],
+      "compiled": {
+        "maximumStepPx": 0.25,
+        "curveToObservation": {
+          "samples": 686,
+          "spacingPx": 0.24988947588083152,
+          "arcLengthPx": 171.17429097836958,
+          "rmsPx": 1.1270770972773936,
+          "sampledMaxPx": 3.4456462731542175,
+          "continuousMaxUpperBoundPx": 3.570591011094633
+        },
+        "observationToCurve": {
+          "samples": 690,
+          "spacingPx": 0.2496371552975327,
+          "arcLengthPx": 172.00000000000003,
+          "rmsPx": 1.1324584730274943,
+          "sampledMaxPx": 3.53467719477873,
+          "continuousMaxUpperBoundPx": 3.6594957724274964
+        },
+        "symmetricRmsPx": 1.129770989258221,
+        "sampledMaxPx": 3.53467719477873,
+        "continuousMaxUpperBoundPx": 3.6594957724274964,
+        "rootwardEndpointPx": 3.594105123852633,
+        "tipwardEndpointPx": 1.158670006909368,
+        "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+      },
+      "geometricCriterionPass": true,
+      "initialLiftControlReprojectionMaximumPx": 8.526512829121202e-14,
+      "currentControlDepartureFromInitialPx": 3.594105123852633
+    },
+    {
+      "guideId": "back_2",
+      "view": "back",
+      "strokeId": "back_boundary_4",
+      "rootwardGapPx": 17.621931078999463,
+      "visibleSplineParameter": [
+        0.25,
+        1
+      ],
+      "visibilityProvenance": "Original single-view lift assumption, not independently observed occlusion or hidden root",
+      "raw": [
+        {
+          "samplesPerSpan": 4,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 761,
+            "spacingPx": 0.24980298955644437,
+            "arcLengthPx": 189.85027206289772,
+            "rmsPx": 0.725394822315019,
+            "sampledMaxPx": 1.4735405991152906,
+            "continuousMaxUpperBoundPx": 1.5984420938935127
+          },
+          "observationToCurve": {
+            "samples": 761,
+            "spacingPx": 0.2499999999999999,
+            "arcLengthPx": 189.99999999999991,
+            "rmsPx": 0.7259406992214048,
+            "sampledMaxPx": 1.4625618504168039,
+            "continuousMaxUpperBoundPx": 1.5875618504168039
+          },
+          "symmetricRmsPx": 0.7256678120970711,
+          "sampledMaxPx": 1.4735405991152906,
+          "continuousMaxUpperBoundPx": 1.5984420938935127,
+          "rootwardEndpointPx": 1.19025950290307,
+          "tipwardEndpointPx": 1.4996638221288354,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 16,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 762,
+            "spacingPx": 0.24984311361838746,
+            "arcLengthPx": 190.13060946359286,
+            "rmsPx": 0.7327925426437983,
+            "sampledMaxPx": 1.637057954079217,
+            "continuousMaxUpperBoundPx": 1.7619795108884106
+          },
+          "observationToCurve": {
+            "samples": 761,
+            "spacingPx": 0.2499999999999999,
+            "arcLengthPx": 189.99999999999991,
+            "rmsPx": 0.7318955913540877,
+            "sampledMaxPx": 1.6382531301745904,
+            "continuousMaxUpperBoundPx": 1.7632531301745904
+          },
+          "symmetricRmsPx": 0.7323442043185405,
+          "sampledMaxPx": 1.6382531301745904,
+          "continuousMaxUpperBoundPx": 1.7632531301745904,
+          "rootwardEndpointPx": 1.19025950290307,
+          "tipwardEndpointPx": 1.4996638221288354,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 64,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 762,
+            "spacingPx": 0.24986810174892524,
+            "arcLengthPx": 190.1496254309321,
+            "rmsPx": 0.7363083223446858,
+            "sampledMaxPx": 1.660120009115153,
+            "continuousMaxUpperBoundPx": 1.7850540599896154
+          },
+          "observationToCurve": {
+            "samples": 761,
+            "spacingPx": 0.2499999999999999,
+            "arcLengthPx": 189.99999999999991,
+            "rmsPx": 0.7353050527641232,
+            "sampledMaxPx": 1.6603339609634007,
+            "continuousMaxUpperBoundPx": 1.7853339609634007
+          },
+          "symmetricRmsPx": 0.73580685854866,
+          "sampledMaxPx": 1.6603339609634007,
+          "continuousMaxUpperBoundPx": 1.7853339609634007,
+          "rootwardEndpointPx": 1.19025950290307,
+          "tipwardEndpointPx": 1.4996638221288354,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        }
+      ],
+      "compiled": {
+        "maximumStepPx": 0.25,
+        "curveToObservation": {
+          "samples": 760,
+          "spacingPx": 0.24970766826999563,
+          "arcLengthPx": 189.52812021692668,
+          "rmsPx": 0.8093463051367722,
+          "sampledMaxPx": 1.4532834270539705,
+          "continuousMaxUpperBoundPx": 1.5781372611889684
+        },
+        "observationToCurve": {
+          "samples": 761,
+          "spacingPx": 0.2499999999999999,
+          "arcLengthPx": 189.99999999999991,
+          "rmsPx": 0.8103981443000555,
+          "sampledMaxPx": 1.4546315124666174,
+          "continuousMaxUpperBoundPx": 1.5796315124666174
+        },
+        "symmetricRmsPx": 0.8098723954807692,
+        "sampledMaxPx": 1.4546315124666174,
+        "continuousMaxUpperBoundPx": 1.5796315124666174,
+        "rootwardEndpointPx": 1.19025950290307,
+        "tipwardEndpointPx": 0.573937224366648,
+        "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+      },
+      "geometricCriterionPass": true,
+      "initialLiftControlReprojectionMaximumPx": 6.355287432313019e-14,
+      "currentControlDepartureFromInitialPx": 1.57614690062864
+    },
+    {
+      "guideId": "back_5",
+      "view": "back",
+      "strokeId": "back_boundary_10",
+      "rootwardGapPx": 13.982502472000128,
+      "visibleSplineParameter": [
+        0.25,
+        1
+      ],
+      "visibilityProvenance": "Original single-view lift assumption, not independently observed occlusion or hidden root",
+      "raw": [
+        {
+          "samplesPerSpan": 4,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 851,
+            "spacingPx": 0.2499734399669549,
+            "arcLengthPx": 212.47742397191166,
+            "rmsPx": 1.5570671110028744,
+            "sampledMaxPx": 5.221032700899538,
+            "continuousMaxUpperBoundPx": 5.346019420883015
+          },
+          "observationToCurve": {
+            "samples": 857,
+            "spacingPx": 0.2499999999999995,
+            "arcLengthPx": 213.99999999999957,
+            "rmsPx": 1.566552387806327,
+            "sampledMaxPx": 5.268890427210238,
+            "continuousMaxUpperBoundPx": 5.393890427210238
+          },
+          "symmetricRmsPx": 1.5618169502071204,
+          "sampledMaxPx": 5.268890427210238,
+          "continuousMaxUpperBoundPx": 5.393890427210238,
+          "rootwardEndpointPx": 5.564342265615848,
+          "tipwardEndpointPx": 3.3794360824462872,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 16,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 852,
+            "spacingPx": 0.24998075339913162,
+            "arcLengthPx": 212.733621142661,
+            "rmsPx": 1.5743013387466724,
+            "sampledMaxPx": 5.221032700899538,
+            "continuousMaxUpperBoundPx": 5.346023077599104
+          },
+          "observationToCurve": {
+            "samples": 857,
+            "spacingPx": 0.2499999999999995,
+            "arcLengthPx": 213.99999999999957,
+            "rmsPx": 1.576061769001182,
+            "sampledMaxPx": 5.098619132257834,
+            "continuousMaxUpperBoundPx": 5.223619132257834
+          },
+          "symmetricRmsPx": 1.5751817998070414,
+          "sampledMaxPx": 5.221032700899538,
+          "continuousMaxUpperBoundPx": 5.346023077599104,
+          "rootwardEndpointPx": 5.564342265615848,
+          "tipwardEndpointPx": 3.3794360824462872,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 64,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 853,
+            "spacingPx": 0.24970802376983656,
+            "arcLengthPx": 212.75123625190074,
+            "rmsPx": 1.5766541158502092,
+            "sampledMaxPx": 5.221032700899538,
+            "continuousMaxUpperBoundPx": 5.345886712784456
+          },
+          "observationToCurve": {
+            "samples": 857,
+            "spacingPx": 0.2499999999999995,
+            "arcLengthPx": 213.99999999999957,
+            "rmsPx": 1.578421098770161,
+            "sampledMaxPx": 5.074252324394268,
+            "continuousMaxUpperBoundPx": 5.199252324394268
+          },
+          "symmetricRmsPx": 1.5775378547074879,
+          "sampledMaxPx": 5.221032700899538,
+          "continuousMaxUpperBoundPx": 5.345886712784456,
+          "rootwardEndpointPx": 5.564342265615848,
+          "tipwardEndpointPx": 3.3794360824462872,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        }
+      ],
+      "compiled": {
+        "maximumStepPx": 0.25,
+        "curveToObservation": {
+          "samples": 851,
+          "spacingPx": 0.2499734399669549,
+          "arcLengthPx": 212.47742397191166,
+          "rmsPx": 1.5570671110028744,
+          "sampledMaxPx": 5.221032700899538,
+          "continuousMaxUpperBoundPx": 5.346019420883015
+        },
+        "observationToCurve": {
+          "samples": 857,
+          "spacingPx": 0.2499999999999995,
+          "arcLengthPx": 213.99999999999957,
+          "rmsPx": 1.566552387806327,
+          "sampledMaxPx": 5.268890427210238,
+          "continuousMaxUpperBoundPx": 5.393890427210238
+        },
+        "symmetricRmsPx": 1.5618169502071204,
+        "sampledMaxPx": 5.268890427210238,
+        "continuousMaxUpperBoundPx": 5.393890427210238,
+        "rootwardEndpointPx": 5.564342265615848,
+        "tipwardEndpointPx": 3.3794360824462872,
+        "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+      },
+      "geometricCriterionPass": true,
+      "initialLiftControlReprojectionMaximumPx": 1.2710574864626038e-13,
+      "currentControlDepartureFromInitialPx": 12.440582109807986
+    },
+    {
+      "guideId": "back_6",
+      "view": "back",
+      "strokeId": "back_boundary_12",
+      "rootwardGapPx": 6.168552654390364,
+      "visibleSplineParameter": [
+        0.25,
+        1
+      ],
+      "visibilityProvenance": "Original single-view lift assumption, not independently observed occlusion or hidden root",
+      "raw": [
+        {
+          "samplesPerSpan": 4,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 838,
+            "spacingPx": 0.24975172060545575,
+            "arcLengthPx": 209.04219014676647,
+            "rmsPx": 1.0737026534153176,
+            "sampledMaxPx": 3.4976368149897623,
+            "continuousMaxUpperBoundPx": 3.6225126752924903
+          },
+          "observationToCurve": {
+            "samples": 862,
+            "spacingPx": 0.24970963995354248,
+            "arcLengthPx": 215.00000000000009,
+            "rmsPx": 1.1938511730610883,
+            "sampledMaxPx": 5.154378711497414,
+            "continuousMaxUpperBoundPx": 5.279233531474185
+          },
+          "symmetricRmsPx": 1.1353673439399317,
+          "sampledMaxPx": 5.154378711497414,
+          "continuousMaxUpperBoundPx": 5.279233531474185,
+          "rootwardEndpointPx": 5.154378711497414,
+          "tipwardEndpointPx": 2.181728756459938,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 16,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 839,
+            "spacingPx": 0.2498486093993304,
+            "arcLengthPx": 209.37313467663887,
+            "rmsPx": 1.0579534482913178,
+            "sampledMaxPx": 3.4976368149897623,
+            "continuousMaxUpperBoundPx": 3.6225611196894274
+          },
+          "observationToCurve": {
+            "samples": 862,
+            "spacingPx": 0.24970963995354248,
+            "arcLengthPx": 215.00000000000009,
+            "rmsPx": 1.175192382249174,
+            "sampledMaxPx": 5.154378711497414,
+            "continuousMaxUpperBoundPx": 5.279233531474185
+          },
+          "symmetricRmsPx": 1.1181106014272422,
+          "sampledMaxPx": 5.154378711497414,
+          "continuousMaxUpperBoundPx": 5.279233531474185,
+          "rootwardEndpointPx": 5.154378711497414,
+          "tipwardEndpointPx": 2.181728756459938,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 64,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 839,
+            "spacingPx": 0.2498749448566584,
+            "arcLengthPx": 209.39520378987973,
+            "rmsPx": 1.0598518469276277,
+            "sampledMaxPx": 3.4976368149897623,
+            "continuousMaxUpperBoundPx": 3.6225742874180913
+          },
+          "observationToCurve": {
+            "samples": 862,
+            "spacingPx": 0.24970963995354248,
+            "arcLengthPx": 215.00000000000009,
+            "rmsPx": 1.1764686403675966,
+            "sampledMaxPx": 5.154378711497414,
+            "continuousMaxUpperBoundPx": 5.279233531474185
+          },
+          "symmetricRmsPx": 1.1196795075387163,
+          "sampledMaxPx": 5.154378711497414,
+          "continuousMaxUpperBoundPx": 5.279233531474185,
+          "rootwardEndpointPx": 5.154378711497414,
+          "tipwardEndpointPx": 2.181728756459938,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        }
+      ],
+      "compiled": {
+        "maximumStepPx": 0.25,
+        "curveToObservation": {
+          "samples": 838,
+          "spacingPx": 0.24975172060545575,
+          "arcLengthPx": 209.04219014676647,
+          "rmsPx": 1.0737026534153176,
+          "sampledMaxPx": 3.4976368149897623,
+          "continuousMaxUpperBoundPx": 3.6225126752924903
+        },
+        "observationToCurve": {
+          "samples": 862,
+          "spacingPx": 0.24970963995354248,
+          "arcLengthPx": 215.00000000000009,
+          "rmsPx": 1.1938511730610883,
+          "sampledMaxPx": 5.154378711497414,
+          "continuousMaxUpperBoundPx": 5.279233531474185
+        },
+        "symmetricRmsPx": 1.1353673439399317,
+        "sampledMaxPx": 5.154378711497414,
+        "continuousMaxUpperBoundPx": 5.279233531474185,
+        "rootwardEndpointPx": 5.154378711497414,
+        "tipwardEndpointPx": 2.181728756459938,
+        "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+      },
+      "geometricCriterionPass": true,
+      "initialLiftControlReprojectionMaximumPx": 1.1368683772161603e-13,
+      "currentControlDepartureFromInitialPx": 12.696178454259146
+    },
+    {
+      "guideId": "back_7",
+      "view": "back",
+      "strokeId": "back_boundary_13",
+      "rootwardGapPx": 27.01907173522687,
+      "visibleSplineParameter": [
+        0.25,
+        1
+      ],
+      "visibilityProvenance": "Original single-view lift assumption, not independently observed occlusion or hidden root",
+      "raw": [
+        {
+          "samplesPerSpan": 4,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 789,
+            "spacingPx": 0.24988822161565835,
+            "arcLengthPx": 196.91191863313878,
+            "rmsPx": 1.1252877278316331,
+            "sampledMaxPx": 3.0238388988816713,
+            "continuousMaxUpperBoundPx": 3.1487830096895006
+          },
+          "observationToCurve": {
+            "samples": 802,
+            "spacingPx": 0.24968789013732856,
+            "arcLengthPx": 200.00000000000017,
+            "rmsPx": 1.1758183615600115,
+            "sampledMaxPx": 4.260238176935847,
+            "continuousMaxUpperBoundPx": 4.385082122004511
+          },
+          "symmetricRmsPx": 1.150830415350183,
+          "sampledMaxPx": 4.260238176935847,
+          "continuousMaxUpperBoundPx": 4.385082122004511,
+          "rootwardEndpointPx": 4.260238176935847,
+          "tipwardEndpointPx": 0.22537116929161533,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 16,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 790,
+            "spacingPx": 0.24983756854230443,
+            "arcLengthPx": 197.1218415798782,
+            "rmsPx": 1.104168729216417,
+            "sampledMaxPx": 3.0238388988816713,
+            "continuousMaxUpperBoundPx": 3.1487576831528235
+          },
+          "observationToCurve": {
+            "samples": 802,
+            "spacingPx": 0.24968789013732856,
+            "arcLengthPx": 200.00000000000017,
+            "rmsPx": 1.1580291173946615,
+            "sampledMaxPx": 4.260238176935847,
+            "continuousMaxUpperBoundPx": 4.385082122004511
+          },
+          "symmetricRmsPx": 1.1314194667127784,
+          "sampledMaxPx": 4.260238176935847,
+          "continuousMaxUpperBoundPx": 4.385082122004511,
+          "rootwardEndpointPx": 4.260238176935847,
+          "tipwardEndpointPx": 0.22537116929161533,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 64,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 790,
+            "spacingPx": 0.24985470028722256,
+            "arcLengthPx": 197.1353585266186,
+            "rmsPx": 1.1047068816989016,
+            "sampledMaxPx": 3.0238388988816713,
+            "continuousMaxUpperBoundPx": 3.148766249025283
+          },
+          "observationToCurve": {
+            "samples": 802,
+            "spacingPx": 0.24968789013732856,
+            "arcLengthPx": 200.00000000000017,
+            "rmsPx": 1.1587252218710413,
+            "sampledMaxPx": 4.260238176935847,
+            "continuousMaxUpperBoundPx": 4.385082122004511
+          },
+          "symmetricRmsPx": 1.1320383019741436,
+          "sampledMaxPx": 4.260238176935847,
+          "continuousMaxUpperBoundPx": 4.385082122004511,
+          "rootwardEndpointPx": 4.260238176935847,
+          "tipwardEndpointPx": 0.22537116929161533,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        }
+      ],
+      "compiled": {
+        "maximumStepPx": 0.25,
+        "curveToObservation": {
+          "samples": 789,
+          "spacingPx": 0.24988822161565835,
+          "arcLengthPx": 196.91191863313878,
+          "rmsPx": 1.1252877278316331,
+          "sampledMaxPx": 3.0238388988816713,
+          "continuousMaxUpperBoundPx": 3.1487830096895006
+        },
+        "observationToCurve": {
+          "samples": 802,
+          "spacingPx": 0.24968789013732856,
+          "arcLengthPx": 200.00000000000017,
+          "rmsPx": 1.1758183615600115,
+          "sampledMaxPx": 4.260238176935847,
+          "continuousMaxUpperBoundPx": 4.385082122004511
+        },
+        "symmetricRmsPx": 1.150830415350183,
+        "sampledMaxPx": 4.260238176935847,
+        "continuousMaxUpperBoundPx": 4.385082122004511,
+        "rootwardEndpointPx": 4.260238176935847,
+        "tipwardEndpointPx": 0.22537116929161533,
+        "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+      },
+      "geometricCriterionPass": true,
+      "initialLiftControlReprojectionMaximumPx": 1.0247593068766007e-13,
+      "currentControlDepartureFromInitialPx": 4.260238176935847
+    },
+    {
+      "guideId": "back_8",
+      "view": "back",
+      "strokeId": "back_boundary_15",
+      "rootwardGapPx": 17.76374718658787,
+      "visibleSplineParameter": [
+        0.25,
+        1
+      ],
+      "visibilityProvenance": "Original single-view lift assumption, not independently observed occlusion or hidden root",
+      "raw": [
+        {
+          "samplesPerSpan": 4,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 770,
+            "spacingPx": 0.24996640127995612,
+            "arcLengthPx": 192.22416258428626,
+            "rmsPx": 1.5747858419117533,
+            "sampledMaxPx": 4.2992715941304755,
+            "continuousMaxUpperBoundPx": 4.424254794770453
+          },
+          "observationToCurve": {
+            "samples": 786,
+            "spacingPx": 0.24968152866242094,
+            "arcLengthPx": 196.00000000000043,
+            "rmsPx": 1.6546459407244654,
+            "sampledMaxPx": 5.409078101391232,
+            "continuousMaxUpperBoundPx": 5.533918865722443
+          },
+          "symmetricRmsPx": 1.615209527745806,
+          "sampledMaxPx": 5.409078101391232,
+          "continuousMaxUpperBoundPx": 5.533918865722443,
+          "rootwardEndpointPx": 5.409078101391232,
+          "tipwardEndpointPx": 2.644151012820864,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 16,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 771,
+            "spacingPx": 0.2498814191435224,
+            "arcLengthPx": 192.40869274051227,
+            "rmsPx": 1.5738661172675614,
+            "sampledMaxPx": 4.2992715941304755,
+            "continuousMaxUpperBoundPx": 4.4242123037022365
+          },
+          "observationToCurve": {
+            "samples": 786,
+            "spacingPx": 0.24968152866242094,
+            "arcLengthPx": 196.00000000000043,
+            "rmsPx": 1.6541765518723202,
+            "sampledMaxPx": 5.409078101391232,
+            "continuousMaxUpperBoundPx": 5.533918865722443
+          },
+          "symmetricRmsPx": 1.6145207678823876,
+          "sampledMaxPx": 5.409078101391232,
+          "continuousMaxUpperBoundPx": 5.533918865722443,
+          "rootwardEndpointPx": 5.409078101391232,
+          "tipwardEndpointPx": 2.644151012820864,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 64,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 771,
+            "spacingPx": 0.24989694691264355,
+            "arcLengthPx": 192.42064912273554,
+            "rmsPx": 1.5748634019681382,
+            "sampledMaxPx": 4.2992715941304755,
+            "continuousMaxUpperBoundPx": 4.4242200675867975
+          },
+          "observationToCurve": {
+            "samples": 786,
+            "spacingPx": 0.24968152866242094,
+            "arcLengthPx": 196.00000000000043,
+            "rmsPx": 1.6551126663699305,
+            "sampledMaxPx": 5.409078101391232,
+            "continuousMaxUpperBoundPx": 5.533918865722443
+          },
+          "symmetricRmsPx": 1.6154864086764764,
+          "sampledMaxPx": 5.409078101391232,
+          "continuousMaxUpperBoundPx": 5.533918865722443,
+          "rootwardEndpointPx": 5.409078101391232,
+          "tipwardEndpointPx": 2.644151012820864,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        }
+      ],
+      "compiled": {
+        "maximumStepPx": 0.25,
+        "curveToObservation": {
+          "samples": 770,
+          "spacingPx": 0.24996640127995612,
+          "arcLengthPx": 192.22416258428626,
+          "rmsPx": 1.5747858419117533,
+          "sampledMaxPx": 4.2992715941304755,
+          "continuousMaxUpperBoundPx": 4.424254794770453
+        },
+        "observationToCurve": {
+          "samples": 786,
+          "spacingPx": 0.24968152866242094,
+          "arcLengthPx": 196.00000000000043,
+          "rmsPx": 1.6546459407244654,
+          "sampledMaxPx": 5.409078101391232,
+          "continuousMaxUpperBoundPx": 5.533918865722443
+        },
+        "symmetricRmsPx": 1.615209527745806,
+        "sampledMaxPx": 5.409078101391232,
+        "continuousMaxUpperBoundPx": 5.533918865722443,
+        "rootwardEndpointPx": 5.409078101391232,
+        "tipwardEndpointPx": 2.644151012820864,
+        "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+      },
+      "geometricCriterionPass": true,
+      "initialLiftControlReprojectionMaximumPx": 8.526512829121202e-14,
+      "currentControlDepartureFromInitialPx": 5.409078101391232
+    },
+    {
+      "guideId": "back_9",
+      "view": "back",
+      "strokeId": "back_boundary_17",
+      "rootwardGapPx": 4.0389314056160295,
+      "visibleSplineParameter": [
+        0.25,
+        1
+      ],
+      "visibilityProvenance": "Original single-view lift assumption, not independently observed occlusion or hidden root",
+      "raw": [
+        {
+          "samplesPerSpan": 4,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 778,
+            "spacingPx": 0.24993570954591823,
+            "arcLengthPx": 194.20004631717848,
+            "rmsPx": 1.4666046297400028,
+            "sampledMaxPx": 3.4441153114492264,
+            "continuousMaxUpperBoundPx": 3.5690831662221854
+          },
+          "observationToCurve": {
+            "samples": 786,
+            "spacingPx": 0.2496815286624204,
+            "arcLengthPx": 196.00000000000003,
+            "rmsPx": 1.4793505394601767,
+            "sampledMaxPx": 3.534726297780897,
+            "continuousMaxUpperBoundPx": 3.659567062112107
+          },
+          "symmetricRmsPx": 1.472991371084014,
+          "sampledMaxPx": 3.534726297780897,
+          "continuousMaxUpperBoundPx": 3.659567062112107,
+          "rootwardEndpointPx": 3.570234398782954,
+          "tipwardEndpointPx": 0.6697550816780952,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 16,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 779,
+            "spacingPx": 0.24986974252721436,
+            "arcLengthPx": 194.39865968617278,
+            "rmsPx": 1.5163657532092085,
+            "sampledMaxPx": 3.4441153114492264,
+            "continuousMaxUpperBoundPx": 3.5690501827128336
+          },
+          "observationToCurve": {
+            "samples": 786,
+            "spacingPx": 0.2496815286624204,
+            "arcLengthPx": 196.00000000000003,
+            "rmsPx": 1.526773601678115,
+            "sampledMaxPx": 3.5695274502628225,
+            "continuousMaxUpperBoundPx": 3.6943682145940326
+          },
+          "symmetricRmsPx": 1.521578576394741,
+          "sampledMaxPx": 3.5695274502628225,
+          "continuousMaxUpperBoundPx": 3.6943682145940326,
+          "rootwardEndpointPx": 3.570234398782954,
+          "tipwardEndpointPx": 0.6697550816780952,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 64,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 779,
+            "spacingPx": 0.24988741806739156,
+            "arcLengthPx": 194.41241125643063,
+            "rmsPx": 1.5204848199468983,
+            "sampledMaxPx": 3.4441153114492264,
+            "continuousMaxUpperBoundPx": 3.5690590204829222
+          },
+          "observationToCurve": {
+            "samples": 786,
+            "spacingPx": 0.2496815286624204,
+            "arcLengthPx": 196.00000000000003,
+            "rmsPx": 1.530766350318038,
+            "sampledMaxPx": 3.570234398782954,
+            "continuousMaxUpperBoundPx": 3.695075163114164
+          },
+          "symmetricRmsPx": 1.5256342462980694,
+          "sampledMaxPx": 3.570234398782954,
+          "continuousMaxUpperBoundPx": 3.695075163114164,
+          "rootwardEndpointPx": 3.570234398782954,
+          "tipwardEndpointPx": 0.6697550816780952,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        }
+      ],
+      "compiled": {
+        "maximumStepPx": 0.25,
+        "curveToObservation": {
+          "samples": 778,
+          "spacingPx": 0.24993570954591823,
+          "arcLengthPx": 194.20004631717848,
+          "rmsPx": 1.4666046297400028,
+          "sampledMaxPx": 3.4441153114492264,
+          "continuousMaxUpperBoundPx": 3.5690831662221854
+        },
+        "observationToCurve": {
+          "samples": 786,
+          "spacingPx": 0.2496815286624204,
+          "arcLengthPx": 196.00000000000003,
+          "rmsPx": 1.4793505394601767,
+          "sampledMaxPx": 3.534726297780897,
+          "continuousMaxUpperBoundPx": 3.659567062112107
+        },
+        "symmetricRmsPx": 1.472991371084014,
+        "sampledMaxPx": 3.534726297780897,
+        "continuousMaxUpperBoundPx": 3.659567062112107,
+        "rootwardEndpointPx": 3.570234398782954,
+        "tipwardEndpointPx": 0.6697550816780952,
+        "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+      },
+      "geometricCriterionPass": true,
+      "initialLiftControlReprojectionMaximumPx": 1.2710574864626038e-13,
+      "currentControlDepartureFromInitialPx": 9.110972415984211
+    },
+    {
+      "guideId": "back_10",
+      "view": "back",
+      "strokeId": "back_boundary_18",
+      "rootwardGapPx": 3.6419717381828427,
+      "visibleSplineParameter": [
+        0.25,
+        1
+      ],
+      "visibilityProvenance": "Original single-view lift assumption, not independently observed occlusion or hidden root",
+      "raw": [
+        {
+          "samplesPerSpan": 4,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 772,
+            "spacingPx": 0.24987201276824048,
+            "arcLengthPx": 192.6513218443134,
+            "rmsPx": 1.404058574384799,
+            "sampledMaxPx": 4.033839306669707,
+            "continuousMaxUpperBoundPx": 4.158775313053827
+          },
+          "observationToCurve": {
+            "samples": 778,
+            "spacingPx": 0.24967824967824997,
+            "arcLengthPx": 194.00000000000023,
+            "rmsPx": 1.4145018102819733,
+            "sampledMaxPx": 4.0651736600359785,
+            "continuousMaxUpperBoundPx": 4.190012784875104
+          },
+          "symmetricRmsPx": 1.4092898657824893,
+          "sampledMaxPx": 4.0651736600359785,
+          "continuousMaxUpperBoundPx": 4.190012784875104,
+          "rootwardEndpointPx": 4.184667297212897,
+          "tipwardEndpointPx": 1.2833652474164667,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 16,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 773,
+            "spacingPx": 0.24977415938718883,
+            "arcLengthPx": 192.82565104690977,
+            "rmsPx": 1.4179619504248169,
+            "sampledMaxPx": 4.033839306669707,
+            "continuousMaxUpperBoundPx": 4.158726386363301
+          },
+          "observationToCurve": {
+            "samples": 778,
+            "spacingPx": 0.24967824967824997,
+            "arcLengthPx": 194.00000000000023,
+            "rmsPx": 1.4256055337842362,
+            "sampledMaxPx": 4.043116329199203,
+            "continuousMaxUpperBoundPx": 4.167955454038329
+          },
+          "symmetricRmsPx": 1.4217888786329687,
+          "sampledMaxPx": 4.043116329199203,
+          "continuousMaxUpperBoundPx": 4.167955454038329,
+          "rootwardEndpointPx": 4.184667297212897,
+          "tipwardEndpointPx": 1.2833652474164667,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 64,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 773,
+            "spacingPx": 0.24978908177896744,
+            "arcLengthPx": 192.83717113336286,
+            "rmsPx": 1.4199583179748718,
+            "sampledMaxPx": 4.033839306669707,
+            "continuousMaxUpperBoundPx": 4.158733847559191
+          },
+          "observationToCurve": {
+            "samples": 778,
+            "spacingPx": 0.24967824967824997,
+            "arcLengthPx": 194.00000000000023,
+            "rmsPx": 1.427533816738764,
+            "sampledMaxPx": 4.036911869577674,
+            "continuousMaxUpperBoundPx": 4.161750994416799
+          },
+          "symmetricRmsPx": 1.4237511058325416,
+          "sampledMaxPx": 4.036911869577674,
+          "continuousMaxUpperBoundPx": 4.161750994416799,
+          "rootwardEndpointPx": 4.184667297212897,
+          "tipwardEndpointPx": 1.2833652474164667,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        }
+      ],
+      "compiled": {
+        "maximumStepPx": 0.25,
+        "curveToObservation": {
+          "samples": 772,
+          "spacingPx": 0.24987201276824048,
+          "arcLengthPx": 192.6513218443134,
+          "rmsPx": 1.404058574384799,
+          "sampledMaxPx": 4.033839306669707,
+          "continuousMaxUpperBoundPx": 4.158775313053827
+        },
+        "observationToCurve": {
+          "samples": 778,
+          "spacingPx": 0.24967824967824997,
+          "arcLengthPx": 194.00000000000023,
+          "rmsPx": 1.4145018102819733,
+          "sampledMaxPx": 4.0651736600359785,
+          "continuousMaxUpperBoundPx": 4.190012784875104
+        },
+        "symmetricRmsPx": 1.4092898657824893,
+        "sampledMaxPx": 4.0651736600359785,
+        "continuousMaxUpperBoundPx": 4.190012784875104,
+        "rootwardEndpointPx": 4.184667297212897,
+        "tipwardEndpointPx": 1.2833652474164667,
+        "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+      },
+      "geometricCriterionPass": true,
+      "initialLiftControlReprojectionMaximumPx": 1.5305558938321453e-13,
+      "currentControlDepartureFromInitialPx": 8.875731334283792
+    },
+    {
+      "guideId": "back_11",
+      "view": "back",
+      "strokeId": "back_boundary_19",
+      "rootwardGapPx": 7.9373048153073915,
+      "visibleSplineParameter": [
+        0.25,
+        1
+      ],
+      "visibilityProvenance": "Original single-view lift assumption, not independently observed occlusion or hidden root",
+      "raw": [
+        {
+          "samplesPerSpan": 4,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 756,
+            "spacingPx": 0.24968546833275815,
+            "arcLengthPx": 188.5125285912324,
+            "rmsPx": 1.2241348210116554,
+            "sampledMaxPx": 3.002591906929486,
+            "continuousMaxUpperBoundPx": 3.127434641095865
+          },
+          "observationToCurve": {
+            "samples": 757,
+            "spacingPx": 0.2499999999999999,
+            "arcLengthPx": 188.99999999999991,
+            "rmsPx": 1.2238348331300575,
+            "sampledMaxPx": 2.9366356681221184,
+            "continuousMaxUpperBoundPx": 3.0616356681221184
+          },
+          "symmetricRmsPx": 1.2239848362614043,
+          "sampledMaxPx": 3.002591906929486,
+          "continuousMaxUpperBoundPx": 3.127434641095865,
+          "rootwardEndpointPx": 3.0508496544063677,
+          "tipwardEndpointPx": 0.12745169335764447,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 16,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 756,
+            "spacingPx": 0.24995806622331998,
+            "arcLengthPx": 188.71833999860658,
+            "rmsPx": 1.2444042634864927,
+            "sampledMaxPx": 3.002591906929486,
+            "continuousMaxUpperBoundPx": 3.1275709400411458
+          },
+          "observationToCurve": {
+            "samples": 757,
+            "spacingPx": 0.2499999999999999,
+            "arcLengthPx": 188.99999999999991,
+            "rmsPx": 1.241665000259362,
+            "sampledMaxPx": 2.8463035454960774,
+            "continuousMaxUpperBoundPx": 2.9713035454960774
+          },
+          "symmetricRmsPx": 1.2430353864336368,
+          "sampledMaxPx": 3.002591906929486,
+          "continuousMaxUpperBoundPx": 3.1275709400411458,
+          "rootwardEndpointPx": 3.0508496544063677,
+          "tipwardEndpointPx": 0.12745169335764447,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 64,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 756,
+            "spacingPx": 0.2499764178694086,
+            "arcLengthPx": 188.7321954914035,
+            "rmsPx": 1.2469751851170179,
+            "sampledMaxPx": 3.002591906929486,
+            "continuousMaxUpperBoundPx": 3.1275801158641903
+          },
+          "observationToCurve": {
+            "samples": 757,
+            "spacingPx": 0.2499999999999999,
+            "arcLengthPx": 188.99999999999991,
+            "rmsPx": 1.244233336379946,
+            "sampledMaxPx": 2.823189706171397,
+            "continuousMaxUpperBoundPx": 2.948189706171397
+          },
+          "symmetricRmsPx": 1.2456050151747127,
+          "sampledMaxPx": 3.002591906929486,
+          "continuousMaxUpperBoundPx": 3.1275801158641903,
+          "rootwardEndpointPx": 3.0508496544063677,
+          "tipwardEndpointPx": 0.12745169335764447,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        }
+      ],
+      "compiled": {
+        "maximumStepPx": 0.25,
+        "curveToObservation": {
+          "samples": 755,
+          "spacingPx": 0.24995456008305755,
+          "arcLengthPx": 188.4657383026254,
+          "rmsPx": 1.2244077521755643,
+          "sampledMaxPx": 3.002591906929486,
+          "continuousMaxUpperBoundPx": 3.127569186971015
+        },
+        "observationToCurve": {
+          "samples": 757,
+          "spacingPx": 0.2499999999999999,
+          "arcLengthPx": 188.99999999999991,
+          "rmsPx": 1.223978988297534,
+          "sampledMaxPx": 2.9366356681221184,
+          "continuousMaxUpperBoundPx": 3.0616356681221184
+        },
+        "symmetricRmsPx": 1.2241933890079364,
+        "sampledMaxPx": 3.002591906929486,
+        "continuousMaxUpperBoundPx": 3.127569186971015,
+        "rootwardEndpointPx": 3.0508496544063677,
+        "tipwardEndpointPx": 0.27017120307397496,
+        "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+      },
+      "geometricCriterionPass": true,
+      "initialLiftControlReprojectionMaximumPx": 1.1368683772161603e-13,
+      "currentControlDepartureFromInitialPx": 3.0508496544063677
+    },
+    {
+      "guideId": "back_12",
+      "view": "back",
+      "strokeId": "back_boundary_20",
+      "rootwardGapPx": 18.614018931493312,
+      "visibleSplineParameter": [
+        0.25,
+        1
+      ],
+      "visibilityProvenance": "Original single-view lift assumption, not independently observed occlusion or hidden root",
+      "raw": [
+        {
+          "samplesPerSpan": 4,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 779,
+            "spacingPx": 0.24986520660718597,
+            "arcLengthPx": 194.3951307403907,
+            "rmsPx": 0.7271005158441171,
+            "sampledMaxPx": 1.8832804590808079,
+            "continuousMaxUpperBoundPx": 2.008213062384401
+          },
+          "observationToCurve": {
+            "samples": 782,
+            "spacingPx": 0.2496798975672217,
+            "arcLengthPx": 195.00000000000014,
+            "rmsPx": 0.7325628113540713,
+            "sampledMaxPx": 1.8832504693877041,
+            "continuousMaxUpperBoundPx": 2.008090418171315
+          },
+          "symmetricRmsPx": 0.7298367737788231,
+          "sampledMaxPx": 1.8832804590808079,
+          "continuousMaxUpperBoundPx": 2.008213062384401,
+          "rootwardEndpointPx": 1.7915035985174166,
+          "tipwardEndpointPx": 0.3702969807577563,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 16,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 780,
+            "spacingPx": 0.24983754433180366,
+            "arcLengthPx": 194.62344703447505,
+            "rmsPx": 0.6795556780500197,
+            "sampledMaxPx": 1.7263131601511297,
+            "continuousMaxUpperBoundPx": 1.8512319323170314
+          },
+          "observationToCurve": {
+            "samples": 782,
+            "spacingPx": 0.2496798975672217,
+            "arcLengthPx": 195.00000000000014,
+            "rmsPx": 0.6836795835823513,
+            "sampledMaxPx": 1.7680458044976928,
+            "continuousMaxUpperBoundPx": 1.8928857532813037
+          },
+          "symmetricRmsPx": 0.6816207496025041,
+          "sampledMaxPx": 1.7680458044976928,
+          "continuousMaxUpperBoundPx": 1.8928857532813037,
+          "rootwardEndpointPx": 1.7915035985174166,
+          "tipwardEndpointPx": 0.3702969807577563,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 64,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 780,
+            "spacingPx": 0.24985822130067425,
+            "arcLengthPx": 194.63955439322524,
+            "rmsPx": 0.6791975791805906,
+            "sampledMaxPx": 1.7263131601511297,
+            "continuousMaxUpperBoundPx": 1.8512422708014669
+          },
+          "observationToCurve": {
+            "samples": 782,
+            "spacingPx": 0.2496798975672217,
+            "arcLengthPx": 195.00000000000014,
+            "rmsPx": 0.683149218176792,
+            "sampledMaxPx": 1.7427333348029086,
+            "continuousMaxUpperBoundPx": 1.8675732835865195
+          },
+          "symmetricRmsPx": 0.6811762642151944,
+          "sampledMaxPx": 1.7427333348029086,
+          "continuousMaxUpperBoundPx": 1.8675732835865195,
+          "rootwardEndpointPx": 1.7915035985174166,
+          "tipwardEndpointPx": 0.3702969807577563,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        }
+      ],
+      "compiled": {
+        "maximumStepPx": 0.25,
+        "curveToObservation": {
+          "samples": 778,
+          "spacingPx": 0.24999423657298775,
+          "arcLengthPx": 194.24552181721148,
+          "rmsPx": 0.7985494195234948,
+          "sampledMaxPx": 1.88323572469433,
+          "continuousMaxUpperBoundPx": 2.008232842980824
+        },
+        "observationToCurve": {
+          "samples": 782,
+          "spacingPx": 0.2496798975672217,
+          "arcLengthPx": 195.00000000000014,
+          "rmsPx": 0.8036582432103495,
+          "sampledMaxPx": 1.8832504693877041,
+          "continuousMaxUpperBoundPx": 2.008090418171315
+        },
+        "symmetricRmsPx": 0.80110790387477,
+        "sampledMaxPx": 1.8832504693877041,
+        "continuousMaxUpperBoundPx": 2.008232842980824,
+        "rootwardEndpointPx": 1.7915035985174166,
+        "tipwardEndpointPx": 0.9035933450531388,
+        "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+      },
+      "geometricCriterionPass": true,
+      "initialLiftControlReprojectionMaximumPx": 8.038873388460929e-14,
+      "currentControlDepartureFromInitialPx": 1.7915035985174166
+    },
+    {
+      "guideId": "back_13",
+      "view": "back",
+      "strokeId": "back_boundary_21",
+      "rootwardGapPx": 11.843036775829823,
+      "visibleSplineParameter": [
+        0.25,
+        1
+      ],
+      "visibilityProvenance": "Original single-view lift assumption, not independently observed occlusion or hidden root",
+      "raw": [
+        {
+          "samplesPerSpan": 4,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 760,
+            "spacingPx": 0.24979773258702292,
+            "arcLengthPx": 189.5964790335504,
+            "rmsPx": 1.7303422491025704,
+            "sampledMaxPx": 5.029652842563671,
+            "continuousMaxUpperBoundPx": 5.154551708857182
+          },
+          "observationToCurve": {
+            "samples": 769,
+            "spacingPx": 0.24999999999999967,
+            "arcLengthPx": 191.99999999999974,
+            "rmsPx": 1.7782185944456128,
+            "sampledMaxPx": 5.206341757563248,
+            "continuousMaxUpperBoundPx": 5.331341757563248
+          },
+          "symmetricRmsPx": 1.7544437392891048,
+          "sampledMaxPx": 5.206341757563248,
+          "continuousMaxUpperBoundPx": 5.331341757563248,
+          "rootwardEndpointPx": 2.443755037628107,
+          "tipwardEndpointPx": 5.226820172751789,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 16,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 761,
+            "spacingPx": 0.2496840110385701,
+            "arcLengthPx": 189.75984838931328,
+            "rmsPx": 1.7018781918041124,
+            "sampledMaxPx": 5.029652842563671,
+            "continuousMaxUpperBoundPx": 5.1544948480829555
+          },
+          "observationToCurve": {
+            "samples": 769,
+            "spacingPx": 0.24999999999999967,
+            "arcLengthPx": 191.99999999999974,
+            "rmsPx": 1.7458511652317794,
+            "sampledMaxPx": 5.187226117224656,
+            "continuousMaxUpperBoundPx": 5.312226117224656
+          },
+          "symmetricRmsPx": 1.7240048826612406,
+          "sampledMaxPx": 5.187226117224656,
+          "continuousMaxUpperBoundPx": 5.312226117224656,
+          "rootwardEndpointPx": 2.443755037628107,
+          "tipwardEndpointPx": 5.226820172751789,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 64,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 761,
+            "spacingPx": 0.24969870848845835,
+            "arcLengthPx": 189.77101845122834,
+            "rmsPx": 1.700811317794173,
+            "sampledMaxPx": 5.029652842563671,
+            "continuousMaxUpperBoundPx": 5.1545021968079
+          },
+          "observationToCurve": {
+            "samples": 769,
+            "spacingPx": 0.24999999999999967,
+            "arcLengthPx": 191.99999999999974,
+            "rmsPx": 1.7444970925686294,
+            "sampledMaxPx": 5.1793727725713525,
+            "continuousMaxUpperBoundPx": 5.3043727725713525
+          },
+          "symmetricRmsPx": 1.722792681189056,
+          "sampledMaxPx": 5.1793727725713525,
+          "continuousMaxUpperBoundPx": 5.3043727725713525,
+          "rootwardEndpointPx": 2.443755037628107,
+          "tipwardEndpointPx": 5.226820172751789,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        }
+      ],
+      "compiled": {
+        "maximumStepPx": 0.25,
+        "curveToObservation": {
+          "samples": 760,
+          "spacingPx": 0.24979773258702292,
+          "arcLengthPx": 189.5964790335504,
+          "rmsPx": 1.7303422491025704,
+          "sampledMaxPx": 5.029652842563671,
+          "continuousMaxUpperBoundPx": 5.154551708857182
+        },
+        "observationToCurve": {
+          "samples": 769,
+          "spacingPx": 0.24999999999999967,
+          "arcLengthPx": 191.99999999999974,
+          "rmsPx": 1.7782185944456128,
+          "sampledMaxPx": 5.206341757563248,
+          "continuousMaxUpperBoundPx": 5.331341757563248
+        },
+        "symmetricRmsPx": 1.7544437392891048,
+        "sampledMaxPx": 5.206341757563248,
+        "continuousMaxUpperBoundPx": 5.331341757563248,
+        "rootwardEndpointPx": 2.443755037628107,
+        "tipwardEndpointPx": 5.226820172751789,
+        "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+      },
+      "geometricCriterionPass": true,
+      "initialLiftControlReprojectionMaximumPx": 1.2710574864626038e-13,
+      "currentControlDepartureFromInitialPx": 5.226820172751789
+    }
+  ],
+  "scope": "Primary-view geometric audit only. Paired-station, secondary-view, visibility, coverage, layer and style acceptance remain unproven."
+}

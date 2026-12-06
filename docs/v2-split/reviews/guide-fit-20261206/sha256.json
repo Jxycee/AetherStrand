@@ -1,0 +1,18 @@
+{
+  "epipolar-diagnostic.json": "4ff3f4c86cbcd45df71dbc428de8600d923b8749fbafe377049412fa669670a5",
+  "parity-01.txt": "8ef0acc1268e792280361406e43d7d0ea2ef49c2520194111f99dd60ee1f67fd",
+  "parity-surface-01.txt": "21ec2630e1b607f3c6f246949fd0402d55554710acbd9855f33fc0099658fbc2",
+  "surface-plan-01.json": "7dd63a98b865c31653825315f003cc1ace2e1a39607431d77d07ada02e9abb5b",
+  "typecheck-core.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "typecheck-entrypoints.txt": "d8bd1e10d046544b8a4e834f8d35806f9178734c248fee58943831a661464bde",
+  "typecheck-frozen-baseline.txt": "d8bd1e10d046544b8a4e834f8d35806f9178734c248fee58943831a661464bde",
+  "artist-fit-01/raw-path-clearance.json": "3eaa3a0ccf1035b462a3b6196781a608a6083eefd44648e7dd7ddc2a480177d4",
+  "check-a-01/calibration.json": "7ba526689ed3d8935cda94012dd1035c2952340a0c376ff32a4826e8d2176b15",
+  "check-a-02/calibration.json": "8f31c723128e62fdae48b0561e5ad404c9f695f3e252bff408b90b72882c7b90",
+  "check-a-surface-01/calibration.json": "9e7d0d16b86d807dc583ef201a7c3c27b550632d3ae701a8bbf982e89324a23f",
+  "score-01/comparison.json": "603c3b96ab891f15c441bff97d0306bce54ccec378dcda178613b0146453243b",
+  "score-02/comparison.json": "dc225f416bb1e479fec0aa26c3ec9cba2a7f5307018ed23d5d2ea3536e9c6ec8",
+  "surface-lift-01/coverage-transitions.json": "db1de4f88bf82af6cffcbc94b6a1d99ea04f197d8d80c68cb6d15adb6f6ddc70",
+  "surface-lift-01/lift-report.json": "01464f14a0602f384d47b2bf8cde1c3e3e6f108d94ccfd267cf2022dfc06dc7a",
+  "surface-lift-01/validation.json": "5d9fb2f0ed822db0a626803949d541aaa02e5c3dcf5f0abe81615a0d6c574276"
+}

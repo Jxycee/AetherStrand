@@ -1,0 +1,18 @@
+{
+  "input": "work/guide-fit/surface-lift-01/candidate.json",
+  "inputSha256": "2435a66aef911d882c6b086d06249053b3e9173b6ad89342f37b02e57421845a",
+  "output": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutRearNoLegacyStackWip.json",
+  "outputSha256": "c82f5c5ae427412a882d5e025b93aadc0eaeb26292e294d0636779d6f4655fe2",
+  "removed": {
+    "perArc": 0.4,
+    "max": 0.05
+  },
+  "unchanged": {
+    "guideCount": 32,
+    "guideData": true,
+    "seed": 20261127,
+    "allOtherPresetValues": true
+  },
+  "hypothesis": "Legacy point-2 arc-sink still shapes retained fade curves in guide profiles. Test its absence as one fixed data control after stage tracing, without changing any card layer, guide, width, count, compiler or frozen guard.",
+  "prediction": "The three-seed inherited fade-child kink falls without moving authored main paths or raw interiors. Full style/coverage and second-style results remain separate gates; any remaining guard failure is retained."
+}

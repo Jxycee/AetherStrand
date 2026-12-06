@@ -1,0 +1,1093 @@
+{
+  "changed": [
+    "back_0",
+    "back_1",
+    "back_2",
+    "back_5",
+    "back_6",
+    "back_7",
+    "back_8",
+    "back_9",
+    "back_10",
+    "back_11",
+    "back_12",
+    "back_13"
+  ],
+  "results": [
+    {
+      "guideId": "back_0",
+      "strokeId": "back_boundary_2",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 171,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim.",
+      "rootPixel": [
+        276.29764804850737,
+        125.14758295141606
+      ],
+      "closestTraceIndex": 171,
+      "nearestRootIndex": 190,
+      "rootwardGapPx": 23.689864329037523,
+      "visibleLengthPx": 171.00000000000014,
+      "lifts": [
+        {
+          "pixel": [
+            256.5643097652241,
+            138.25502481189025
+          ],
+          "requestedClearance": 0.03583569998437804,
+          "targetClearance": 0.03583569998437804,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.038915974727988405,
+          "point": {
+            "x": 0.13893264457654877,
+            "y": 0.7343634597568052,
+            "z": -0.12327962846244317
+          },
+          "clearance": 0.03583570020218032,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 8.038873388460929e-14
+        },
+        {
+          "pixel": [
+            207.9731877300271,
+            162.74559339507636
+          ],
+          "requestedClearance": 0.038358611887290804,
+          "targetClearance": 0.038358611887290804,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.038915974727988405,
+          "point": {
+            "x": 0.23125970916805433,
+            "y": 0.6788992568480907,
+            "z": -0.07625102124557201
+          },
+          "clearance": 0.03835861191502135,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 1.4492285099529412e-13
+        },
+        {
+          "pixel": [
+            187.18604774676015,
+            215.3735315593697
+          ],
+          "requestedClearance": 0.02471361781577774,
+          "targetClearance": 0.038915974727988405,
+          "prior": "declared original sampled-guide maximum clearance",
+          "originalEnvelope": 0.038915974727988405,
+          "point": {
+            "x": 0.268541115060514,
+            "y": 0.592783998670595,
+            "z": -0.12619043385655682
+          },
+          "clearance": 0.0389159747912747,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 6.355287432313019e-14
+        },
+        {
+          "pixel": [
+            193,
+            272
+          ],
+          "requestedClearance": 0.014108150234773211,
+          "targetClearance": 0.014108150234773211,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.038915974727988405,
+          "point": {
+            "x": 0.2606402809501395,
+            "y": 0.47985710217009653,
+            "z": -0.09918218219549503
+          },
+          "clearance": 0.014108150343154723,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 2.842170943040401e-14
+        }
+      ]
+    },
+    {
+      "guideId": "back_1",
+      "strokeId": "back_boundary_3",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 172,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim.",
+      "rootPixel": [
+        283.2493805285219,
+        125.74864471772005
+      ],
+      "closestTraceIndex": 172,
+      "nearestRootIndex": 197,
+      "rootwardGapPx": 28.14358314181926,
+      "visibleLengthPx": 172.00000000000003,
+      "lifts": [
+        {
+          "pixel": [
+            259.5073405492285,
+            140.86078585265284
+          ],
+          "requestedClearance": 0.03311937087947213,
+          "targetClearance": 0.03311937087947213,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.03536410020447159,
+          "point": {
+            "x": 0.13335751080247965,
+            "y": 0.7309989775679753,
+            "z": -0.12984001283379412
+          },
+          "clearance": 0.033119371418422645,
+          "bracketWidth": 7.152556880107852e-10,
+          "reprojectionPx": 8.526512829121202e-14
+        },
+        {
+          "pixel": [
+            212.62318047507964,
+            169.70101827365005
+          ],
+          "requestedClearance": 0.03266867664271895,
+          "targetClearance": 0.03266867664271895,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.03536410020447159,
+          "point": {
+            "x": 0.22100516566809264,
+            "y": 0.6743438920925363,
+            "z": -0.11332587525118729
+          },
+          "clearance": 0.0326686767133984,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 4.0194366942304644e-14
+        },
+        {
+          "pixel": [
+            196.79669863411786,
+            223.69411518003054
+          ],
+          "requestedClearance": 0.01654471987858254,
+          "targetClearance": 0.01654471987858254,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.03536410020447159,
+          "point": {
+            "x": 0.2516798993547931,
+            "y": 0.5737686673641614,
+            "z": -0.11182182435220923
+          },
+          "clearance": 0.01654471999502831,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 6.355287432313019e-14
+        },
+        {
+          "pixel": [
+            206,
+            280
+          ],
+          "requestedClearance": 0.014001,
+          "targetClearance": 0.014001,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.03536410020447159,
+          "point": {
+            "x": 0.23214821632574875,
+            "y": 0.4879691117637531,
+            "z": -0.1855150143070524
+          },
+          "clearance": 0.01400100029959822,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 8.038873388460929e-14
+        }
+      ]
+    },
+    {
+      "guideId": "back_2",
+      "strokeId": "back_boundary_4",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 190,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim.",
+      "rootPixel": [
+        292.05125513450986,
+        125.17027464472943
+      ],
+      "closestTraceIndex": 190,
+      "nearestRootIndex": 190,
+      "rootwardGapPx": 17.621931078999463,
+      "visibleLengthPx": 189.99999999999991,
+      "lifts": [
+        {
+          "pixel": [
+            291.73285516916064,
+            142.78932900116618
+          ],
+          "requestedClearance": 0.03413648119543084,
+          "targetClearance": 0.03413648119543084,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.037094987513156215,
+          "point": {
+            "x": 0.07346305883409199,
+            "y": 0.7356729285695405,
+            "z": -0.16788947553065642
+          },
+          "clearance": 0.03413648142664731,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 6.355287432313019e-14
+        },
+        {
+          "pixel": [
+            233.58848287400502,
+            165.94099646027374
+          ],
+          "requestedClearance": 0.03363505388386833,
+          "targetClearance": 0.03363505388386833,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.037094987513156215,
+          "point": {
+            "x": 0.18042335566762385,
+            "y": 0.6911744348006804,
+            "z": -0.1573746359523524
+          },
+          "clearance": 0.0336350541099852,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 6.355287432313019e-14
+        },
+        {
+          "pixel": [
+            204.1108847921615,
+            219.209448685391
+          ],
+          "requestedClearance": 0.018904605625176547,
+          "targetClearance": 0.018904605625176547,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.037094987513156215,
+          "point": {
+            "x": 0.2363178545064857,
+            "y": 0.5901591435595764,
+            "z": -0.14455276190313313
+          },
+          "clearance": 0.018904605764526305,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 2.842170943040401e-14
+        },
+        {
+          "pixel": [
+            219,
+            280
+          ],
+          "requestedClearance": 0.014001,
+          "targetClearance": 0.014001,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.037094987513156215,
+          "point": {
+            "x": 0.206429235018108,
+            "y": 0.49858697582700084,
+            "z": -0.22497813599469096
+          },
+          "clearance": 0.014001000372614278,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 2.842170943040401e-14
+        }
+      ]
+    },
+    {
+      "guideId": "back_5",
+      "strokeId": "back_boundary_10",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 214,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim.",
+      "rootPixel": [
+        316.34506287820903,
+        130.55233588622107
+      ],
+      "closestTraceIndex": 214,
+      "nearestRootIndex": 214,
+      "rootwardGapPx": 13.982502472000128,
+      "visibleLengthPx": 213.99999999999957,
+      "lifts": [
+        {
+          "pixel": [
+            315.86691080542045,
+            144.52666041282262
+          ],
+          "requestedClearance": 0.03733226730503785,
+          "targetClearance": 0.03733226730503785,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04346519322519585,
+          "point": {
+            "x": 0.029289827288532175,
+            "y": 0.7362498922108207,
+            "z": -0.1851478218573449
+          },
+          "clearance": 0.03733226752494824,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 2.842170943040401e-14
+        },
+        {
+          "pixel": [
+            263.5940112658491,
+            189.2039531316754
+          ],
+          "requestedClearance": 0.04346519322519585,
+          "targetClearance": 0.04346519322519585,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04346519322519585,
+          "point": {
+            "x": 0.12342965300992567,
+            "y": 0.6680129158732042,
+            "z": -0.24069712580389624
+          },
+          "clearance": 0.043465193245648084,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 1.2710574864626038e-13
+        },
+        {
+          "pixel": [
+            262.0504490807769,
+            255.95855591036147
+          ],
+          "requestedClearance": 0.036081104398240076,
+          "targetClearance": 0.036081104398240076,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04346519322519585,
+          "point": {
+            "x": 0.1256239458572327,
+            "y": 0.5599887477775883,
+            "z": -0.2913661011185491
+          },
+          "clearance": 0.03608110480396298,
+          "bracketWidth": 7.152556880107852e-10,
+          "reprojectionPx": 5.684341886080802e-14
+        },
+        {
+          "pixel": [
+            306,
+            310
+          ],
+          "requestedClearance": 0.028924318801814404,
+          "targetClearance": 0.028924318801814404,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04346519322519585,
+          "point": {
+            "x": 0.046487303822498584,
+            "y": 0.4724800025477115,
+            "z": -0.3292474025989493
+          },
+          "clearance": 0.028924319064425615,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 0
+        }
+      ]
+    },
+    {
+      "guideId": "back_6",
+      "strokeId": "back_boundary_12",
+      "orientation": "toward-hint",
+      "visibleEndIndex": 215,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim.",
+      "rootPixel": [
+        325.105643337315,
+        138.4967607330994
+      ],
+      "closestTraceIndex": 215,
+      "nearestRootIndex": 214,
+      "rootwardGapPx": 6.168552654390364,
+      "visibleLengthPx": 215.00000000000009,
+      "lifts": [
+        {
+          "pixel": [
+            326.64052259488903,
+            144.4713056960782
+          ],
+          "requestedClearance": 0.038106942020950656,
+          "targetClearance": 0.038106942020950656,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04699888438804678,
+          "point": {
+            "x": 0.00968135008794509,
+            "y": 0.7369473338359338,
+            "z": -0.18790953563051918
+          },
+          "clearance": 0.03810694204699641,
+          "bracketWidth": 7.152556880107852e-10,
+          "reprojectionPx": 8.526512829121202e-14
+        },
+        {
+          "pixel": [
+            277.10510048733386,
+            188.62611488036453
+          ],
+          "requestedClearance": 0.04676016317904662,
+          "targetClearance": 0.04676016317904662,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04699888438804678,
+          "point": {
+            "x": 0.09880912939026983,
+            "y": 0.6714221459156905,
+            "z": -0.25084217707046524
+          },
+          "clearance": 0.04676016415016006,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 5.684341886080802e-14
+        },
+        {
+          "pixel": [
+            286.88375204671536,
+            258.597155980144
+          ],
+          "requestedClearance": 0.03728798500462054,
+          "targetClearance": 0.03728798500462054,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04699888438804678,
+          "point": {
+            "x": 0.0807234419388764,
+            "y": 0.5594272405998187,
+            "z": -0.3075090648180283
+          },
+          "clearance": 0.03728798565851177,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 1.1368683772161603e-13
+        },
+        {
+          "pixel": [
+            334,
+            311
+          ],
+          "requestedClearance": 0.030496485222793912,
+          "targetClearance": 0.030496485222793912,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04699888438804678,
+          "point": {
+            "x": -0.003675563229629419,
+            "y": 0.4717843164793443,
+            "z": -0.333210928931724
+          },
+          "clearance": 0.03049648563098713,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 0
+        }
+      ]
+    },
+    {
+      "guideId": "back_7",
+      "strokeId": "back_boundary_13",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 200,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim.",
+      "rootPixel": [
+        338.75786894866167,
+        134.53425781737624
+      ],
+      "closestTraceIndex": 200,
+      "nearestRootIndex": 214,
+      "rootwardGapPx": 27.01907173522687,
+      "visibleLengthPx": 200.00000000000017,
+      "lifts": [
+        {
+          "pixel": [
+            364.769090190972,
+            141.84497644942047
+          ],
+          "requestedClearance": 0.03895433749121439,
+          "targetClearance": 0.03895433749121439,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04735594841147681,
+          "point": {
+            "x": -0.05978235587883244,
+            "y": 0.7390954323547606,
+            "z": -0.17582267327911252
+          },
+          "clearance": 0.03895433838943379,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 2.842170943040401e-14
+        },
+        {
+          "pixel": [
+            399.26949162526176,
+            193.35927543522746
+          ],
+          "requestedClearance": 0.04693631737340869,
+          "targetClearance": 0.04693631737340869,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04735594841147681,
+          "point": {
+            "x": -0.12138702865321709,
+            "y": 0.6622888198259569,
+            "z": -0.24824264384172526
+          },
+          "clearance": 0.04693631782620322,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 1.0247593068766007e-13
+        },
+        {
+          "pixel": [
+            390.8741752937405,
+            257.2370330288945
+          ],
+          "requestedClearance": 0.03658370172722523,
+          "targetClearance": 0.03658370172722523,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04735594841147681,
+          "point": {
+            "x": -0.10574158591964943,
+            "y": 0.5595852948467902,
+            "z": -0.29869765302415674
+          },
+          "clearance": 0.036583702422979175,
+          "bracketWidth": 7.152556880107852e-10,
+          "reprojectionPx": 5.684341886080802e-14
+        },
+        {
+          "pixel": [
+            347,
+            306
+          ],
+          "requestedClearance": 0.0299410978114055,
+          "targetClearance": 0.0299410978114055,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04735594841147681,
+          "point": {
+            "x": -0.026956460244302097,
+            "y": 0.47978617124556666,
+            "z": -0.329486237442448
+          },
+          "clearance": 0.029941098320210476,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 5.684341886080802e-14
+        }
+      ]
+    },
+    {
+      "guideId": "back_8",
+      "strokeId": "back_boundary_15",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 196,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim.",
+      "rootPixel": [
+        347.9861521801977,
+        131.42164251714792
+      ],
+      "closestTraceIndex": 196,
+      "nearestRootIndex": 209,
+      "rootwardGapPx": 17.76374718658787,
+      "visibleLengthPx": 196.00000000000043,
+      "lifts": [
+        {
+          "pixel": [
+            365.3640770629486,
+            135.1038213393231
+          ],
+          "requestedClearance": 0.03710236286423043,
+          "targetClearance": 0.03710236286423043,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.0429535640718424,
+          "point": {
+            "x": -0.06111422091155512,
+            "y": 0.7464472652144286,
+            "z": -0.15296777397498154
+          },
+          "clearance": 0.037102363002674686,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 2.842170943040401e-14
+        },
+        {
+          "pixel": [
+            405.49010846291026,
+            179.43442513053498
+          ],
+          "requestedClearance": 0.0429535640718424,
+          "targetClearance": 0.0429535640718424,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.0429535640718424,
+          "point": {
+            "x": -0.13322267557014908,
+            "y": 0.6808908333920215,
+            "z": -0.22011697470275174
+          },
+          "clearance": 0.0429535641411989,
+          "bracketWidth": 7.152556880107852e-10,
+          "reprojectionPx": 8.038873388460929e-14
+        },
+        {
+          "pixel": [
+            408.11903956694925,
+            242.60967364140686
+          ],
+          "requestedClearance": 0.036891006142373554,
+          "targetClearance": 0.036891006142373554,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.0429535640718424,
+          "point": {
+            "x": -0.13709576219559155,
+            "y": 0.5807741729720753,
+            "z": -0.2783769808909792
+          },
+          "clearance": 0.03689100682871524,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 8.526512829121202e-14
+        },
+        {
+          "pixel": [
+            374,
+            297
+          ],
+          "requestedClearance": 0.028827037341040564,
+          "targetClearance": 0.028827037341040564,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.0429535640718424,
+          "point": {
+            "x": -0.075406084415909,
+            "y": 0.49328535961667297,
+            "z": -0.31944722759542826
+          },
+          "clearance": 0.028827038162550365,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 5.684341886080802e-14
+        }
+      ]
+    },
+    {
+      "guideId": "back_9",
+      "strokeId": "back_boundary_17",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 196,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim.",
+      "rootPixel": [
+        363.04325567531373,
+        135.81886670408701
+      ],
+      "closestTraceIndex": 196,
+      "nearestRootIndex": 200,
+      "rootwardGapPx": 4.0389314056160295,
+      "visibleLengthPx": 196.00000000000003,
+      "lifts": [
+        {
+          "pixel": [
+            366.4010276959071,
+            133.5742433599618
+          ],
+          "requestedClearance": 0.03806755497390404,
+          "targetClearance": 0.03806755497390404,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04184766003347014,
+          "point": {
+            "x": -0.0630449887682435,
+            "y": 0.7485419702031456,
+            "z": -0.14972587973427792
+          },
+          "clearance": 0.03806755503624257,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 1.2710574864626038e-13
+        },
+        {
+          "pixel": [
+            417.84770090410893,
+            169.06986042262093
+          ],
+          "requestedClearance": 0.041317723169888736,
+          "targetClearance": 0.041317723169888736,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04184766003347014,
+          "point": {
+            "x": -0.15661085513048342,
+            "y": 0.6917213483189325,
+            "z": -0.18514293953582972
+          },
+          "clearance": 0.041317723422063,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 0
+        },
+        {
+          "pixel": [
+            432.9349946873159,
+            227.4542434254958
+          ],
+          "requestedClearance": 0.02809151105035584,
+          "targetClearance": 0.02809151105035584,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04184766003347014,
+          "point": {
+            "x": -0.1835103315530175,
+            "y": 0.5953208809362899,
+            "z": -0.22682937805228853
+          },
+          "clearance": 0.028091511876597024,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 0
+        },
+        {
+          "pixel": [
+            407,
+            287
+          ],
+          "requestedClearance": 0.01947213864352062,
+          "targetClearance": 0.01947213864352062,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04184766003347014,
+          "point": {
+            "x": -0.13549095099874583,
+            "y": 0.5016438521907083,
+            "z": -0.28367487069784136
+          },
+          "clearance": 0.01947213867427695,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 5.684341886080802e-14
+        }
+      ]
+    },
+    {
+      "guideId": "back_10",
+      "strokeId": "back_boundary_18",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 194,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim.",
+      "rootPixel": [
+        369.48592958896126,
+        131.97276967436326
+      ],
+      "closestTraceIndex": 194,
+      "nearestRootIndex": 191,
+      "rootwardGapPx": 3.6419717381828427,
+      "visibleLengthPx": 194.00000000000023,
+      "lifts": [
+        {
+          "pixel": [
+            366.15635109961454,
+            133.44852887728297
+          ],
+          "requestedClearance": 0.03574602130516735,
+          "targetClearance": 0.03574602130516735,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.03956367005819106,
+          "point": {
+            "x": -0.0626534079496247,
+            "y": 0.7478206083042922,
+            "z": -0.14524456030428062
+          },
+          "clearance": 0.03574602160663743,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 1.5305558938321453e-13
+        },
+        {
+          "pixel": [
+            418.24622791195395,
+            167.28309831142076
+          ],
+          "requestedClearance": 0.037472979852514354,
+          "targetClearance": 0.037472979852514354,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.03956367005819106,
+          "point": {
+            "x": -0.1576616743178855,
+            "y": 0.6925803597681678,
+            "z": -0.17452508007594536
+          },
+          "clearance": 0.0374729799634906,
+          "bracketWidth": 7.152556880107852e-10,
+          "reprojectionPx": 0
+        },
+        {
+          "pixel": [
+            441.03388566186635,
+            223.8562265288553
+          ],
+          "requestedClearance": 0.026130980407131337,
+          "targetClearance": 0.026130980407131337,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.03956367005819106,
+          "point": {
+            "x": -0.1989698995587671,
+            "y": 0.5971330167470307,
+            "z": -0.20763081786789123
+          },
+          "clearance": 0.02613098078691098,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 5.684341886080802e-14
+        },
+        {
+          "pixel": [
+            422,
+            285
+          ],
+          "requestedClearance": 0.017395202360654848,
+          "targetClearance": 0.017395202360654848,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.03956367005819106,
+          "point": {
+            "x": -0.16327486597447818,
+            "y": 0.4995876598075335,
+            "z": -0.262656088064797
+          },
+          "clearance": 0.017395202468186703,
+          "bracketWidth": 7.152556880107852e-10,
+          "reprojectionPx": 8.038873388460929e-14
+        }
+      ]
+    },
+    {
+      "guideId": "back_11",
+      "strokeId": "back_boundary_19",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 189,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim.",
+      "rootPixel": [
+        371.6577530532715,
+        127.1070226550299
+      ],
+      "closestTraceIndex": 189,
+      "nearestRootIndex": 185,
+      "rootwardGapPx": 7.9373048153073915,
+      "visibleLengthPx": 188.99999999999991,
+      "lifts": [
+        {
+          "pixel": [
+            366.71419962330276,
+            133.31686059302362
+          ],
+          "requestedClearance": 0.03579216858401717,
+          "targetClearance": 0.03579216858401717,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.03952935626630442,
+          "point": {
+            "x": -0.06368265975968124,
+            "y": 0.7479375465373714,
+            "z": -0.14466474093569745
+          },
+          "clearance": 0.03579216872657532,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 5.684341886080802e-14
+        },
+        {
+          "pixel": [
+            421.0842464960096,
+            162.00335995518512
+          ],
+          "requestedClearance": 0.03739814430883946,
+          "targetClearance": 0.03739814430883946,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.03952935626630442,
+          "point": {
+            "x": -0.1632889647580928,
+            "y": 0.6987840708581198,
+            "z": -0.15923075425605182
+          },
+          "clearance": 0.037398144736831514,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 1.0247593068766007e-13
+        },
+        {
+          "pixel": [
+            451.0075212955009,
+            214.25698167064007
+          ],
+          "requestedClearance": 0.023287976326217413,
+          "targetClearance": 0.023287976326217413,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.03952935626630442,
+          "point": {
+            "x": -0.21872870896036098,
+            "y": 0.6053419463518587,
+            "z": -0.16928658790072715
+          },
+          "clearance": 0.023287976946018658,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 1.1368683772161603e-13
+        },
+        {
+          "pixel": [
+            438,
+            275
+          ],
+          "requestedClearance": 0.014001,
+          "targetClearance": 0.014001,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.03952935626630442,
+          "point": {
+            "x": -0.1935093282409778,
+            "y": 0.5087360999221824,
+            "z": -0.2285226988968465
+          },
+          "clearance": 0.014001000185785425,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 5.684341886080802e-14
+        }
+      ]
+    },
+    {
+      "guideId": "back_12",
+      "strokeId": "back_boundary_20",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 195,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim.",
+      "rootPixel": [
+        385.59899938448615,
+        129.3137705175657
+      ],
+      "closestTraceIndex": 195,
+      "nearestRootIndex": 178,
+      "rootwardGapPx": 18.614018931493312,
+      "visibleLengthPx": 195.00000000000014,
+      "lifts": [
+        {
+          "pixel": [
+            367.1990420380408,
+            132.1286009620121
+          ],
+          "requestedClearance": 0.035523071542060504,
+          "targetClearance": 0.035523071542060504,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.038038589703871334,
+          "point": {
+            "x": -0.06462016220606782,
+            "y": 0.7492068918737039,
+            "z": -0.14043263629392558
+          },
+          "clearance": 0.03552307163765112,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 8.038873388460929e-14
+        },
+        {
+          "pixel": [
+            427.81715543579725,
+            153.63305299907609
+          ],
+          "requestedClearance": 0.03606236833305824,
+          "targetClearance": 0.03606236833305824,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.038038589703871334,
+          "point": {
+            "x": -0.17683192255804303,
+            "y": 0.7060065658203489,
+            "z": -0.12260497361538752
+          },
+          "clearance": 0.036062368368924,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 5.684341886080802e-14
+        },
+        {
+          "pixel": [
+            461.5250203994544,
+            207.86323783484215
+          ],
+          "requestedClearance": 0.0206359993770443,
+          "targetClearance": 0.0206359993770443,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.038038589703871334,
+          "point": {
+            "x": -0.24063934643822948,
+            "y": 0.6039545799252042,
+            "z": -0.11469005809991235
+          },
+          "clearance": 0.02063599941748643,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 2.842170943040401e-14
+        },
+        {
+          "pixel": [
+            454,
+            271
+          ],
+          "requestedClearance": 0.014001,
+          "targetClearance": 0.014001,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.038038589703871334,
+          "point": {
+            "x": -0.22425355740466354,
+            "y": 0.5069482822215269,
+            "z": -0.19410631358397407
+          },
+          "clearance": 0.014001000260157725,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 0
+        }
+      ]
+    },
+    {
+      "guideId": "back_13",
+      "strokeId": "back_boundary_21",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 192,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim.",
+      "rootPixel": [
+        382.3717444424393,
+        124.99174188551721
+      ],
+      "closestTraceIndex": 192,
+      "nearestRootIndex": 181,
+      "rootwardGapPx": 11.843036775829823,
+      "visibleLengthPx": 191.99999999999974,
+      "lifts": [
+        {
+          "pixel": [
+            371.12158397743787,
+            128.69193236512447
+          ],
+          "requestedClearance": 0.03610356974011502,
+          "targetClearance": 0.03610356974011502,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04022440985718494,
+          "point": {
+            "x": -0.07198170005243484,
+            "y": 0.7527772189836347,
+            "z": -0.12762241953462727
+          },
+          "clearance": 0.03610356976637976,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 5.684341886080802e-14
+        },
+        {
+          "pixel": [
+            430.8536863589116,
+            147.11801211644325
+          ],
+          "requestedClearance": 0.04022440985718494,
+          "targetClearance": 0.04022440985718494,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04022440985718494,
+          "point": {
+            "x": -0.18303258636463082,
+            "y": 0.713897064998348,
+            "z": -0.10386407482700027
+          },
+          "clearance": 0.04022440991464343,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 1.2710574864626038e-13
+        },
+        {
+          "pixel": [
+            467.7819616858915,
+            198.29088983461168
+          ],
+          "requestedClearance": 0.028571202503202442,
+          "targetClearance": 0.028571202503202442,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04022440985718494,
+          "point": {
+            "x": -0.2536671040925932,
+            "y": 0.6143485099135644,
+            "z": -0.08352853855934261
+          },
+          "clearance": 0.028571202707227537,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 8.038873388460929e-14
+        },
+        {
+          "pixel": [
+            470,
+            259
+          ],
+          "requestedClearance": 0.018698110493475705,
+          "targetClearance": 0.018698110493475705,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04022440985718494,
+          "point": {
+            "x": -0.25665361303558043,
+            "y": 0.5131264222644745,
+            "z": -0.1327498928682654
+          },
+          "clearance": 0.018698110582709464,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 8.038873388460929e-14
+        }
+      ]
+    }
+  ],
+  "depthProvenance": "Known bound-head surface plus original per-control clearance, single-view artist assignment. Secondary views were not fitted. No claim of triangulated depth.",
+  "numericalResolution": {
+    "march": 0.006,
+    "bracket": 9.313225746154785e-10,
+    "clearanceCushion": 0.000001
+  },
+  "candidateSha256": "ee26771915e08527957c571eeb1d2b2d571e618c3f6e6ecee5a807ed83bf22a9"
+}

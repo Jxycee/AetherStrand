@@ -1,0 +1,20 @@
+{
+  "preset": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutRearFittedWip.json",
+  "projectionReport": "work/guide-fit/registration-01/cameras-and-guides.json",
+  "strokesFile": "work/guide-fit/center-clump-authoring-01/stroke-observation.json",
+  "inputs": {
+    "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutRearFittedWip.json": "a6a8357b58d0dbe21f71eec5b7841c444602afb228b38abccb21c3641e056e43",
+    "work/guide-fit/registration-01/cameras-and-guides.json": "61f187e39208d3b57a8194932964ff6b1e0484b708e47ea35ab23df4e69c2629",
+    "work/guide-fit/center-clump-authoring-01/stroke-observation.json": "45bbaf1d04ec206238c2b3a20580bcdf27cd6ff3774317bdea7761bb332108de"
+  },
+  "primaryView": "back",
+  "assignments": [
+    {
+      "guideId": "crown_bridge_0",
+      "strokeId": "back_center_clump",
+      "visibleEndIndex": 5,
+      "observation": "Explicit artist central-clump path, rootward to tipward: [[338, 145], [347, 172], [351, 204], [347, 239], [337, 269], [334, 296]]. It fills between the two fitted enclosing paths; does not move root/width/layer or other guides."
+    }
+  ],
+  "reason": "One fixed guide extension after opaque-atlas geometry diagnosis and reference overlay. No width/count/layer sweep, reference or threshold change."
+}

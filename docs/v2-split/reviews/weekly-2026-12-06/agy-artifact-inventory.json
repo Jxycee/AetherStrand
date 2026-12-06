@@ -1,0 +1,39 @@
+{
+  "status": "Artifact existence and GLB container metadata only; no independent Blender/Unity/rig or visual acceptance",
+  "root": "C:\\Users\\jayce\\.gemini\\antigravity\\scratch\\tobin_character",
+  "files": [
+    {
+      "path": "tobin_aaa_v4.blend",
+      "bytes": 58687552,
+      "sha256": "ac1ce6f827253bb989e7a10f692b2689e0752b615f120bfa82260384b69cb418"
+    },
+    {
+      "path": "exports/tobin_final_polished_rigged_unity.glb",
+      "bytes": 297551616,
+      "sha256": "a643ad654c0afa0a896fff11274ff421c80cdf954d2e46b7008ab27b003a0744",
+      "meshes": 9,
+      "skins": 1,
+      "animations": 0,
+      "triangles": 92996
+    },
+    {
+      "path": "exports/tobin_final_polished_rigged_unity.fbx",
+      "bytes": 239992364,
+      "sha256": "3fbba82e6818d1557dc3ceb100a3b4b9bd9656051de524126040dcddfde6c2fa"
+    },
+    {
+      "path": "exports/tobin_aaa_lod1.glb",
+      "bytes": 293078732,
+      "sha256": "1afda4ee21dae4c091f38fa3b2190322bfa4245a2c48f2d937aa413647e6f25c",
+      "meshes": 9,
+      "skins": 1,
+      "animations": 0,
+      "triangles": 40796
+    },
+    {
+      "path": "scripts/swarm_integrate_and_qa.py",
+      "bytes": 32489,
+      "sha256": "1f17267e292af0b95cbe710e72ae15000be7004e28a8c9b17b050effaf1a5c0c"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "preset": "work/guide-fit/center-clump-lift-01/candidate.json",
+  "liftPlan": "work/guide-fit/center-clump-authoring-01/lift-plan.json",
+  "liftReport": "work/guide-fit/center-clump-lift-01/lift-report.json",
+  "options": {
+    "samplesPerSpan": 10,
+    "strokeSamples": 128,
+    "maxIterations": 55,
+    "finiteDifference": 1e-05,
+    "initialDamping": 1,
+    "stepTolerance": 1e-07,
+    "rankTolerance": 1e-07,
+    "priorWeight": 0.01
+  },
+  "reason": "Same surface-constrained numerical settings as the twelve-path fit, one declared central clump. No extra fitted/validation observation or changed depth prior.",
+  "inputs": {
+    "work/guide-fit/center-clump-lift-01/candidate.json": "8a6f02b1ee3df06ad70c829100816338263a6cfa1aa1ad96bcb50feb458fc66d",
+    "work/guide-fit/center-clump-authoring-01/lift-plan.json": "fd673fd68527058a8a0fca9e43077bbfab0d82244509e511f447c2650598080a",
+    "work/guide-fit/center-clump-lift-01/lift-report.json": "34ee342c2408fc5c4cadc20ab9526bedc2690abcc6d4b42fb659e9626f231ec6"
+  }
+}

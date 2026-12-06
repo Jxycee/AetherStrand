@@ -1,0 +1,18 @@
+{
+  "input": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideProfiles/HimeCurtainGuideProfile.json",
+  "inputSha256": "61eb0f88068885f2ad6d26ebad025caef3768016bc42455eb19805875bc87515",
+  "output": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/HimeNoLegacyStackWip.json",
+  "outputSha256": "6057a3fb57c8729305ff96a8cf46129035c26b4b302f21d0aece306d8559dbcf",
+  "removed": {
+    "perArc": 0.4,
+    "max": 0.04
+  },
+  "unchanged": {
+    "guideCount": 29,
+    "guideData": true,
+    "seed": 20261201,
+    "allOtherPresetValues": true
+  },
+  "hypothesis": "Legacy point-2 arc-sink still shapes retained fade curves in guide profiles. Test its absence as one fixed data control after stage tracing, without changing any card layer, guide, width, count, compiler or frozen guard.",
+  "prediction": "The three-seed inherited fade-child kink falls without moving authored main paths or raw interiors. Full style/coverage and second-style results remain separate gates; any remaining guard failure is retained."
+}

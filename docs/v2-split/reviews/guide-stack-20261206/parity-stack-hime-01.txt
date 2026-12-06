@@ -1,0 +1,658 @@
+ OK  cardWeights.nape.bones             max 0.000000e+0; outside=0
+ OK  cardWeights.nape.weights           max 0.000000e+0; outside=0
+ OK  cardWeights.nape.expectedBones     max 0.000000e+0; outside=0
+ OK  cardWeights.nape.expectedWeights   max 1.110223e-16 at 0 (TS=8.800000e-1, C#=8.800000e-1); outside=0
+ OK  cardWeights.headOnly.bones         max 0.000000e+0; outside=0
+ OK  cardWeights.headOnly.weights       max 0.000000e+0; outside=0
+ OK  cardWeights.headOnly.expectedBones max 0.000000e+0; outside=0
+ OK  cardWeights.headOnly.expectedWeights max 0.000000e+0; outside=0
+ OK  cardWeights.mainLock.bones         max 0.000000e+0; outside=0
+ OK  cardWeights.mainLock.weights       max 0.000000e+0; outside=0
+ OK  cardWeights.mainLock.expectedBones max 0.000000e+0; outside=0
+ OK  cardWeights.mainLock.expectedWeights max 0.000000e+0; outside=0
+ OK  cardWeights.triangleCorner.bones   max 0.000000e+0; outside=0
+ OK  cardWeights.triangleCorner.weights max 0.000000e+0; outside=0
+ OK  cardWeights.triangleCorner.expectedBones max 0.000000e+0; outside=0
+ OK  cardWeights.triangleCorner.expectedWeights max 0.000000e+0; outside=0
+ OK  cardWeights.topFour.bones          max 0.000000e+0; outside=0
+ OK  cardWeights.topFour.weights        max 0.000000e+0; outside=0
+ OK  cardWeights.topFour.expectedBones  max 0.000000e+0; outside=0
+ OK  cardWeights.topFour.expectedWeights max 0.000000e+0; outside=0
+Preset guide_layout_nobleHime (seed 20261201)
+Float32 epsilon budget 9.5367e-7; counts, topology and IDs exact.
+Bridson roots TS=277 C#=277 (ordered comparison)
+ OK  roots.count                        max 0.000000e+0; outside=0
+ OK  roots.hairlineRow                  max 0.000000e+0; outside=0
+ OK  roots.weightedArea                 max 0.000000e+0; outside=0
+ OK  roots.u                            max 2.775558e-16 at 143 (TS=4.749206e-1, C#=4.749206e-1); outside=0
+ OK  roots.v                            max 1.443290e-15 at 142 (TS=3.121211e-1, C#=3.121211e-1); outside=0
+ OK  roots.radius                       max 1.026956e-15 at 143 (TS=6.315414e-2, C#=6.315414e-2); outside=0
+ OK  roots.position.x                   max 4.579670e-16 at 143 (TS=-3.755131e-2, C#=-3.755131e-2); outside=0
+ OK  roots.position.y                   max 8.881784e-16 at 142 (TS=4.705103e-1, C#=4.705103e-1); outside=0
+ OK  roots.position.z                   max 4.302114e-16 at 172 (TS=-2.377313e-2, C#=-2.377313e-2); outside=0
+Nearest-neighbor spacing (min/mean/max in preset units, cv = stddev / mean)
+  TS {"min":0.007117235004208736,"mean":0.03805422313981992,"max":0.06827246453048433,"cv":0.20471351285584852}
+  C# {"min":0.007117235004208141,"mean":0.038054223139819925,"max":0.06827246453048434,"cv":0.20471351285584818}
+ OK  roots.spacing.min                  max 5.950102e-16 at 0 (TS=7.117235e-3, C#=7.117235e-3); outside=0
+ OK  roots.spacing.mean                 max 6.938894e-18 at 0 (TS=3.805422e-2, C#=3.805422e-2); outside=0
+ OK  roots.spacing.max                  max 1.387779e-17 at 0 (TS=6.827246e-2, C#=6.827246e-2); outside=0
+ OK  roots.spacing.cv                   max 3.330669e-16 at 0 (TS=2.047135e-1, C#=2.047135e-1); outside=0
+
+End-to-end compiler (by emitted order)
+ OK  stage.basePoints.x                 max 5.828671e-16 at 1904 (TS=2.228374e-1, C#=2.228374e-1); outside=0
+ OK  stage.basePoints.y                 max 6.022960e-15 at 1924 (TS=-1.396050e-1, C#=-1.396050e-1); outside=0
+ OK  stage.basePoints.z                 max 8.187895e-16 at 4774 (TS=4.228298e-2, C#=4.228298e-2); outside=0
+ OK  stage.modifiedPoints.x             max 5.273559e-16 at 6342 (TS=-1.399744e-1, C#=-1.399744e-1); outside=0
+ OK  stage.modifiedPoints.y             max 5.551115e-15 at 1274 (TS=-1.010153e+0, C#=-1.010153e+0); outside=0
+ OK  stage.modifiedPoints.z             max 8.049117e-16 at 4774 (TS=4.030170e-2, C#=4.030170e-2); outside=0
+ OK  stage.shellPoints.x                max 5.273559e-16 at 6342 (TS=-1.399744e-1, C#=-1.399744e-1); outside=0
+ OK  stage.shellPoints.y                max 5.551115e-15 at 1274 (TS=-1.010153e+0, C#=-1.010153e+0); outside=0
+ OK  stage.shellPoints.z                max 8.049117e-16 at 4774 (TS=4.030170e-2, C#=4.030170e-2); outside=0
+ OK  compile.stats.guideCount           max 0.000000e+0; outside=0
+ OK  compile.stats.vertexCount          max 0.000000e+0; outside=0
+ OK  compile.stats.triangleCount        max 0.000000e+0; outside=0
+ OK  compile.stats.shellClampedPoints   max 0.000000e+0; outside=0
+ OK  compile.stats.sdfPushedPoints      max 0.000000e+0; outside=0
+ OK  compile.stats.minControlPointSdf   max 0.000000e+0; outside=0
+ OK  compile.stats.minVertexSdf         max 6.938894e-18 at 0 (TS=9.718707e-3, C#=9.718707e-3); outside=0
+ OK  compile.stats.maxBishopNormalStepDeg max 3.197442e-13 at 0 (TS=3.038090e+1, C#=3.038090e+1); outside=0
+  Compiler max Bishop normal step (degrees) TS=30.380902716461215 C#=30.380902716460895
+ OK  compile.guide.rootUv.x             max 0.000000e+0; outside=0
+ OK  compile.guide.rootUv.y             max 0.000000e+0; outside=0
+ OK  compile.guide.hairlineRow          max 0.000000e+0; outside=0
+ OK  compile.guide.rootNormal.x         max 1.110223e-16 at 9 (TS=-5.836755e-1, C#=-5.836755e-1); outside=0
+ OK  compile.guide.rootNormal.y         max 2.220446e-16 at 30 (TS=9.657045e-1, C#=9.657045e-1); outside=0
+ OK  compile.guide.rootNormal.z         max 2.220446e-16 at 0 (TS=8.972698e-1, C#=8.972698e-1); outside=0
+ OK  compile.guide.seed                 max 0.000000e+0; outside=0
+ OK  compile.guide.targetLength         max 2.220446e-16 at 30 (TS=1.503336e+0, C#=1.503336e+0); outside=0
+ OK  compile.guide.clumpDensity         max 0.000000e+0; outside=0
+ OK  compile.guide.points.x             max 1.665335e-16 at 606 (TS=2.587059e-1, C#=2.587059e-1); outside=0
+ OK  compile.guide.points.y             max 2.775558e-16 at 518 (TS=-3.269529e-1, C#=-3.269529e-1); outside=0
+ OK  compile.guide.points.z             max 1.665335e-16 at 790 (TS=-4.225695e-1, C#=-4.225695e-1); outside=0
+ OK  compile.frames.frames per curve    max 0.000000e+0; outside=0
+ OK  compile.frames.tangent.x           max 3.713696e-14 at 3848 (TS=-4.497133e-1, C#=-4.497133e-1); outside=0
+ OK  compile.frames.tangent.y           max 2.448042e-14 at 5977 (TS=-1.914280e-1, C#=-1.914280e-1); outside=0
+ OK  compile.frames.tangent.z           max 1.609823e-14 at 3848 (TS=5.983546e-1, C#=5.983546e-1); outside=0
+ OK  compile.frames.normal.x            max 2.420286e-14 at 3848 (TS=-8.193495e-1, C#=-8.193495e-1); outside=0
+ OK  compile.frames.normal.y            max 3.441691e-14 at 3848 (TS=5.729733e-1, C#=5.729733e-1); outside=0
+ OK  compile.frames.normal.z            max 2.398082e-14 at 6030 (TS=4.227434e-1, C#=4.227434e-1); outside=0
+ OK  compile.frames.binormal.x          max 1.250389e-14 at 4704 (TS=5.830920e-2, C#=5.830920e-2); outside=0
+ OK  compile.frames.binormal.y          max 2.625677e-14 at 3848 (TS=-4.816346e-1, C#=-4.816346e-1); outside=0
+ OK  compile.frames.binormal.z          max 1.545986e-14 at 4702 (TS=-8.656270e-2, C#=-8.656270e-2); outside=0
+ OK  compile.frames.maxStep TS          max 0.000000e+0; outside=0
+ OK  compile.frames.maxStep C#          max 0.000000e+0; outside=0
+  compile.mesh card counts TS=305 C#=305
+ OK  compile.mesh.cards                 max 0.000000e+0; outside=0
+  compile.mesh layer 1 card counts TS=247 C#=247
+ OK  compile.mesh.cards layer 1         max 0.000000e+0; outside=0
+  compile.mesh layer 0 card counts TS=58 C#=58
+ OK  compile.mesh.cards layer 0         max 0.000000e+0; outside=0
+ OK  compile.mesh.vertices              max 0.000000e+0; outside=0
+ OK  compile.mesh.indices               max 0.000000e+0; outside=0
+ OK  compile.mesh.positions.x           max 1.489563e-8 at 15103 (TS=-2.880833e-1, C#=-2.880833e-1); outside=0
+ OK  compile.mesh.positions.y           max 2.979584e-8 at 19255 (TS=7.220532e-1, C#=7.220532e-1); outside=0
+ OK  compile.mesh.positions.z           max 2.978973e-8 at 13305 (TS=-5.822393e-1, C#=-5.822393e-1); outside=0
+ OK  compile.mesh.normals.x             max 2.980042e-8 at 8481 (TS=9.577730e-1, C#=9.577730e-1); outside=0
+ OK  compile.mesh.normals.y             max 2.980118e-8 at 3031 (TS=7.815862e-1, C#=7.815862e-1); outside=0
+ OK  compile.mesh.normals.z             max 2.980194e-8 at 1157 (TS=7.943829e-1, C#=7.943829e-1); outside=0
+ OK  compile.mesh.tangents.x            max 2.977219e-8 at 9788 (TS=9.078134e-1, C#=9.078134e-1); outside=0
+ OK  compile.mesh.tangents.y            max 2.979889e-8 at 6900 (TS=-9.853836e-1, C#=-9.853836e-1); outside=0
+ OK  compile.mesh.tangents.z            max 2.977142e-8 at 20530 (TS=-7.512649e-1, C#=-7.512649e-1); outside=0
+ OK  compile.mesh.tangents.w            max 0.000000e+0; outside=0
+ OK  compile.mesh.uv0.x                 max 5.531311e-9 at 2 (TS=6.667000e-1, C#=6.667000e-1); outside=0
+ OK  compile.mesh.uv0.y                 max 2.979660e-8 at 17412 (TS=8.498815e-1, C#=8.498815e-1); outside=0
+ OK  compile.mesh.uv0.z                 max 2.979965e-8 at 22080 (TS=6.153678e-1, C#=6.153678e-1); outside=0
+ OK  compile.mesh.uv0.w                 max 0.000000e+0; outside=0
+ OK  compile.mesh.uv1.x                 max 2.870407e-8 at 22024 (TS=9.638184e-1, C#=9.638184e-1); outside=0
+ OK  compile.mesh.uv1.y                 max 2.978516e-8 at 19876 (TS=7.449570e-1, C#=7.449570e-1); outside=0
+ OK  compile.mesh.uv1.z                 max 0.000000e+0; outside=0
+ OK  compile.mesh.uv1.w                 max 2.973404e-8 at 10876 (TS=8.742266e-1, C#=8.742266e-1); outside=0
+ OK  compile.mesh.uv2.x                 max 2.979813e-8 at 2642 (TS=9.100869e-1, C#=9.100869e-1); outside=0
+ OK  compile.mesh.uv2.y                 max 2.980042e-8 at 12165 (TS=-8.874605e-1, C#=-8.874605e-1); outside=0
+ OK  compile.mesh.uv2.z                 max 2.980118e-8 at 6017 (TS=7.731013e-1, C#=7.731013e-1); outside=0
+ OK  compile.mesh.uv2.w                 max 2.979889e-8 at 20364 (TS=8.994461e-1, C#=8.994461e-1); outside=0
+ OK  compile.mesh.uv3.x                 max 0.000000e+0; outside=0
+ OK  compile.mesh.uv3.y                 max 0.000000e+0; outside=0
+ OK  compile.mesh.uv3.z                 max 0.000000e+0; outside=0
+ OK  compile.mesh.uv3.w                 max 0.000000e+0; outside=0
+ OK  compile.mesh.colors.r              max 0.000000e+0; outside=0
+ OK  compile.mesh.colors.g              max 0.000000e+0; outside=0
+ OK  compile.mesh.colors.b              max 0.000000e+0; outside=0
+ OK  compile.mesh.colors.a              max 2.979660e-8 at 17412 (TS=8.498815e-1, C#=8.498815e-1); outside=0
+ OK  compile.winding TS MainLocks: 28591 facing, 209 degenerate, 0 against or orthogonal
+ OK  compile.winding TS InnerMass: 2032 facing, 0 degenerate, 0 against or orthogonal
+ OK  compile.winding C# MainLocks: 28591 facing, 209 degenerate, 0 against or orthogonal
+ OK  compile.winding C# InnerMass: 2032 facing, 0 degenerate, 0 against or orthogonal
+
+Card LODs (preset and fadeLayFlat)
+ OK  compile.ranks                      max 0.000000e+0; outside=0
+ OK  compile.keepFractions              max 0.000000e+0; outside=0
+ OK  compile.lod0.cardIndices           max 0.000000e+0; outside=0
+ OK  compile.lod0.widthLayers           max 0.000000e+0; outside=0
+ OK  compile.lod0.widthScales           max 0.000000e+0; outside=0
+  compile.lod0.mesh card counts TS=305 C#=305
+ OK  compile.lod0.mesh.cards            max 0.000000e+0; outside=0
+  compile.lod0.mesh layer 1 card counts TS=247 C#=247
+ OK  compile.lod0.mesh.cards layer 1    max 0.000000e+0; outside=0
+  compile.lod0.mesh layer 0 card counts TS=58 C#=58
+ OK  compile.lod0.mesh.cards layer 0    max 0.000000e+0; outside=0
+ OK  compile.lod0.mesh.vertices         max 0.000000e+0; outside=0
+ OK  compile.lod0.mesh.indices          max 0.000000e+0; outside=0
+ OK  compile.lod0.mesh.positions.x      max 1.489563e-8 at 15103 (TS=-2.880833e-1, C#=-2.880833e-1); outside=0
+ OK  compile.lod0.mesh.positions.y      max 2.979584e-8 at 19255 (TS=7.220532e-1, C#=7.220532e-1); outside=0
+ OK  compile.lod0.mesh.positions.z      max 2.978973e-8 at 13305 (TS=-5.822393e-1, C#=-5.822393e-1); outside=0
+ OK  compile.lod0.mesh.normals.x        max 2.980042e-8 at 8481 (TS=9.577730e-1, C#=9.577730e-1); outside=0
+ OK  compile.lod0.mesh.normals.y        max 2.980118e-8 at 3031 (TS=7.815862e-1, C#=7.815862e-1); outside=0
+ OK  compile.lod0.mesh.normals.z        max 2.980194e-8 at 1157 (TS=7.943829e-1, C#=7.943829e-1); outside=0
+ OK  compile.lod0.mesh.tangents.x       max 2.977219e-8 at 9788 (TS=9.078134e-1, C#=9.078134e-1); outside=0
+ OK  compile.lod0.mesh.tangents.y       max 2.979889e-8 at 6900 (TS=-9.853836e-1, C#=-9.853836e-1); outside=0
+ OK  compile.lod0.mesh.tangents.z       max 2.977142e-8 at 20530 (TS=-7.512649e-1, C#=-7.512649e-1); outside=0
+ OK  compile.lod0.mesh.tangents.w       max 0.000000e+0; outside=0
+ OK  compile.lod0.mesh.uv0.x            max 5.531311e-9 at 2 (TS=6.667000e-1, C#=6.667000e-1); outside=0
+ OK  compile.lod0.mesh.uv0.y            max 2.979660e-8 at 17412 (TS=8.498815e-1, C#=8.498815e-1); outside=0
+ OK  compile.lod0.mesh.uv0.z            max 2.979965e-8 at 22080 (TS=6.153678e-1, C#=6.153678e-1); outside=0
+ OK  compile.lod0.mesh.uv0.w            max 0.000000e+0; outside=0
+ OK  compile.lod0.mesh.uv1.x            max 2.870407e-8 at 22024 (TS=9.638184e-1, C#=9.638184e-1); outside=0
+ OK  compile.lod0.mesh.uv1.y            max 2.978516e-8 at 19876 (TS=7.449570e-1, C#=7.449570e-1); outside=0
+ OK  compile.lod0.mesh.uv1.z            max 0.000000e+0; outside=0
+ OK  compile.lod0.mesh.uv1.w            max 2.973404e-8 at 10876 (TS=8.742266e-1, C#=8.742266e-1); outside=0
+ OK  compile.lod0.mesh.uv2.x            max 2.979813e-8 at 2642 (TS=9.100869e-1, C#=9.100869e-1); outside=0
+ OK  compile.lod0.mesh.uv2.y            max 2.980042e-8 at 12165 (TS=-8.874605e-1, C#=-8.874605e-1); outside=0
+ OK  compile.lod0.mesh.uv2.z            max 2.980118e-8 at 6017 (TS=7.731013e-1, C#=7.731013e-1); outside=0
+ OK  compile.lod0.mesh.uv2.w            max 2.979889e-8 at 20364 (TS=8.994461e-1, C#=8.994461e-1); outside=0
+ OK  compile.lod0.mesh.uv3.x            max 0.000000e+0; outside=0
+ OK  compile.lod0.mesh.uv3.y            max 0.000000e+0; outside=0
+ OK  compile.lod0.mesh.uv3.z            max 0.000000e+0; outside=0
+ OK  compile.lod0.mesh.uv3.w            max 0.000000e+0; outside=0
+ OK  compile.lod0.mesh.colors.r         max 0.000000e+0; outside=0
+ OK  compile.lod0.mesh.colors.g         max 0.000000e+0; outside=0
+ OK  compile.lod0.mesh.colors.b         max 0.000000e+0; outside=0
+ OK  compile.lod0.mesh.colors.a         max 2.979660e-8 at 17412 (TS=8.498815e-1, C#=8.498815e-1); outside=0
+ OK  compile.lod1.cardIndices           max 0.000000e+0; outside=0
+ OK  compile.lod1.widthLayers           max 0.000000e+0; outside=0
+ OK  compile.lod1.widthScales           max 0.000000e+0; outside=0
+  compile.lod1.mesh card counts TS=229 C#=229
+ OK  compile.lod1.mesh.cards            max 0.000000e+0; outside=0
+  compile.lod1.mesh layer 1 card counts TS=183 C#=183
+ OK  compile.lod1.mesh.cards layer 1    max 0.000000e+0; outside=0
+  compile.lod1.mesh layer 0 card counts TS=46 C#=46
+ OK  compile.lod1.mesh.cards layer 0    max 0.000000e+0; outside=0
+ OK  compile.lod1.mesh.vertices         max 0.000000e+0; outside=0
+ OK  compile.lod1.mesh.indices          max 0.000000e+0; outside=0
+ OK  compile.lod1.mesh.positions.x      max 1.489906e-8 at 7379 (TS=3.223003e-1, C#=3.223003e-1); outside=0
+ OK  compile.lod1.mesh.positions.y      max 2.979660e-8 at 13960 (TS=6.701940e-1, C#=6.701940e-1); outside=0
+ OK  compile.lod1.mesh.positions.z      max 2.979813e-8 at 9001 (TS=-6.210244e-1, C#=-6.210244e-1); outside=0
+ OK  compile.lod1.mesh.normals.x        max 2.979660e-8 at 6790 (TS=-9.782435e-1, C#=-9.782435e-1); outside=0
+ OK  compile.lod1.mesh.normals.y        max 2.979889e-8 at 14710 (TS=9.619461e-1, C#=9.619461e-1); outside=0
+ OK  compile.lod1.mesh.normals.z        max 2.980194e-8 at 857 (TS=7.943829e-1, C#=7.943829e-1); outside=0
+ OK  compile.lod1.mesh.tangents.x       max 2.977219e-8 at 7264 (TS=9.078134e-1, C#=9.078134e-1); outside=0
+ OK  compile.lod1.mesh.tangents.y       max 2.979889e-8 at 4976 (TS=-9.853836e-1, C#=-9.853836e-1); outside=0
+ OK  compile.lod1.mesh.tangents.z       max 2.977142e-8 at 14986 (TS=-7.512649e-1, C#=-7.512649e-1); outside=0
+ OK  compile.lod1.mesh.tangents.w       max 0.000000e+0; outside=0
+ OK  compile.lod1.mesh.uv0.x            max 5.531311e-9 at 2 (TS=6.667000e-1, C#=6.667000e-1); outside=0
+ OK  compile.lod1.mesh.uv0.y            max 2.979660e-8 at 12452 (TS=8.498815e-1, C#=8.498815e-1); outside=0
+ OK  compile.lod1.mesh.uv0.z            max 2.979279e-8 at 15456 (TS=7.345725e-1, C#=7.345725e-1); outside=0
+ OK  compile.lod1.mesh.uv0.w            max 0.000000e+0; outside=0
+ OK  compile.lod1.mesh.uv1.x            max 2.870407e-8 at 16260 (TS=9.638184e-1, C#=9.638184e-1); outside=0
+ OK  compile.lod1.mesh.uv1.y            max 2.978516e-8 at 14552 (TS=7.449570e-1, C#=7.449570e-1); outside=0
+ OK  compile.lod1.mesh.uv1.z            max 0.000000e+0; outside=0
+ OK  compile.lod1.mesh.uv1.w            max 2.973404e-8 at 8100 (TS=8.742266e-1, C#=8.742266e-1); outside=0
+ OK  compile.lod1.mesh.uv2.x            max 2.979889e-8 at 13612 (TS=5.068039e-1, C#=5.068039e-1); outside=0
+ OK  compile.lod1.mesh.uv2.y            max 2.979584e-8 at 6916 (TS=-5.435718e-1, C#=-5.435718e-1); outside=0
+ OK  compile.lod1.mesh.uv2.z            max 2.980118e-8 at 4270 (TS=6.643987e-1, C#=6.643987e-1); outside=0
+ OK  compile.lod1.mesh.uv2.w            max 2.980042e-8 at 13320 (TS=9.797270e-1, C#=9.797270e-1); outside=0
+ OK  compile.lod1.mesh.uv3.x            max 0.000000e+0; outside=0
+ OK  compile.lod1.mesh.uv3.y            max 0.000000e+0; outside=0
+ OK  compile.lod1.mesh.uv3.z            max 0.000000e+0; outside=0
+ OK  compile.lod1.mesh.uv3.w            max 0.000000e+0; outside=0
+ OK  compile.lod1.mesh.colors.r         max 0.000000e+0; outside=0
+ OK  compile.lod1.mesh.colors.g         max 0.000000e+0; outside=0
+ OK  compile.lod1.mesh.colors.b         max 0.000000e+0; outside=0
+ OK  compile.lod1.mesh.colors.a         max 2.979660e-8 at 12452 (TS=8.498815e-1, C#=8.498815e-1); outside=0
+ OK  compile.lod2.cardIndices           max 0.000000e+0; outside=0
+ OK  compile.lod2.widthLayers           max 0.000000e+0; outside=0
+ OK  compile.lod2.widthScales           max 0.000000e+0; outside=0
+  compile.lod2.mesh card counts TS=152 C#=152
+ OK  compile.lod2.mesh.cards            max 0.000000e+0; outside=0
+  compile.lod2.mesh layer 1 card counts TS=119 C#=119
+ OK  compile.lod2.mesh.cards layer 1    max 0.000000e+0; outside=0
+  compile.lod2.mesh layer 0 card counts TS=33 C#=33
+ OK  compile.lod2.mesh.cards layer 0    max 0.000000e+0; outside=0
+ OK  compile.lod2.mesh.vertices         max 0.000000e+0; outside=0
+ OK  compile.lod2.mesh.indices          max 0.000000e+0; outside=0
+ OK  compile.lod2.mesh.positions.x      max 1.489792e-8 at 7711 (TS=-2.795984e-1, C#=-2.795984e-1); outside=0
+ OK  compile.lod2.mesh.positions.y      max 2.978592e-8 at 4679 (TS=5.490897e-1, C#=5.490897e-1); outside=0
+ OK  compile.lod2.mesh.positions.z      max 2.979126e-8 at 5053 (TS=-5.839791e-1, C#=-5.839791e-1); outside=0
+ OK  compile.lod2.mesh.normals.x        max 2.979660e-8 at 4942 (TS=-9.782435e-1, C#=-9.782435e-1); outside=0
+ OK  compile.lod2.mesh.normals.y        max 2.973633e-8 at 11094 (TS=8.686333e-1, C#=8.686333e-1); outside=0
+ OK  compile.lod2.mesh.normals.z        max 2.980194e-8 at 857 (TS=7.943829e-1, C#=7.943829e-1); outside=0
+ OK  compile.lod2.mesh.tangents.x       max 2.977219e-8 at 5064 (TS=9.078134e-1, C#=9.078134e-1); outside=0
+ OK  compile.lod2.mesh.tangents.y       max 2.979889e-8 at 3628 (TS=-9.853836e-1, C#=-9.853836e-1); outside=0
+ OK  compile.lod2.mesh.tangents.z       max 2.977142e-8 at 10042 (TS=-7.512649e-1, C#=-7.512649e-1); outside=0
+ OK  compile.lod2.mesh.tangents.w       max 0.000000e+0; outside=0
+ OK  compile.lod2.mesh.uv0.x            max 5.531311e-9 at 2 (TS=6.667000e-1, C#=6.667000e-1); outside=0
+ OK  compile.lod2.mesh.uv0.y            max 2.979660e-8 at 8404 (TS=8.498815e-1, C#=8.498815e-1); outside=0
+ OK  compile.lod2.mesh.uv0.z            max 2.979279e-8 at 10512 (TS=7.345725e-1, C#=7.345725e-1); outside=0
+ OK  compile.lod2.mesh.uv0.w            max 0.000000e+0; outside=0
+ OK  compile.lod2.mesh.uv1.x            max 2.812500e-8 at 600 (TS=5.812988e-1, C#=5.812988e-1); outside=0
+ OK  compile.lod2.mesh.uv1.y            max 2.978516e-8 at 9712 (TS=7.449570e-1, C#=7.449570e-1); outside=0
+ OK  compile.lod2.mesh.uv1.z            max 0.000000e+0; outside=0
+ OK  compile.lod2.mesh.uv1.w            max 2.864075e-8 at 8828 (TS=9.662430e-1, C#=9.662430e-1); outside=0
+ OK  compile.lod2.mesh.uv2.x            max 2.979355e-8 at 10306 (TS=-5.729433e-1, C#=-5.729433e-1); outside=0
+ OK  compile.lod2.mesh.uv2.y            max 2.980194e-8 at 5066 (TS=5.806171e-1, C#=5.806171e-1); outside=0
+ OK  compile.lod2.mesh.uv2.z            max 2.979431e-8 at 2303 (TS=5.414159e-1, C#=5.414159e-1); outside=0
+ OK  compile.lod2.mesh.uv2.w            max 2.980118e-8 at 6085 (TS=6.871638e-1, C#=6.871638e-1); outside=0
+ OK  compile.lod2.mesh.uv3.x            max 0.000000e+0; outside=0
+ OK  compile.lod2.mesh.uv3.y            max 0.000000e+0; outside=0
+ OK  compile.lod2.mesh.uv3.z            max 0.000000e+0; outside=0
+ OK  compile.lod2.mesh.uv3.w            max 0.000000e+0; outside=0
+ OK  compile.lod2.mesh.colors.r         max 0.000000e+0; outside=0
+ OK  compile.lod2.mesh.colors.g         max 0.000000e+0; outside=0
+ OK  compile.lod2.mesh.colors.b         max 0.000000e+0; outside=0
+ OK  compile.lod2.mesh.colors.a         max 2.979660e-8 at 8404 (TS=8.498815e-1, C#=8.498815e-1); outside=0
+ OK  compile.lod3.cardIndices           max 0.000000e+0; outside=0
+ OK  compile.lod3.widthLayers           max 0.000000e+0; outside=0
+ OK  compile.lod3.widthScales           max 0.000000e+0; outside=0
+  compile.lod3.mesh card counts TS=76 C#=76
+ OK  compile.lod3.mesh.cards            max 0.000000e+0; outside=0
+  compile.lod3.mesh layer 1 card counts TS=56 C#=56
+ OK  compile.lod3.mesh.cards layer 1    max 0.000000e+0; outside=0
+  compile.lod3.mesh layer 0 card counts TS=20 C#=20
+ OK  compile.lod3.mesh.cards layer 0    max 0.000000e+0; outside=0
+ OK  compile.lod3.mesh.vertices         max 0.000000e+0; outside=0
+ OK  compile.lod3.mesh.indices          max 0.000000e+0; outside=0
+ OK  compile.lod3.mesh.positions.x      max 1.489449e-8 at 2151 (TS=3.600180e-1, C#=3.600180e-1); outside=0
+ OK  compile.lod3.mesh.positions.y      max 2.977829e-8 at 4472 (TS=7.179977e-1, C#=7.179977e-1); outside=0
+ OK  compile.lod3.mesh.positions.z      max 2.955627e-8 at 2317 (TS=-6.035330e-1, C#=-6.035330e-1); outside=0
+ OK  compile.lod3.mesh.normals.x        max 2.977600e-8 at 60 (TS=6.092951e-1, C#=6.092951e-1); outside=0
+ OK  compile.lod3.mesh.normals.y        max 2.973633e-8 at 5144 (TS=8.686333e-1, C#=8.686333e-1); outside=0
+ OK  compile.lod3.mesh.normals.z        max 2.976608e-8 at 238 (TS=9.820005e-1, C#=9.820005e-1); outside=0
+ OK  compile.lod3.mesh.tangents.x       max 2.962036e-8 at 3744 (TS=-9.309192e-1, C#=-9.309192e-1); outside=0
+ OK  compile.lod3.mesh.tangents.y       max 2.979889e-8 at 1456 (TS=-9.853836e-1, C#=-9.853836e-1); outside=0
+ OK  compile.lod3.mesh.tangents.z       max 2.977142e-8 at 4638 (TS=-7.512649e-1, C#=-7.512649e-1); outside=0
+ OK  compile.lod3.mesh.tangents.w       max 0.000000e+0; outside=0
+ OK  compile.lod3.mesh.uv0.x            max 5.531311e-9 at 2 (TS=6.667000e-1, C#=6.667000e-1); outside=0
+ OK  compile.lod3.mesh.uv0.y            max 2.979355e-8 at 68 (TS=7.083067e-1, C#=7.083067e-1); outside=0
+ OK  compile.lod3.mesh.uv0.z            max 2.979279e-8 at 4856 (TS=7.345725e-1, C#=7.345725e-1); outside=0
+ OK  compile.lod3.mesh.uv0.w            max 0.000000e+0; outside=0
+ OK  compile.lod3.mesh.uv1.x            max 2.660446e-8 at 4506 (TS=8.118507e-1, C#=8.118507e-1); outside=0
+ OK  compile.lod3.mesh.uv1.y            max 2.978516e-8 at 4360 (TS=7.449570e-1, C#=7.449570e-1); outside=0
+ OK  compile.lod3.mesh.uv1.z            max 0.000000e+0; outside=0
+ OK  compile.lod3.mesh.uv1.w            max 2.447815e-8 at 4152 (TS=8.838022e-1, C#=8.838022e-1); outside=0
+ OK  compile.lod3.mesh.uv2.x            max 2.975845e-8 at 1495 (TS=-5.727835e-1, C#=-5.727835e-1); outside=0
+ OK  compile.lod3.mesh.uv2.y            max 2.974548e-8 at 5077 (TS=5.583646e-1, C#=5.583646e-1); outside=0
+ OK  compile.lod3.mesh.uv2.z            max 2.960129e-8 at 4366 (TS=5.304133e-1, C#=5.304133e-1); outside=0
+ OK  compile.lod3.mesh.uv2.w            max 2.977982e-8 at 1364 (TS=5.404661e-1, C#=5.404661e-1); outside=0
+ OK  compile.lod3.mesh.uv3.x            max 0.000000e+0; outside=0
+ OK  compile.lod3.mesh.uv3.y            max 0.000000e+0; outside=0
+ OK  compile.lod3.mesh.uv3.z            max 0.000000e+0; outside=0
+ OK  compile.lod3.mesh.uv3.w            max 0.000000e+0; outside=0
+ OK  compile.lod3.mesh.colors.r         max 0.000000e+0; outside=0
+ OK  compile.lod3.mesh.colors.g         max 0.000000e+0; outside=0
+ OK  compile.lod3.mesh.colors.b         max 0.000000e+0; outside=0
+ OK  compile.lod3.mesh.colors.a         max 2.979355e-8 at 68 (TS=7.083067e-1, C#=7.083067e-1); outside=0
+ OK  compile.lod4.cardIndices           max 0.000000e+0; outside=0
+ OK  compile.lod4.widthLayers           max 0.000000e+0; outside=0
+ OK  compile.lod4.widthScales           max 0.000000e+0; outside=0
+  compile.lod4.mesh card counts TS=0 C#=0
+ OK  compile.lod4.mesh.cards            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.vertices         max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.indices          max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.positions.x      max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.positions.y      max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.positions.z      max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.normals.x        max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.normals.y        max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.normals.z        max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.tangents.x       max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.tangents.y       max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.tangents.z       max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.tangents.w       max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.uv0.x            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.uv0.y            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.uv0.z            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.uv0.w            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.uv1.x            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.uv1.y            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.uv1.z            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.uv1.w            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.uv2.x            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.uv2.y            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.uv2.z            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.uv2.w            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.uv3.x            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.uv3.y            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.uv3.z            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.uv3.w            max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.colors.r         max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.colors.g         max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.colors.b         max 0.000000e+0; outside=0
+ OK  compile.lod4.mesh.colors.a         max 0.000000e+0; outside=0
+ OK  fadeLayFlat.ranks                  max 0.000000e+0; outside=0
+ OK  fadeLayFlat.keepFractions          max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod0.cardIndices       max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod0.widthLayers       max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod0.widthScales       max 0.000000e+0; outside=0
+  fadeLayFlat.lod0.mesh card counts TS=305 C#=305
+ OK  fadeLayFlat.lod0.mesh.cards        max 0.000000e+0; outside=0
+  fadeLayFlat.lod0.mesh layer 1 card counts TS=247 C#=247
+ OK  fadeLayFlat.lod0.mesh.cards layer 1 max 0.000000e+0; outside=0
+  fadeLayFlat.lod0.mesh layer 0 card counts TS=58 C#=58
+ OK  fadeLayFlat.lod0.mesh.cards layer 0 max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod0.mesh.vertices     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod0.mesh.indices      max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod0.mesh.positions.x  max 1.489563e-8 at 15103 (TS=-2.880833e-1, C#=-2.880833e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.positions.y  max 2.979584e-8 at 19255 (TS=7.220532e-1, C#=7.220532e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.positions.z  max 2.978973e-8 at 13305 (TS=-5.822393e-1, C#=-5.822393e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.normals.x    max 2.980042e-8 at 8481 (TS=9.577730e-1, C#=9.577730e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.normals.y    max 2.980118e-8 at 3031 (TS=7.815862e-1, C#=7.815862e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.normals.z    max 2.980194e-8 at 1157 (TS=7.943829e-1, C#=7.943829e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.tangents.x   max 2.977219e-8 at 9788 (TS=9.078134e-1, C#=9.078134e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.tangents.y   max 2.979889e-8 at 6900 (TS=-9.853836e-1, C#=-9.853836e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.tangents.z   max 2.977142e-8 at 20530 (TS=-7.512649e-1, C#=-7.512649e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.tangents.w   max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod0.mesh.uv0.x        max 5.531311e-9 at 2 (TS=6.667000e-1, C#=6.667000e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.uv0.y        max 2.979660e-8 at 17412 (TS=8.498815e-1, C#=8.498815e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.uv0.z        max 2.979965e-8 at 22080 (TS=6.153678e-1, C#=6.153678e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.uv0.w        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod0.mesh.uv1.x        max 2.870407e-8 at 22024 (TS=9.638184e-1, C#=9.638184e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.uv1.y        max 2.978516e-8 at 19876 (TS=7.449570e-1, C#=7.449570e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.uv1.z        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod0.mesh.uv1.w        max 2.973404e-8 at 10876 (TS=8.742266e-1, C#=8.742266e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.uv2.x        max 2.979813e-8 at 2642 (TS=9.100869e-1, C#=9.100869e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.uv2.y        max 2.980042e-8 at 12165 (TS=-8.874605e-1, C#=-8.874605e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.uv2.z        max 2.980118e-8 at 6017 (TS=7.731013e-1, C#=7.731013e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.uv2.w        max 2.979889e-8 at 20364 (TS=8.994461e-1, C#=8.994461e-1); outside=0
+ OK  fadeLayFlat.lod0.mesh.uv3.x        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod0.mesh.uv3.y        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod0.mesh.uv3.z        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod0.mesh.uv3.w        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod0.mesh.colors.r     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod0.mesh.colors.g     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod0.mesh.colors.b     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod0.mesh.colors.a     max 2.979660e-8 at 17412 (TS=8.498815e-1, C#=8.498815e-1); outside=0
+ OK  fadeLayFlat.lod1.cardIndices       max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod1.widthLayers       max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod1.widthScales       max 0.000000e+0; outside=0
+  fadeLayFlat.lod1.mesh card counts TS=229 C#=229
+ OK  fadeLayFlat.lod1.mesh.cards        max 0.000000e+0; outside=0
+  fadeLayFlat.lod1.mesh layer 1 card counts TS=183 C#=183
+ OK  fadeLayFlat.lod1.mesh.cards layer 1 max 0.000000e+0; outside=0
+  fadeLayFlat.lod1.mesh layer 0 card counts TS=46 C#=46
+ OK  fadeLayFlat.lod1.mesh.cards layer 0 max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod1.mesh.vertices     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod1.mesh.indices      max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod1.mesh.positions.x  max 1.489906e-8 at 7379 (TS=3.223003e-1, C#=3.223003e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.positions.y  max 2.979660e-8 at 13960 (TS=6.701940e-1, C#=6.701940e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.positions.z  max 2.979813e-8 at 9001 (TS=-6.210244e-1, C#=-6.210244e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.normals.x    max 2.979660e-8 at 6790 (TS=-9.782435e-1, C#=-9.782435e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.normals.y    max 2.979889e-8 at 14710 (TS=9.619461e-1, C#=9.619461e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.normals.z    max 2.980194e-8 at 857 (TS=7.943829e-1, C#=7.943829e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.tangents.x   max 2.977219e-8 at 7264 (TS=9.078134e-1, C#=9.078134e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.tangents.y   max 2.979889e-8 at 4976 (TS=-9.853836e-1, C#=-9.853836e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.tangents.z   max 2.977142e-8 at 14986 (TS=-7.512649e-1, C#=-7.512649e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.tangents.w   max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod1.mesh.uv0.x        max 5.531311e-9 at 2 (TS=6.667000e-1, C#=6.667000e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.uv0.y        max 2.979660e-8 at 12452 (TS=8.498815e-1, C#=8.498815e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.uv0.z        max 2.979279e-8 at 15456 (TS=7.345725e-1, C#=7.345725e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.uv0.w        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod1.mesh.uv1.x        max 2.870407e-8 at 16260 (TS=9.638184e-1, C#=9.638184e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.uv1.y        max 2.978516e-8 at 14552 (TS=7.449570e-1, C#=7.449570e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.uv1.z        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod1.mesh.uv1.w        max 2.973404e-8 at 8100 (TS=8.742266e-1, C#=8.742266e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.uv2.x        max 2.979889e-8 at 13612 (TS=5.068039e-1, C#=5.068039e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.uv2.y        max 2.979584e-8 at 6916 (TS=-5.435718e-1, C#=-5.435718e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.uv2.z        max 2.980118e-8 at 4270 (TS=6.643987e-1, C#=6.643987e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.uv2.w        max 2.980042e-8 at 13320 (TS=9.797270e-1, C#=9.797270e-1); outside=0
+ OK  fadeLayFlat.lod1.mesh.uv3.x        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod1.mesh.uv3.y        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod1.mesh.uv3.z        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod1.mesh.uv3.w        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod1.mesh.colors.r     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod1.mesh.colors.g     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod1.mesh.colors.b     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod1.mesh.colors.a     max 2.979660e-8 at 12452 (TS=8.498815e-1, C#=8.498815e-1); outside=0
+ OK  fadeLayFlat.lod2.cardIndices       max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod2.widthLayers       max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod2.widthScales       max 0.000000e+0; outside=0
+  fadeLayFlat.lod2.mesh card counts TS=152 C#=152
+ OK  fadeLayFlat.lod2.mesh.cards        max 0.000000e+0; outside=0
+  fadeLayFlat.lod2.mesh layer 1 card counts TS=119 C#=119
+ OK  fadeLayFlat.lod2.mesh.cards layer 1 max 0.000000e+0; outside=0
+  fadeLayFlat.lod2.mesh layer 0 card counts TS=33 C#=33
+ OK  fadeLayFlat.lod2.mesh.cards layer 0 max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod2.mesh.vertices     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod2.mesh.indices      max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod2.mesh.positions.x  max 1.489792e-8 at 7711 (TS=-2.795984e-1, C#=-2.795984e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.positions.y  max 2.978592e-8 at 4679 (TS=5.490897e-1, C#=5.490897e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.positions.z  max 2.979126e-8 at 5053 (TS=-5.839791e-1, C#=-5.839791e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.normals.x    max 2.979660e-8 at 4942 (TS=-9.782435e-1, C#=-9.782435e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.normals.y    max 2.973633e-8 at 11094 (TS=8.686333e-1, C#=8.686333e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.normals.z    max 2.980194e-8 at 857 (TS=7.943829e-1, C#=7.943829e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.tangents.x   max 2.977219e-8 at 5064 (TS=9.078134e-1, C#=9.078134e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.tangents.y   max 2.979889e-8 at 3628 (TS=-9.853836e-1, C#=-9.853836e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.tangents.z   max 2.977142e-8 at 10042 (TS=-7.512649e-1, C#=-7.512649e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.tangents.w   max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod2.mesh.uv0.x        max 5.531311e-9 at 2 (TS=6.667000e-1, C#=6.667000e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.uv0.y        max 2.979660e-8 at 8404 (TS=8.498815e-1, C#=8.498815e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.uv0.z        max 2.979279e-8 at 10512 (TS=7.345725e-1, C#=7.345725e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.uv0.w        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod2.mesh.uv1.x        max 2.812500e-8 at 600 (TS=5.812988e-1, C#=5.812988e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.uv1.y        max 2.978516e-8 at 9712 (TS=7.449570e-1, C#=7.449570e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.uv1.z        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod2.mesh.uv1.w        max 2.864075e-8 at 8828 (TS=9.662430e-1, C#=9.662430e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.uv2.x        max 2.979355e-8 at 10306 (TS=-5.729433e-1, C#=-5.729433e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.uv2.y        max 2.980194e-8 at 5066 (TS=5.806171e-1, C#=5.806171e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.uv2.z        max 2.979431e-8 at 2303 (TS=5.414159e-1, C#=5.414159e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.uv2.w        max 2.980118e-8 at 6085 (TS=6.871638e-1, C#=6.871638e-1); outside=0
+ OK  fadeLayFlat.lod2.mesh.uv3.x        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod2.mesh.uv3.y        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod2.mesh.uv3.z        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod2.mesh.uv3.w        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod2.mesh.colors.r     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod2.mesh.colors.g     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod2.mesh.colors.b     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod2.mesh.colors.a     max 2.979660e-8 at 8404 (TS=8.498815e-1, C#=8.498815e-1); outside=0
+ OK  fadeLayFlat.lod3.cardIndices       max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod3.widthLayers       max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod3.widthScales       max 0.000000e+0; outside=0
+  fadeLayFlat.lod3.mesh card counts TS=76 C#=76
+ OK  fadeLayFlat.lod3.mesh.cards        max 0.000000e+0; outside=0
+  fadeLayFlat.lod3.mesh layer 1 card counts TS=56 C#=56
+ OK  fadeLayFlat.lod3.mesh.cards layer 1 max 0.000000e+0; outside=0
+  fadeLayFlat.lod3.mesh layer 0 card counts TS=20 C#=20
+ OK  fadeLayFlat.lod3.mesh.cards layer 0 max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod3.mesh.vertices     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod3.mesh.indices      max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod3.mesh.positions.x  max 1.489449e-8 at 2151 (TS=3.600180e-1, C#=3.600180e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.positions.y  max 2.977829e-8 at 4472 (TS=7.179977e-1, C#=7.179977e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.positions.z  max 2.955627e-8 at 2317 (TS=-6.035330e-1, C#=-6.035330e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.normals.x    max 2.977600e-8 at 60 (TS=6.092951e-1, C#=6.092951e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.normals.y    max 2.973633e-8 at 5144 (TS=8.686333e-1, C#=8.686333e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.normals.z    max 2.976608e-8 at 238 (TS=9.820005e-1, C#=9.820005e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.tangents.x   max 2.962036e-8 at 3744 (TS=-9.309192e-1, C#=-9.309192e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.tangents.y   max 2.979889e-8 at 1456 (TS=-9.853836e-1, C#=-9.853836e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.tangents.z   max 2.977142e-8 at 4638 (TS=-7.512649e-1, C#=-7.512649e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.tangents.w   max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod3.mesh.uv0.x        max 5.531311e-9 at 2 (TS=6.667000e-1, C#=6.667000e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.uv0.y        max 2.979355e-8 at 68 (TS=7.083067e-1, C#=7.083067e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.uv0.z        max 2.979279e-8 at 4856 (TS=7.345725e-1, C#=7.345725e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.uv0.w        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod3.mesh.uv1.x        max 2.660446e-8 at 4506 (TS=8.118507e-1, C#=8.118507e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.uv1.y        max 2.978516e-8 at 4360 (TS=7.449570e-1, C#=7.449570e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.uv1.z        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod3.mesh.uv1.w        max 2.447815e-8 at 4152 (TS=8.838022e-1, C#=8.838022e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.uv2.x        max 2.975845e-8 at 1495 (TS=-5.727835e-1, C#=-5.727835e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.uv2.y        max 2.974548e-8 at 5077 (TS=5.583646e-1, C#=5.583646e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.uv2.z        max 2.960129e-8 at 4366 (TS=5.304133e-1, C#=5.304133e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.uv2.w        max 2.977982e-8 at 1364 (TS=5.404661e-1, C#=5.404661e-1); outside=0
+ OK  fadeLayFlat.lod3.mesh.uv3.x        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod3.mesh.uv3.y        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod3.mesh.uv3.z        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod3.mesh.uv3.w        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod3.mesh.colors.r     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod3.mesh.colors.g     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod3.mesh.colors.b     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod3.mesh.colors.a     max 2.979355e-8 at 68 (TS=7.083067e-1, C#=7.083067e-1); outside=0
+ OK  fadeLayFlat.lod4.cardIndices       max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.widthLayers       max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.widthScales       max 0.000000e+0; outside=0
+  fadeLayFlat.lod4.mesh card counts TS=0 C#=0
+ OK  fadeLayFlat.lod4.mesh.cards        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.vertices     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.indices      max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.positions.x  max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.positions.y  max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.positions.z  max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.normals.x    max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.normals.y    max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.normals.z    max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.tangents.x   max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.tangents.y   max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.tangents.z   max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.tangents.w   max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.uv0.x        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.uv0.y        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.uv0.z        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.uv0.w        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.uv1.x        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.uv1.y        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.uv1.z        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.uv1.w        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.uv2.x        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.uv2.y        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.uv2.z        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.uv2.w        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.uv3.x        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.uv3.y        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.uv3.z        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.uv3.w        max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.colors.r     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.colors.g     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.colors.b     max 0.000000e+0; outside=0
+ OK  fadeLayFlat.lod4.mesh.colors.a     max 0.000000e+0; outside=0
+
+Shared ribbon input (all cross sections, same curves in both runtimes)
+ OK  fixture.realHead.0.distance        max 0.000000e+0; outside=0
+ OK  fixture.realHead.0.gradient.x      max 0.000000e+0; outside=0
+ OK  fixture.realHead.0.gradient.y      max 0.000000e+0; outside=0
+ OK  fixture.realHead.0.gradient.z      max 0.000000e+0; outside=0
+ OK  fixture.realHead.0.projection.x    max 0.000000e+0; outside=0
+ OK  fixture.realHead.0.projection.y    max 0.000000e+0; outside=0
+ OK  fixture.realHead.0.projection.z    max 0.000000e+0; outside=0
+ OK  fixture.realHead.1.distance        max 0.000000e+0; outside=0
+ OK  fixture.realHead.1.gradient.x      max 5.551115e-17 at 4 (TS=4.472136e-1, C#=4.472136e-1); outside=0
+ OK  fixture.realHead.1.gradient.y      max 2.220446e-16 at 0 (TS=9.998766e-1, C#=9.998766e-1); outside=0
+ OK  fixture.realHead.1.gradient.z      max 3.469447e-18 at 0 (TS=-1.110974e-2, C#=-1.110974e-2); outside=0
+ OK  fixture.realHead.1.projection.x    max 0.000000e+0; outside=0
+ OK  fixture.realHead.1.projection.y    max 4.440892e-16 at 0 (TS=1.000100e-2, C#=1.000100e-2); outside=0
+ OK  fixture.realHead.1.projection.z    max 0.000000e+0; outside=0
+ OK  fixture.realHead.2.distance        max 5.551115e-17 at 1 (TS=9.999700e-3, C#=9.999700e-3); outside=0
+ OK  fixture.realHead.2.gradient.x      max 3.231582e-13 at 11 (TS=2.160795e-1, C#=2.160795e-1); outside=0
+ OK  fixture.realHead.2.gradient.y      max 0.000000e+0; outside=0
+ OK  fixture.realHead.2.gradient.z      max 4.790057e-13 at 48 (TS=-3.701638e-1, C#=-3.701638e-1); outside=0
+ OK  fixture.realHead.2.projection.x    max 1.110223e-16 at 24 (TS=-5.440877e-1, C#=-5.440877e-1); outside=0
+ OK  fixture.realHead.2.projection.y    max 0.000000e+0; outside=0
+ OK  fixture.realHead.2.projection.z    max 5.551115e-17 at 10 (TS=1.410222e-1, C#=1.410222e-1); outside=0
+ OK  fixture.realHead.3.distance        max 5.551115e-17 at 1 (TS=-2.592129e-2, C#=-2.592129e-2); outside=0
+ OK  fixture.realHead.3.gradient.x      max 3.436418e-13 at 5 (TS=-1.304113e-1, C#=-1.304113e-1); outside=0
+ OK  fixture.realHead.3.gradient.y      max 3.331224e-13 at 13 (TS=4.690642e-1, C#=4.690642e-1); outside=0
+ OK  fixture.realHead.3.gradient.z      max 3.115286e-13 at 31 (TS=-3.704480e-1, C#=-3.704480e-1); outside=0
+ OK  fixture.realHead.3.projection.x    max 3.150475e-15 at 52 (TS=-8.275775e-4, C#=-8.275775e-4); outside=0
+ OK  fixture.realHead.3.projection.y    max 8.548717e-15 at 97 (TS=2.509786e-1, C#=2.509786e-1); outside=0
+ OK  fixture.realHead.3.projection.z    max 1.149081e-14 at 28 (TS=-1.911843e-1, C#=-1.911843e-1); outside=0
+ OK  fixture.push[0].x                  max 0.000000e+0; outside=0
+ OK  fixture.push[0].y                  max 0.000000e+0; outside=0
+ OK  fixture.push[0].z                  max 0.000000e+0; outside=0
+ OK  fixture.push[0].restLength         max 1.387779e-17 at 0 (TS=7.395945e-2, C#=7.395945e-2); outside=0
+ OK  fixture.push[1].x                  max 5.481726e-16 at 1 (TS=4.128758e-2, C#=4.128758e-2); outside=0
+ OK  fixture.push[1].y                  max 1.110223e-16 at 1 (TS=7.185819e-1, C#=7.185819e-1); outside=0
+ OK  fixture.push[1].z                  max 1.942890e-16 at 1 (TS=-1.438946e-1, C#=-1.438946e-1); outside=0
+ OK  fixture.push[1].restLength         max 6.938894e-18 at 0 (TS=1.987234e-2, C#=1.987234e-2); outside=0
+ OK  fixture.push[2].x                  max 0.000000e+0; outside=0
+ OK  fixture.push[2].y                  max 0.000000e+0; outside=0
+ OK  fixture.push[2].z                  max 0.000000e+0; outside=0
+ OK  fixture.push[2].restLength         max 1.387779e-17 at 0 (TS=1.100100e-1, C#=1.100100e-1); outside=0
+ OK  fixture.shellPush.seed99.points.x  max 5.551115e-17 at 3 (TS=2.766719e-1, C#=2.766719e-1); outside=0
+ OK  fixture.shellPush.seed99.points.y  max 4.440892e-16 at 18 (TS=4.109032e-1, C#=4.109032e-1); outside=0
+ OK  fixture.shellPush.seed99.points.z  max 1.526557e-16 at 12 (TS=-7.061386e-2, C#=-7.061386e-2); outside=0
+ OK  fixture.shellPush.adjacentMargin.points.x max 6.938894e-16 at 14 (TS=1.015761e-1, C#=1.015761e-1); outside=0
+ OK  fixture.shellPush.adjacentMargin.points.y max 4.440892e-16 at 15 (TS=4.792610e-1, C#=4.792610e-1); outside=0
+ OK  fixture.shellPush.adjacentMargin.points.z max 3.330669e-16 at 14 (TS=-3.121666e-1, C#=-3.121666e-1); outside=0
+ OK  fixture.shellPush.feasibleShell.points.x max 6.938894e-18 at 3 (TS=-4.643274e-2, C#=-4.643274e-2); outside=0
+ OK  fixture.shellPush.feasibleShell.points.y max 0.000000e+0; outside=0
+ OK  fixture.shellPush.feasibleShell.points.z max 0.000000e+0; outside=0
+ OK  fixture.shellPush.fallbackAcrossTolerance.points.x max 2.751271e-15 at 8 (TS=8.767734e-3, C#=8.767734e-3); outside=0
+ OK  fixture.shellPush.fallbackAcrossTolerance.points.y max 4.440892e-15 at 20 (TS=6.103789e-1, C#=6.103789e-1); outside=0
+ OK  fixture.shellPush.fallbackAcrossTolerance.points.z max 3.719247e-15 at 20 (TS=-3.051313e-1, C#=-3.051313e-1); outside=0
+ OK  fixture.shellPush.improvingSample.points.x max 2.775558e-17 at 0 (TS=1.399788e-1, C#=1.399788e-1); outside=0
+ OK  fixture.shellPush.improvingSample.points.y max 0.000000e+0; outside=0
+ OK  fixture.shellPush.improvingSample.points.z max 0.000000e+0; outside=0
+ OK  fixture.frames.frames per curve    max 0.000000e+0; outside=0
+ OK  fixture.frames.tangent.x           max 0.000000e+0; outside=0
+ OK  fixture.frames.tangent.y           max 0.000000e+0; outside=0
+ OK  fixture.frames.tangent.z           max 0.000000e+0; outside=0
+ OK  fixture.frames.normal.x            max 5.551115e-17 at 2 (TS=-2.624819e-1, C#=-2.624819e-1); outside=0
+ OK  fixture.frames.normal.y            max 1.110223e-16 at 2 (TS=-5.891865e-1, C#=-5.891865e-1); outside=0
+ OK  fixture.frames.normal.z            max 1.110223e-16 at 2 (TS=7.641744e-1, C#=7.641744e-1); outside=0
+ OK  fixture.frames.binormal.x          max 2.220446e-16 at 9 (TS=7.682553e-1, C#=7.682553e-1); outside=0
+ OK  fixture.frames.binormal.y          max 1.110223e-16 at 4 (TS=-3.894075e-1, C#=-3.894075e-1); outside=0
+ OK  fixture.frames.binormal.z          max 1.110223e-16 at 9 (TS=6.235809e-1, C#=6.235809e-1); outside=0
+ OK  fixture.maxBishopStepDeg           max 7.105427e-15 at 0 (TS=5.618590e+1, C#=5.618590e+1); outside=0
+  Fixture max Bishop normal step (degrees) TS=56.185895104324715 C#=56.18589510432472
+  fixture.mesh card counts TS=5 C#=5
+ OK  fixture.mesh.cards                 max 0.000000e+0; outside=0
+  fixture.mesh layer 0 card counts TS=1 C#=1
+ OK  fixture.mesh.cards layer 0         max 0.000000e+0; outside=0
+  fixture.mesh layer 4 card counts TS=1 C#=1
+ OK  fixture.mesh.cards layer 4         max 0.000000e+0; outside=0
+  fixture.mesh layer 1 card counts TS=1 C#=1
+ OK  fixture.mesh.cards layer 1         max 0.000000e+0; outside=0
+  fixture.mesh layer 2 card counts TS=1 C#=1
+ OK  fixture.mesh.cards layer 2         max 0.000000e+0; outside=0
+  fixture.mesh layer 3 card counts TS=1 C#=1
+ OK  fixture.mesh.cards layer 3         max 0.000000e+0; outside=0
+ OK  fixture.mesh.vertices              max 0.000000e+0; outside=0
+ OK  fixture.mesh.indices               max 0.000000e+0; outside=0
+ OK  fixture.mesh.positions.x           max 1.192169e-8 at 55 (TS=2.737342e-1, C#=2.737342e-1); outside=0
+ OK  fixture.mesh.positions.y           max 2.826233e-8 at 37 (TS=9.121702e-1, C#=9.121702e-1); outside=0
+ OK  fixture.mesh.positions.z           max 3.431931e-9 at 9 (TS=1.256669e-1, C#=1.256669e-1); outside=0
+ OK  fixture.mesh.normals.x             max 2.756729e-8 at 24 (TS=5.934014e-1, C#=5.934014e-1); outside=0
+ OK  fixture.mesh.normals.y             max 2.425690e-8 at 8 (TS=-7.176548e-1, C#=-7.176548e-1); outside=0
+ OK  fixture.mesh.normals.z             max 2.871170e-8 at 51 (TS=-5.313361e-1, C#=-5.313361e-1); outside=0
+ OK  fixture.mesh.tangents.x            max 1.113014e-8 at 2 (TS=4.364358e-1, C#=4.364358e-1); outside=0
+ OK  fixture.mesh.tangents.y            max 2.469101e-8 at 4 (TS=6.396021e-1, C#=6.396021e-1); outside=0
+ OK  fixture.mesh.tangents.z            max 2.469101e-8 at 4 (TS=6.396021e-1, C#=6.396021e-1); outside=0
+ OK  fixture.mesh.tangents.w            max 0.000000e+0; outside=0
+ OK  fixture.mesh.uv0.x                 max 1.144409e-8 at 26 (TS=3.333125e-1, C#=3.333125e-1); outside=0
+ OK  fixture.mesh.uv0.y                 max 2.234650e-8 at 4 (TS=5.575305e-1, C#=5.575305e-1); outside=0
+ OK  fixture.mesh.uv0.z                 max 1.118011e-8 at 4 (TS=8.353418e-1, C#=8.353418e-1); outside=0
+ OK  fixture.mesh.uv0.w                 max 0.000000e+0; outside=0
+ OK  fixture.mesh.uv1.x                 max 0.000000e+0; outside=0
+ OK  fixture.mesh.uv1.y                 max 0.000000e+0; outside=0
+ OK  fixture.mesh.uv1.z                 max 0.000000e+0; outside=0
+ OK  fixture.mesh.uv1.w                 max 0.000000e+0; outside=0
+ OK  fixture.mesh.uv2.x                 max 1.365585e-8 at 50 (TS=3.034292e-1, C#=3.034292e-1); outside=0
+ OK  fixture.mesh.uv2.y                 max 2.930298e-8 at 11 (TS=6.059089e-1, C#=6.059089e-1); outside=0
+ OK  fixture.mesh.uv2.z                 max 2.903748e-8 at 43 (TS=7.611520e-1, C#=7.611520e-1); outside=0
+ OK  fixture.mesh.uv2.w                 max 2.228317e-8 at 0 (TS=9.485294e-1, C#=9.485294e-1); outside=0
+ OK  fixture.mesh.uv3.x                 max 0.000000e+0; outside=0
+ OK  fixture.mesh.uv3.y                 max 0.000000e+0; outside=0
+ OK  fixture.mesh.uv3.z                 max 0.000000e+0; outside=0
+ OK  fixture.mesh.uv3.w                 max 0.000000e+0; outside=0
+ OK  fixture.mesh.colors.r              max 0.000000e+0; outside=0
+ OK  fixture.mesh.colors.g              max 0.000000e+0; outside=0
+ OK  fixture.mesh.colors.b              max 0.000000e+0; outside=0
+ OK  fixture.mesh.colors.a              max 2.234650e-8 at 4 (TS=5.575305e-1, C#=5.575305e-1); outside=0
+ OK  fixture.winding TS InnerMass: 8 facing, 0 degenerate, 0 against or orthogonal
+ OK  fixture.winding TS FadeCaps: 16 facing, 0 degenerate, 0 against or orthogonal
+ OK  fixture.winding TS MainLocks: 24 facing, 0 degenerate, 0 against or orthogonal
+ OK  fixture.winding TS EdgeCards: 24 facing, 0 degenerate, 0 against or orthogonal
+ OK  fixture.winding TS StrandCards: 7 facing, 1 degenerate, 0 against or orthogonal
+ OK  fixture.winding C# InnerMass: 8 facing, 0 degenerate, 0 against or orthogonal
+ OK  fixture.winding C# FadeCaps: 16 facing, 0 degenerate, 0 against or orthogonal
+ OK  fixture.winding C# MainLocks: 24 facing, 0 degenerate, 0 against or orthogonal
+ OK  fixture.winding C# EdgeCards: 24 facing, 0 degenerate, 0 against or orthogonal
+ OK  fixture.winding C# StrandCards: 7 facing, 1 degenerate, 0 against or orthogonal
+
+PASS: all parity checks

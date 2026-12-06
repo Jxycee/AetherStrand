@@ -1,0 +1,84 @@
+{
+  "changed": [
+    "crown_bridge_0"
+  ],
+  "results": [
+    {
+      "guideId": "crown_bridge_0",
+      "strokeId": "back_center_clump",
+      "visibleEndIndex": 5,
+      "observation": "Explicit artist central-clump path, rootward to tipward: [[338, 145], [347, 172], [351, 204], [347, 239], [337, 269], [334, 296]]. It fills between the two fitted enclosing paths; does not move root/width/layer or other guides.",
+      "rootPixel": [
+        338.38430791793877,
+        117.00941202980029
+      ],
+      "closestTraceIndex": 5,
+      "nearestRootIndex": 5,
+      "rootwardGapPx": 27.993226100135,
+      "visibleLengthPx": 154.72629185842274,
+      "lifts": [
+        {
+          "pixel": [
+            338,
+            145
+          ],
+          "requestedClearance": 0.041802019781385556,
+          "targetClearance": 0.041802019781385556,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04547333675025034,
+          "point": {
+            "x": -0.010961655597535909,
+            "y": 0.7374377754039987,
+            "z": -0.19459375091295572
+          },
+          "clearance": 0.041802020184887254,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 1.0247593068766007e-13
+        },
+        {
+          "pixel": [
+            349.1090386733245,
+            220.5459116084108
+          ],
+          "requestedClearance": 0.04417431794208257,
+          "targetClearance": 0.04417431794208257,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04547333675025034,
+          "point": {
+            "x": -0.030722828613271295,
+            "y": 0.6243933715078289,
+            "z": -0.29394124074768596
+          },
+          "clearance": 0.044174318173634985,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 1.1368683772161603e-13
+        },
+        {
+          "pixel": [
+            334,
+            296
+          ],
+          "requestedClearance": 0.020534335260114247,
+          "targetClearance": 0.020534335260114247,
+          "prior": "original control clearance",
+          "originalEnvelope": 0.04547333675025034,
+          "point": {
+            "x": -0.0036780517169617603,
+            "y": 0.49511907011949174,
+            "z": -0.31953413290915517
+          },
+          "clearance": 0.020534336126597,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 5.684341886080802e-14
+        }
+      ]
+    }
+  ],
+  "depthProvenance": "Known bound-head surface plus original per-control clearance, single-view artist assignment. Secondary views were not fitted. No claim of triangulated depth.",
+  "numericalResolution": {
+    "march": 0.006,
+    "bracket": 9.313225746154785e-10,
+    "clearanceCushion": 0.000001
+  },
+  "candidateSha256": "8a6f02b1ee3df06ad70c829100816338263a6cfa1aa1ad96bcb50feb458fc66d"
+}

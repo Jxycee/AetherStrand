@@ -1,0 +1,2 @@
+tools/scorer/evaluate.ts(45,50): error TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ chin: Projected; earTop: Projected; earLobe: Projected; earTopL: Projected; earTopR: Projected; earLobeL: Projected; earLobeR: Projected; }'.
+  No index signature with a parameter of type 'string' was found on type '{ chin: Projected; earTop: Projected; earLobe: Projected; earTopL: Projected; earTopR: Projected; earLobeL: Projected; earLobeR: Projected; }'.

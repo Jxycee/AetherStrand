@@ -1,0 +1,77 @@
+{
+  "scope": "Counts and actual compiled guide roots exact across all three seeds. Selected raw first control is rebased to its binding anchor by the existing surface-lift writer; UV root unchanged. No raw-p0 conservation claim.",
+  "records": [
+    {
+      "seed": 20261127,
+      "counts": {
+        "guides": 104,
+        "children": 221,
+        "innerMass": 62,
+        "emitted": 293,
+        "vertices": 12128,
+        "triangles": 15076
+      },
+      "maximumCompiledRootDeparture": 0,
+      "rawRootRepresentation": {
+        "before": {
+          "x": -0.009823082776138045,
+          "y": 0.7378698904162145,
+          "z": -0.04922529072954315
+        },
+        "after": {
+          "x": -0.011927322217231086,
+          "y": 0.758224176344171,
+          "z": -0.05047786306904197
+        }
+      }
+    },
+    {
+      "seed": 20261128,
+      "counts": {
+        "guides": 105,
+        "children": 214,
+        "innerMass": 62,
+        "emitted": 290,
+        "vertices": 11952,
+        "triangles": 14816
+      },
+      "maximumCompiledRootDeparture": 0,
+      "rawRootRepresentation": {
+        "before": {
+          "x": -0.009823082776138045,
+          "y": 0.7378698904162145,
+          "z": -0.04922529072954315
+        },
+        "after": {
+          "x": -0.011927322217231086,
+          "y": 0.758224176344171,
+          "z": -0.05047786306904197
+        }
+      }
+    },
+    {
+      "seed": 20261129,
+      "counts": {
+        "guides": 101,
+        "children": 203,
+        "innerMass": 64,
+        "emitted": 274,
+        "vertices": 11536,
+        "triangles": 14360
+      },
+      "maximumCompiledRootDeparture": 0,
+      "rawRootRepresentation": {
+        "before": {
+          "x": -0.009823082776138045,
+          "y": 0.7378698904162145,
+          "z": -0.04922529072954315
+        },
+        "after": {
+          "x": -0.011927322217231086,
+          "y": 0.758224176344171,
+          "z": -0.05047786306904197
+        }
+      }
+    }
+  ]
+}

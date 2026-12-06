@@ -1,0 +1,161 @@
+{
+  "changed": [
+    "back_3",
+    "back_4"
+  ],
+  "results": [
+    {
+      "guideId": "back_3",
+      "strokeId": "back_boundary_6",
+      "rootPixel": [
+        290.3071087647988,
+        132.97869193492383
+      ],
+      "closestTraceIndex": 184,
+      "rootwardGapPx": 10.694331219455208,
+      "visibleLengthPx": 183.9999999999997,
+      "lifts": [
+        {
+          "pixel": [
+            291.3656756322267,
+            143.62050364245738
+          ],
+          "targetClearance": 0.03401130671553564,
+          "point": {
+            "x": 0.07411126720370155,
+            "y": 0.7345397952439814,
+            "z": -0.16963299919592034
+          },
+          "clearance": 0.03401130690920186,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 2.842170943040401e-14
+        },
+        {
+          "pixel": [
+            242.69066035920147,
+            178.63105463065608
+          ],
+          "targetClearance": 0.037468997461313616,
+          "point": {
+            "x": 0.1624894789916058,
+            "y": 0.6773730452785802,
+            "z": -0.1984531113734661
+          },
+          "clearance": 0.03746899764511183,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 6.355287432313019e-14
+        },
+        {
+          "pixel": [
+            228.62632774606527,
+            236.68587007868936
+          ],
+          "targetClearance": 0.02710137406183715,
+          "point": {
+            "x": 0.18783643865209954,
+            "y": 0.5793656599210137,
+            "z": -0.2303316452698579
+          },
+          "clearance": 0.02710137459796109,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 8.526512829121202e-14
+        },
+        {
+          "pixel": [
+            248,
+            292
+          ],
+          "targetClearance": 0.01826378186814941,
+          "point": {
+            "x": 0.15189101454777595,
+            "y": 0.49061993820036254,
+            "z": -0.2766754450509897
+          },
+          "clearance": 0.01826378263713366,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 6.355287432313019e-14
+        }
+      ]
+    },
+    {
+      "guideId": "back_4",
+      "strokeId": "back_boundary_9",
+      "rootPixel": [
+        304.14540927827056,
+        131.40730523640514
+      ],
+      "closestTraceIndex": 197,
+      "rootwardGapPx": 14.219958887758427,
+      "visibleLengthPx": 196.9999999999999,
+      "lifts": [
+        {
+          "pixel": [
+            306.44173528385915,
+            145.44062692606926
+          ],
+          "targetClearance": 0.03687952138436882,
+          "point": {
+            "x": 0.04644837143127881,
+            "y": 0.7344649367845058,
+            "z": -0.18454550943507905
+          },
+          "clearance": 0.03687952138796586,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 2.842170943040401e-14
+        },
+        {
+          "pixel": [
+            260.92920370419245,
+            191.65908469647383
+          ],
+          "targetClearance": 0.03857527417254579,
+          "point": {
+            "x": 0.12840620142700626,
+            "y": 0.6624540790162526,
+            "z": -0.2358816038539334
+          },
+          "clearance": 0.03857527458042202,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 5.684341886080802e-14
+        },
+        {
+          "pixel": [
+            258.80278139191984,
+            253.71445717199862
+          ],
+          "targetClearance": 0.027490143580948083,
+          "point": {
+            "x": 0.13183762704317853,
+            "y": 0.5604280198613512,
+            "z": -0.27739421819993704
+          },
+          "clearance": 0.027490143814649537,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 2.842170943040401e-14
+        },
+        {
+          "pixel": [
+            290,
+            309
+          ],
+          "targetClearance": 0.01858722614456061,
+          "point": {
+            "x": 0.07542572188724578,
+            "y": 0.4696405069587465,
+            "z": -0.3126722426605668
+          },
+          "clearance": 0.018587226457019962,
+          "bracketWidth": 7.152557435219364e-10,
+          "reprojectionPx": 5.684341886080802e-14
+        }
+      ]
+    }
+  ],
+  "depthProvenance": "Known bound-head surface plus original per-control clearance, single-view artist assignment. Secondary views were not fitted. No claim of triangulated depth.",
+  "numericalResolution": {
+    "march": 0.006,
+    "bracket": 9.313225746154785e-10,
+    "clearanceCushion": 0.000001
+  },
+  "candidateSha256": "2435a66aef911d882c6b086d06249053b3e9173b6ad89342f37b02e57421845a"
+}

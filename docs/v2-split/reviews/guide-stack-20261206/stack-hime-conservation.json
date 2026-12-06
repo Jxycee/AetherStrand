@@ -1,0 +1,106 @@
+{
+  "beforeFile": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideProfiles/HimeCurtainGuideProfile.json",
+  "afterFile": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/HimeNoLegacyStackWip.json",
+  "cases": [
+    {
+      "seed": 20261201,
+      "counts": {
+        "guides": 50,
+        "children": 197,
+        "innerMass": 58,
+        "vertices": 22336,
+        "triangles": 30832,
+        "emitted": 305
+      },
+      "curves": {
+        "authored": 174,
+        "authoredChanged": 0,
+        "retained": 131,
+        "retainedChanged": 73
+      },
+      "layers": {
+        "MainLocks": {
+          "vertices": 20188,
+          "moved": 7012,
+          "maxMove": 0.06283481275872341,
+          "attributesChanged": 7012
+        },
+        "InnerMass": {
+          "vertices": 2148,
+          "moved": 0,
+          "maxMove": 0,
+          "attributesChanged": 0
+        }
+      },
+      "bishopBefore": 85.24782771736338,
+      "bishopAfter": 30.380902716461215
+    },
+    {
+      "seed": 20261202,
+      "counts": {
+        "guides": 50,
+        "children": 198,
+        "innerMass": 58,
+        "vertices": 22436,
+        "triangles": 30976,
+        "emitted": 306
+      },
+      "curves": {
+        "authored": 174,
+        "authoredChanged": 0,
+        "retained": 132,
+        "retainedChanged": 74
+      },
+      "layers": {
+        "MainLocks": {
+          "vertices": 20288,
+          "moved": 7108,
+          "maxMove": 0.060512744385865395,
+          "attributesChanged": 7108
+        },
+        "InnerMass": {
+          "vertices": 2148,
+          "moved": 0,
+          "maxMove": 0,
+          "attributesChanged": 0
+        }
+      },
+      "bishopBefore": 66.71949702681592,
+      "bishopAfter": 39.846019855914015
+    },
+    {
+      "seed": 20261203,
+      "counts": {
+        "guides": 50,
+        "children": 198,
+        "innerMass": 58,
+        "vertices": 22436,
+        "triangles": 30976,
+        "emitted": 306
+      },
+      "curves": {
+        "authored": 174,
+        "authoredChanged": 0,
+        "retained": 132,
+        "retainedChanged": 74
+      },
+      "layers": {
+        "MainLocks": {
+          "vertices": 20288,
+          "moved": 7104,
+          "maxMove": 0.051580781727251904,
+          "attributesChanged": 7104
+        },
+        "InnerMass": {
+          "vertices": 2148,
+          "moved": 0,
+          "maxMove": 0,
+          "attributesChanged": 0
+        }
+      },
+      "bishopBefore": 92.88636058352041,
+      "bishopAfter": 32.53074499235285
+    }
+  ],
+  "note": "Exact data/count/authored-path conservation; retained procedural geometry may change. No card layer removed and no new acceptance threshold."
+}

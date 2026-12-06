@@ -1,0 +1,209 @@
+TAP version 13
+# Subtest: centripetal guides preserve endpoints and a straight unevenly spaced path
+ok 1 - centripetal guides preserve endpoints and a straight unevenly spaced path
+  ---
+  duration_ms: 12.235
+  type: 'test'
+  ...
+# Subtest: width profile carries independently authored root, middle and pointed end
+ok 2 - width profile carries independently authored root, middle and pointed end
+  ---
+  duration_ms: 0.4792
+  type: 'test'
+  ...
+# Subtest: invalid guide data is rejected with its authoring id
+ok 3 - invalid guide data is rejected with its authoring id
+  ---
+  duration_ms: 1.1613
+  type: 'test'
+  ...
+# Subtest: one-guide interpolation retains a child root and its parent path without a UV seam
+ok 4 - one-guide interpolation retains a child root and its parent path without a UV seam
+  ---
+  duration_ms: 5.0054
+  type: 'test'
+  ...
+# Subtest: hairline interpolation retains fine-card identity, roots and point count
+ok 5 - hairline interpolation retains fine-card identity, roots and point count
+  ---
+  duration_ms: 0.8659
+  type: 'test'
+  ...
+# Subtest: interpolating unequal guide lengths retains the child physical length
+ok 6 - interpolating unequal guide lengths retains the child physical length
+  ---
+  duration_ms: 2.4692
+  type: 'test'
+  ...
+# Subtest: a long hairline row follows the long guide instead of a nearby short fringe
+ok 7 - a long hairline row follows the long guide instead of a nearby short fringe
+  ---
+  duration_ms: 0.5141
+  type: 'test'
+  ...
+# Subtest: single-view fit preserves fixed root and explicit depth while correcting control placement
+ok 8 - single-view fit preserves fixed root and explicit depth while correcting control placement
+  ---
+  duration_ms: 319.4756
+  type: 'test'
+  ...
+# Subtest: surface fitting rejects validation leakage and unidentified depth
+ok 9 - surface fitting rejects validation leakage and unidentified depth
+  ---
+  duration_ms: 0.821
+  type: 'test'
+  ...
+# Subtest: a boundary derivative uses its feasible side without enlarging the domain
+ok 10 - a boundary derivative uses its feasible side without enlarging the domain
+  ---
+  duration_ms: 0.5192
+  type: 'test'
+  ...
+# Subtest: binding, perspective division, viewport and crop inverse agree with a hand-computed point
+ok 11 - binding, perspective division, viewport and crop inverse agree with a hand-computed point
+  ---
+  duration_ms: 2.7255
+  type: 'test'
+  ...
+# Subtest: composed camera reproduces the frozen independent head-landmark projection in every real rig view
+ok 12 - composed camera reproduces the frozen independent head-landmark projection in every real rig view
+  ---
+  duration_ms: 299.222
+  type: 'test'
+  ...
+# Subtest: orthographic front/side paired points must agree on image height
+ok 13 - orthographic front/side paired points must agree on image height
+  ---
+  duration_ms: 8.5369
+  type: 'test'
+  ...
+# Subtest: perspective stereo exposes a mismatched vertical observation
+ok 14 - perspective stereo exposes a mismatched vertical observation
+  ---
+  duration_ms: 5.6983
+  type: 'test'
+  ...
+# {"synthetic":true,"beforeRmsPx":4.136976450380596,"validation":{"view":"oblique","role":"validation","samples":31,"strokeSamples":128,"rmsPx":0.3145257871546298,"maxPx":1.0763776679064752},"fit":{"cameraRank":3,"iterations":27,"termination":"small-numerical-step","acceptedSteps":27,"objective":0.13234825810679568,"oneSidedColumns":0,"rootFixed":true,"clearance":null,"fit":[{"view":"front","role":"fit","samples":31,"strokeSamples":128,"rmsPx":0.27178665097324767,"maxPx":0.8381491746584806},{"view":"side","role":"fit","samples":31,"strokeSamples":128,"rmsPx":0.24182673465443436,"maxPx":0.817373019775063}],"scope":"Ordered 2D-curve fitting with explicit root/visibility/initial-path assumptions. Optional clearance is a soft penalty whose remaining violations are reported; no feasibility, width, calibration, card or visual acceptance is implied."}}
+# Subtest: two ordered image curves recover a displaced 3D path and predict a withheld oblique view
+ok 15 - two ordered image curves recover a displaced 3D path and predict a withheld oblique view
+  ---
+  duration_ms: 889.6936
+  type: 'test'
+  ...
+# Subtest: a strong initial-path prior cannot manufacture depth evidence in duplicated cameras
+ok 16 - a strong initial-path prior cannot manufacture depth evidence in duplicated cameras
+  ---
+  duration_ms: 0.9671
+  type: 'test'
+  ...
+# Subtest: validation observations cannot enter optimization
+ok 17 - validation observations cannot enter optimization
+  ---
+  duration_ms: 0.3778
+  type: 'test'
+  ...
+# Subtest: a second camera outside a control visibility interval supplies no depth evidence there
+ok 18 - a second camera outside a control visibility interval supplies no depth evidence there
+  ---
+  duration_ms: 0.4304
+  type: 'test'
+  ...
+# Subtest: reversed ordering and omitted bends remain visible to the diagnostic
+ok 19 - reversed ordering and omitted bends remain visible to the diagnostic
+  ---
+  duration_ms: 1.7025
+  type: 'test'
+  ...
+# Subtest: invalid visibility and degenerate annotation are rejected
+ok 20 - invalid visibility and degenerate annotation are rejected
+  ---
+  duration_ms: 0.4382
+  type: 'test'
+  ...
+# Subtest: infeasible image evidence retains explicit physical violations instead of claiming feasibility
+ok 21 - infeasible image evidence retains explicit physical violations instead of claiming feasibility
+  ---
+  duration_ms: 693.042
+  type: 'test'
+  ...
+# Subtest: offset-surface lift supplies explicit prior depth and preserves the observed ray
+ok 22 - offset-surface lift supplies explicit prior depth and preserves the observed ray
+  ---
+  duration_ms: 5.7883
+  type: 'test'
+  ...
+# Subtest: a ray outside the bounded surface remains missing
+ok 23 - a ray outside the bounded surface remains missing
+  ---
+  duration_ms: 0.6839
+  type: 'test'
+  ...
+# Subtest: interior errors remain visible when both endpoint controls match
+ok 24 - interior errors remain visible when both endpoint controls match
+  ---
+  duration_ms: 4.2478
+  type: 'test'
+  ...
+# Subtest: straight offset has its analytic error and pixel-resolution bound
+ok 25 - straight offset has its analytic error and pixel-resolution bound
+  ---
+  duration_ms: 0.4782
+  type: 'test'
+  ...
+# Subtest: reversed order cannot be mistaken for endpoint correspondence
+ok 26 - reversed order cannot be mistaken for endpoint correspondence
+  ---
+  duration_ms: 0.994
+  type: 'test'
+  ...
+# Subtest: constant hair against a bright background produces no fabricated boundary flow
+ok 27 - constant hair against a bright background produces no fabricated boundary flow
+  ---
+  duration_ms: 32.069
+  type: 'test'
+  ...
+# Subtest: interior vertical texture is recovered while a zero-weight fade contributes no support
+ok 28 - interior vertical texture is recovered while a zero-weight fade contributes no support
+  ---
+  duration_ms: 5.335
+  type: 'test'
+  ...
+# Subtest: axial sign flips do not reverse a tip-to-interior trace
+ok 29 - axial sign flips do not reverse a tip-to-interior trace
+  ---
+  duration_ms: 2.7435
+  type: 'test'
+  ...
+# Subtest: zero-weight fade cannot acquire a traced point
+ok 30 - zero-weight fade cannot acquire a traced point
+  ---
+  duration_ms: 0.7935
+  type: 'test'
+  ...
+# Subtest: an unsupported tip remains missing instead of being bridged across an excluded band
+ok 31 - an unsupported tip remains missing instead of being bridged across an excluded band
+  ---
+  duration_ms: 0.3311
+  type: 'test'
+  ...
+# Subtest: an outward hint does not hide the opposite inward axial branch
+ok 32 - an outward hint does not hide the opposite inward axial branch
+  ---
+  duration_ms: 1.9788
+  type: 'test'
+  ...
+# Subtest: both suggested branches are invariant to arbitrary signs of the axial field
+ok 33 - both suggested branches are invariant to arbitrary signs of the axial field
+  ---
+  duration_ms: 3.1646
+  type: 'test'
+  ...
+1..33
+# tests 33
+# suites 0
+# pass 33
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2298.2072

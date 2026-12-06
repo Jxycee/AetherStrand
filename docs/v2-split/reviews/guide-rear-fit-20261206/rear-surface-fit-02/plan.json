@@ -1,0 +1,21 @@
+{
+  "preset": "work/guide-fit/rear-patch-03/candidate.json",
+  "liftPlan": "work/guide-fit/rear-patch-03-plan.json",
+  "liftReport": "work/guide-fit/rear-patch-03/lift-report.json",
+  "inputs": {
+    "work/guide-fit/rear-patch-03/candidate.json": "ee26771915e08527957c571eeb1d2b2d571e618c3f6e6ecee5a807ed83bf22a9",
+    "work/guide-fit/rear-patch-03-plan.json": "8499300b673601520b70537c91fa35df77ec3b59312a0f08ffc343188144ff63",
+    "work/guide-fit/rear-patch-03/lift-report.json": "50c3147ce8f299035edd0f7d0faacbdedc291e32ee20104dc1cceb05a9cb7a09"
+  },
+  "options": {
+    "samplesPerSpan": 10,
+    "strokeSamples": 128,
+    "maxIterations": 55,
+    "finiteDifference": 0.00001,
+    "initialDamping": 1,
+    "stepTolerance": 1e-7,
+    "rankTolerance": 1e-7,
+    "priorWeight": 0.01
+  },
+  "reason": "Fixed 12-guide surface-prior curve fit after dense audit showed 8 failures. Same 55-iteration/sampling/numerical settings as the existing fitter, with finiteDifference/stepTolerance/prior units converted by the camera Jacobian. No count/width/root/layer/observation/threshold changes. All 12 guides treated uniformly, no endpoint selection or second-view data from the reserved view. The same original clearance values are held throughout the solve."
+}

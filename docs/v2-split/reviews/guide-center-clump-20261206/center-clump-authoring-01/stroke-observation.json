@@ -1,0 +1,44 @@
+{
+  "status": "View-local Codex artist trace, WIP; not independently approved correspondence",
+  "source": "tools/hair-blocks/refs/undercut-fade_tobin_views.json",
+  "reservedView": "34",
+  "views": [
+    {
+      "view": "back",
+      "suggestions": [
+        {
+          "id": "back_center_clump",
+          "points": [
+            [
+              334,
+              296
+            ],
+            [
+              337,
+              269
+            ],
+            [
+              347,
+              239
+            ],
+            [
+              351,
+              204
+            ],
+            [
+              347,
+              172
+            ],
+            [
+              338,
+              145
+            ]
+          ],
+          "seedKind": "manually selected visible central clump tip",
+          "rootKnown": false,
+          "note": "Ordered tipward to rootward for surface lift. Interior central clump centerline, not its enclosing two boundary traces. Visible interval is an artist assumption, with no hidden-root/cross-view station claim."
+        }
+      ]
+    }
+  ]
+}

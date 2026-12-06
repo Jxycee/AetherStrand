@@ -1,0 +1,132 @@
+{
+  "presetFile": "work/guide-fit/center-clump-fit-01/candidate.json",
+  "presetSha256": "6338e1f00e880b3a8ef590c8aae9ef57d16a05e5e4de81e401c73c5d94b84997",
+  "planFile": "work/guide-fit/center-clump-authoring-01/lift-plan.json",
+  "liftFile": "work/guide-fit/center-clump-lift-01/lift-report.json",
+  "rule": "Original guide plan: maximum reprojection under 1.5% head height. Head-axis height is measured through the frozen registration; no camera/reference/threshold edited.",
+  "headHeightPx": 382.02268369334655,
+  "maximumErrorPx": 5.730340255400198,
+  "maximumStepPx": 0.25,
+  "results": [
+    {
+      "guideId": "crown_bridge_0",
+      "view": "back",
+      "strokeId": "back_center_clump",
+      "rootwardGapPx": 27.993226100135,
+      "visibleSplineParameter": [
+        0.3333333333333333,
+        1
+      ],
+      "visibilityProvenance": "Original single-view lift assumption, not independently observed occlusion or hidden root",
+      "raw": [
+        {
+          "samplesPerSpan": 4,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 619,
+            "spacingPx": 0.24980175544993174,
+            "arcLengthPx": 154.37748486805782,
+            "rmsPx": 0.9058384028250254,
+            "sampledMaxPx": 2.1417948062514465,
+            "continuousMaxUpperBoundPx": 2.2666956839764123
+          },
+          "observationToCurve": {
+            "samples": 620,
+            "spacingPx": 0.249961699286628,
+            "arcLengthPx": 154.72629185842274,
+            "rmsPx": 0.9059278341873398,
+            "sampledMaxPx": 2.131051763451375,
+            "continuousMaxUpperBoundPx": 2.2560326130946886
+          },
+          "symmetricRmsPx": 0.9058831196097973,
+          "sampledMaxPx": 2.1417948062514465,
+          "continuousMaxUpperBoundPx": 2.2666956839764123,
+          "rootwardEndpointPx": 1.9625346001605781,
+          "tipwardEndpointPx": 2.1429433591068507,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 16,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 619,
+            "spacingPx": 0.24988607639476296,
+            "arcLengthPx": 154.42959521196352,
+            "rmsPx": 0.8819538238350847,
+            "sampledMaxPx": 2.1417948062514465,
+            "continuousMaxUpperBoundPx": 2.2667378444488278
+          },
+          "observationToCurve": {
+            "samples": 620,
+            "spacingPx": 0.249961699286628,
+            "arcLengthPx": 154.72629185842274,
+            "rmsPx": 0.8815070514771066,
+            "sampledMaxPx": 2.1350875094968234,
+            "continuousMaxUpperBoundPx": 2.260068359140137
+          },
+          "symmetricRmsPx": 0.8817304659535107,
+          "sampledMaxPx": 2.1417948062514465,
+          "continuousMaxUpperBoundPx": 2.2667378444488278,
+          "rootwardEndpointPx": 1.9625346001605781,
+          "tipwardEndpointPx": 2.1429433591068507,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        },
+        {
+          "samplesPerSpan": 64,
+          "maximumStepPx": 0.25,
+          "curveToObservation": {
+            "samples": 619,
+            "spacingPx": 0.24989167296748427,
+            "arcLengthPx": 154.43305389390528,
+            "rmsPx": 0.8814653672128988,
+            "sampledMaxPx": 2.1417948062514465,
+            "continuousMaxUpperBoundPx": 2.2667406427351886
+          },
+          "observationToCurve": {
+            "samples": 620,
+            "spacingPx": 0.249961699286628,
+            "arcLengthPx": 154.72629185842274,
+            "rmsPx": 0.8809996641773026,
+            "sampledMaxPx": 2.136272219822029,
+            "continuousMaxUpperBoundPx": 2.2612530694653428
+          },
+          "symmetricRmsPx": 0.8812325464587342,
+          "sampledMaxPx": 2.1417948062514465,
+          "continuousMaxUpperBoundPx": 2.2667406427351886,
+          "rootwardEndpointPx": 1.9625346001605781,
+          "tipwardEndpointPx": 2.1429433591068507,
+          "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+        }
+      ],
+      "compiled": {
+        "maximumStepPx": 0.25,
+        "curveToObservation": {
+          "samples": 619,
+          "spacingPx": 0.24980175544993174,
+          "arcLengthPx": 154.37748486805782,
+          "rmsPx": 0.9058384028250254,
+          "sampledMaxPx": 2.1417948062514465,
+          "continuousMaxUpperBoundPx": 2.2666956839764123
+        },
+        "observationToCurve": {
+          "samples": 620,
+          "spacingPx": 0.249961699286628,
+          "arcLengthPx": 154.72629185842274,
+          "rmsPx": 0.9059278341873398,
+          "sampledMaxPx": 2.131051763451375,
+          "continuousMaxUpperBoundPx": 2.2560326130946886
+        },
+        "symmetricRmsPx": 0.9058831196097973,
+        "sampledMaxPx": 2.1417948062514465,
+        "continuousMaxUpperBoundPx": 2.2666956839764123,
+        "rootwardEndpointPx": 1.9625346001605781,
+        "tipwardEndpointPx": 2.1429433591068507,
+        "scope": "Continuous segment proximity with bounded source sampling, not station correspondence, visibility, layer order, width or style acceptance."
+      },
+      "geometricCriterionPass": true,
+      "initialLiftControlReprojectionMaximumPx": 1.1368683772161603e-13,
+      "currentControlDepartureFromInitialPx": 6.969821016234835
+    }
+  ],
+  "scope": "Primary-view geometric audit only. Paired-station, secondary-view, visibility, coverage, layer and style acceptance remain unproven."
+}

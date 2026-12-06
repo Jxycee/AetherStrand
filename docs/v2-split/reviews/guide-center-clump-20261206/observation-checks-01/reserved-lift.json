@@ -1,0 +1,22 @@
+{
+  "preset": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideProfiles/UndercutSweptGuideProfile.json",
+  "projectionReport": "work/guide-fit/registration-01/cameras-and-guides.json",
+  "strokesFile": "work/guide-fit/undercut-boundary-strokes-01/stroke-suggestions.json",
+  "inputs": {
+    "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideProfiles/UndercutSweptGuideProfile.json": "d491dfce528c60fa34b5b26274d93b7751291962a2bf4c14329556682d18aadc",
+    "work/guide-fit/registration-01/cameras-and-guides.json": "61f187e39208d3b57a8194932964ff6b1e0484b708e47ea35ab23df4e69c2629",
+    "work/guide-fit/undercut-boundary-strokes-01/stroke-suggestions.json": "bdd2dab32eb58feda3d25282d11e27506ee853263e928a110dd5d6f749ba7933"
+  },
+  "primaryView": "34",
+  "assignments": [
+    {
+      "guideId": "back_3",
+      "strokeId": "back_boundary_6"
+    },
+    {
+      "guideId": "back_4",
+      "strokeId": "back_boundary_9"
+    }
+  ],
+  "hypothesis": "Existing rear paths end above the long visible clumps. Lift two flow-traced back paths onto the known bound-head offset, inheriting the original per-control height, root, width, layer and count. Predict closure of at least four archived posterior cells without out-of-patch support loss; report side/three-quarter and frozen guards independently. This is a different depth-prior model after the rejected paired-view endpoint experiment, not a third retry of those pairs."
+}

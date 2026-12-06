@@ -1,0 +1,570 @@
+{
+  "candidateSha256": "a6a8357b58d0dbe21f71eec5b7841c444602afb228b38abccb21c3641e056e43",
+  "results": [
+    {
+      "guideId": "back_0",
+      "pixelsPerUnit": 539.9587232437373,
+      "options": {
+        "samplesPerSpan": 10,
+        "strokeSamples": 128,
+        "maxIterations": 55,
+        "finiteDifference": 0.005399587232437373,
+        "initialDamping": 1,
+        "stepTolerance": 0.000053995872324373726,
+        "rankTolerance": 1e-7,
+        "priorWeight": 0.00001851993415334824
+      },
+      "clearances": [
+        0.03583569998437804,
+        0.038358611887290804,
+        0.038915974727988405,
+        0.014108150234773211
+      ],
+      "report": {
+        "iterations": 22,
+        "termination": "small-numerical-step",
+        "acceptedSteps": 22,
+        "objective": 0.9870104628240689,
+        "oneSidedColumns": 0,
+        "before": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 2.218731469164058,
+          "maxPx": 5.63926794857169
+        },
+        "after": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 0.9934839926327191,
+          "maxPx": 3.0583777891364923
+        },
+        "depthProvenance": "Known bound-head surface at each declared lift clearance, held fixed during fit. Single-view prior; not triangulated depth.",
+        "rootFixed": true,
+        "controlCount": 5,
+        "scope": "Single fit view with prior-supplied depth; no independent 3D correspondence, compiled clearance, dense error, coverage or style acceptance."
+      }
+    },
+    {
+      "guideId": "back_1",
+      "pixelsPerUnit": 542.4684780367395,
+      "options": {
+        "samplesPerSpan": 10,
+        "strokeSamples": 128,
+        "maxIterations": 55,
+        "finiteDifference": 0.005424684780367396,
+        "initialDamping": 1,
+        "stepTolerance": 0.000054246847803673946,
+        "rankTolerance": 1e-7,
+        "priorWeight": 0.000018434250845673534
+      },
+      "clearances": [
+        0.03311937087947213,
+        0.03266867664271895,
+        0.01654471987858254,
+        0.014001
+      ],
+      "report": {
+        "iterations": 13,
+        "termination": "small-numerical-step",
+        "acceptedSteps": 13,
+        "objective": 1.3020789872232577,
+        "oneSidedColumns": 0,
+        "before": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 2.1866241485115694,
+          "maxPx": 4.916454654050043
+        },
+        "after": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 1.1410867540996181,
+          "maxPx": 3.594105123852633
+        },
+        "depthProvenance": "Known bound-head surface at each declared lift clearance, held fixed during fit. Single-view prior; not triangulated depth.",
+        "rootFixed": true,
+        "controlCount": 5,
+        "scope": "Single fit view with prior-supplied depth; no independent 3D correspondence, compiled clearance, dense error, coverage or style acceptance."
+      }
+    },
+    {
+      "guideId": "back_2",
+      "pixelsPerUnit": 544.3392205304724,
+      "options": {
+        "samplesPerSpan": 10,
+        "strokeSamples": 128,
+        "maxIterations": 55,
+        "finiteDifference": 0.005443392205304725,
+        "initialDamping": 1,
+        "stepTolerance": 0.000054433922053047235,
+        "rankTolerance": 1e-7,
+        "priorWeight": 0.000018370897452979314
+      },
+      "clearances": [
+        0.03413648119543084,
+        0.03363505388386833,
+        0.018904605625176547,
+        0.014001
+      ],
+      "report": {
+        "iterations": 9,
+        "termination": "small-numerical-step",
+        "acceptedSteps": 7,
+        "objective": 0.6653396474109641,
+        "oneSidedColumns": 0,
+        "before": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 1.4468367744538124,
+          "maxPx": 2.514516665017205
+        },
+        "after": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 0.8156835444628334,
+          "maxPx": 1.6900625390426354
+        },
+        "depthProvenance": "Known bound-head surface at each declared lift clearance, held fixed during fit. Single-view prior; not triangulated depth.",
+        "rootFixed": true,
+        "controlCount": 5,
+        "scope": "Single fit view with prior-supplied depth; no independent 3D correspondence, compiled clearance, dense error, coverage or style acceptance."
+      }
+    },
+    {
+      "guideId": "back_5",
+      "pixelsPerUnit": 548.8519735961879,
+      "options": {
+        "samplesPerSpan": 10,
+        "strokeSamples": 128,
+        "maxIterations": 55,
+        "finiteDifference": 0.00548851973596188,
+        "initialDamping": 1,
+        "stepTolerance": 0.00005488519735961879,
+        "rankTolerance": 1e-7,
+        "priorWeight": 0.000018219848850097048
+      },
+      "clearances": [
+        0.03733226730503785,
+        0.04346519322519585,
+        0.036081104398240076,
+        0.028924318801814404
+      ],
+      "report": {
+        "iterations": 36,
+        "termination": "small-numerical-step",
+        "acceptedSteps": 36,
+        "objective": 3.0809718862809934,
+        "oneSidedColumns": 0,
+        "before": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 3.404163097956015,
+          "maxPx": 7.092915265842558
+        },
+        "after": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 1.7552697277400329,
+          "maxPx": 5.564342265615847
+        },
+        "depthProvenance": "Known bound-head surface at each declared lift clearance, held fixed during fit. Single-view prior; not triangulated depth.",
+        "rootFixed": true,
+        "controlCount": 5,
+        "scope": "Single fit view with prior-supplied depth; no independent 3D correspondence, compiled clearance, dense error, coverage or style acceptance."
+      }
+    },
+    {
+      "guideId": "back_6",
+      "pixelsPerUnit": 551.7448084449477,
+      "options": {
+        "samplesPerSpan": 10,
+        "strokeSamples": 128,
+        "maxIterations": 55,
+        "finiteDifference": 0.005517448084449477,
+        "initialDamping": 1,
+        "stepTolerance": 0.000055174480844494766,
+        "rankTolerance": 1e-7,
+        "priorWeight": 0.00001812432096676046
+      },
+      "clearances": [
+        0.038106942020950656,
+        0.04676016317904662,
+        0.03728798500462054,
+        0.030496485222793912
+      ],
+      "report": {
+        "iterations": 27,
+        "termination": "small-numerical-step",
+        "acceptedSteps": 27,
+        "objective": 2.0251412294313784,
+        "oneSidedColumns": 0,
+        "before": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 3.627616459531614,
+          "maxPx": 9.430038544802661
+        },
+        "after": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 1.4230745451998101,
+          "maxPx": 5.154378711497414
+        },
+        "depthProvenance": "Known bound-head surface at each declared lift clearance, held fixed during fit. Single-view prior; not triangulated depth.",
+        "rootFixed": true,
+        "controlCount": 5,
+        "scope": "Single fit view with prior-supplied depth; no independent 3D correspondence, compiled clearance, dense error, coverage or style acceptance."
+      }
+    },
+    {
+      "guideId": "back_7",
+      "pixelsPerUnit": 550.7250142632132,
+      "options": {
+        "samplesPerSpan": 10,
+        "strokeSamples": 128,
+        "maxIterations": 55,
+        "finiteDifference": 0.005507250142632133,
+        "initialDamping": 1,
+        "stepTolerance": 0.00005507250142632132,
+        "rankTolerance": 1e-7,
+        "priorWeight": 0.00001815788232059604
+      },
+      "clearances": [
+        0.03895433749121439,
+        0.04693631737340869,
+        0.03658370172722523,
+        0.0299410978114055
+      ],
+      "report": {
+        "iterations": 8,
+        "termination": "small-numerical-step",
+        "acceptedSteps": 8,
+        "objective": 1.6759664271441514,
+        "oneSidedColumns": 0,
+        "before": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 2.6370357303007776,
+          "maxPx": 6.054849744587664
+        },
+        "after": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 1.294591217001235,
+          "maxPx": 4.260238176935847
+        },
+        "depthProvenance": "Known bound-head surface at each declared lift clearance, held fixed during fit. Single-view prior; not triangulated depth.",
+        "rootFixed": true,
+        "controlCount": 5,
+        "scope": "Single fit view with prior-supplied depth; no independent 3D correspondence, compiled clearance, dense error, coverage or style acceptance."
+      }
+    },
+    {
+      "guideId": "back_8",
+      "pixelsPerUnit": 548.7635419110268,
+      "options": {
+        "samplesPerSpan": 10,
+        "strokeSamples": 128,
+        "maxIterations": 55,
+        "finiteDifference": 0.0054876354191102684,
+        "initialDamping": 1,
+        "stepTolerance": 0.00005487635419110268,
+        "rankTolerance": 1e-7,
+        "priorWeight": 0.000018222784926957374
+      },
+      "clearances": [
+        0.03710236286423043,
+        0.0429535640718424,
+        0.036891006142373554,
+        0.028827037341040564
+      ],
+      "report": {
+        "iterations": 8,
+        "termination": "small-numerical-step",
+        "acceptedSteps": 8,
+        "objective": 3.2519293766924644,
+        "oneSidedColumns": 0,
+        "before": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 3.4503952218919656,
+          "maxPx": 8.41864017338851
+        },
+        "after": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 1.8033106672137709,
+          "maxPx": 5.409078101391233
+        },
+        "depthProvenance": "Known bound-head surface at each declared lift clearance, held fixed during fit. Single-view prior; not triangulated depth.",
+        "rootFixed": true,
+        "controlCount": 5,
+        "scope": "Single fit view with prior-supplied depth; no independent 3D correspondence, compiled clearance, dense error, coverage or style acceptance."
+      }
+    },
+    {
+      "guideId": "back_9",
+      "pixelsPerUnit": 549.5754866933698,
+      "options": {
+        "samplesPerSpan": 10,
+        "strokeSamples": 128,
+        "maxIterations": 55,
+        "finiteDifference": 0.005495754866933699,
+        "initialDamping": 1,
+        "stepTolerance": 0.00005495754866933698,
+        "rankTolerance": 1e-7,
+        "priorWeight": 0.00001819586251957304
+      },
+      "clearances": [
+        0.03806755497390404,
+        0.041317723169888736,
+        0.02809151105035584,
+        0.01947213864352062
+      ],
+      "report": {
+        "iterations": 33,
+        "termination": "small-numerical-step",
+        "acceptedSteps": 19,
+        "objective": 2.5884267644460586,
+        "oneSidedColumns": 0,
+        "before": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 3.207567292808535,
+          "maxPx": 6.559722382746805
+        },
+        "after": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 1.6088588229904743,
+          "maxPx": 3.5702343987829535
+        },
+        "depthProvenance": "Known bound-head surface at each declared lift clearance, held fixed during fit. Single-view prior; not triangulated depth.",
+        "rootFixed": true,
+        "controlCount": 5,
+        "scope": "Single fit view with prior-supplied depth; no independent 3D correspondence, compiled clearance, dense error, coverage or style acceptance."
+      }
+    },
+    {
+      "guideId": "back_10",
+      "pixelsPerUnit": 546.9500475778378,
+      "options": {
+        "samplesPerSpan": 10,
+        "strokeSamples": 128,
+        "maxIterations": 55,
+        "finiteDifference": 0.005469500475778379,
+        "initialDamping": 1,
+        "stepTolerance": 0.000054695004757783784,
+        "rankTolerance": 1e-7,
+        "priorWeight": 0.00001828320528407464
+      },
+      "clearances": [
+        0.03574602130516735,
+        0.037472979852514354,
+        0.026130980407131337,
+        0.017395202360654848
+      ],
+      "report": {
+        "iterations": 29,
+        "termination": "small-numerical-step",
+        "acceptedSteps": 29,
+        "objective": 2.3704141004967942,
+        "oneSidedColumns": 0,
+        "before": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 3.050651546147705,
+          "maxPx": 6.474683797784832
+        },
+        "after": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 1.5396149074230316,
+          "maxPx": 4.184667297212896
+        },
+        "depthProvenance": "Known bound-head surface at each declared lift clearance, held fixed during fit. Single-view prior; not triangulated depth.",
+        "rootFixed": true,
+        "controlCount": 5,
+        "scope": "Single fit view with prior-supplied depth; no independent 3D correspondence, compiled clearance, dense error, coverage or style acceptance."
+      }
+    },
+    {
+      "guideId": "back_11",
+      "pixelsPerUnit": 544.4327966240728,
+      "options": {
+        "samplesPerSpan": 10,
+        "strokeSamples": 128,
+        "maxIterations": 55,
+        "finiteDifference": 0.005444327966240729,
+        "initialDamping": 1,
+        "stepTolerance": 0.00005444327966240728,
+        "rankTolerance": 1e-7,
+        "priorWeight": 0.00001836773989739074
+      },
+      "clearances": [
+        0.03579216858401717,
+        0.03739814430883946,
+        0.023287976326217413,
+        0.014001
+      ],
+      "report": {
+        "iterations": 10,
+        "termination": "small-numerical-step",
+        "acceptedSteps": 10,
+        "objective": 1.7269561205628445,
+        "oneSidedColumns": 0,
+        "before": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 2.341284821212259,
+          "maxPx": 5.088898034732675
+        },
+        "after": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 1.3141370229271225,
+          "maxPx": 3.0508496544063677
+        },
+        "depthProvenance": "Known bound-head surface at each declared lift clearance, held fixed during fit. Single-view prior; not triangulated depth.",
+        "rootFixed": true,
+        "controlCount": 5,
+        "scope": "Single fit view with prior-supplied depth; no independent 3D correspondence, compiled clearance, dense error, coverage or style acceptance."
+      }
+    },
+    {
+      "guideId": "back_12",
+      "pixelsPerUnit": 542.6533736077603,
+      "options": {
+        "samplesPerSpan": 10,
+        "strokeSamples": 128,
+        "maxIterations": 55,
+        "finiteDifference": 0.005426533736077603,
+        "initialDamping": 1,
+        "stepTolerance": 0.00005426533736077602,
+        "rankTolerance": 1e-7,
+        "priorWeight": 0.00001842796983554401
+      },
+      "clearances": [
+        0.035523071542060504,
+        0.03606236833305824,
+        0.0206359993770443,
+        0.014001
+      ],
+      "report": {
+        "iterations": 8,
+        "termination": "small-numerical-step",
+        "acceptedSteps": 8,
+        "objective": 0.5955698860282043,
+        "oneSidedColumns": 0,
+        "before": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 1.2652662782722102,
+          "maxPx": 2.670627244015246
+        },
+        "after": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 0.7717317434487572,
+          "maxPx": 1.7915035985174166
+        },
+        "depthProvenance": "Known bound-head surface at each declared lift clearance, held fixed during fit. Single-view prior; not triangulated depth.",
+        "rootFixed": true,
+        "controlCount": 5,
+        "scope": "Single fit view with prior-supplied depth; no independent 3D correspondence, compiled clearance, dense error, coverage or style acceptance."
+      }
+    },
+    {
+      "guideId": "back_13",
+      "pixelsPerUnit": 539.9330047897489,
+      "options": {
+        "samplesPerSpan": 10,
+        "strokeSamples": 128,
+        "maxIterations": 55,
+        "finiteDifference": 0.00539933004789749,
+        "initialDamping": 1,
+        "stepTolerance": 0.00005399330047897489,
+        "rankTolerance": 1e-7,
+        "priorWeight": 0.000018520816307375064
+      },
+      "clearances": [
+        0.03610356974011502,
+        0.04022440985718494,
+        0.028571202503202442,
+        0.018698110493475705
+      ],
+      "report": {
+        "iterations": 27,
+        "termination": "small-numerical-step",
+        "acceptedSteps": 15,
+        "objective": 3.5370064426863497,
+        "oneSidedColumns": 8,
+        "before": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 3.146463245595318,
+          "maxPx": 7.305239756499713
+        },
+        "after": {
+          "view": "back",
+          "role": "fit",
+          "samples": 31,
+          "strokeSamples": 128,
+          "rmsPx": 1.8806930716635568,
+          "maxPx": 5.226820172751788
+        },
+        "depthProvenance": "Known bound-head surface at each declared lift clearance, held fixed during fit. Single-view prior; not triangulated depth.",
+        "rootFixed": true,
+        "controlCount": 5,
+        "scope": "Single fit view with prior-supplied depth; no independent 3D correspondence, compiled clearance, dense error, coverage or style acceptance."
+      }
+    }
+  ],
+  "scope": "Fixed visible observations and fixed depth priors; endpoints, width/count/layer/root metadata unchanged except movable point coordinates. Compiled dense audit and all frozen guards remain mandatory."
+}

@@ -1,0 +1,1 @@
+PASS: strict TypeScript 7.0.2, ES2022/ESNext Bundler, diagnoseGuideCoverage.ts and exportGuideObservations.ts.

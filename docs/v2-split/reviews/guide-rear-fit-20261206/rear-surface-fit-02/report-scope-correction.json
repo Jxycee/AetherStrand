@@ -1,0 +1,4 @@
+{
+  "reportSha256": "b256d25922cc94f3853c249c403d1046cce842a27bc62a868bfc0795c962f487",
+  "correction": "Earlier scope sentence used endpoints ambiguously. Source observation endpoints stay fixed; all four non-root control coordinates, including the first/last visible controls, can move. Dense audit measures their endpoint departures. Root UV, actual fixed root point, guide/control counts, width, layer and other non-point metadata stay fixed. Corrected writer now states this explicitly."
+}

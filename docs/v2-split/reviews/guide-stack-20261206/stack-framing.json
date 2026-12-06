@@ -1,0 +1,57 @@
+[
+  {
+    "before": "m3-surface-01",
+    "after": "m3-stack-undercut-01",
+    "views": [
+      {
+        "view": "front",
+        "maxWorldToClipDifference": 0.04058408737182617,
+        "chinBefore": {
+          "x": 501.19384765625,
+          "y": 929.7490844726562
+        },
+        "chinAfter": {
+          "x": 500.4259033203125,
+          "y": 959.437255859375
+        }
+      },
+      {
+        "view": "34",
+        "maxWorldToClipDifference": 0.04058408737182617,
+        "chinBefore": {
+          "x": 706.8013916015625,
+          "y": 907.7476806640625
+        },
+        "chinAfter": {
+          "x": 720.152587890625,
+          "y": 934.8714599609375
+        }
+      },
+      {
+        "view": "side",
+        "maxWorldToClipDifference": 0.04058408737182617,
+        "chinBefore": {
+          "x": 816.63427734375,
+          "y": 817.840087890625
+        },
+        "chinAfter": {
+          "x": 834.4024658203125,
+          "y": 835.678955078125
+        }
+      },
+      {
+        "view": "back",
+        "maxWorldToClipDifference": 0.04058408737182617,
+        "chinBefore": {
+          "x": 519.608642578125,
+          "y": 734.260498046875
+        },
+        "chinAfter": {
+          "x": 519.9815063476562,
+          "y": 745.1532592773438
+        }
+      }
+    ],
+    "note": "Unchanged native Frame uses hair bounds; capture matrix differences require raw framing caveat. Frozen style scorer uses fixed cameras."
+  }
+]

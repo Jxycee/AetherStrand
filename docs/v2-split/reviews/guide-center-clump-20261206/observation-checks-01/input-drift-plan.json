@@ -1,0 +1,29 @@
+{
+  "style": "undercut training WIP",
+  "preset": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutCenterClumpWip.json",
+  "reference": "tools/hair-blocks/refs/undercut-fade_tobin_views.json",
+  "sources": [
+    {
+      "liftPlan": "work/guide-fit/surface-plan-01.json",
+      "liftReport": "work/guide-fit/surface-replay-02/lift-report.json"
+    },
+    {
+      "liftPlan": "work/guide-fit/rear-patch-03-plan.json",
+      "liftReport": "work/guide-fit/rear-patch-03/lift-report.json"
+    },
+    {
+      "liftPlan": "work/guide-fit/center-clump-authoring-01/lift-plan.json",
+      "liftReport": "work/guide-fit/center-clump-lift-01/lift-report.json"
+    }
+  ],
+  "inputs": {
+    "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutCenterClumpWip.json": "0000000000000000000000000000000000000000000000000000000000000000",
+    "tools/hair-blocks/refs/undercut-fade_tobin_views.json": "4fa4148e2a3f15a1ae5c1d054e0aa4600aa8c584375f153583ffd4bf7258ac4f",
+    "work/guide-fit/surface-plan-01.json": "7dd63a98b865c31653825315f003cc1ace2e1a39607431d77d07ada02e9abb5b",
+    "work/guide-fit/surface-replay-02/lift-report.json": "8fad3dcc11102ab0c90d0cc11648abf62fb7ded21fbfc6f4dc98156010eccd91",
+    "work/guide-fit/rear-patch-03-plan.json": "8499300b673601520b70537c91fa35df77ec3b59312a0f08ffc343188144ff63",
+    "work/guide-fit/rear-patch-03/lift-report.json": "50c3147ce8f299035edd0f7d0faacbdedc291e32ee20104dc1cceb05a9cb7a09",
+    "work/guide-fit/center-clump-authoring-01/lift-plan.json": "fd673fd68527058a8a0fca9e43077bbfab0d82244509e511f447c2650598080a",
+    "work/guide-fit/center-clump-lift-01/lift-report.json": "34ee342c2408fc5c4cadc20ab9526bedc2690abcc6d4b42fb659e9626f231ec6"
+  }
+}

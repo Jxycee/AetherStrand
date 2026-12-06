@@ -1,0 +1,15 @@
+{
+  "newCovered": [
+    {
+      "u": 0.9,
+      "v": 0.5909090909090909,
+      "posterior": true
+    },
+    {
+      "u": 0.9,
+      "v": 0.8636363636363636,
+      "posterior": true
+    }
+  ],
+  "lostCovered": []
+}

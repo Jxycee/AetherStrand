@@ -1,0 +1,23 @@
+[
+  {
+    "case": "valid",
+    "pass": true,
+    "observations": 15,
+    "unobserved": 17
+  },
+  {
+    "case": "input-drift",
+    "pass": true,
+    "expectedRejection": "Export input changed"
+  },
+  {
+    "case": "duplicate",
+    "pass": true,
+    "expectedRejection": "Duplicate guide/view observation"
+  },
+  {
+    "case": "reserved-view",
+    "pass": true,
+    "expectedRejection": "Reserved view cannot be exported"
+  }
+]

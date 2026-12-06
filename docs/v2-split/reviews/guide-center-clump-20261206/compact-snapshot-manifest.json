@@ -1,0 +1,901 @@
+{
+  "scope": "Review continuation, not a standalone runtime bundle. Extract paths at repository root; older plan inputs remain in preceding AET-60 snapshots or the guide-fit worktree. Generated instrumented raster copies retain local owning imports and must be regenerated with diagnoseGuideCoverage on a different checkout. No frozen source included as a proposed edit. Superseded sidecars embedding the bound-head source repeatedly are omitted; the compact v2 sidecar preserves every observation and binds that source by preset field and digest. Earlier checks.json is retained as exporter validation evidence.",
+  "evaluatorHash": "2aa5b2ab79f57f6bfdde98099f6e6be6127566be46752f2b34390015826e557b",
+  "files": [
+    {
+      "path": "docs/previews/v2-slice2/guide-fit/center-clump-01/undercutLocks.png",
+      "sha256": "28b2411a340652f50349734dafdfda9ced7b0a3d699cf2e163ab33238aba874d",
+      "bytes": 1040002
+    },
+    {
+      "path": "docs/v2-split/claude-weekly-handoff-2026-12-06.md",
+      "sha256": "0de5aeeeacd1238adfd012ccd307863c8af52599c6331de906cdb74ab9229ab1",
+      "bytes": 33670
+    },
+    {
+      "path": "docs/v2-split/decisions/guide-center-clump-control.md",
+      "sha256": "d97c5af0351b1b92e4f99aba7e8f9e11c2e3a340e8a9f8766dd3192f6e8e65a5",
+      "bytes": 6825
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/center-clump-authoring-01/fit-plan.json",
+      "sha256": "15af03a8f07ac67e66318223788e540ddec7ba40a3bff291911817bc52ff24da",
+      "bytes": 1045
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/center-clump-authoring-01/lift-plan.json",
+      "sha256": "fd673fd68527058a8a0fca9e43077bbfab0d82244509e511f447c2650598080a",
+      "bytes": 1327
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/center-clump-authoring-01/observations-plan.json",
+      "sha256": "3ce2cb87f5dff54bf5fa45c9c22b9e5a8aebe8fa4afd1e0345143f3cbcb6c83e",
+      "bytes": 1762
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/center-clump-authoring-01/score-plan.json",
+      "sha256": "0b3aa19036dcb6a81fd8d44bd9d2929a7ec54ac03080f1e1e13ce2d31e2a2d56",
+      "bytes": 339
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/center-clump-authoring-01/stroke-observation.json",
+      "sha256": "45bbaf1d04ec206238c2b3a20580bcdf27cd6ff3774317bdea7761bb332108de",
+      "bytes": 1130
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/center-clump-dense-01/projection-audit.json",
+      "sha256": "c60a44c3fc51cb3b8c8c9100a33e9ef069b52d9101042a64ab78171cad344672",
+      "bytes": 5760
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/center-clump-fit-01/candidate.json",
+      "sha256": "6338e1f00e880b3a8ef590c8aae9ef57d16a05e5e4de81e401c73c5d94b84997",
+      "bytes": 1484567
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/center-clump-fit-01/conservation.json",
+      "sha256": "6537bbab47b1d4a575b65e4b8d539d3458686b0ce74f7be7ebeb2d57bd8ffa27",
+      "bytes": 1973
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/center-clump-fit-01/fit-report.json",
+      "sha256": "71bd22ada4faa9d228fb2e6830e999c026d07c6a88a7e90fb40edb5e6b47e916",
+      "bytes": 1908
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/center-clump-fit-01/plan.json",
+      "sha256": "4c5239023f7fe6d3e47695891a40744ef53cc04c8a51395d4c8fc7544340c11f",
+      "bytes": 1024
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/center-clump-fit-01/validation.json",
+      "sha256": "a4bf1c5b2267a1e1c9428e4d570eeaec3d8542a64d82a5dfb82536db8a8c1301",
+      "bytes": 88010
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/center-clump-lift-01/candidate.json",
+      "sha256": "8a6f02b1ee3df06ad70c829100816338263a6cfa1aa1ad96bcb50feb458fc66d",
+      "bytes": 1484571
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/center-clump-lift-01/lift-report.json",
+      "sha256": "34ee342c2408fc5c4cadc20ab9526bedc2690abcc6d4b42fb659e9626f231ec6",
+      "bytes": 2862
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/center-clump-lift-01/plan.json",
+      "sha256": "cadb6167d964e42b990772a88fdfaea2e1e0dc5fa346c12631a54ebd1a31b1c0",
+      "bytes": 1307
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/center-conservation.ts",
+      "sha256": "c87ea39fbe738b06a6f489829a61de37fd952592a27e4ae1a3b5191c78bfc0d7",
+      "bytes": 2056
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/central-gap-inspection-01/34-guides.png",
+      "sha256": "0bf1bfe792b5af338b55e6b524ef4b8b341b072c30804583f865772de0bf2688",
+      "bytes": 611604
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/central-gap-inspection-01/back-guides.png",
+      "sha256": "54b67f0e644ccba400252f879bdf10407a97bafdcfc199d9863fcfb15c024864",
+      "bytes": 549921
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/central-gap-inspection-01/cameras-and-guides.json",
+      "sha256": "25ca44bd6b1946ef8131075b3613e6bd0624c9cbb54e26137c3d8fff7a437e20",
+      "bytes": 57041
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/central-gap-inspection-01/front-guides.png",
+      "sha256": "e618348440509a7159d46d3b2078827cb11a9a389c12a9ed3ec01fe73df41088",
+      "bytes": 593518
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/central-gap-inspection-01/side-guides.png",
+      "sha256": "ae89a9898d83c490add96e77a2a73f8351886614606d5c703a1df67db74531a3",
+      "bytes": 608680
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/34_cards.png",
+      "sha256": "ef266192d5fffbe003088231aef30c27cdfabb8c4615a7a2d3d4c2add2ce6958",
+      "bytes": 11128
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/34_hair.png",
+      "sha256": "8b64776696376bf25344c8ca289a5494fbc89bb8ed41f9ba4f6a95950ae986d9",
+      "bytes": 8210
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/34_paint.png",
+      "sha256": "a8939377cfebe0a50977a5e81dfc2d44400a52774975ef59f49ac2ff6f0474f5",
+      "bytes": 5626
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/34_silhouette.png",
+      "sha256": "3c3b7f9c4933ae4cef3543c1d93ba4496820755a805f9c7cc037f20ebf16b133",
+      "bytes": 10394
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/back_cards.png",
+      "sha256": "5b7cb8b1539b8b173a856ad4aed9fc9388b8e6a9f183f9bcc3e148ae522048f4",
+      "bytes": 13281
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/back_hair.png",
+      "sha256": "a824a71b330638d61934fe9e8617e4e2a84e96b443ce379f1b703d9c5286b09a",
+      "bytes": 8599
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/back_paint.png",
+      "sha256": "d4e57276b0498f4dcd78b3a20d639596c40ac40e8e324fcdb5b972a31b753f6e",
+      "bytes": 5777
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/back_silhouette.png",
+      "sha256": "e4ac8ada5b54417c27263de21efea64cfb818b5852bcedf977f81ed7f28c11e4",
+      "bytes": 9767
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/calibration.json",
+      "sha256": "0988789c05c1bb47de52ded57ebf50513e74f59387bf5badedc61fb89aa34bd8",
+      "bytes": 6883
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/front_cards.png",
+      "sha256": "a7c7b963699974834dff3550c318d4132d8c82dfaf1734877057682e3fd3c098",
+      "bytes": 9967
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/front_hair.png",
+      "sha256": "16eb31808ae20013c2fd1245d9b5429efde1eee17aa151a8b8add70084749f91",
+      "bytes": 8959
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/front_paint.png",
+      "sha256": "665b062b3031d8edff21b87a425ac889ab416cdef2a826f576cada5569dbb11d",
+      "bytes": 5766
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/front_silhouette.png",
+      "sha256": "f153048953753c8ba38fd34df3d99854059f115a154f436ef9a6175ace24ef00",
+      "bytes": 11352
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/side_cards.png",
+      "sha256": "616ec1d16dcfe570dab4a855bd409d5b2da9747e1052e6d0821cab8f46b1c61b",
+      "bytes": 12436
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/side_hair.png",
+      "sha256": "0129f0c8c289bd7ef56a3e569e9ea93ab10240032d08795b5daf868975e070f0",
+      "bytes": 8277
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/side_paint.png",
+      "sha256": "5cf4f918e2af8ae2b110a83fcd2e052c5af3eaca00359234f92bab15a990d90d",
+      "bytes": 5778
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/check-a-center-clump-01/side_silhouette.png",
+      "sha256": "895f88a0d9d03ae3df6a71cd3b086659cf05fa2b264046f6842ea1b4cf007b41",
+      "bytes": 9680
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-01/20261127-34.png",
+      "sha256": "5d933e7179448e1377969c0745900a9638a15901f32b3d66d23475b58a138eb7",
+      "bytes": 12084
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-01/20261127-back.png",
+      "sha256": "f8de83a88a51d919d68f67fbb494f62b81379b9f3f2439f086badb99fe814f7c",
+      "bytes": 13377
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-01/20261127-front.png",
+      "sha256": "e78200065cb7c9f287a6d2643103d3b37805c3ba82c765595ff1269563809c67",
+      "bytes": 10754
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-01/20261127-side.png",
+      "sha256": "c4e707a69d84e2530e3920217a700915ef5aa8da57feea19b22454f4f7c88b56",
+      "bytes": 13244
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-01/20261128-34.png",
+      "sha256": "a133d3a6bf3530e255d8c67339adb7be5c715857628af2534a55ef29547cb0ad",
+      "bytes": 11992
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-01/20261128-back.png",
+      "sha256": "bfd17b5261e004ed49daf02b7cf32529177800fecf67615951e54a37c2d10da3",
+      "bytes": 13111
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-01/20261128-front.png",
+      "sha256": "6a04d6660ba7ae66660af2b9cd78e3642ab81ce66ae7c29d863500505a4fca7d",
+      "bytes": 10715
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-01/20261128-side.png",
+      "sha256": "c3153a0a5d385465597dbbcdd600dbe5f6c67b1ac2eb89ddd211b6b59901948f",
+      "bytes": 12917
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-01/20261129-34.png",
+      "sha256": "37899cc992a0e0ddcf5b374000ab9402cd19105eed76c74e8fdd37e0ef6675d2",
+      "bytes": 12371
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-01/20261129-back.png",
+      "sha256": "2da69e9f24112f1754c5bee774f3d5d3db1c43bc7c9ef93ad9508f6c531b510e",
+      "bytes": 12729
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-01/20261129-front.png",
+      "sha256": "68309db55cc105b1b08bd44282925132444d7f661ff60662ed8e969667995b35",
+      "bytes": 10671
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-01/20261129-side.png",
+      "sha256": "2c6a027b90d8fe5fcc95a680104b88015a3ee7d6de54421c0fead28089401737",
+      "bytes": 13240
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-01/coverage-diagnosis.json",
+      "sha256": "7a7a6aaa71c15a25b5c224864f424e1af5535dc37821188dc2cdd4dcfceb77d0",
+      "bytes": 896620
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-01/coverage-raster.ts",
+      "sha256": "5fd5410b6243a94f1191c9ee0d86128c9365e216d2e8a5ae4eb8ea6848aa64ec",
+      "bytes": 27305
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-center-01/20261127-34.png",
+      "sha256": "bc54d64f02293deb76977efe7eac70c1c8128dcb69207094fc46d0f2b128271e",
+      "bytes": 12079
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-center-01/20261127-back.png",
+      "sha256": "1c7aa59f675ea74e0003d70c914fb5cea5cd0bd4b1f72393eb6d84ece44c7c9f",
+      "bytes": 13699
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-center-01/20261127-front.png",
+      "sha256": "49cd8ffb42acbc636e8c8eddcd67c02584091984b27ae8cbbdfdff3cf9741221",
+      "bytes": 10752
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-center-01/20261127-side.png",
+      "sha256": "067aec19a42c935a620f7579c17577e2bb845ce902db63f7d2f29e8e6ec624a8",
+      "bytes": 13326
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-center-01/20261128-34.png",
+      "sha256": "fde4b24765a4932eb769e8a9ba3d12e14ca20b9c3e4f4bac254d9ba913f85412",
+      "bytes": 12020
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-center-01/20261128-back.png",
+      "sha256": "b528811b40e486b0bef68e3a2a7fcd1c0036fda023069740965d473cb94b4d22",
+      "bytes": 13176
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-center-01/20261128-front.png",
+      "sha256": "6c289060d7774c87e2f94f92974f93225d118b7685c197ddb6abf2c4b597ce8c",
+      "bytes": 10740
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-center-01/20261128-side.png",
+      "sha256": "81ec2674fc1fd1d7658d2ad8fd576f50c15270d8d928944c95d91608e79e2cdc",
+      "bytes": 12967
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-center-01/20261129-34.png",
+      "sha256": "0a76565d1963c5d6be76dfff4ef40b1ec9454f36be67e682de4880c0f2d537ff",
+      "bytes": 12392
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-center-01/20261129-back.png",
+      "sha256": "39ff80654552a556c6d47e2667696cf00ee50b628d605dda5caca55e1c8ca7a6",
+      "bytes": 13136
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-center-01/20261129-front.png",
+      "sha256": "3b3e115a282446fa01ff513da99896b03a097ef1db7de0aef6aa33749410111e",
+      "bytes": 10664
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-center-01/20261129-side.png",
+      "sha256": "08728e5ba4ab9abf56de08ea0af55b59843e65b535eb6dd3567ab72e977074b9",
+      "bytes": 13370
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-center-01/coverage-diagnosis.json",
+      "sha256": "de608e4f43b0940fd7e9453bb9e3103767f2141f5a39532923fb4ef35bf43610",
+      "bytes": 886899
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/coverage-diagnosis-center-01/coverage-raster.ts",
+      "sha256": "5fd5410b6243a94f1191c9ee0d86128c9365e216d2e8a5ae4eb8ea6848aa64ec",
+      "bytes": 27305
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/m3-center-clump-01/m3-center-clump-01_look.json",
+      "sha256": "202ff5f8bf88bfab0b340044674197fe978915ab6c45e7ac171ac99d0cdb1322",
+      "bytes": 1877
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/m3-center-clump-01/m3-center-clump-01_outline.json",
+      "sha256": "e8976fe7bcdbf2ea9da6f453e44f9db85094921dadcbcd4656a296145205774f",
+      "bytes": 7842
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/m3-center-clump-01/result.json",
+      "sha256": "c3f7342bf5b94ad4ba9f47e12268f3eb48d174b2f745e0b6c196c1fff3432dee",
+      "bytes": 7872
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/observation-checks-01/checks.json",
+      "sha256": "8d3d0e11ee330a09c35a0204a49e015d06411a80aa0c99afd4761d9689dfc6c3",
+      "bytes": 449
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/observation-checks-01/duplicate-plan.json",
+      "sha256": "0f495a158803730faaf269c728a1bd2b6fa78a67823f5acad6adc255fad13602",
+      "bytes": 1908
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/observation-checks-01/input-drift-plan.json",
+      "sha256": "5740e1c9fd4325ffea22df1d55a7585a68b170329640c42e04bb7bad0b14c385",
+      "bytes": 1762
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/observation-checks-01/reserved-lift.json",
+      "sha256": "f6c3cd3d3f5a2cead10ec149f142caaa73fd5d46c8a26e8d87fcd1db8de85f51",
+      "bytes": 1456
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/observation-checks-01/reserved-view-plan.json",
+      "sha256": "ceee6e700d292c2cfae33d412fefee959544545a0a8ebb6903779388f9ed0d72",
+      "bytes": 1914
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/observation-checks-01/valid-plan.json",
+      "sha256": "3ce2cb87f5dff54bf5fa45c9c22b9e5a8aebe8fa4afd1e0345143f3cbcb6c83e",
+      "bytes": 1762
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/parity-center-clump-01.txt",
+      "sha256": "da82fddfe9a975a9fa15e7c2df1ebc7cfb6ebde6bd333924771de5ca1cb97fe5",
+      "bytes": 57480
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261127/34_flow.png",
+      "sha256": "1106020952ad60c085779d4e3ab7f023bd174b88b3c037f1280b134177df49fa",
+      "bytes": 5273
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261127/34_locks.png",
+      "sha256": "eeef0eebf1d5f073b86317c83ae88c29ea238d4f9b37256f0dc10869d79cd11d",
+      "bytes": 6818
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261127/34_outline.png",
+      "sha256": "0726e96134c987626f0a7790d8d1dec1d1ccfeae725c1366ce93a9f29b375194",
+      "bytes": 4587
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261127/34_tips.png",
+      "sha256": "e6644a6265ec25e47da3dbe35dd1839ab4e54127f5c3e399892346b929226730",
+      "bytes": 4953
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261127/back_flow.png",
+      "sha256": "08e57c775c8ada6fe9eed940dbb51fd8c01ea5f645dfa111ec91b24a5a123d93",
+      "bytes": 7364
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261127/back_locks.png",
+      "sha256": "1049985bcbcaa9f0fe9b6340dd2101dd0b699d6f9e653384db8ac31c39da82b2",
+      "bytes": 7899
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261127/back_outline.png",
+      "sha256": "d9a127be65cd769bd0148e979c3de0ce1534684605954943691ba7f4341fe377",
+      "bytes": 5104
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261127/back_tips.png",
+      "sha256": "ce682eb4b373b93ce6cd4207cc21707e675a3ff1da040663b35c219737ca5897",
+      "bytes": 5570
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261127/front_flow.png",
+      "sha256": "1f09dab50a3e5c23be5d73d4783957e1d6f868c6029add1a902c58daa6a7e926",
+      "bytes": 5133
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261127/front_locks.png",
+      "sha256": "e1e9f3aa0ee126b996fb80cc940d14e69ab4c564594fe499b9d3a1a9939b583d",
+      "bytes": 6066
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261127/front_outline.png",
+      "sha256": "9a31e63145f820c02950eb0a6ce7fe6989ee38acc13f21bbef380912dd41496d",
+      "bytes": 4786
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261127/front_tips.png",
+      "sha256": "b7389987dca7b7fc80f840ed4d7a8fa6a562fcc8793ceaf19c62f849d908d685",
+      "bytes": 5122
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261127/side_flow.png",
+      "sha256": "73f0813f2d9d93873d824df239a594b3f6af40230aeaafccf59393a0756d7220",
+      "bytes": 6752
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261127/side_locks.png",
+      "sha256": "bc8230b0459407bc474b2aa57f5e6037a6e8c63832d4db7743daf5c558c8f3e7",
+      "bytes": 7611
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261127/side_outline.png",
+      "sha256": "5a1c0849b6c5e3f0810c4729ce92814fa8ff3617ee8800afbc38fbec6e91c29b",
+      "bytes": 5218
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261127/side_tips.png",
+      "sha256": "e5fbbcabef25ace28de777b2037b2a915b18c9c34a1b6ed7260365c3b4e4eb3e",
+      "bytes": 5515
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261128/34_flow.png",
+      "sha256": "9a550fe1281efba1036347ea4b23d6021b6d2b14d3e65b91b72386f1194ef9d3",
+      "bytes": 5302
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261128/34_locks.png",
+      "sha256": "98f4503d1c9ba6a7e1876efa5c26c71178414eadb93cf50764a57fabcdc6073d",
+      "bytes": 7044
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261128/34_outline.png",
+      "sha256": "905024a0df75ff2a2f63e8c0fa63af8be95c1c7803b2b4719e3e04748e4c8ddd",
+      "bytes": 4622
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261128/34_tips.png",
+      "sha256": "04f9bdba71d34ad93eaef769bcb1d95b0dd24c420f8e59e52445594c653b2ba2",
+      "bytes": 4942
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261128/back_flow.png",
+      "sha256": "fd34562de50caa1ab6cf02d656c759d28bdfb5f6baf45acebac3aa9e43f52baf",
+      "bytes": 7414
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261128/back_locks.png",
+      "sha256": "aaf163a04af99db96d731472704ae859c8c9b5bab0716daf02d90a9fcaba6d3b",
+      "bytes": 7870
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261128/back_outline.png",
+      "sha256": "9a31147eebada53420898e0f6f7b00983e820b886796d3d277f51e6aa76f56a0",
+      "bytes": 5077
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261128/back_tips.png",
+      "sha256": "892cb29a3fddebcab6bfae3126348bacfe1fedb2cf763151dc566c90d5bc775d",
+      "bytes": 5538
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261128/front_flow.png",
+      "sha256": "77552c746290c9f883ecda3ebc9f08cf26b2c2769cd06122c9805f4085c1a793",
+      "bytes": 5206
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261128/front_locks.png",
+      "sha256": "60d1356fb9049bd1ead78c9503ae6ce1bf383c7910e6993c0e4af42649a2ce1e",
+      "bytes": 6106
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261128/front_outline.png",
+      "sha256": "82b04eb3e8bd1179fda8afd34826fd820206d24642b2e13e13fa6e86c75e8c81",
+      "bytes": 4766
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261128/front_tips.png",
+      "sha256": "e0ac68d05d10883f02dcda19aacbf4613c90cbbc854ea98fba27ea2f6a218d44",
+      "bytes": 5148
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261128/side_flow.png",
+      "sha256": "ef6d2d4165bdda8211135aa5e9010d55d391ac99c740cd3de994da36faff2fdc",
+      "bytes": 6812
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261128/side_locks.png",
+      "sha256": "edac0ac8f9a9f97c820649039c6099d12e92fb734c8e08bac75a22c3012f6109",
+      "bytes": 7670
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261128/side_outline.png",
+      "sha256": "71a26b2617c69f57d3b8b1e1f06fb5857ced49564de95a6639193c2b252af614",
+      "bytes": 5176
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261128/side_tips.png",
+      "sha256": "8ab530bd82673254f3e0fa51e57ce6956d2d6efce8e0a37c9e4a819fecc38d88",
+      "bytes": 5468
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261129/34_flow.png",
+      "sha256": "176851b6e587a2ecd0e0451581e265f2299769de7955855fb88ea881c1c20756",
+      "bytes": 5297
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261129/34_locks.png",
+      "sha256": "54474849473ff01adcf98d63656b32778de4a24a557be441f65b5b4e02b307e1",
+      "bytes": 6945
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261129/34_outline.png",
+      "sha256": "37f7941892db92501025bb5e9e192116c106dd09b6f78e2fbd5cec87f95d8e65",
+      "bytes": 4699
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261129/34_tips.png",
+      "sha256": "88841b099f4277d5f23513578034f72272df9655556b6a3e7bda9ebf87f1d7e1",
+      "bytes": 5005
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261129/back_flow.png",
+      "sha256": "96b8664b2c513d9c3826b9345173ef88ab5d542b5bee34fad07b83be9a1e5288",
+      "bytes": 7432
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261129/back_locks.png",
+      "sha256": "4c749124ee5c3baae90cfd0d903c68221f33de9a64ccfd0f025d53519fc059c7",
+      "bytes": 7791
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261129/back_outline.png",
+      "sha256": "699f63cfae7944891276d97f56f5b124eb697e6bec2ccb01e9b45e2d6b60aaf3",
+      "bytes": 5018
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261129/back_tips.png",
+      "sha256": "34e107717b08d42c8e1bc58bc9075efaf1d1e32b5cfa54a980965c86504b7473",
+      "bytes": 5484
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261129/front_flow.png",
+      "sha256": "c67751bc5a42746700bf6a3c2dbeea01f16dea7c936357954b7a9de39df0133c",
+      "bytes": 5157
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261129/front_locks.png",
+      "sha256": "5b5c602335be6a0971f6d1f023da8d30d882a02c1adaa52565fd70e54e0dbe35",
+      "bytes": 5893
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261129/front_outline.png",
+      "sha256": "59c183ce975024deeacf5834e9e71980bf66aed1a473d0166dfaf9b5550fb8f7",
+      "bytes": 4688
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261129/front_tips.png",
+      "sha256": "30924768cacaeaf780dcad154c2782e7b36f28146071e7b2802d834d6f5c68c2",
+      "bytes": 4993
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261129/side_flow.png",
+      "sha256": "d5d8537a523cd86dd5feec2220e0daf1de41b6f3dc6f0f29210188e24ef859aa",
+      "bytes": 6798
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261129/side_locks.png",
+      "sha256": "eeebbe4be95df67fa2896b43f4e246eabe1087a75b9d64cbb0ff8e20dc4d8e5b",
+      "bytes": 7479
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261129/side_outline.png",
+      "sha256": "a59aa9b2634a2e9d334733a2bf508e44ba4383923cd193a68fb070643de7844d",
+      "bytes": 5234
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01/20261129/side_tips.png",
+      "sha256": "5ce7293ab2a8fdcbfae77153c15f0910ba311b3da12a90d55fe624f13eae9089",
+      "bytes": 5585
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/center-clump-fit-01.json",
+      "sha256": "4c15f40e1816134a577f8f5d45ebd9ba40accb604f473296d6efaaafcb75ee07",
+      "bytes": 23876
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/score-center-clump-01/comparison.json",
+      "sha256": "6e98293de12b3516d93e9f464d29592eecd45df29d7b7279c2f770022f5d00dc",
+      "bytes": 27752
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/strict-types.txt",
+      "sha256": "605d9339aeaab6a3a52d6b08d8aa0d6330a402c6d6cdb5d3fc8af769f1a1c190",
+      "bytes": 112
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-center-clump-20261206/undercut-rear-02.guides2d.json",
+      "sha256": "a43d72fde160ddfa52fb98767a9558739935546f01870371c8f180d681cc61f1",
+      "bytes": 262230
+    },
+    {
+      "path": "docs/v2-split/reviews/guide-rear-fit-20261206/score-rear-fit-02/comparison.json",
+      "sha256": "1ae13ae51310a2cd318889b87e95050f9efc901a1b8319d00315565a7f904fca",
+      "bytes": 27818
+    },
+    {
+      "path": "tools/v2-diagnostics/auditLiftedStrokes.ts",
+      "sha256": "a9419973d43e5ba1d5ae6770863178caa96edf0960dd2b8d4923e4e34dacadc0",
+      "bytes": 4431
+    },
+    {
+      "path": "tools/v2-diagnostics/bakeRealHead.ts",
+      "sha256": "5b5a2407c61d0fe622f883e68b761e93e59611b99a051cbd0b2dfc4044a2b06a",
+      "bytes": 6561
+    },
+    {
+      "path": "tools/v2-diagnostics/collisionAudit.ts",
+      "sha256": "9fe63a53e13ae415bbbf5472d4af79637c794727071d3c40b118fd06d1995924",
+      "bytes": 7703
+    },
+    {
+      "path": "tools/v2-diagnostics/compareGuideStackControl.ts",
+      "sha256": "2549fd48f405c5dccf77a08bb720b68688c3510af870a584c6b7278d958eb1d4",
+      "bytes": 3399
+    },
+    {
+      "path": "tools/v2-diagnostics/compatibility.ts",
+      "sha256": "5d43f817853cf036d3190e0b322d82a5c4a83d9007cbe9d3d61d8d4930d53ce9",
+      "bytes": 1477
+    },
+    {
+      "path": "tools/v2-diagnostics/diagnoseGuideCoverage.ts",
+      "sha256": "93c679a18810ac7c182f210f1009a9cf2af0cbb037fa0f18d36d04fa170c6eaf",
+      "bytes": 6055
+    },
+    {
+      "path": "tools/v2-diagnostics/exportGuideObservations.ts",
+      "sha256": "e346f4d5157e3ee3fe7b6ed6ed1b08812d405342f0e63286f64f86cde1d21343",
+      "bytes": 5317
+    },
+    {
+      "path": "tools/v2-diagnostics/extractDarkProxyRegion.ts",
+      "sha256": "1a5db4e2a4933180d0a9bcced9d11279fda0658b97c6999db46268452865b24c",
+      "bytes": 3945
+    },
+    {
+      "path": "tools/v2-diagnostics/fitLiftedReferencePatch.ts",
+      "sha256": "4079e94e4998e5d2667b24e8200c1bcfccd95affc3afae925556c143c123abb1",
+      "bytes": 4513
+    },
+    {
+      "path": "tools/v2-diagnostics/fitSurfaceStroke.test.ts",
+      "sha256": "4e826190c4dd7023b78de468c7fc088cc8ea91c6a8e33bf25a332d027ac6b767",
+      "bytes": 2197
+    },
+    {
+      "path": "tools/v2-diagnostics/fitSurfaceStroke.ts",
+      "sha256": "7523fb0e07762f6856f1da3412d023af9107138f2e039c9993af1a0699cb75fb",
+      "bytes": 2468
+    },
+    {
+      "path": "tools/v2-diagnostics/GUIDE_STROKE_FIT.md",
+      "sha256": "53b0a0b29e605651bd77e807e33df19139111f7b18ad2b82c8dc68d0e1bbfc8f",
+      "bytes": 11472
+    },
+    {
+      "path": "tools/v2-diagnostics/guideFootprint.ts",
+      "sha256": "95f6e285310012090c0f37fbbcffbd1b34877e82d804be05baf0eee51496e044",
+      "bytes": 4094
+    },
+    {
+      "path": "tools/v2-diagnostics/guideStrokeCamera.test.ts",
+      "sha256": "ff4f4881e4698454e92b60dfff0a6e7d80ba6aca81fd5b793e7744e597b5f09b",
+      "bytes": 1867
+    },
+    {
+      "path": "tools/v2-diagnostics/guideStrokeCamera.ts",
+      "sha256": "8f4c774ccd5200e87ada1cc484a6de88dabf0bbf784a2aa5db8dff20392882f6",
+      "bytes": 1647
+    },
+    {
+      "path": "tools/v2-diagnostics/guideStrokeEpipolar.test.ts",
+      "sha256": "8df9a11e19cbd88a5ecb78a2ea2ebdb189d3e3e06106c8213de03dd6aba027af",
+      "bytes": 709
+    },
+    {
+      "path": "tools/v2-diagnostics/guideStrokeEpipolar.ts",
+      "sha256": "24b5c2bde4b7bd4a0c0fe9c28f0b090aaf28aac1b52f3e5087ae694d3e726d1a",
+      "bytes": 1914
+    },
+    {
+      "path": "tools/v2-diagnostics/guideStrokeFit.test.ts",
+      "sha256": "16c22c8749723972579efcb9281a2614ed765ebe280ee6c297ddd85ff95fd257",
+      "bytes": 4428
+    },
+    {
+      "path": "tools/v2-diagnostics/guideStrokeFit.ts",
+      "sha256": "591904cd688aba47d4ad2692fe282466db56a8b4bcc03e58358da0d6b5ae2784",
+      "bytes": 12762
+    },
+    {
+      "path": "tools/v2-diagnostics/headMesh.test.ts",
+      "sha256": "f3be7ef523eabc9a72ae3b39992da2bceac0e0324510198829e9d6291d1f70f8",
+      "bytes": 1594
+    },
+    {
+      "path": "tools/v2-diagnostics/headMesh.ts",
+      "sha256": "f004796de40e442f907086d82e3471182688fa991564c4686e0c6c3d0a053706",
+      "bytes": 5438
+    },
+    {
+      "path": "tools/v2-diagnostics/inspectGuideStrokes.ts",
+      "sha256": "9f9dfc2677804e72a75843627e7a4db77a43c11b9a9f7d3a0a57b3ac6ef767de",
+      "bytes": 4520
+    },
+    {
+      "path": "tools/v2-diagnostics/liftReferencePatch.ts",
+      "sha256": "c52983541a373250974f27cda7292bb508dd18e7d4aeacbd1eb7d94b11a7fc4e",
+      "bytes": 7119
+    },
+    {
+      "path": "tools/v2-diagnostics/liftStrokeSurface.test.ts",
+      "sha256": "de1b1a143db6b6d42308f251dd1850d5c12d4a196c14f5b2db3a6057700428a0",
+      "bytes": 774
+    },
+    {
+      "path": "tools/v2-diagnostics/liftStrokeSurface.ts",
+      "sha256": "8dd7497439f10beb9e76082298ba8b20ef9c3647771fd0d8d5e460009b057cff",
+      "bytes": 2313
+    },
+    {
+      "path": "tools/v2-diagnostics/makeGuideProfiles.ts",
+      "sha256": "5720829c0954ea699ba22d8aea929e51c518b6dd8a10837ff4384c33d81fb3a2",
+      "bytes": 4627
+    },
+    {
+      "path": "tools/v2-diagnostics/makeGuideProofs.ts",
+      "sha256": "c58b03a4b705730eceb2ed92c55897d0acfb122f65b5c98c6af66ea6cb241e87",
+      "bytes": 3014
+    },
+    {
+      "path": "tools/v2-diagnostics/makeGuideStackControl.ts",
+      "sha256": "bbbdcb6e67b2afcabdcc5ebd334267db9eec0338aad5625d627f384844eb65fb",
+      "bytes": 2194
+    },
+    {
+      "path": "tools/v2-diagnostics/presetJson.ts",
+      "sha256": "4c9061284d56a0be8e1742d2b31edbed0256d1bb0b3012f25527fe65211c20ef",
+      "bytes": 1083
+    },
+    {
+      "path": "tools/v2-diagnostics/previewProxy.ts",
+      "sha256": "b0e7ca35470761152e185fbe853af69f5eac7af4d297e351a0608232a43b9879",
+      "bytes": 1910
+    },
+    {
+      "path": "tools/v2-diagnostics/projectedStrokeAudit.test.ts",
+      "sha256": "899febbba75c6e3ee2e1977abb0cce6c98ecf8dbe4a800fb4e9ce3a94c1ab4f8",
+      "bytes": 1127
+    },
+    {
+      "path": "tools/v2-diagnostics/projectedStrokeAudit.ts",
+      "sha256": "c6df166a4d1bb7364dc71e00f25ed461ce4491c8a686bdbf8d6a90417462d375",
+      "bytes": 3220
+    },
+    {
+      "path": "tools/v2-diagnostics/proxyProjection.test.ts",
+      "sha256": "0e279fcc1831687bf8c1d0677384a0b17cdaa31896672ea3fccbe5bc028fae2e",
+      "bytes": 667
+    },
+    {
+      "path": "tools/v2-diagnostics/proxyProjection.ts",
+      "sha256": "21b357dddc28bd9725bbe60476405e7c815a399b432196f145ed8de9a5cb6079",
+      "bytes": 1860
+    },
+    {
+      "path": "tools/v2-diagnostics/referenceStrokeField.test.ts",
+      "sha256": "884399151b63e6a6aec46fa8d9f67ca0fe753828d4d3a060bbcb9470f8e39e4c",
+      "bytes": 1272
+    },
+    {
+      "path": "tools/v2-diagnostics/referenceStrokeField.ts",
+      "sha256": "0c358b39c3dd26a697ecf37982514593d09145f641b78e4fda56bc140fc2dd26",
+      "bytes": 1936
+    },
+    {
+      "path": "tools/v2-diagnostics/renderProxyViews.ts",
+      "sha256": "b288ba705c1e7ac30b61d582352db5ea924bff0e749be22b41c45b5c8e54661b",
+      "bytes": 3103
+    },
+    {
+      "path": "tools/v2-diagnostics/runGuideStrokeStudy.ts",
+      "sha256": "0b7c3db33a8bfedcf12a4a2ca8a990199275ffe6f44ded0a0138426e4e0b2318",
+      "bytes": 5466
+    },
+    {
+      "path": "tools/v2-diagnostics/scoreCollision.ts",
+      "sha256": "6c1188025bc2c0c2384123a2b3a9704298b51325719a7eed3eaef8537b9beedf",
+      "bytes": 1357
+    },
+    {
+      "path": "tools/v2-diagnostics/scoreGuideStudy.ts",
+      "sha256": "81e8c70a5b7ec58c86168c928b0a5c1aa213374b1536a1cc6957afc1e521d65f",
+      "bytes": 2225
+    },
+    {
+      "path": "tools/v2-diagnostics/snapGuidesToProxy.ts",
+      "sha256": "22141e2a9982b5b553c8c94910717ccfd792e4677afd324a0dba271eebdca665",
+      "bytes": 5526
+    },
+    {
+      "path": "tools/v2-diagnostics/strokeStreamlines.test.ts",
+      "sha256": "ba0cb3694ac83219b4b0dd0ea703ba77dd49a61063dee20dc1ea18acece91ac0",
+      "bytes": 2371
+    },
+    {
+      "path": "tools/v2-diagnostics/strokeStreamlines.ts",
+      "sha256": "0cfdd1eb0e312a5c89cab795134d9d50ef18c691b78af27c25c126851bf56a9c",
+      "bytes": 3344
+    },
+    {
+      "path": "tools/v2-diagnostics/suggestReferenceStrokes.ts",
+      "sha256": "ab1a25b4174a66736db7f1bbe134ed3ae7b300cb9103385da031822e4f28fcd2",
+      "bytes": 5572
+    },
+    {
+      "path": "tools/v2-diagnostics/traceContinuity.ts",
+      "sha256": "5c34fe28f23e0fcd6f220f4bbf10322583e1038e9fd25731d31a5e1cda6faf9b",
+      "bytes": 1776
+    },
+    {
+      "path": "tools/v2-diagnostics/traceStages.ts",
+      "sha256": "65cd9367d7afe1a76c81d673cf32c28988d394689cdff1d888347e546514fa9f",
+      "bytes": 5331
+    },
+    {
+      "path": "tools/v2-diagnostics/validateLockGuides.ts",
+      "sha256": "72429f6ecf2d7691d87b55e79bbd3bef650d9b10d3ea609b336de0b1af11302b",
+      "bytes": 2397
+    },
+    {
+      "path": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutCenterClumpWip.json",
+      "sha256": "6338e1f00e880b3a8ef590c8aae9ef57d16a05e5e4de81e401c73c5d94b84997",
+      "bytes": 1484567
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "preset": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutRearNoLegacyStackWip.json",
+  "projectionReport": "work/guide-fit/registration-01/cameras-and-guides.json",
+  "strokesFile": "work/guide-fit/undercut-boundary-strokes-03/stroke-suggestions.json",
+  "inputs": {
+    "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutRearNoLegacyStackWip.json": "c82f5c5ae427412a882d5e025b93aadc0eaeb26292e294d0636779d6f4655fe2",
+    "work/guide-fit/registration-01/cameras-and-guides.json": "61f187e39208d3b57a8194932964ff6b1e0484b708e47ea35ab23df4e69c2629",
+    "work/guide-fit/undercut-boundary-strokes-03/stroke-suggestions.json": "9305fecf10ad2925a0cb873cacb8e006a347858662a228d951091f7ecc65942a"
+  },
+  "primaryView": "back",
+  "assignments": [
+    {
+      "guideId": "back_0",
+      "strokeId": "back_boundary_2",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 171,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim."
+    },
+    {
+      "guideId": "back_1",
+      "strokeId": "back_boundary_3",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 172,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim."
+    },
+    {
+      "guideId": "back_2",
+      "strokeId": "back_boundary_4",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 190,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim."
+    },
+    {
+      "guideId": "back_5",
+      "strokeId": "back_boundary_10",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 214,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim."
+    },
+    {
+      "guideId": "back_6",
+      "strokeId": "back_boundary_12",
+      "orientation": "toward-hint",
+      "visibleEndIndex": 215,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim."
+    },
+    {
+      "guideId": "back_7",
+      "strokeId": "back_boundary_13",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 200,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim."
+    },
+    {
+      "guideId": "back_8",
+      "strokeId": "back_boundary_15",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 196,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim."
+    },
+    {
+      "guideId": "back_9",
+      "strokeId": "back_boundary_17",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 196,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim."
+    },
+    {
+      "guideId": "back_10",
+      "strokeId": "back_boundary_18",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 194,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim."
+    },
+    {
+      "guideId": "back_11",
+      "strokeId": "back_boundary_19",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 189,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim."
+    },
+    {
+      "guideId": "back_12",
+      "strokeId": "back_boundary_20",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 195,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim."
+    },
+    {
+      "guideId": "back_13",
+      "strokeId": "back_boundary_21",
+      "orientation": "opposite-hint",
+      "visibleEndIndex": 192,
+      "observation": "Selected tipward boundary vertex through the visible rootward turn near the crown. Back_6 stops where its flow trace enters the whorl instead of crossing the crown. This is view-local artist extent; no hidden scalp root or cross-view station claim."
+    }
+  ],
+  "hypothesis": "The incomplete back comes partly from twelve remaining rear guides ending near mid-scalp, above the visible lower clumps. Newly exposed opposite axial branches provide view-local visible curves. Change only these point arrays at fixed counts/roots/widths/layers, keeping the two prior lifted paths and no-stack control. Known-head depth plus original per-control clearances remains explicit. Recover at least four new posterior footprint cells, lose no covered cells outside the declared rear patch; preserve zero raw interiors/pushShare and the Bishop guard. No all-style acceptance is inferred."
+}

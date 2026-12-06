@@ -1,0 +1,21 @@
+{
+  "rawSourceSha256": "9794fe86de59e4596460f772d536bf5f8a1c0bb5ef07d5b35e3c6312ea2f532e",
+  "initialMetadataCorrection": "First two reports used JSON-quoted source string hash; the source bytes and replay equality are unchanged. Corrected writer now hashes raw source bytes. Earlier reports retained unchanged.",
+  "reports": [
+    {
+      "report": "work\\guide-fit\\bend-01\\surface-stages.json",
+      "recordedSourceSha256": "b1df35034ddce5611743c607162f108c6ae396d2a77604d1b6b42ba73e2aa516",
+      "encoding": "JSON-quoted UTF-8 source string"
+    },
+    {
+      "report": "work\\guide-fit\\bend-01\\surface1-stages.json",
+      "recordedSourceSha256": "b1df35034ddce5611743c607162f108c6ae396d2a77604d1b6b42ba73e2aa516",
+      "encoding": "JSON-quoted UTF-8 source string"
+    },
+    {
+      "report": "work\\guide-fit\\bend-01\\surface2-stages.json",
+      "recordedSourceSha256": "9794fe86de59e4596460f772d536bf5f8a1c0bb5ef07d5b35e3c6312ea2f532e",
+      "encoding": "raw source bytes"
+    }
+  ]
+}
