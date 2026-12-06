@@ -450,6 +450,8 @@ export interface ShortLockSweepConfig {
   u: number;
   v: number;
   turnDeg: number;
+  /** Follow the authored scalp flow along each lock. The whorl still defines the lift and height regions. */
+  useScalpFlow?: boolean;
 }
 
 /** The short-lock stage when it is on (lockCount >= 1), else null. */
@@ -1504,6 +1506,13 @@ export function generateShortLocks(
       const n = here.normal;
       // The sweep carried along: the root direction laid into the local tangent plane.
       let rl = sub3(r, scale3(n, dot3(r, n)));
+      if (sl.sweep?.useScalpFlow) {
+        const field = sampleScalpFields(preset.scalpFields, uv.x, uv.y);
+        const flow = add3(scale3(here.tangentU, field.flowX), scale3(here.tangentV, field.flowY));
+        if (len3(flow) > 1e-6) {
+          rl = add3(scale3(flow, Math.cos(yaw)), scale3(cross3(n, flow), Math.sin(yaw)));
+        }
+      }
       const laid = len3(rl) > 1e-6;
       rl = laid ? normalize3(rl) : r;
       let pitch = pitch0 * (1 - lift.bend * t);
@@ -2452,8 +2461,9 @@ function prepareHairPresetV2(
     if (isMainLock && lockBody) cardWidth = Math.max(cardWidth, lockBody.overlap * g.rootRadius);
     if(g.authoredGuide)cardWidth=Math.max(...g.authoredGuide.width)*(g.parentIndex>=0?childWidth:1);
     const authoredArc=g.authoredGuide?guideArc(g.points):undefined;
-    // Children of main locks are strand detail under the lock body: they draw from the strand tiles.
-    const strandChild = !isInner && !isFade && g.parentIndex >= 0 && lockBody !== null && lockBody.strandChildren === true;
+    // Only children of lock-body guides draw from the strand tiles.
+    const strandChild = !isInner && !isFade && g.parentIndex >= 0 && lockBody?.strandChildren === true
+      && guides[g.parentIndex].isHairlineRow !== true;
     // InnerMass edges stay in the main-lock zone: the ribbon narrows where the zone edge is closer than
     // half its width (the centre line was already cut at the edge).
     const pointMaxWidth = isInner

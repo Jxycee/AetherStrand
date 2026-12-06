@@ -374,6 +374,8 @@ namespace AetherStrand.V2
         public double U;
         public double V;
         public double TurnDeg;
+        /// <summary>Follow authored scalp flow along each lock. The whorl still defines the lift and height regions.</summary>
+        public bool UseScalpFlow;
     }
 
     /// <summary>
@@ -1682,6 +1684,13 @@ namespace AetherStrand.V2
                     Vector3d n = here.Normal;
                     // The sweep carried along: the root direction laid into the local tangent plane.
                     Vector3d rl = r - n * Vector3d.Dot(r, n);
+                    if (sl.Sweep.UseScalpFlow)
+                    {
+                        ScalpFieldSample field = AetherStrandScalpFields.SampleScalpFields(preset.ScalpFields, uv.x, uv.y);
+                        Vector3d flow = here.TangentU * field.FlowX + here.TangentV * field.FlowY;
+                        if (flow.Length > 1e-6)
+                            rl = flow * Math.Cos(yaw) + Vector3d.Cross(n, flow) * Math.Sin(yaw);
+                    }
                     bool laid = rl.Length > 1e-6;
                     rl = laid ? ShortLockNormalize(rl) : r;
                     double pitch = pitch0 * (1.0 - bend * t);
@@ -2346,8 +2355,9 @@ namespace AetherStrand.V2
                     double[] arc = AetherStrandLockGuides.Arc(g.Points);pointWidthScale = new double[arc.Length];
                     for (int i = 0; i < arc.Length; i++) pointWidthScale[i] = AetherStrandLockGuides.Width(g.AuthoredGuide, arc[i] / Math.Max(arc[arc.Length - 1], 1e-12)) / maxWidth;
                 }
-                // Children of main locks are strand detail under the lock body: they draw from the strand tiles.
-                bool strandChild = !isInner && !isFade && g.ParentIndex >= 0 && hasLockBody && lockBody.StrandChildren;
+                // Only children of lock-body guides draw from the strand tiles.
+                bool strandChild = !isInner && !isFade && g.ParentIndex >= 0 && hasLockBody && lockBody.StrandChildren
+                    && !guides[g.ParentIndex].IsHairlineRow;
                 // InnerMass edges stay in the main-lock zone: the ribbon narrows where the zone edge is closer
                 // than half its width (the centre line was already cut at the edge).
                 double[] pointMaxWidth = isInner ? InnerMassWidthCaps(preset, surface, g.Points, frames, cardWidth) : null;
