@@ -2,6 +2,14 @@
 
 Prepared by Codex on Dec 6 at Jaycee's request. This is the current implementation/research index, not style approval. Existing user restrictions remain in force. No merge or PR is authorized by this synchronization.
 
+## Latest continuation: dense rear reference fitting, Dec 6
+
+Twelve new fixed-count posterior guide paths now pass the dense primary-view 1.5% head-height check (limit 5.730340px, maximum conservative bound 5.5339px); the earlier two also pass. This is a single-view geometric result with declared depth/visibility priors, not style acceptance. Axial alternatives are explicit; fade/nape suggestion weight remains zero. One surface-lift miss uses a separately declared original-guide height-envelope prior. Actual roots/counts/widths/layers stay fixed; non-root controls, including visible endpoints, may move.
+
+33 focused tests, five-LOD parity and all four final native Check A views pass. Seeds 27/28/29 Bishop 23.682058/22.465789/22.465789, post-mesh pushShare 0. Every guarded style score remains zero. Back coverage regresses to 0.772470/0.786910/0.786866 versus unfitted 0.798216/0.809457/0.806324. Footprint gains six and loses four cells, one loss outside posterior. Native four-view inspection still shows crown/rear gaps and vertical fringe. No Hime change, acceptance, implementation commit, merge or PR.
+
+Read `docs/v2-split/decisions/guide-rear-reference-fit.md` and `docs/v2-split/reviews/guide-rear-fit-20261206/`; native sheet `docs/previews/v2-slice2/guide-fit/rear-fit-01/undercutLocks.png`. Source is local uncommitted WIP on guide-fit; frozen inputs unchanged. Next: explicit guides2d/visibility provenance, crown/back coverage and layering, then correct root-side front intake. All earlier restrictions remain.
+
 ## Latest continuation: retained legacy sink, Dec 6
 
 Exact three-seed replay found the worst undercut bend in a retained fade child: the inherited layer stack sinks point 2 inside the head before push-out. Fixed data controls remove only guideGeneration.layerStack from separate guide-study copies, without compiler/frame/frozen changes, count/width sweeps or card-layer removal. All authored paths stay identical.
