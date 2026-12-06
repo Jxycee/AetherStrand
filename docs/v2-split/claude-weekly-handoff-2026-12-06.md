@@ -2,6 +2,18 @@
 
 Prepared by Codex on Dec 6 at Jaycee's request. This is the current implementation/research index, not style approval. Existing user restrictions remain in force. No merge or PR is authorized by this synchronization.
 
+## Latest continuation: central back coverage diagnosis/control, Dec 6
+
+Opaque-atlas diagnostic with exact frozen-count equality on all twelve seed/views shows that most back/side misses come from geometry/occlusion. Reference overlay identifies a central clump between the enclosing back_6/back_7 curves, with crown_bridge_0 ending above it. One fixed artist path extends that crown guide down the center clump at the same root UV, width, layer and count. Strict surface lift succeeds at the existing clearances; no new depth fallback. All actual compiled parent roots and all other authored compiled paths remain exactly equal across three seeds. The lift writer rebases raw p0 to the binding anchor; do not claim raw-p0 bytes unchanged.
+
+Back coverage seeds 27/28/29: 0.772470/0.786910/0.786866 → 0.867041/0.882992/0.887900. Geometry misses 6410/6271/6858 → 1972/2324/1930. Bishop remains 23.682058/22.465789/22.465789 and post-mesh pushShare 0; all emitted/guide/child/inner-mass/vertex/triangle counts are conserved. Other-view coverage is exactly unchanged. All guarded scores remain zero: back still below 0.967, and 3/4/side still fail. Side Tips regress in all seeds; all unclamped values retained. No nothing-worse or style acceptance claim.
+
+New guide's dense maximum upper bound 2.266696px passes unchanged 5.730340px limit. Five-LOD parity and four native Check A views pass. Native job m3-center-clump-01 tree 4cc706e8bb5e0630b2dc83aceebd1e0dbd1e147d, same rig/pins and exactly matched four camera matrices. Native back coverage 0.775→0.869. Four-view beauty inspection shows a narrow central lock covering part of the hole; adjacent wedges, flat card shading, crown gaps and vertical fringe remain. No Hime edits.
+
+Partial undercut-rear.guides2d.json now records 15 back observations with source/camera hashes, explicit orientation/extent, unknown roots and visibility/depth priors; 17 guides remain unobserved, widths/layers unobserved. Round-trip/order, input-drift, duplicate and reserved-view rejection checks pass. New diagnostics pass strict TS. The prior 33 fitter/core tests were not rerun for this data-only control.
+
+Read `docs/v2-split/decisions/guide-center-clump-control.md`; evidence `docs/v2-split/reviews/guide-center-clump-20261206/`; sheet `docs/previews/v2-slice2/guide-fit/center-clump-01/undercutLocks.png`. Current candidate is `unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutCenterClumpWip.json`. Source remains uncommitted on guide-fit at 88f15a0. No production/frozen edits, count/width sweep, removed layer, source commit, merge, PR, Qualia spend or held-out/search use. M3–M6 remain incomplete. Next: remaining overlap wedges/crown, explicit front/quiff root-side observations and joint layer order.
+
 ## Latest continuation: dense rear reference fitting, Dec 6
 
 Twelve new fixed-count posterior guide paths now pass the dense primary-view 1.5% head-height check (limit 5.730340px, maximum conservative bound 5.5339px); the earlier two also pass. This is a single-view geometric result with declared depth/visibility priors, not style acceptance. Axial alternatives are explicit; fade/nape suggestion weight remains zero. One surface-lift miss uses a separately declared original-guide height-envelope prior. Actual roots/counts/widths/layers stay fixed; non-root controls, including visible endpoints, may move.
