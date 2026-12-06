@@ -2,6 +2,14 @@
 
 Prepared by Codex on Dec 6 at Jaycee's request. This is the current implementation/research index, not style approval. Existing user restrictions remain in force. No merge or PR is authorized by this synchronization.
 
+## Latest continuation: retained legacy sink, Dec 6
+
+Exact three-seed replay found the worst undercut bend in a retained fade child: the inherited layer stack sinks point 2 inside the head before push-out. Fixed data controls remove only guideGeneration.layerStack from separate guide-study copies, without compiler/frame/frozen changes, count/width sweeps or card-layer removal. All authored paths stay identical.
+
+Bishop undercut seeds 27/28/29: 68.408/63.018/58.823 -> 20.879/20.879/20.879 degrees. Hime seeds 01/02/03: 85.248/66.719/92.886 -> 30.381/39.846/32.531. All six Bishop guard checks pass unchanged ceilings. Every guarded style score remains zero from coverage; Hime front outline falls by up to 0.028590. These are WIP controls, not accepted defaults. Both five-LOD parity checks, 25 focused tests, exact three-seed count/authored-path conservation and eight new native Check A views pass. Open crown/flared panels and automatic-framing caveats remain.
+
+Latest local report: `docs/v2-split/decisions/guide-legacy-stack-control.md`; evidence `docs/v2-split/reviews/guide-stack-20261206/`; native sheets `docs/previews/v2-slice2/guide-fit/stack-undercut-01/` and `stack-hime-01/`. Code/data remains uncommitted on guide-fit. The earlier AET-60 ZIP is the pre-continuation snapshot; see the newest issue comment for new evidence. No merge, PR, held-out/search use or style acceptance. Earlier sections below retain the dated pre-control results for provenance.
+
 ## Read first
 
 1. Read this handoff, then `docs/v2-split/decisions/guide-fit-local-study.md` in the **guide-fit worktree** and its archived JSON results. Current shape work is unaccepted.
