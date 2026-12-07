@@ -96,6 +96,10 @@ export interface ClumpModifierConfig {
   tipTightness: number;
   radius: number;
   seedOffset?: number;
+  /** Opt-in: scale the pull by max(0, cos)^directionPower of the angle between the strand's and its leader's
+   * root-to-tip chords, so strands never clump into a leader heading another way (no U-turns across locks).
+   * Absent or 0 keeps the plain clump. */
+  directionPower?: number;
 }
 
 export interface CutModifierConfig {
@@ -1651,8 +1655,9 @@ function applyClumpModifier(
     }
 
     if (nearestDist >= radius) continue;
-    const falloff = 1.0 - nearestDist / radius;
     const lPts = leaderSnapshots.get(nearestLeader)!;
+    const falloff = (1.0 - nearestDist / radius) * clumpDirectionFactor(g.points, lPts, mod.directionPower ?? 0);
+    if (falloff <= 0) continue;
     const nPts = Math.min(g.points.length, lPts.length);
 
     for (let pIdx = 1; pIdx < nPts; pIdx++) {
@@ -1665,6 +1670,16 @@ function applyClumpModifier(
       };
     }
   }
+}
+
+/** Clump direction factor: 1 when power is 0, else max(0, cos)^power between the two root-to-tip chords. */
+export function clumpDirectionFactor(a: readonly Vec3[], b: readonly Vec3[], power: number): number {
+  if (!(power > 0) || a.length < 2 || b.length < 2) return 1;
+  const ax = a[a.length - 1].x - a[0].x, ay = a[a.length - 1].y - a[0].y, az = a[a.length - 1].z - a[0].z;
+  const bx = b[b.length - 1].x - b[0].x, by = b[b.length - 1].y - b[0].y, bz = b[b.length - 1].z - b[0].z;
+  const la = Math.hypot(ax, ay, az), lb = Math.hypot(bx, by, bz);
+  if (la < 1e-12 || lb < 1e-12) return 1;
+  return Math.pow(Math.max(0, (ax * bx + ay * by + az * bz) / (la * lb)), power);
 }
 
 function applyCutModifier(

@@ -45,3 +45,12 @@ test('rows interpolate only between their two authored ends, and ids stay unique
   assert.deepEqual(staggered.map(l=>l.root.v),[0.8,0.81,0.8]);
   assert.throws(()=>authorPreset({...spec,locks:[{id:'r_0',root:{u:0.5,v:0.9},dir:[0,0,1],length:0.1,height:[0.01,0.01,0.01]}]},base),/Duplicate/);
 });
+
+test('a modifier patch merges into the base preset modifier of that type, and an unknown type throws', () => {
+  const spec:LayoutSpec={basePreset:'',out:'',presetId:'t',displayName:'t',defaults,
+    locks:[{id:'a',root:{u:0.5,v:0.85},dir:[0,0,1],length:0.1,height:[0.01,0.01,0.01]}],modifierPatch:[{type:'clump',directionPower:1}]};
+  const preset=authorPreset(spec,base);
+  assert.equal(preset.modifiers.find((m:any)=>m.type==='clump').directionPower,1);
+  assert.equal(base.modifiers.find((m:any)=>m.type==='clump').directionPower,undefined,'the base preset is not mutated');
+  assert.throws(()=>authorPreset({...spec,modifierPatch:[{type:'nope'}]},base),/no nope modifier/);
+});

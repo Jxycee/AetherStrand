@@ -28,6 +28,8 @@ namespace AetherStrand.V2
         public int ClumpCount = 24;
         public double Strength = 0.4;
         public double TipTightness = 1.4;
+        /// <summary>Clump only: opt-in direction factor power (0 = plain clump). Mirrors TS ClumpModifierConfig.directionPower.</summary>
+        public double DirectionPower;
         public double Radius = 0.14;
 
         // Cut
@@ -1272,6 +1274,15 @@ namespace AetherStrand.V2
             return guides;
         }
 
+        /// <summary>1 when power is 0, else max(0, cos)^power between the two root-to-tip chords. Mirrors TS clumpDirectionFactor.</summary>
+        public static double ClumpDirectionFactor(Vector3d[] a, Vector3d[] b, double power)
+        {
+            if (!(power > 0) || a.Length < 2 || b.Length < 2) return 1;
+            Vector3d ca = a[a.Length - 1] - a[0], cb = b[b.Length - 1] - b[0];
+            double la = ca.Length, lb = cb.Length;
+            if (la < 1e-12 || lb < 1e-12) return 1;
+            return Math.Pow(Math.Max(0, Vector3d.Dot(ca, cb) / (la * lb)), power);
+        }
         private static void ApplyClumpModifier(
             List<CompiledGuideCurve> guides,
             HairModifierConfig mod,
@@ -1335,8 +1346,9 @@ namespace AetherStrand.V2
                 }
 
                 if (nearestDist >= radius) continue;
-                double falloff = 1.0 - nearestDist / radius;
                 Vector3d[] lPts = leaderSnapshots[nearestLeader];
+                double falloff = (1.0 - nearestDist / radius) * ClumpDirectionFactor(g.Points, lPts, mod.DirectionPower);
+                if (falloff <= 0) continue;
                 int nPts = Math.Min(g.Points.Length, lPts.Length);
 
                 for (int pIdx = 1; pIdx < nPts; pIdx++)

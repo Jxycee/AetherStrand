@@ -47,6 +47,8 @@ export interface LayoutSpec{
   rows?:RowSpec[];locks?:LockSpec[];
   /** Lock-guide settings layered over the base preset's (never the guides themselves), e.g. hairlineTuck. */
   lockGuides?:Record<string,unknown>;
+  /** Fields merged into the base preset's modifiers of the same type, e.g. {type:'clump',directionPower:1}. */
+  modifierPatch?:({type:string}&Record<string,unknown>)[];
 }
 
 const add=(a:Vec3,b:Vec3):Vec3=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
@@ -167,6 +169,11 @@ export function authorPreset(spec:LayoutSpec,base:any){
   if(spec.description)out.description=spec.description;
   out.useLockGuides=true;
   out.lockGuides={...base.lockGuides,...spec.lockGuides,guides};
+  for(const patch of spec.modifierPatch??[]){
+    const hits=(out.modifiers??[]).filter((m:any)=>m.type===patch.type);
+    if(!hits.length)throw Error(`modifierPatch: base preset has no ${patch.type} modifier`);
+    for(const m of hits)Object.assign(m,patch);
+  }
   return out;
 }
 
