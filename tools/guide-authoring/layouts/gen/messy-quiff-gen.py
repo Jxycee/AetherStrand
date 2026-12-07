@@ -12,15 +12,17 @@ bias=A.get('bias',0.25)
 dome=lambda t,lo=A.get('dlo',1.0): lo+(1-lo)*(1-(2*t-1)**2)
 r3=lambda x:round(x,4)
 locks=[]
-# fringe: rooted behind the hairline, rides forward over it, droops over the forehead
-nf=A.get('nf',13)
+# fringe: few chunky clumps sweeping diagonally across the brow toward +x; the sweep side lifts and opens
+nf=A.get('nf',7)
+FJ=[-1,.7,-.4,.9,-.7,.5,-.2,.8,-.9]
 for i in range(nf):
-    t=i/(nf-1);u=0.35+0.30*t;j=J[i%13]
-    locks.append({"id":f"fringe_{i}","zone":"fringe","root":{"u":round(u,4),"v":A.get('fv',0.63)+(0.02 if i%2 else 0)},
-      "dir":[round((u-0.5)*A.get('fspread',1.2)+bias,3),0,1],"length":round(A.get('flen',0.17)*L[i%13],3),
-      "height":[0.008,A.get('fmid',0.03),A.get('ftip',0.022)],"release":A.get('frel',0.7),
-      "tipPitch":round(A.get('fp',-12)+8*j,1),"turn":round(6+6*j,1),"layer":3 if i%2 else 2,
-      "width":[0.05,A.get('fw',0.085),0],"thickness":0.6,"strands":2})
+    t=i/(nf-1);u=0.35+0.30*t;j=FJ[i%9]
+    locks.append({"id":f"fringe_{i}","zone":"fringe","root":{"u":round(u,4),"v":A.get('fv',0.62)+(0.025 if i%2 else 0)},
+      "dir":[round((u-0.5)*A.get('fspread',0.6)+A.get('fbias',0.85),3),0,1],
+      "length":round(A.get('flen',0.2)*(1-A.get('fshort',0.25)*t)*(1+0.06*j),3),
+      "height":[0.008,A.get('fmid',0.034),round(A.get('ftip',0.02)+A.get('flift',0.02)*t,4)],"release":A.get('frel',0.65),
+      "tipPitch":round(A.get('fp',-10)+A.get('fpl',28)*t+6*j,1),"turn":round(A.get('fturn',16)+6*j,1),"layer":3 if i%2 else 2,
+      "width":[0.06,A.get("fw",0.12),A.get("fwt",0.012)],"tip":"blunt","thickness":0.6,"strands":2})
 # hairline base: short, under the fringe, hides the roots
 for i in range(11):
     t=i/10;u=0.36+0.28*t
@@ -41,16 +43,26 @@ for i in range(nq):
     locks.append({"id":f"crest_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.79+(0.015 if i%2 else 0)},
       "dir":[round((u-0.5)*A.get('qspread',2.2)+bias,3),0,1],"length":round(A.get('qlen',0.26)*L[i%13],3),
       "height":[0.012,r3(A.get('qmid',0.046)*dome(t)),r3(A.get('qtip',0.042)*dome(t))],"release":A.get('qrel',0.6),
-      "tipPitch":round(A.get('qp',-4)+12*j,1),"turn":round(10+8*j,1),"layer":4,
+      "tipPitch":round(A.get("qp",-4)-A.get("qedge",0)*(2*t-1)**2+A.get("qpj",12)*min(j,A.get("qjcap",1.0)),1),"turn":round(10+8*j,1),"layer":4,
       "width":[0.05,A.get('qw',0.08),0],"thickness":0.6,"strands":2})
 # mid-crown shingle row
 for i in range(7):
     t=i/6;u=0.32+0.36*t;j=J[i]
     locks.append({"id":f"mid_{i}","zone":"top","root":{"u":round(u,4),"v":0.865},
       "dir":[round((u-0.5)*1.4+bias,3),0,1],"length":round(A.get('mlen',0.25)*L[i],3),
-      "height":[0.012,r3(A.get('mmid',0.038)*dome(t)),r3(A.get('mtip',0.044)*dome(t))],"release":0.7,"tipPitch":round(6+8*j,1),
+      "height":[0.012,r3(A.get('mmid',0.038)*dome(t)),r3(A.get('mtip',0.044)*dome(t))],"release":0.7,"tipPitch":round(A.get('mp',6)+8*j,1),
       "turn":round(8+6*j,1),"layer":4,"width":[0.06,0.085,0],"thickness":0.6,"strands":2})
+nfl=A.get('nfl',4)
+for side in (-1,1):
+    for i in range(nfl):
+        t=i/max(1,nfl-1);u=0.5+side*(0.19+0.03*t);j=J[(i+(side>0)*5)%13]
+        locks.append({"id":f"flare{'L' if side<0 else 'R'}_{i}","zone":"side","root":{"u":round(u,4),"v":round(0.72+0.08*t,4)},
+          "dir":[side*1.0,-0.15,round(0.7-0.5*t,3)],"length":round(A.get('fllen',0.15)*(1.15 if side>0 else 1)*(1+0.08*j),3),
+          "height":[0.01,A.get('flmid',0.03),A.get('fltip',0.04)],"release":0.55,"tipPitch":round(A.get('flp',14)+8*j,1),
+          "turn":round(side*8*j,1),"layer":4,"width":[0.04,A.get('flw',0.05),0],"thickness":0.5,"strands":2})
 keep=[l for l in s['locks'] if l['id'].startswith('crown_')]
+for k,l in enumerate(keep):
+    l['height'][2]=A.get('ctip',0.018); l['tipPitch']=round(A.get('cp',15)+A.get('cpj',0)*J[k],1); l['release']=A.get('crel',0.8)
 s['locks']=locks+keep
 for r in s['rows']:
     if r['idPrefix']=='top':

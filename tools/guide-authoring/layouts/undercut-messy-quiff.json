@@ -448,28 +448,29 @@
       "zone": "fringe",
       "root": {
         "u": 0.35,
-        "v": 0.63
+        "v": 0.62
       },
       "dir": [
-        0.04,
+        0.225,
         0,
         1
       ],
-      "length": 0.17,
+      "length": 0.263,
       "height": [
         0.008,
-        0.038,
-        0.022
+        0.034,
+        0.02
       ],
-      "release": 0.7,
-      "tipPitch": -20,
-      "turn": 0,
+      "release": 0.6,
+      "tipPitch": -14.0,
+      "turn": 10,
       "layer": 2,
       "width": [
-        0.05,
-        0.085,
-        0
+        0.06,
+        0.12,
+        0.012
       ],
+      "tip": "blunt",
       "thickness": 0.6,
       "strands": 2
     },
@@ -477,29 +478,30 @@
       "id": "fringe_1",
       "zone": "fringe",
       "root": {
-        "u": 0.3714,
-        "v": 0.65
+        "u": 0.4,
+        "v": 0.645
       },
       "dir": [
-        0.07,
+        0.25,
         0,
         1
       ],
-      "length": 0.156,
+      "length": 0.272,
       "height": [
         0.008,
-        0.038,
-        0.022
+        0.034,
+        0.0233
       ],
-      "release": 0.7,
-      "tipPitch": -5.6,
-      "turn": 10.8,
+      "release": 0.6,
+      "tipPitch": -0.1,
+      "turn": 20.2,
       "layer": 3,
       "width": [
-        0.05,
-        0.085,
-        0
+        0.06,
+        0.12,
+        0.012
       ],
+      "tip": "blunt",
       "thickness": 0.6,
       "strands": 2
     },
@@ -507,29 +509,30 @@
       "id": "fringe_2",
       "zone": "fringe",
       "root": {
-        "u": 0.3929,
-        "v": 0.63
+        "u": 0.45,
+        "v": 0.62
       },
       "dir": [
-        0.1,
+        0.275,
         0,
         1
       ],
-      "length": 0.18,
+      "length": 0.237,
       "height": [
         0.008,
-        0.038,
-        0.022
+        0.034,
+        0.0267
       ],
-      "release": 0.7,
-      "tipPitch": -16.8,
-      "turn": 2.4,
+      "release": 0.6,
+      "tipPitch": -3.1,
+      "turn": 13.6,
       "layer": 2,
       "width": [
-        0.05,
-        0.085,
-        0
+        0.06,
+        0.12,
+        0.012
       ],
+      "tip": "blunt",
       "thickness": 0.6,
       "strands": 2
     },
@@ -537,29 +540,30 @@
       "id": "fringe_3",
       "zone": "fringe",
       "root": {
-        "u": 0.4143,
-        "v": 0.65
+        "u": 0.5,
+        "v": 0.645
       },
       "dir": [
-        0.13,
+        0.3,
         0,
         1
       ],
-      "length": 0.162,
+      "length": 0.236,
       "height": [
         0.008,
-        0.038,
-        0.022
+        0.034,
+        0.03
       ],
-      "release": 0.7,
-      "tipPitch": -4,
-      "turn": 12,
+      "release": 0.6,
+      "tipPitch": 8.4,
+      "turn": 21.4,
       "layer": 3,
       "width": [
-        0.05,
-        0.085,
-        0
+        0.06,
+        0.12,
+        0.012
       ],
+      "tip": "blunt",
       "thickness": 0.6,
       "strands": 2
     },
@@ -567,29 +571,30 @@
       "id": "fringe_4",
       "zone": "fringe",
       "root": {
-        "u": 0.4357,
-        "v": 0.63
+        "u": 0.55,
+        "v": 0.62
       },
       "dir": [
-        0.16,
+        0.325,
         0,
         1
       ],
-      "length": 0.184,
+      "length": 0.197,
       "height": [
         0.008,
-        0.038,
-        0.022
+        0.034,
+        0.0333
       ],
-      "release": 0.7,
-      "tipPitch": -18.4,
-      "turn": 1.2,
+      "release": 0.6,
+      "tipPitch": 2.5,
+      "turn": 11.8,
       "layer": 2,
       "width": [
-        0.05,
-        0.085,
-        0
+        0.06,
+        0.12,
+        0.012
       ],
+      "tip": "blunt",
       "thickness": 0.6,
       "strands": 2
     },
@@ -597,29 +602,30 @@
       "id": "fringe_5",
       "zone": "fringe",
       "root": {
-        "u": 0.4571,
-        "v": 0.65
+        "u": 0.6,
+        "v": 0.645
       },
       "dir": [
-        0.19,
+        0.35,
         0,
         1
       ],
-      "length": 0.16,
+      "length": 0.192,
       "height": [
         0.008,
-        0.038,
-        0.022
+        0.034,
+        0.0367
       ],
-      "release": 0.7,
-      "tipPitch": -7.2,
-      "turn": 9.6,
+      "release": 0.6,
+      "tipPitch": 13.3,
+      "turn": 19.0,
       "layer": 3,
       "width": [
-        0.05,
-        0.085,
-        0
+        0.06,
+        0.12,
+        0.012
       ],
+      "tip": "blunt",
       "thickness": 0.6,
       "strands": 2
     },
@@ -627,269 +633,30 @@
       "id": "fringe_6",
       "zone": "fringe",
       "root": {
-        "u": 0.4786,
-        "v": 0.63
-      },
-      "dir": [
-        0.22,
-        0,
-        1
-      ],
-      "length": 0.175,
-      "height": [
-        0.008,
-        0.038,
-        0.022
-      ],
-      "release": 0.7,
-      "tipPitch": -15.2,
-      "turn": 3.6,
-      "layer": 2,
-      "width": [
-        0.05,
-        0.085,
-        0
-      ],
-      "thickness": 0.6,
-      "strands": 2
-    },
-    {
-      "id": "fringe_7",
-      "zone": "fringe",
-      "root": {
-        "u": 0.5,
-        "v": 0.65
-      },
-      "dir": [
-        0.25,
-        0,
-        1
-      ],
-      "length": 0.153,
-      "height": [
-        0.008,
-        0.038,
-        0.022
-      ],
-      "release": 0.7,
-      "tipPitch": -4.8,
-      "turn": 11.4,
-      "layer": 3,
-      "width": [
-        0.05,
-        0.085,
-        0
-      ],
-      "thickness": 0.6,
-      "strands": 2
-    },
-    {
-      "id": "fringe_8",
-      "zone": "fringe",
-      "root": {
-        "u": 0.5214,
-        "v": 0.63
-      },
-      "dir": [
-        0.28,
-        0,
-        1
-      ],
-      "length": 0.179,
-      "height": [
-        0.008,
-        0.038,
-        0.022
-      ],
-      "release": 0.7,
-      "tipPitch": -20,
-      "turn": 0,
-      "layer": 2,
-      "width": [
-        0.05,
-        0.085,
-        0
-      ],
-      "thickness": 0.6,
-      "strands": 2
-    },
-    {
-      "id": "fringe_9",
-      "zone": "fringe",
-      "root": {
-        "u": 0.5429,
-        "v": 0.65
-      },
-      "dir": [
-        0.31,
-        0,
-        1
-      ],
-      "length": 0.163,
-      "height": [
-        0.008,
-        0.038,
-        0.022
-      ],
-      "release": 0.7,
-      "tipPitch": -6.4,
-      "turn": 10.2,
-      "layer": 3,
-      "width": [
-        0.05,
-        0.085,
-        0
-      ],
-      "thickness": 0.6,
-      "strands": 2
-    },
-    {
-      "id": "fringe_10",
-      "zone": "fringe",
-      "root": {
-        "u": 0.5643,
-        "v": 0.63
-      },
-      "dir": [
-        0.34,
-        0,
-        1
-      ],
-      "length": 0.173,
-      "height": [
-        0.008,
-        0.038,
-        0.022
-      ],
-      "release": 0.7,
-      "tipPitch": -16.0,
-      "turn": 3.0,
-      "layer": 2,
-      "width": [
-        0.05,
-        0.085,
-        0
-      ],
-      "thickness": 0.6,
-      "strands": 2
-    },
-    {
-      "id": "fringe_11",
-      "zone": "fringe",
-      "root": {
-        "u": 0.5857,
-        "v": 0.65
-      },
-      "dir": [
-        0.37,
-        0,
-        1
-      ],
-      "length": 0.158,
-      "height": [
-        0.008,
-        0.038,
-        0.022
-      ],
-      "release": 0.7,
-      "tipPitch": -5.6,
-      "turn": 10.8,
-      "layer": 3,
-      "width": [
-        0.05,
-        0.085,
-        0
-      ],
-      "thickness": 0.6,
-      "strands": 2
-    },
-    {
-      "id": "fringe_12",
-      "zone": "fringe",
-      "root": {
-        "u": 0.6071,
-        "v": 0.63
-      },
-      "dir": [
-        0.4,
-        0,
-        1
-      ],
-      "length": 0.17,
-      "height": [
-        0.008,
-        0.038,
-        0.022
-      ],
-      "release": 0.7,
-      "tipPitch": -19.2,
-      "turn": 0.6,
-      "layer": 2,
-      "width": [
-        0.05,
-        0.085,
-        0
-      ],
-      "thickness": 0.6,
-      "strands": 2
-    },
-    {
-      "id": "fringe_13",
-      "zone": "fringe",
-      "root": {
-        "u": 0.6286,
-        "v": 0.65
-      },
-      "dir": [
-        0.43,
-        0,
-        1
-      ],
-      "length": 0.17,
-      "height": [
-        0.008,
-        0.038,
-        0.022
-      ],
-      "release": 0.7,
-      "tipPitch": -20,
-      "turn": 0,
-      "layer": 3,
-      "width": [
-        0.05,
-        0.085,
-        0
-      ],
-      "thickness": 0.6,
-      "strands": 2
-    },
-    {
-      "id": "fringe_14",
-      "zone": "fringe",
-      "root": {
         "u": 0.65,
-        "v": 0.63
+        "v": 0.62
       },
       "dir": [
-        0.46,
+        0.375,
         0,
         1
       ],
-      "length": 0.156,
+      "length": 0.166,
       "height": [
         0.008,
-        0.038,
-        0.022
+        0.034,
+        0.04
       ],
-      "release": 0.7,
-      "tipPitch": -5.6,
-      "turn": 10.8,
+      "release": 0.6,
+      "tipPitch": 12.8,
+      "turn": 14.8,
       "layer": 2,
       "width": [
-        0.05,
-        0.085,
-        0
+        0.06,
+        0.12,
+        0.012
       ],
+      "tip": "blunt",
       "thickness": 0.6,
       "strands": 2
     },
@@ -1205,8 +972,8 @@
       "length": 0.19,
       "height": [
         0.01,
-        0.0275,
-        0.025
+        0.033,
+        0.03
       ],
       "release": 0.55,
       "tipPitch": -10,
@@ -1235,8 +1002,8 @@
       "length": 0.175,
       "height": [
         0.01,
-        0.0384,
-        0.0349
+        0.0417,
+        0.0379
       ],
       "release": 0.55,
       "tipPitch": 8.0,
@@ -1265,8 +1032,8 @@
       "length": 0.201,
       "height": [
         0.01,
-        0.0465,
-        0.0423
+        0.0482,
+        0.0438
       ],
       "release": 0.55,
       "tipPitch": -6.0,
@@ -1295,8 +1062,8 @@
       "length": 0.18,
       "height": [
         0.01,
-        0.0519,
-        0.0472
+        0.0526,
+        0.0478
       ],
       "release": 0.55,
       "tipPitch": 10,
@@ -1326,7 +1093,7 @@
       "height": [
         0.01,
         0.0547,
-        0.0497
+        0.0498
       ],
       "release": 0.55,
       "tipPitch": -8.0,
@@ -1356,7 +1123,7 @@
       "height": [
         0.01,
         0.0547,
-        0.0497
+        0.0498
       ],
       "release": 0.55,
       "tipPitch": 6.0,
@@ -1385,8 +1152,8 @@
       "length": 0.196,
       "height": [
         0.01,
-        0.0519,
-        0.0472
+        0.0526,
+        0.0478
       ],
       "release": 0.55,
       "tipPitch": -4.0,
@@ -1415,8 +1182,8 @@
       "length": 0.171,
       "height": [
         0.01,
-        0.0465,
-        0.0423
+        0.0482,
+        0.0438
       ],
       "release": 0.55,
       "tipPitch": 9.0,
@@ -1445,8 +1212,8 @@
       "length": 0.2,
       "height": [
         0.01,
-        0.0384,
-        0.0349
+        0.0417,
+        0.0379
       ],
       "release": 0.55,
       "tipPitch": -10,
@@ -1475,8 +1242,8 @@
       "length": 0.182,
       "height": [
         0.01,
-        0.0275,
-        0.025
+        0.033,
+        0.03
       ],
       "release": 0.55,
       "tipPitch": 7.0,
@@ -1502,14 +1269,14 @@
         0,
         1
       ],
-      "length": 0.23,
+      "length": 0.3,
       "height": [
         0.012,
-        0.039,
-        0.0425
+        0.0468,
+        0.051
       ],
-      "release": 0.4,
-      "tipPitch": 6,
+      "release": 0.35,
+      "tipPitch": 53.0,
       "turn": 2,
       "layer": 4,
       "width": [
@@ -1532,14 +1299,14 @@
         0,
         1
       ],
-      "length": 0.212,
+      "length": 0.276,
       "height": [
         0.012,
-        0.0509,
-        0.0555
+        0.0563,
+        0.0614
       ],
-      "release": 0.4,
-      "tipPitch": 27.6,
+      "release": 0.35,
+      "tipPitch": 76.6,
       "turn": 16.4,
       "layer": 4,
       "width": [
@@ -1562,14 +1329,14 @@
         0,
         1
       ],
-      "length": 0.244,
+      "length": 0.318,
       "height": [
         0.012,
-        0.0607,
-        0.0661
+        0.0641,
+        0.0699
       ],
-      "release": 0.4,
-      "tipPitch": 10.8,
+      "release": 0.35,
+      "tipPitch": 74.5,
       "turn": 5.2,
       "layer": 4,
       "width": [
@@ -1592,14 +1359,14 @@
         0,
         1
       ],
-      "length": 0.218,
+      "length": 0.285,
       "height": [
         0.012,
-        0.0683,
-        0.0744
+        0.0702,
+        0.0765
       ],
-      "release": 0.4,
-      "tipPitch": 30,
+      "release": 0.35,
+      "tipPitch": 89.9,
       "turn": 18,
       "layer": 4,
       "width": [
@@ -1622,14 +1389,14 @@
         0,
         1
       ],
-      "length": 0.248,
+      "length": 0.324,
       "height": [
         0.012,
-        0.0737,
-        0.0803
+        0.0745,
+        0.0812
       ],
-      "release": 0.4,
-      "tipPitch": 8.4,
+      "release": 0.35,
+      "tipPitch": 82.1,
       "turn": 3.6,
       "layer": 4,
       "width": [
@@ -1652,14 +1419,14 @@
         0,
         1
       ],
-      "length": 0.216,
+      "length": 0.282,
       "height": [
         0.012,
-        0.0769,
-        0.0838
+        0.0771,
+        0.0841
       ],
-      "release": 0.4,
-      "tipPitch": 25.2,
+      "release": 0.35,
+      "tipPitch": 96.6,
       "turn": 14.8,
       "layer": 4,
       "width": [
@@ -1682,14 +1449,14 @@
         0,
         1
       ],
-      "length": 0.237,
+      "length": 0.309,
       "height": [
         0.012,
         0.078,
         0.085
       ],
-      "release": 0.4,
-      "tipPitch": 13.2,
+      "release": 0.35,
+      "tipPitch": 90.2,
       "turn": 6.8,
       "layer": 4,
       "width": [
@@ -1712,14 +1479,14 @@
         0,
         1
       ],
-      "length": 0.207,
+      "length": 0.27,
       "height": [
         0.012,
-        0.0769,
-        0.0838
+        0.0771,
+        0.0841
       ],
-      "release": 0.4,
-      "tipPitch": 28.8,
+      "release": 0.35,
+      "tipPitch": 96.6,
       "turn": 17.2,
       "layer": 4,
       "width": [
@@ -1742,14 +1509,14 @@
         0,
         1
       ],
-      "length": 0.242,
+      "length": 0.315,
       "height": [
         0.012,
-        0.0737,
-        0.0803
+        0.0745,
+        0.0812
       ],
-      "release": 0.4,
-      "tipPitch": 6,
+      "release": 0.35,
+      "tipPitch": 79.7,
       "turn": 2,
       "layer": 4,
       "width": [
@@ -1772,14 +1539,14 @@
         0,
         1
       ],
-      "length": 0.221,
+      "length": 0.288,
       "height": [
         0.012,
-        0.0683,
-        0.0744
+        0.0702,
+        0.0765
       ],
-      "release": 0.4,
-      "tipPitch": 26.4,
+      "release": 0.35,
+      "tipPitch": 89.9,
       "turn": 15.6,
       "layer": 4,
       "width": [
@@ -1802,14 +1569,14 @@
         0,
         1
       ],
-      "length": 0.235,
+      "length": 0.306,
       "height": [
         0.012,
-        0.0607,
-        0.0661
+        0.0641,
+        0.0699
       ],
-      "release": 0.4,
-      "tipPitch": 12.0,
+      "release": 0.35,
+      "tipPitch": 75.7,
       "turn": 6.0,
       "layer": 4,
       "width": [
@@ -1832,14 +1599,14 @@
         0,
         1
       ],
-      "length": 0.214,
+      "length": 0.279,
       "height": [
         0.012,
-        0.0509,
-        0.0555
+        0.0563,
+        0.0614
       ],
-      "release": 0.4,
-      "tipPitch": 27.6,
+      "release": 0.35,
+      "tipPitch": 76.6,
       "turn": 16.4,
       "layer": 4,
       "width": [
@@ -1862,14 +1629,14 @@
         0,
         1
       ],
-      "length": 0.23,
+      "length": 0.3,
       "height": [
         0.012,
-        0.039,
-        0.0425
+        0.0468,
+        0.051
       ],
-      "release": 0.4,
-      "tipPitch": 7.2,
+      "release": 0.35,
+      "tipPitch": 54.2,
       "turn": 2.8,
       "layer": 4,
       "width": [
@@ -1892,14 +1659,14 @@
         0,
         1
       ],
-      "length": 0.22,
+      "length": 0.24,
       "height": [
         0.012,
-        0.025,
-        0.03
+        0.03,
+        0.036
       ],
       "release": 0.7,
-      "tipPitch": -2,
+      "tipPitch": 22,
       "turn": 2,
       "layer": 4,
       "width": [
@@ -1922,14 +1689,14 @@
         0,
         1
       ],
-      "length": 0.202,
+      "length": 0.221,
       "height": [
         0.012,
-        0.0389,
-        0.0467
+        0.0411,
+        0.0493
       ],
       "release": 0.7,
-      "tipPitch": 12.4,
+      "tipPitch": 36.4,
       "turn": 12.8,
       "layer": 4,
       "width": [
@@ -1952,14 +1719,14 @@
         0,
         1
       ],
-      "length": 0.233,
+      "length": 0.254,
       "height": [
         0.012,
-        0.0472,
-        0.0567
+        0.0478,
+        0.0573
       ],
       "release": 0.7,
-      "tipPitch": 1.2,
+      "tipPitch": 25.2,
       "turn": 4.4,
       "layer": 4,
       "width": [
@@ -1982,14 +1749,14 @@
         0,
         1
       ],
-      "length": 0.209,
+      "length": 0.228,
       "height": [
         0.012,
         0.05,
         0.06
       ],
       "release": 0.7,
-      "tipPitch": 14,
+      "tipPitch": 38,
       "turn": 14,
       "layer": 4,
       "width": [
@@ -2012,14 +1779,14 @@
         0,
         1
       ],
-      "length": 0.238,
+      "length": 0.259,
       "height": [
         0.012,
-        0.0472,
-        0.0567
+        0.0478,
+        0.0573
       ],
       "release": 0.7,
-      "tipPitch": -0.4,
+      "tipPitch": 23.6,
       "turn": 3.2,
       "layer": 4,
       "width": [
@@ -2042,14 +1809,14 @@
         0,
         1
       ],
-      "length": 0.207,
+      "length": 0.226,
       "height": [
         0.012,
-        0.0389,
-        0.0467
+        0.0411,
+        0.0493
       ],
       "release": 0.7,
-      "tipPitch": 10.8,
+      "tipPitch": 34.8,
       "turn": 11.6,
       "layer": 4,
       "width": [
@@ -2072,14 +1839,14 @@
         0,
         1
       ],
-      "length": 0.227,
+      "length": 0.247,
       "height": [
         0.012,
-        0.025,
-        0.03
+        0.03,
+        0.036
       ],
       "release": 0.7,
-      "tipPitch": 2.8,
+      "tipPitch": 26.8,
       "turn": 5.6,
       "layer": 4,
       "width": [
@@ -2088,6 +1855,246 @@
         0
       ],
       "thickness": 0.6,
+      "strands": 2
+    },
+    {
+      "id": "flareL_0",
+      "zone": "side",
+      "root": {
+        "u": 0.31,
+        "v": 0.72
+      },
+      "dir": [
+        -1.0,
+        -0.15,
+        0.7
+      ],
+      "length": 0.138,
+      "height": [
+        0.01,
+        0.03,
+        0.04
+      ],
+      "release": 0.55,
+      "tipPitch": 6,
+      "turn": 8,
+      "layer": 4,
+      "width": [
+        0.04,
+        0.05,
+        0
+      ],
+      "thickness": 0.5,
+      "strands": 2
+    },
+    {
+      "id": "flareL_1",
+      "zone": "side",
+      "root": {
+        "u": 0.3,
+        "v": 0.7467
+      },
+      "dir": [
+        -1.0,
+        -0.15,
+        0.533
+      ],
+      "length": 0.16,
+      "height": [
+        0.01,
+        0.03,
+        0.04
+      ],
+      "release": 0.55,
+      "tipPitch": 20.4,
+      "turn": -6.4,
+      "layer": 4,
+      "width": [
+        0.04,
+        0.05,
+        0
+      ],
+      "thickness": 0.5,
+      "strands": 2
+    },
+    {
+      "id": "flareL_2",
+      "zone": "side",
+      "root": {
+        "u": 0.29,
+        "v": 0.7733
+      },
+      "dir": [
+        -1.0,
+        -0.15,
+        0.367
+      ],
+      "length": 0.143,
+      "height": [
+        0.01,
+        0.03,
+        0.04
+      ],
+      "release": 0.55,
+      "tipPitch": 9.2,
+      "turn": 4.8,
+      "layer": 4,
+      "width": [
+        0.04,
+        0.05,
+        0
+      ],
+      "thickness": 0.5,
+      "strands": 2
+    },
+    {
+      "id": "flareL_3",
+      "zone": "side",
+      "root": {
+        "u": 0.28,
+        "v": 0.8
+      },
+      "dir": [
+        -1.0,
+        -0.15,
+        0.2
+      ],
+      "length": 0.162,
+      "height": [
+        0.01,
+        0.03,
+        0.04
+      ],
+      "release": 0.55,
+      "tipPitch": 22,
+      "turn": -8,
+      "layer": 4,
+      "width": [
+        0.04,
+        0.05,
+        0
+      ],
+      "thickness": 0.5,
+      "strands": 2
+    },
+    {
+      "id": "flareR_0",
+      "zone": "side",
+      "root": {
+        "u": 0.69,
+        "v": 0.72
+      },
+      "dir": [
+        1.0,
+        -0.15,
+        0.7
+      ],
+      "length": 0.181,
+      "height": [
+        0.01,
+        0.03,
+        0.04
+      ],
+      "release": 0.55,
+      "tipPitch": 18.8,
+      "turn": 4.8,
+      "layer": 4,
+      "width": [
+        0.04,
+        0.05,
+        0
+      ],
+      "thickness": 0.5,
+      "strands": 2
+    },
+    {
+      "id": "flareR_1",
+      "zone": "side",
+      "root": {
+        "u": 0.7,
+        "v": 0.7467
+      },
+      "dir": [
+        1.0,
+        -0.15,
+        0.533
+      ],
+      "length": 0.167,
+      "height": [
+        0.01,
+        0.03,
+        0.04
+      ],
+      "release": 0.55,
+      "tipPitch": 10.8,
+      "turn": -3.2,
+      "layer": 4,
+      "width": [
+        0.04,
+        0.05,
+        0
+      ],
+      "thickness": 0.5,
+      "strands": 2
+    },
+    {
+      "id": "flareR_2",
+      "zone": "side",
+      "root": {
+        "u": 0.71,
+        "v": 0.7733
+      },
+      "dir": [
+        1.0,
+        -0.15,
+        0.367
+      ],
+      "length": 0.185,
+      "height": [
+        0.01,
+        0.03,
+        0.04
+      ],
+      "release": 0.55,
+      "tipPitch": 21.2,
+      "turn": 7.2,
+      "layer": 4,
+      "width": [
+        0.04,
+        0.05,
+        0
+      ],
+      "thickness": 0.5,
+      "strands": 2
+    },
+    {
+      "id": "flareR_3",
+      "zone": "side",
+      "root": {
+        "u": 0.72,
+        "v": 0.8
+      },
+      "dir": [
+        1.0,
+        -0.15,
+        0.2
+      ],
+      "length": 0.159,
+      "height": [
+        0.01,
+        0.03,
+        0.04
+      ],
+      "release": 0.55,
+      "tipPitch": 6,
+      "turn": -8,
+      "layer": 4,
+      "width": [
+        0.04,
+        0.05,
+        0
+      ],
+      "thickness": 0.5,
       "strands": 2
     },
     {
@@ -2106,7 +2113,7 @@
       "height": [
         0.008,
         0.02,
-        0.018
+        0.028
       ],
       "release": 0.8,
       "tipPitch": 15,
@@ -2134,10 +2141,10 @@
       "height": [
         0.008,
         0.02,
-        0.018
+        0.028
       ],
       "release": 0.8,
-      "tipPitch": 15,
+      "tipPitch": 33.0,
       "turn": 10,
       "layer": 2,
       "width": [
@@ -2162,10 +2169,10 @@
       "height": [
         0.008,
         0.034,
-        0.02
+        0.028
       ],
       "release": 0.8,
-      "tipPitch": 15,
+      "tipPitch": 19.0,
       "turn": 10,
       "layer": 2,
       "width": [
@@ -2190,10 +2197,10 @@
       "height": [
         0.008,
         0.034,
-        0.02
+        0.028
       ],
       "release": 0.8,
-      "tipPitch": 15,
+      "tipPitch": 35,
       "turn": 10,
       "layer": 2,
       "width": [
@@ -2218,10 +2225,10 @@
       "height": [
         0.008,
         0.034,
-        0.02
+        0.028
       ],
       "release": 0.8,
-      "tipPitch": 15,
+      "tipPitch": 17.0,
       "turn": 10,
       "layer": 2,
       "width": [
@@ -2246,10 +2253,10 @@
       "height": [
         0.008,
         0.034,
-        0.02
+        0.028
       ],
       "release": 0.8,
-      "tipPitch": 15,
+      "tipPitch": 31.0,
       "turn": 10,
       "layer": 2,
       "width": [
@@ -2274,10 +2281,10 @@
       "height": [
         0.008,
         0.034,
-        0.02
+        0.028
       ],
       "release": 0.8,
-      "tipPitch": 15,
+      "tipPitch": 21.0,
       "turn": 10,
       "layer": 2,
       "width": [
@@ -2302,10 +2309,10 @@
       "height": [
         0.008,
         0.02,
-        0.018
+        0.028
       ],
       "release": 0.8,
-      "tipPitch": 15,
+      "tipPitch": 34.0,
       "turn": 10,
       "layer": 2,
       "width": [
