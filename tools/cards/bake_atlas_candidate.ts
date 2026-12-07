@@ -2,19 +2,23 @@
 // The canonical AetherStrand_V2CardAtlas.png and CARD_ATLAS_DEFAULTS are not touched: this copies the defaults, changes
 // only the lock group's opaque body (thinner, shorter, narrowing faster into the strands), and keeps the 8x4 layout,
 // padding, seed and every other group, so mass, edge, strand and fade tiles bake byte-identical.
-//   node --import tsx tools/cards/bake_atlas_candidate.ts [--check-canonical]
+//   node --import tsx tools/cards/bake_atlas_candidate.ts [--check-canonical] [--name 1b] [--lock '{"strands":[45,55]}'] [--out file.png]
 // --check-canonical also rebakes the defaults and confirms they reproduce the canonical PNG's pixels.
+// --lock replaces the lock-style fields it names (default: the step 1b body change); --name sets the file suffix.
 import fs from 'node:fs';
 import { bakeCardAtlas, CARD_ATLAS_DEFAULTS, type CardAtlasSettings } from '../../src/v2/cardAtlas';
 import { checkCardAtlas } from './check_atlas';
 import { encodePng } from './png';
 
 export const CANDIDATE_1B_LOCK_BODY = { bodyWidth: 0.34, bodyLen: 0.45, bodyPower: 2.0 };
-const OUT = 'unity-plugin/com.aetherstrand.sculptedhair/Textures/AetherStrand_V2CardAtlas_Candidate1b.png';
+const argv = process.argv.slice(2);
+const opt = (k: string) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
+const LOCK_OVERRIDE = opt('--lock') ? JSON.parse(opt('--lock')!) : CANDIDATE_1B_LOCK_BODY;
+const OUT = opt('--out') ?? `unity-plugin/com.aetherstrand.sculptedhair/Textures/AetherStrand_V2CardAtlas_Candidate${opt('--name') ?? '1b'}.png`;
 
 const settings: CardAtlasSettings = {
   ...CARD_ATLAS_DEFAULTS,
-  groups: CARD_ATLAS_DEFAULTS.groups.map((g) => (g.name === 'lock' ? { ...g, style: { ...g.style, ...CANDIDATE_1B_LOCK_BODY } } : g)),
+  groups: CARD_ATLAS_DEFAULTS.groups.map((g) => (g.name === 'lock' ? { ...g, style: { ...g.style, ...LOCK_OVERRIDE } } : g)),
 };
 
 function toPng(alpha: ArrayLike<number>, N: number): Buffer {
@@ -38,4 +42,4 @@ const errs = checkCardAtlas(bake);
 for (const e of errs.slice(0, 20)) console.error('FAIL', e);
 if (errs.length) { console.error(`check FAILED (${errs.length}); nothing written`); process.exit(1); }
 fs.writeFileSync(OUT, toPng(bake.alpha, bake.layout.size));
-console.error('check PASS; wrote', OUT, 'lock body', JSON.stringify(CANDIDATE_1B_LOCK_BODY));
+console.error('check PASS; wrote', OUT, 'lock style override', JSON.stringify(LOCK_OVERRIDE));
