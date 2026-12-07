@@ -44,7 +44,7 @@
           1
         ]
       ],
-      "length": 0.24,
+      "length": 0.21,
       "height": [
         [
           0.012,
@@ -58,7 +58,7 @@
         ]
       ],
       "release": 0.75,
-      "tipPitch": 28,
+      "tipPitch": 40,
       "layer": 4,
       "width": [
         0.085,
@@ -707,21 +707,22 @@
         0,
         1
       ],
-      "length": 0.22,
+      "length": 0.2,
       "height": [
         0.012,
         0.03,
         0.04
       ],
-      "release": 0.55,
-      "tipPitch": 45.0,
-      "turn": -2,
+      "release": 0.3,
+      "tipPitch": 62,
+      "turn": -22,
       "layer": 3,
       "width": [
         0.08,
         0.06,
         0
-      ]
+      ],
+      "thickness": 0.2
     },
     {
       "id": "quiff_1",
@@ -735,21 +736,22 @@
         0,
         1
       ],
-      "length": 0.23,
+      "length": 0.24,
       "height": [
         0.012,
         0.03,
         0.04
       ],
-      "release": 0.55,
-      "tipPitch": 48.8,
-      "turn": 9,
+      "release": 0.3,
+      "tipPitch": 88,
+      "turn": 16,
       "layer": 3,
       "width": [
         0.08,
         0.06,
         0
-      ]
+      ],
+      "thickness": 0.2
     },
     {
       "id": "quiff_2",
@@ -763,21 +765,22 @@
         0,
         1
       ],
-      "length": 0.24,
+      "length": 0.195,
       "height": [
         0.012,
         0.03,
         0.04
       ],
-      "release": 0.55,
-      "tipPitch": 52.5,
-      "turn": 0,
+      "release": 0.3,
+      "tipPitch": 66,
+      "turn": -14,
       "layer": 3,
       "width": [
         0.08,
         0.06,
         0
-      ]
+      ],
+      "thickness": 0.2
     },
     {
       "id": "quiff_3",
@@ -797,15 +800,16 @@
         0.03,
         0.04
       ],
-      "release": 0.55,
-      "tipPitch": 56.2,
-      "turn": 7,
+      "release": 0.3,
+      "tipPitch": 92,
+      "turn": 24,
       "layer": 3,
       "width": [
         0.08,
         0.06,
         0
-      ]
+      ],
+      "thickness": 0.2
     },
     {
       "id": "quiff_4",
@@ -819,21 +823,22 @@
         0,
         1
       ],
-      "length": 0.26,
+      "length": 0.205,
       "height": [
         0.012,
         0.03,
         0.04
       ],
-      "release": 0.55,
-      "tipPitch": 60.0,
-      "turn": 1,
+      "release": 0.3,
+      "tipPitch": 68,
+      "turn": -18,
       "layer": 3,
       "width": [
         0.08,
         0.06,
         0
-      ]
+      ],
+      "thickness": 0.2
     },
     {
       "id": "quiff_5",
@@ -847,21 +852,22 @@
         0,
         1
       ],
-      "length": 0.25,
+      "length": 0.235,
       "height": [
         0.012,
         0.03,
         0.04
       ],
-      "release": 0.55,
-      "tipPitch": 56.2,
-      "turn": 10,
+      "release": 0.3,
+      "tipPitch": 84,
+      "turn": 20,
       "layer": 3,
       "width": [
         0.08,
         0.06,
         0
-      ]
+      ],
+      "thickness": 0.2
     },
     {
       "id": "quiff_6",
@@ -875,21 +881,22 @@
         0,
         1
       ],
-      "length": 0.24,
+      "length": 0.19,
       "height": [
         0.012,
         0.03,
         0.04
       ],
-      "release": 0.55,
-      "tipPitch": 52.5,
-      "turn": -2,
+      "release": 0.3,
+      "tipPitch": 60,
+      "turn": -8,
       "layer": 3,
       "width": [
         0.08,
         0.06,
         0
-      ]
+      ],
+      "thickness": 0.2
     },
     {
       "id": "crown_0",
