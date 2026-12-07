@@ -2,7 +2,7 @@
   "basePreset": "../../../unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutCenterClumpWip.json",
   "out": "../../../unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutSweptQuiffWip.json",
   "presetId": "undercutSweptLayoutWip-05-quiff",
-  "displayName": "Undercut swept layout (clumpdir + asymmetric quiff crest v4)",
+  "displayName": "Undercut swept layout (clumpdir + asymmetric quiff crest v5)",
   "description": "Hand-authored guide layout against the game reference: front row rises and flicks forward, quiff and top run forward, crown radiates from the whorl, sides sweep back, back falls down. Authored with tools/guide-authoring.",
   "defaults": {
     "width": [
@@ -505,7 +505,7 @@
       "release": 0.25,
       "tipPitch": 38,
       "turn": -8,
-      "layer": 3,
+      "layer": 5,
       "width": [
         0.08,
         0.055,
@@ -533,7 +533,7 @@
       "release": 0.25,
       "tipPitch": 45,
       "turn": 6,
-      "layer": 3,
+      "layer": 5,
       "width": [
         0.08,
         0.055,
@@ -561,7 +561,7 @@
       "release": 0.25,
       "tipPitch": 52,
       "turn": -6,
-      "layer": 3,
+      "layer": 5,
       "width": [
         0.08,
         0.055,
@@ -589,7 +589,7 @@
       "release": 0.25,
       "tipPitch": 56,
       "turn": 4,
-      "layer": 3,
+      "layer": 5,
       "width": [
         0.08,
         0.055,
@@ -617,7 +617,7 @@
       "release": 0.25,
       "tipPitch": 50,
       "turn": -4,
-      "layer": 3,
+      "layer": 5,
       "width": [
         0.08,
         0.055,
@@ -645,7 +645,7 @@
       "release": 0.25,
       "tipPitch": 43,
       "turn": 8,
-      "layer": 3,
+      "layer": 5,
       "width": [
         0.08,
         0.055,
@@ -673,7 +673,7 @@
       "release": 0.25,
       "tipPitch": 36,
       "turn": -8,
-      "layer": 3,
+      "layer": 5,
       "width": [
         0.08,
         0.055,

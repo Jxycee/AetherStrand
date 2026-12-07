@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "presetId": "undercutSweptLayoutWip-05-quiff",
-  "displayName": "Undercut swept layout (clumpdir + asymmetric quiff crest v4)",
+  "displayName": "Undercut swept layout (clumpdir + asymmetric quiff crest v5)",
   "description": "Hand-authored guide layout against the game reference: front row rises and flicks forward, quiff and top run forward, crown radiates from the whorl, sides sweep back, back falls down. Authored with tools/guide-authoring.",
   "seed": 20261127,
   "useCustomScalpSurface": true,
@@ -4527,7 +4527,7 @@
             "z": 0.27781
           }
         ],
-        "layer": 3,
+        "layer": 5,
         "width": [
           0.08,
           0.055,
@@ -4578,7 +4578,7 @@
             "z": 0.306183
           }
         ],
-        "layer": 3,
+        "layer": 5,
         "width": [
           0.08,
           0.055,
@@ -4629,7 +4629,7 @@
             "z": 0.3584
           }
         ],
-        "layer": 3,
+        "layer": 5,
         "width": [
           0.08,
           0.055,
@@ -4680,7 +4680,7 @@
             "z": 0.366385
           }
         ],
-        "layer": 3,
+        "layer": 5,
         "width": [
           0.08,
           0.055,
@@ -4731,7 +4731,7 @@
             "z": 0.360316
           }
         ],
-        "layer": 3,
+        "layer": 5,
         "width": [
           0.08,
           0.055,
@@ -4782,7 +4782,7 @@
             "z": 0.308852
           }
         ],
-        "layer": 3,
+        "layer": 5,
         "width": [
           0.08,
           0.055,
@@ -4833,7 +4833,7 @@
             "z": 0.283954
           }
         ],
-        "layer": 3,
+        "layer": 5,
         "width": [
           0.08,
           0.055,
