@@ -43,6 +43,8 @@ export interface LayoutSpec{
   basePreset:string;out:string;presetId:string;displayName:string;description?:string;
   defaults:{width:V3;layer:number;thickness:number;tip:'point'|'blunt';strands:number;controls?:number;steps?:number};
   rows?:RowSpec[];locks?:LockSpec[];
+  /** Lock-guide settings layered over the base preset's (never the guides themselves), e.g. hairlineTuck. */
+  lockGuides?:Record<string,unknown>;
 }
 
 const add=(a:Vec3,b:Vec3):Vec3=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
@@ -162,7 +164,7 @@ export function authorPreset(spec:LayoutSpec,base:any){
   out.presetId=spec.presetId;out.displayName=spec.displayName;
   if(spec.description)out.description=spec.description;
   out.useLockGuides=true;
-  out.lockGuides={...base.lockGuides,guides};
+  out.lockGuides={...base.lockGuides,...spec.lockGuides,guides};
   return out;
 }
 

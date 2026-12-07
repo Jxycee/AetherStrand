@@ -29,6 +29,9 @@ export interface LockGuidesConfig {
   interpolationGuides?:number;
   /** Retain fine hairline roots/widths, but interpolate their paths from the explicit guides. */
   interpolateHairline?:boolean;
+  /** Opt-in: shorten each interpolated hairline row so its tip ends this far (preset units) past the point where
+   * its path passes closest to its guide's root, i.e. tucked under that lock. Absent or 0 keeps the row's own length. */
+  hairlineTuck?:number;
   guides:LockGuide[];
 }
 const add=(a:Vec3,b:Vec3):Vec3=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
@@ -44,6 +47,7 @@ export function validateLockGuides(config:LockGuidesConfig):string[]{
   if(!Number.isFinite(config.layerThickness)||config.layerThickness<0)errors.push('layerThickness must be finite and nonnegative');
   for(const key of ['samplesPerSpan','interpolationGuides'] as const)
     if(config[key]!==undefined&&(!Number.isSafeInteger(config[key])||config[key]!<1))errors.push(`${key} must be a positive integer`);
+  if(config.hairlineTuck!==undefined&&(!Number.isFinite(config.hairlineTuck)||config.hairlineTuck<0))errors.push('hairlineTuck must be finite and nonnegative');
   if(!Array.isArray(config.guides)||!config.guides.length)return errors.concat('At least one explicit guide is required');
   const ids=new Set<string>();
   for(const g of config.guides){
@@ -150,6 +154,26 @@ export function interpolateHairlineRows(guides:CompiledGuideCurve[],config:LockG
     const nearest=authored.map(n=>({...n,d:distance(root,n.g.points[0])**2+(guideArc(n.g.points).at(-1)!-length)**2})).sort((a,b)=>a.d-b.d||a.i-b.i)[0];
     const parent=row.parentIndex;row.parentIndex=nearest.i;
     interpolateGuideChildren([row],guides,config,0);
+    // Tuck: the guide is chosen with the row's own length above, then the row is cut where its path passes
+    // under the guide's root (plus the overlap), keeping its point count and taper. targetLength is unchanged,
+    // so layer, width and child counts do not move with it.
+    if((config.hairlineTuck??0)>0)row.points=tuckRow(row.points,nearest.g.points[0],config.hairlineTuck!);
     row.parentIndex=parent;row.authoredGuide=undefined;row.usesGuidePath=true;
   }
+}
+
+/** Resample a row to end at the arc where it passes closest to `anchor`, plus `overlap` (never longer than it is). */
+export function tuckRow(points:Vec3[],anchor:Vec3,overlap:number):Vec3[]{
+  const arc=guideArc(points),total=arc.at(-1)!;
+  // Closest approach over the segments (not just the controls), as an arc position.
+  let bestD=Infinity,bestArc=0;
+  for(let i=1;i<points.length;i++){
+    const ab=sub(points[i],points[i-1]),l2=ab.x*ab.x+ab.y*ab.y+ab.z*ab.z,ap=sub(anchor,points[i-1]);
+    const t=l2>1e-24?Math.max(0,Math.min(1,(ap.x*ab.x+ap.y*ab.y+ap.z*ab.z)/l2)):0;
+    const d=distance(add(points[i-1],mul(ab,t)),anchor);
+    if(d<bestD){bestD=d;bestArc=arc[i-1]+t*(arc[i]-arc[i-1]);}
+  }
+  const length=Math.min(total,bestArc+overlap);
+  if(length>=total-1e-12)return points;
+  return points.map((_,k)=>pointOnGuide(points,length*k/(points.length-1)/Math.max(total,1e-12)));
 }

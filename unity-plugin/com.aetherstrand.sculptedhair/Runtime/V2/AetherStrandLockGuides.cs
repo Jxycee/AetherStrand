@@ -23,6 +23,8 @@ namespace AetherStrand.V2
         public double LayerThickness;
         public int SamplesPerSpan = 4, InterpolationGuides = 3;
         public bool InterpolateHairline;
+        /// <summary>Opt-in hairline tuck overlap (preset units); 0 keeps each row's own length. Mirrors TS hairlineTuck.</summary>
+        public double HairlineTuck;
         public LockGuideDefinition[] Guides;
     }
 
@@ -35,6 +37,7 @@ namespace AetherStrand.V2
         public static void Validate(LockGuidesConfig config)
         {
             if (config == null || config.Version != 1 || config.Space != "headFrame") throw new ArgumentException("Unsupported lock-guide version or space");
+            if (!Finite(config.HairlineTuck) || config.HairlineTuck < 0) throw new ArgumentException("hairlineTuck must be finite and nonnegative");
             if (!Finite(config.LayerThickness) || config.LayerThickness < 0 || config.SamplesPerSpan < 1 || config.InterpolationGuides < 1)
                 throw new ArgumentException("Invalid guide sampling or layer thickness");
             if (config.Guides == null || config.Guides.Length == 0) throw new ArgumentException("At least one explicit guide is required");
@@ -137,6 +140,23 @@ namespace AetherStrand.V2
                 child.Points = integrated;child.AuthoredGuide = parent.AuthoredGuide;
             }
         }
+        /// <summary>Resample a row to end where it passes closest to anchor, plus overlap (never longer). Mirrors TS tuckRow.</summary>
+        public static Vector3d[] TuckRow(Vector3d[] points, Vector3d anchor, double overlap)
+        {
+            double[] arc = Arc(points);double total = arc[arc.Length - 1];double bestD = double.PositiveInfinity, bestArc = 0;
+            for (int i = 1; i < points.Length; i++)
+            {
+                Vector3d ab = points[i] - points[i - 1], ap = anchor - points[i - 1];double l2 = ab.LengthSquared;
+                double t = l2 > 1e-24 ? Math.Clamp(Vector3d.Dot(ap, ab) / l2, 0, 1) : 0;
+                double d = Vector3d.Distance(points[i - 1] + ab * t, anchor);
+                if (d < bestD) { bestD = d; bestArc = arc[i - 1] + t * (arc[i] - arc[i - 1]); }
+            }
+            double length = Math.Min(total, bestArc + overlap);
+            if (length >= total - 1e-12) return points;
+            var result = new Vector3d[points.Length];
+            for (int k = 0; k < points.Length; k++) result[k] = Point(points, length * k / (points.Length - 1) / Math.Max(total, 1e-12));
+            return result;
+        }
         public static void InterpolateHairlineRows(List<CompiledGuideCurve> guides, LockGuidesConfig config)
         {
             if (!config.InterpolateHairline) return;
@@ -147,6 +167,7 @@ namespace AetherStrand.V2
                 var nearest = authored.OrderBy(n => (row.Points[0]-n.G.Points[0]).LengthSquared+Math.Pow(Arc(n.G.Points).Last()-length,2)).ThenBy(n => n.I).First();
                 int parent = row.ParentIndex;row.ParentIndex = nearest.I;
                 InterpolateChildren(new List<CompiledGuideCurve>{row},guides,config,0);
+                if (config.HairlineTuck > 0) row.Points = TuckRow(row.Points, nearest.G.Points[0], config.HairlineTuck);
                 row.ParentIndex=parent;row.AuthoredGuide=null;row.UsesGuidePath=true;
             }
         }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sampleLockGuide,guideWidth,interpolateGuideChildren,interpolateHairlineRows,validateLockGuides,type LockGuide,type LockGuidesConfig} from './lockGuides';
+import {sampleLockGuide,guideWidth,interpolateGuideChildren,interpolateHairlineRows,tuckRow,validateLockGuides,type LockGuide,type LockGuidesConfig} from './lockGuides';
 
 const guide:LockGuide={id:'sweep',root:{u:.5,v:.6},points:[{x:0,y:0,z:0},{x:.01,y:0,z:0},{x:2,y:0,z:0},{x:3,y:0,z:0}],layer:0,width:[.1,.15,0],thickness:.12,tip:{shape:'point'},strands:1};
 const config:LockGuidesConfig={version:1,space:'headFrame',layerThickness:.004,guides:[guide]};
@@ -52,4 +52,14 @@ test('a long hairline row follows the long guide instead of a nearby short fring
   const row:any={parentIndex:-1,isHairlineRow:true,points:[{x:.001,y:0,z:0},{x:.001,y:-1,z:0},{x:.001,y:-2,z:0}]};
   interpolateHairlineRows([row,short,long],{...config,interpolateHairline:true,interpolationGuides:2});
   assert.ok(row.points.at(-1).y<-1.9,'a long curtain must not extrapolate a short fringe sideways');
+});
+test('hairline tuck ends a row just past where it passes under its guide root, keeping its point count',()=>{
+  const row=[0,1,2,3,4,5,6,7,8,9,10].map(i=>({x:0,y:0,z:i*0.01}));
+  // The guide root sits 4 mm above the row at 37 mm along it: the row is cut at 37 + 15 mm.
+  const tucked=tuckRow(row,{x:0,y:0.004,z:0.037},0.015);
+  assert.equal(tucked.length,row.length);assert.deepEqual(tucked[0],row[0]);
+  assert.ok(Math.abs(tucked.at(-1)!.z-0.052)<1e-12,`tip ${tucked.at(-1)!.z}`);
+  // Never lengthens; an overlap past the tip keeps the row as it was.
+  assert.equal(tuckRow(row,{x:0,y:0,z:0.095},0.015),row);
+  assert.match(validateLockGuides({...config,hairlineTuck:-1}).join(),/hairlineTuck/);
 });
