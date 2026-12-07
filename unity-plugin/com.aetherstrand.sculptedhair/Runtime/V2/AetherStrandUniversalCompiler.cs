@@ -2208,7 +2208,7 @@ namespace AetherStrand.V2
                 guides.AddRange(AetherStrandLockGuides.Create(preset, guideConfig, surface, headSdf));
             }
             if (shortLocksOn) guides = GenerateShortLocks(preset, surface, guides);
-            if (guideConfig != null) AetherStrandLockGuides.InterpolateHairlineRows(guides, guideConfig);
+            if (guideConfig != null) AetherStrandLockGuides.InterpolateHairlineRows(guides, guideConfig, surface);
 
             // Step 3b: child cards per guide (coverage)
             // Clamp the full child before shortening so the shell cannot change the trim length.

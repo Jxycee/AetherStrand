@@ -38,6 +38,8 @@ export interface RowSpec{
   root:[{u:number;v:number},{u:number;v:number}];dir:[V3,V3];
   length:Lerp<number>;height:[V3,V3]|V3;release?:Lerp<number>;tipPitch?:Lerp<number>;turn?:Lerp<number>;
   width?:V3;layer?:number;thickness?:number;tip?:'point'|'blunt';strands?:number;
+  /** Root-line stagger: odd locks of the row root this much further up in v (breaks a ruler-straight root edge). */
+  stagger?:number;
 }
 export interface LayoutSpec{
   basePreset:string;out:string;presetId:string;displayName:string;description?:string;
@@ -66,7 +68,7 @@ export function expandLayout(spec:LayoutSpec):LockSpec[]{
     for(let i=0;i<r.count;i++){
       const t=r.count===1?0.5:i/(r.count-1);
       const h=Array.isArray(r.height[0])?lerpV3((r.height as [V3,V3])[0],(r.height as [V3,V3])[1],t):r.height as V3;
-      out.push({id:`${r.idPrefix}_${i}`,zone:r.zone,root:{u:lerp(r.root[0].u,r.root[1].u,t),v:lerp(r.root[0].v,r.root[1].v,t)},
+      out.push({id:`${r.idPrefix}_${i}`,zone:r.zone,root:{u:lerp(r.root[0].u,r.root[1].u,t),v:lerp(r.root[0].v,r.root[1].v,t)+(i%2?r.stagger??0:0)},
         dir:lerpV3(r.dir[0],r.dir[1],t),length:pick(r.length,t)!,height:h,release:pick(r.release,t),
         tipPitch:pick(r.tipPitch,t),turn:pick(r.turn,t),width:r.width,layer:r.layer,thickness:r.thickness,tip:r.tip,strands:r.strands});
     }

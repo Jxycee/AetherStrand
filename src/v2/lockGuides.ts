@@ -32,6 +32,9 @@ export interface LockGuidesConfig {
   /** Opt-in: shorten each interpolated hairline row so its tip ends this far (preset units) past the point where
    * its path passes closest to its guide's root, i.e. tucked under that lock. Absent or 0 keeps the row's own length. */
   hairlineTuck?:number;
+  /** Opt-in: drop hairline rows whose root lies within this scalp distance (preset units) of an authored guide root:
+   * that lock covers them. Rows farther out (e.g. temples) stay. Absent or 0 keeps every row. */
+  hairlineCoverRadius?:number;
   guides:LockGuide[];
 }
 const add=(a:Vec3,b:Vec3):Vec3=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
@@ -47,6 +50,7 @@ export function validateLockGuides(config:LockGuidesConfig):string[]{
   if(!Number.isFinite(config.layerThickness)||config.layerThickness<0)errors.push('layerThickness must be finite and nonnegative');
   for(const key of ['samplesPerSpan','interpolationGuides'] as const)
     if(config[key]!==undefined&&(!Number.isSafeInteger(config[key])||config[key]!<1))errors.push(`${key} must be a positive integer`);
+  if(config.hairlineCoverRadius!==undefined&&(!Number.isFinite(config.hairlineCoverRadius)||config.hairlineCoverRadius<0))errors.push('hairlineCoverRadius must be finite and nonnegative');
   if(config.hairlineTuck!==undefined&&(!Number.isFinite(config.hairlineTuck)||config.hairlineTuck<0))errors.push('hairlineTuck must be finite and nonnegative');
   if(!Array.isArray(config.guides)||!config.guides.length)return errors.concat('At least one explicit guide is required');
   const ids=new Set<string>();
@@ -146,8 +150,9 @@ export function interpolateGuideChildren(children:CompiledGuideCurve[],guides:re
 
 /** Fine hairline rows keep their own roots, lengths and widths. Only their path changes;
  * the legacy arc-sink shaper is bypassed and their tips are not merged into a parent. */
-export function interpolateHairlineRows(guides:CompiledGuideCurve[],config:LockGuidesConfig){
+export function interpolateHairlineRows(guides:CompiledGuideCurve[],config:LockGuidesConfig,surface?:ScalpSurfaceConfig){
   if(!config.interpolateHairline)return;
+  dropCoveredHairlineRows(guides,config,surface);
   const authored=guides.map((g,i)=>({g,i})).filter(n=>n.g.authoredGuide);
   for(const row of guides.filter(g=>g.isHairlineRow)){
     const root=row.points[0],length=guideArc(row.points).at(-1)!;
@@ -176,4 +181,17 @@ export function tuckRow(points:Vec3[],anchor:Vec3,overlap:number):Vec3[]{
   const length=Math.min(total,bestArc+overlap);
   if(length>=total-1e-12)return points;
   return points.map((_,k)=>pointOnGuide(points,length*k/(points.length-1)/Math.max(total,1e-12)));
+}
+
+/** Remove (in place) hairline rows rooted within hairlineCoverRadius of an authored guide root, measured on the scalp. */
+export function dropCoveredHairlineRows(guides:CompiledGuideCurve[],config:LockGuidesConfig,surface?:ScalpSurfaceConfig){
+  const radius=config.hairlineCoverRadius??0;
+  if(!(radius>0))return;
+  if(!surface)throw Error('hairlineCoverRadius needs the scalp surface');
+  const roots=guides.filter(g=>g.authoredGuide).map(g=>evalScalpSurface(g.authoredGuide!.root.u,g.authoredGuide!.root.v,surface).position);
+  for(let i=guides.length-1;i>=0;i--){
+    const g=guides[i];if(!g.isHairlineRow)continue;
+    const p=evalScalpSurface(g.rootUv.x,g.rootUv.y,surface).position;
+    if(roots.some(r=>distance(r,p)<radius))guides.splice(i,1);
+  }
 }

@@ -25,6 +25,8 @@ namespace AetherStrand.V2
         public bool InterpolateHairline;
         /// <summary>Opt-in hairline tuck overlap (preset units); 0 keeps each row's own length. Mirrors TS hairlineTuck.</summary>
         public double HairlineTuck;
+        /// <summary>Opt-in: drop hairline rows rooted within this scalp distance of an authored guide root. Mirrors TS hairlineCoverRadius.</summary>
+        public double HairlineCoverRadius;
         public LockGuideDefinition[] Guides;
     }
 
@@ -37,6 +39,7 @@ namespace AetherStrand.V2
         public static void Validate(LockGuidesConfig config)
         {
             if (config == null || config.Version != 1 || config.Space != "headFrame") throw new ArgumentException("Unsupported lock-guide version or space");
+            if (!Finite(config.HairlineCoverRadius) || config.HairlineCoverRadius < 0) throw new ArgumentException("hairlineCoverRadius must be finite and nonnegative");
             if (!Finite(config.HairlineTuck) || config.HairlineTuck < 0) throw new ArgumentException("hairlineTuck must be finite and nonnegative");
             if (!Finite(config.LayerThickness) || config.LayerThickness < 0 || config.SamplesPerSpan < 1 || config.InterpolationGuides < 1)
                 throw new ArgumentException("Invalid guide sampling or layer thickness");
@@ -157,9 +160,18 @@ namespace AetherStrand.V2
             for (int k = 0; k < points.Length; k++) result[k] = Point(points, length * k / (points.Length - 1) / Math.Max(total, 1e-12));
             return result;
         }
-        public static void InterpolateHairlineRows(List<CompiledGuideCurve> guides, LockGuidesConfig config)
+        /// <summary>Remove hairline rows rooted within HairlineCoverRadius of an authored guide root (scalp distance). Mirrors TS.</summary>
+        public static void DropCoveredHairlineRows(List<CompiledGuideCurve> guides, LockGuidesConfig config, ScalpSurfaceConfig surface)
+        {
+            double radius = config.HairlineCoverRadius;
+            if (!(radius > 0)) return;
+            var roots = guides.Where(g => g.AuthoredGuide != null).Select(g => AetherStrandScalpFields.EvalScalpSurface(g.AuthoredGuide.Root.U, g.AuthoredGuide.Root.V, surface).Position).ToArray();
+            guides.RemoveAll(g => g.IsHairlineRow && roots.Any(r => Vector3d.Distance(r, AetherStrandScalpFields.EvalScalpSurface(g.RootUv.x, g.RootUv.y, surface).Position) < radius));
+        }
+        public static void InterpolateHairlineRows(List<CompiledGuideCurve> guides, LockGuidesConfig config, ScalpSurfaceConfig surface)
         {
             if (!config.InterpolateHairline) return;
+            DropCoveredHairlineRows(guides, config, surface);
             var authored = guides.Select((g,i) => new { G=g, I=i }).Where(n => n.G.AuthoredGuide != null).ToArray();
             foreach (var row in guides.Where(g => g.IsHairlineRow))
             {

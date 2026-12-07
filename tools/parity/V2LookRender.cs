@@ -41,6 +41,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using AetherStrand.V2;
 using AetherStrand.V2.Editor;
@@ -425,6 +426,15 @@ public static class V2LookRender
 
         // Long hair: the four standard views widen to hold the whole hair (V2OutlineCapture.Frame); close shots stay close.
         Bounds? frameHair = hairRenderer != null && !hideHair ? hairRenderer.bounds : (Bounds?)null;
+        // SC_V2_FRAME_BOUNDS="cx,cy,cz,sx,sy,sz" pins the framing box (A/B renders at one camera even when the hair bounds move).
+        string pinBounds = Environment.GetEnvironmentVariable("SC_V2_FRAME_BOUNDS");
+        if (!string.IsNullOrEmpty(pinBounds))
+        {
+            var b = pinBounds.Split(',').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+            if (b.Length != 6) throw new ArgumentException("SC_V2_FRAME_BOUNDS needs cx,cy,cz,sx,sy,sz");
+            frameHair = new Bounds(new Vector3(b[0], b[1], b[2]), new Vector3(b[3], b[4], b[5]));
+        }
+        if (frameHair.HasValue) Debug.Log("V2LOOK frame bounds " + string.Join(",", new[] { frameHair.Value.center.x, frameHair.Value.center.y, frameHair.Value.center.z, frameHair.Value.size.x, frameHair.Value.size.y, frameHair.Value.size.z }.Select(x => x.ToString("R", CultureInfo.InvariantCulture))) + (string.IsNullOrEmpty(pinBounds) ? " (hair)" : " (pinned)"));
         Action<string, float, float, float> Shot = (name, radius, up, yawDeg) =>
         {
             Vector3 target = head.position + head.up * up;

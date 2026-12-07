@@ -2323,7 +2323,7 @@ function prepareHairPresetV2(
   const guides = guideConfig
     ? baseGuides.filter(g=>g.isHairlineRow || g.targetLength<style.lengthLayerThreshold).concat(createLockGuides(preset,guideConfig,surface,headSdf))
     : shortLocks ? generateShortLocks(preset, surface, baseGuides) : baseGuides;
-  if(guideConfig)interpolateHairlineRows(guides,guideConfig);
+  if(guideConfig)interpolateHairlineRows(guides,guideConfig,surface);
 
   // Step 3b: child cards per guide (coverage)
   // Clamp the full child before shortening so the shell cannot change the trim length.

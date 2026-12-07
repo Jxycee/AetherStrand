@@ -41,5 +41,7 @@ test('rows interpolate only between their two authored ends, and ids stay unique
   const preset=authorPreset(spec,base);
   assert.equal(preset.lockGuides.guides.length,3);
   assert.equal(preset.lockGuides.guides[0].points.length,6);
+  const staggered=expandLayout({...spec,rows:[{...spec.rows![0],stagger:0.01}]});
+  assert.deepEqual(staggered.map(l=>l.root.v),[0.8,0.81,0.8]);
   assert.throws(()=>authorPreset({...spec,locks:[{id:'r_0',root:{u:0.5,v:0.9},dir:[0,0,1],length:0.1,height:[0.01,0.01,0.01]}]},base),/Duplicate/);
 });
