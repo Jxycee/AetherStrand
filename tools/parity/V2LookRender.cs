@@ -306,6 +306,15 @@ public static class V2LookRender
             }
             Debug.Log("V2LOOK strand shift " + shiftPath + " " + shiftTex.width + "x" + shiftTex.height + " lockShift " + lockShift + " specVar " + specVar);
         }
+        // Lock highlight edge fade (AET-59 foundation pass): SC_V2_LOCK_EDGE_SPEC_FADE sets _LockEdgeSpecFade, the share of
+        // the card width per side over which the lock highlight fades. Unset keeps the shader default (0.4, as before).
+        string edgeFadeEnv = ParityRender.Env("SC_V2_LOCK_EDGE_SPEC_FADE", "");
+        if (edgeFadeEnv != "")
+        {
+            float edgeFade = float.Parse(edgeFadeEnv, CultureInfo.InvariantCulture);
+            foreach (var m in new[] { core, tips }) m.SetFloat("_LockEdgeSpecFade", edgeFade);
+            Debug.Log("V2LOOK lock edge spec fade " + edgeFade);
+        }
         // Strand alpha (AET-51): the package's strand card alpha on both card materials, so cards break into strands
         // toward the tip (uv0.y = 1) instead of drawing as solid leaf-shaped meshes. SC_V2_ALPHA=0 renders without it
         // (the shader default is white, every card solid), for before/after sheets.

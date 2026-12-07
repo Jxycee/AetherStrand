@@ -63,6 +63,7 @@ CBUFFER_START(UnityPerMaterial)
     float _StrandJitterAmp;
     float _LockStrandShift;
     float _StrandSpecVar;
+    float _LockEdgeSpecFade;
 
     float _HighlightRingWeight;
     float4 _AngelRingColor;
@@ -482,8 +483,12 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
         // strand's highlight along the lock, so the one highlight per lock breaks into strands instead of one smooth
         // stripe. 0 (the default) keeps the lock highlight free of per-strand shift, as before.
         strandJitter += shiftTex * 2.0 * _LockStrandShift * lockH;
+        // The lock highlight fades out over _LockEdgeSpecFade of the card width on each side (default 0.4, the value
+        // this used to hard-code). Narrow lock cards read as framed by a dark border at 0.4; a smaller fade keeps the
+        // highlight across more of the card. Clamped above 0 so smoothstep never gets an empty range.
         float lockU = saturate(IN.uv0.x);
-        specScale = lerp(1.0, smoothstep(0.0, 0.4, lockU) * smoothstep(0.0, 0.4, 1.0 - lockU), lockH);
+        float edgeFade = max(_LockEdgeSpecFade, 1e-4);
+        specScale = lerp(1.0, smoothstep(0.0, edgeFade, lockU) * smoothstep(0.0, edgeFade, 1.0 - lockU), lockH);
     }
     // Per-strand highlight strength (opt-in, _StrandSpecVar > 0): the shift map's G streaks brighten or dim each strand's
     // highlight. The default gray map (G = 0.5) or 0 leaves the highlight unchanged.

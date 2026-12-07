@@ -64,6 +64,7 @@ Shader "AetherStrand/HairV2Tips_URP"
         _ShiftMap ("Tangent Shift Map (R)", 2D) = "gray" {}
         _LockStrandShift ("Per-Strand Shift On Lock Highlights (ShiftMap R)", Range(0.0, 0.5)) = 0.0
         _StrandSpecVar ("Per-Strand Highlight Strength Variation (ShiftMap G)", Range(0.0, 1.0)) = 0.0
+        _LockEdgeSpecFade ("Lock Highlight Edge Fade (share of card width per side)", Range(0.0, 0.5)) = 0.4
 
         _HighlightRingWeight ("Procedural Angel Ring Weight", Range(0.0, 2.0)) = 0.55
         _AngelRingColor ("Angel Ring Color", Color) = (1.0, 0.96, 0.92, 1.0)
