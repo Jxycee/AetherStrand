@@ -16,6 +16,22 @@ test('width profile carries independently authored root, middle and pointed end'
   assert.equal(guideWidth(guide,0),.1);assert.equal(guideWidth(guide,.5),.15);assert.equal(guideWidth(guide,1),0);
   for(let i=0;i<=100;i++)assert.ok(guideWidth(guide,i/100)>=0&&guideWidth(guide,i/100)<=.15);
 });
+test('taperStart moves the middle width knot; omitted keeps the midpoint bit for bit',()=>{
+  // Omitted: the original midpoint smoothstep, written out independently.
+  const legacy=(t:number)=>{const x=t*2,i=x<1?0:1,f=x-i,s=f*f*(3-2*f);return guide.width[i]*(1-s)+guide.width[i+1]*s;};
+  for(let i=0;i<=200;i++)assert.equal(guideWidth(guide,i/200),legacy(i/200));
+  // An explicit 0.5 matches the midpoint closely (same knot, different arithmetic path).
+  const half={...guide,taperStart:.5};
+  for(let i=0;i<=200;i++)assert.ok(Math.abs(guideWidth(half,i/200)-legacy(i/200))<1e-12);
+  // Later knot: full middle width sits at taperStart, the body holds wider for longer, the end still reaches the tip width.
+  const late={...guide,taperStart:.75};
+  assert.equal(guideWidth(late,0),.1);assert.equal(guideWidth(late,.75),.15);assert.equal(guideWidth(late,1),0);
+  assert.ok(guideWidth(late,.6)>guideWidth(guide,.6));assert.ok(guideWidth(late,.85)>guideWidth(guide,.85));
+  for(let i=0;i<=100;i++)assert.ok(guideWidth(late,i/100)>=0&&guideWidth(late,i/100)<=.15);
+  assert.deepEqual(validateLockGuides({...config,guides:[late]}),[]);
+  for(const bad of [0,1,-.2,1.5,Number.NaN])
+    assert.match(validateLockGuides({...config,guides:[{...guide,taperStart:bad}]}).join(),/sweep: taperStart must lie strictly between 0 and 1/);
+});
 test('invalid guide data is rejected with its authoring id',()=>{
   assert.deepEqual(validateLockGuides(config),[]);
   assert.match(validateLockGuides({...config,guides:[guide,guide]}).join('\n'),/sweep: unique/);

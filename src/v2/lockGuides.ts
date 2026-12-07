@@ -11,8 +11,11 @@ export interface LockGuide {
   /** Canonical head-frame control points. The first point is anchored to root UV on bind. */
   points:Vec3[];
   layer:number;
-  /** Full widths at root, midpoint and tip, in preset units. */
+  /** Full widths at root, taperStart and tip, in preset units. */
   width:[number,number,number];
+  /** Optional: where along the guide (0..1, exclusive) the second width knot sits, so a lock can hold its width
+   * longer and taper later toward the tip. Omitted = 0.5 (the midpoint), the original behaviour, bit for bit. */
+  taperStart?:number;
   /** Cross-section arch / width. */
   thickness:number;
   tip:{shape:'point'|'blunt'};
@@ -63,6 +66,7 @@ export function validateLockGuides(config:LockGuidesConfig):string[]{
     if(!Array.isArray(g.points)||g.points.length<2||!g.points.every(finite))errors.push(`${prefix}: at least two finite control points required`);
     else if(g.points.some((p,i)=>i>0&&distance(p,g.points[i-1])<1e-8))errors.push(`${prefix}: consecutive coincident points have no tangent`);
     if(!Array.isArray(g.width)||g.width.length!==3||!g.width.every(v=>Number.isFinite(v)&&v>=0)||!(Math.max(...g.width)>0))errors.push(`${prefix}: three nonnegative widths required`);
+    if(g.taperStart!==undefined&&!(Number.isFinite(g.taperStart)&&g.taperStart>0&&g.taperStart<1))errors.push(`${prefix}: taperStart must lie strictly between 0 and 1`);
     if(!Number.isFinite(g.thickness)||g.thickness<0||!Number.isFinite(g.strands)||g.strands<0)errors.push(`${prefix}: thickness and strands must be nonnegative`);
     if(!g.tip||!['point','blunt'].includes(g.tip.shape))errors.push(`${prefix}: supported tips are point and blunt; split tips require separate editable branch guides`);
     else if(g.tip.shape==='point'&&g.width?.[2]!==0)errors.push(`${prefix}: a point tip must end at zero width`);
@@ -89,7 +93,13 @@ export function sampleLockGuide(g:LockGuide,samplesPerSpan=4):Vec3[]{
 }
 
 export function guideWidth(g:LockGuide,t:number):number{
-  const x=Math.max(0,Math.min(1,t))*2,i=x<1?0:1,f=x-i,s=f*f*(3-2*f);
+  const c=Math.max(0,Math.min(1,t));
+  if(g.taperStart===undefined){
+    // Original midpoint knot: kept as written so presets without taperStart compile bit for bit as before.
+    const x=c*2,i=x<1?0:1,f=x-i,s=f*f*(3-2*f);
+    return g.width[i]*(1-s)+g.width[i+1]*s;
+  }
+  const k=g.taperStart,i=c<k?0:1,f=i===0?c/k:(c-k)/(1-k),s=f*f*(3-2*f);
   return g.width[i]*(1-s)+g.width[i+1]*s;
 }
 export function guideArc(points:readonly Vec3[]):number[]{

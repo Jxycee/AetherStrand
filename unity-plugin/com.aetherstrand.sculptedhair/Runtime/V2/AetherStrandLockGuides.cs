@@ -13,6 +13,10 @@ namespace AetherStrand.V2
         public Vector3d[] Points;
         public int Layer;
         public double[] Width;
+        /// <summary>Optional position (0..1, exclusive) of the second width knot, so a lock can hold its width longer and
+        /// taper later. NaN = omitted (the JSON reader sets it when the key is absent): the original midpoint knot, bit
+        /// for bit. Mirrors TS LockGuide.taperStart.</summary>
+        public double TaperStart = double.NaN;
         public double Thickness, Strands;
         public LockGuideTip Tip;
     }
@@ -55,6 +59,8 @@ namespace AetherStrand.V2
                     throw new ArgumentException(g.Id + ": consecutive coincident points have no tangent");
                 if (g.Width == null || g.Width.Length != 3 || g.Width.Any(w => !Finite(w) || w < 0) || g.Width.Max() <= 0)
                     throw new ArgumentException(g.Id + ": three nonnegative widths required");
+                if (!double.IsNaN(g.TaperStart) && !(Finite(g.TaperStart) && g.TaperStart > 0 && g.TaperStart < 1))
+                    throw new ArgumentException(g.Id + ": taperStart must lie strictly between 0 and 1");
                 if (!Finite(g.Thickness) || g.Thickness < 0 || !Finite(g.Strands) || g.Strands < 0) throw new ArgumentException(g.Id + ": invalid thickness or strands");
                 if (g.Tip == null || (g.Tip.Shape != "point" && g.Tip.Shape != "blunt"))
                     throw new ArgumentException(g.Id + ": split tips require separate editable branch guides");
@@ -83,7 +89,14 @@ namespace AetherStrand.V2
         }
         public static double Width(LockGuideDefinition g, double t)
         {
-            double x = Math.Clamp(t, 0, 1) * 2;int i = x < 1 ? 0 : 1;double f = x - i, s = f * f * (3 - 2 * f);
+            double c = Math.Clamp(t, 0, 1);
+            if (double.IsNaN(g.TaperStart))
+            {
+                // Original midpoint knot: kept as written so presets without taperStart compile bit for bit as before.
+                double x = c * 2;int i0 = x < 1 ? 0 : 1;double f0 = x - i0, s0 = f0 * f0 * (3 - 2 * f0);
+                return g.Width[i0] * (1 - s0) + g.Width[i0 + 1] * s0;
+            }
+            double k = g.TaperStart;int i = c < k ? 0 : 1;double f = i == 0 ? c / k : (c - k) / (1 - k), s = f * f * (3 - 2 * f);
             return g.Width[i] * (1 - s) + g.Width[i + 1] * s;
         }
         public static double[] Arc(Vector3d[] points)

@@ -57,6 +57,19 @@ namespace AetherStrand.V2
                 var guideKeys = DirectKeys(pascal, lgOpen);
                 if (!guideKeys.ContainsKey("SamplesPerSpan")) preset.LockGuides.SamplesPerSpan = 4;
                 if (!guideKeys.ContainsKey("InterpolationGuides")) preset.LockGuides.InterpolationGuides = 3;
+                // taperStart is optional per guide; JsonUtility reads an omitted key as 0 (and may not keep the field's
+                // NaN initialiser), so mark omitted ones NaN: the width evaluator then keeps the original midpoint knot.
+                // An authored value, valid or not, is kept for validation, like TS.
+                if (preset.LockGuides.Guides != null && guideKeys.TryGetValue("Guides", out int gOpen) && pascal[gOpen] == '[')
+                {
+                    List<int> objects = ArrayObjects(pascal, gOpen);
+                    for (int gi = 0; gi < preset.LockGuides.Guides.Length; gi++)
+                    {
+                        if (preset.LockGuides.Guides[gi] == null) continue;
+                        bool authored = gi < objects.Count && DirectKeys(pascal, objects[gi]).TryGetValue("TaperStart", out int tsAt) && pascal[tsAt] != 'n';
+                        if (!authored) preset.LockGuides.Guides[gi].TaperStart = double.NaN;
+                    }
+                }
             }
             // An authored short-lock ledge of zero still enables trimming.
             preset.ShortLocks.HasLedge = rootKeys.TryGetValue("ShortLocks", out int slOpen) && pascal[slOpen] == '{'
@@ -119,6 +132,34 @@ namespace AetherStrand.V2
             if (!rsKeys.ContainsKey("FadeCardKeepStart")) preset.RibbonStyle.FadeCardKeepStart = 0.0;
             if (!rsKeys.ContainsKey("ScalpAlignBias")) preset.RibbonStyle.ScalpAlignBias = AetherStrandRibbonGeometry.DefaultScalpAlignBias;
             return preset;
+        }
+
+        /// <summary>
+        /// Indices of the '{' of each object written directly in the JSON array whose '[' is at <paramref name="open"/>,
+        /// in order. Strings and escapes are skipped; the JSON is already valid.
+        /// </summary>
+        private static List<int> ArrayObjects(string json, int open)
+        {
+            var result = new List<int>();
+            int depth = 0;
+            bool inString = false;
+            for (int i = open; i < json.Length; i++)
+            {
+                char ch = json[i];
+                if (inString) { if (ch == '\\') i++; else if (ch == '"') inString = false; continue; }
+                if (ch == '"') { inString = true; continue; }
+                if (ch == '[' || ch == '{')
+                {
+                    if (depth == 1 && ch == '{') result.Add(i);
+                    depth++;
+                }
+                else if (ch == ']' || ch == '}')
+                {
+                    depth--;
+                    if (depth == 0) break;
+                }
+            }
+            return result;
         }
 
         /// <summary>
