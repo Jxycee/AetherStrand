@@ -2,7 +2,7 @@
   "basePreset": "../../../unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutCenterClumpWip.json",
   "out": "../../../unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutSweptQuiffWip.json",
   "presetId": "undercutSweptLayoutWip-05-quiff",
-  "displayName": "Undercut swept layout (clumpdir + asymmetric quiff crest)",
+  "displayName": "Undercut swept layout (clumpdir + asymmetric quiff crest v3)",
   "description": "Hand-authored guide layout against the game reference: front row rises and flicks forward, quiff and top run forward, crown radiates from the whorl, sides sweep back, back falls down. Authored with tools/guide-authoring.",
   "defaults": {
     "width": [
@@ -496,19 +496,19 @@
         0.15,
         1
       ],
-      "length": 0.2,
+      "length": 0.18,
       "height": [
         0.012,
-        0.05,
-        0.06
+        0.03,
+        0.045
       ],
-      "release": 0.55,
-      "tipPitch": 44,
+      "release": 0.25,
+      "tipPitch": 40,
       "turn": -8,
       "layer": 3,
       "width": [
         0.075,
-        0.05,
+        0.035,
         0
       ]
     },
@@ -524,19 +524,19 @@
         0.15,
         1
       ],
-      "length": 0.23,
+      "length": 0.2,
       "height": [
         0.012,
-        0.05,
-        0.06
+        0.03,
+        0.045
       ],
-      "release": 0.55,
-      "tipPitch": 52,
+      "release": 0.25,
+      "tipPitch": 48,
       "turn": 6,
       "layer": 3,
       "width": [
         0.075,
-        0.05,
+        0.035,
         0
       ]
     },
@@ -552,19 +552,19 @@
         0.15,
         1
       ],
-      "length": 0.26,
+      "length": 0.225,
       "height": [
         0.012,
-        0.055,
-        0.07
+        0.035,
+        0.05
       ],
-      "release": 0.55,
-      "tipPitch": 60,
+      "release": 0.25,
+      "tipPitch": 56,
       "turn": -6,
       "layer": 3,
       "width": [
         0.075,
-        0.05,
+        0.035,
         0
       ]
     },
@@ -580,19 +580,19 @@
         0.15,
         1
       ],
-      "length": 0.275,
+      "length": 0.24,
       "height": [
         0.012,
-        0.055,
-        0.07
+        0.035,
+        0.05
       ],
-      "release": 0.55,
-      "tipPitch": 64,
+      "release": 0.25,
+      "tipPitch": 62,
       "turn": 4,
       "layer": 3,
       "width": [
         0.075,
-        0.05,
+        0.035,
         0
       ]
     },
@@ -608,19 +608,19 @@
         0.15,
         1
       ],
-      "length": 0.245,
+      "length": 0.215,
       "height": [
         0.012,
-        0.055,
-        0.07
+        0.035,
+        0.05
       ],
-      "release": 0.55,
-      "tipPitch": 56,
+      "release": 0.25,
+      "tipPitch": 54,
       "turn": -4,
       "layer": 3,
       "width": [
         0.075,
-        0.05,
+        0.035,
         0
       ]
     },
@@ -636,19 +636,19 @@
         0.15,
         1
       ],
-      "length": 0.215,
+      "length": 0.195,
       "height": [
         0.012,
-        0.05,
-        0.06
+        0.03,
+        0.045
       ],
-      "release": 0.55,
-      "tipPitch": 48,
+      "release": 0.25,
+      "tipPitch": 46,
       "turn": 8,
       "layer": 3,
       "width": [
         0.075,
-        0.05,
+        0.035,
         0
       ]
     },
@@ -664,19 +664,19 @@
         0.15,
         1
       ],
-      "length": 0.19,
+      "length": 0.175,
       "height": [
         0.012,
-        0.05,
-        0.06
+        0.03,
+        0.045
       ],
-      "release": 0.55,
-      "tipPitch": 42,
+      "release": 0.25,
+      "tipPitch": 38,
       "turn": -8,
       "layer": 3,
       "width": [
         0.075,
-        0.05,
+        0.035,
         0
       ]
     },
