@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "presetId": "undercutSweptLayoutWip-05-taper",
-  "displayName": "Undercut swept layout (WIP) (trimmed + front roots tapered)",
+  "displayName": "Undercut swept layout (seated + front roots tapered only)",
   "description": "Hand-authored guide layout against the game reference: front row rises and flicks forward, quiff and top run forward, crown radiates from the whorl, sides sweep back, back falls down. Authored with tools/guide-authoring.",
   "seed": 20261127,
   "useCustomScalpSurface": true,
@@ -5201,8 +5201,7 @@
         },
         "strands": 1
       }
-    ],
-    "hairlineCoverRadius": 0.03
+    ]
   },
   "realHead": {
     "version": 1,

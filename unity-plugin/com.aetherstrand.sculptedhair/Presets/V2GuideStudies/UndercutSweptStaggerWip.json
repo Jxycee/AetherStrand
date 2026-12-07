@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "presetId": "undercutSweptLayoutWip-06-stagger",
-  "displayName": "Undercut swept layout (WIP) (trimmed + tapered + staggered root line)",
+  "displayName": "Undercut swept layout (seated + root stagger only)",
   "description": "Hand-authored guide layout against the game reference: front row rises and flicks forward, quiff and top run forward, crown radiates from the whorl, sides sweep back, back falls down. Authored with tools/guide-authoring.",
   "seed": 20261127,
   "useCustomScalpSurface": true,
@@ -1672,7 +1672,7 @@
         ],
         "layer": 2,
         "width": [
-          0.035,
+          0.09,
           0.08,
           0
         ],
@@ -1723,7 +1723,7 @@
         ],
         "layer": 2,
         "width": [
-          0.035,
+          0.09,
           0.08,
           0
         ],
@@ -1774,7 +1774,7 @@
         ],
         "layer": 2,
         "width": [
-          0.035,
+          0.09,
           0.08,
           0
         ],
@@ -1825,7 +1825,7 @@
         ],
         "layer": 2,
         "width": [
-          0.035,
+          0.09,
           0.08,
           0
         ],
@@ -1876,7 +1876,7 @@
         ],
         "layer": 2,
         "width": [
-          0.035,
+          0.09,
           0.08,
           0
         ],
@@ -1927,7 +1927,7 @@
         ],
         "layer": 2,
         "width": [
-          0.035,
+          0.09,
           0.08,
           0
         ],
@@ -1978,7 +1978,7 @@
         ],
         "layer": 2,
         "width": [
-          0.035,
+          0.09,
           0.08,
           0
         ],
@@ -2029,7 +2029,7 @@
         ],
         "layer": 2,
         "width": [
-          0.035,
+          0.09,
           0.08,
           0
         ],
@@ -2080,7 +2080,7 @@
         ],
         "layer": 2,
         "width": [
-          0.035,
+          0.09,
           0.08,
           0
         ],
@@ -5201,8 +5201,7 @@
         },
         "strands": 1
       }
-    ],
-    "hairlineCoverRadius": 0.03
+    ]
   },
   "realHead": {
     "version": 1,

@@ -2,7 +2,7 @@
   "basePreset": "../../../unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutCenterClumpWip.json",
   "out": "../../../unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutSweptStaggerWip.json",
   "presetId": "undercutSweptLayoutWip-06-stagger",
-  "displayName": "Undercut swept layout (WIP) (trimmed + tapered + staggered root line)",
+  "displayName": "Undercut swept layout (seated + root stagger only)",
   "description": "Hand-authored guide layout against the game reference: front row rises and flicks forward, quiff and top run forward, crown radiates from the whorl, sides sweep back, back falls down. Authored with tools/guide-authoring.",
   "defaults": {
     "width": [
@@ -53,12 +53,12 @@
       "release": 0.71,
       "tipPitch": 40,
       "layer": 2,
+      "stagger": 0.015,
       "width": [
-        0.035,
+        0.09,
         0.08,
         0
-      ],
-      "stagger": 0.015
+      ]
     },
     {
       "idPrefix": "quiff",
@@ -750,8 +750,5 @@
         0
       ]
     }
-  ],
-  "lockGuides": {
-    "hairlineCoverRadius": 0.03
-  }
+  ]
 }
