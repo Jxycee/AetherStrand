@@ -1,0 +1,6 @@
+{
+  "evaluatorHash": "2aa5b2ab79f57f6bfdde98099f6e6be6127566be46752f2b34390015826e557b",
+  "anchorStyle": "undercutFade",
+  "reference": "tools/hair-blocks/refs/undercut-fade_tobin_views.json",
+  "cases": [{"id": "swept-02", "preset": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutSweptLayoutWip.json"}]
+}

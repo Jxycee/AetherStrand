@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {test} from 'node:test';
+import {authorPreset,expandLayout,marchLock,resample,type LayoutSpec} from './authorGuides';
+import {realHeadDistance} from '../../src/v2/realHead';
+import {guideArc} from '../../src/v2/lockGuides';
+
+const base=JSON.parse(fs.readFileSync(new URL('../../unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutCenterClumpWip.json',import.meta.url),'utf8'));
+const defaults={width:[0.07,0.06,0] as [number,number,number],layer:1,thickness:0.12,tip:'point' as const,strands:1};
+
+test('a riding lock keeps its authored height above the real head and its length', () => {
+  const lock={id:'a',root:{u:0.5,v:0.85},dir:[0,0,1] as [number,number,number],length:0.2,height:[0.01,0.03,0.02] as [number,number,number]};
+  const pts=marchLock(lock,base.scalpSurface,base.realHead,32);
+  assert.ok(Math.abs(realHeadDistance(pts[0],base.realHead)-0.01)<1e-3);
+  assert.ok(Math.abs(realHeadDistance(pts[16],base.realHead)-0.03)<3e-3);
+  const arc=guideArc(pts).at(-1)!;
+  assert.ok(arc>0.17&&arc<0.26,`arc ${arc}`);
+  // Heading forward: the tip is in front of the root.
+  assert.ok(pts.at(-1)!.z>pts[0].z+0.05);
+});
+
+test('a flick bends smoothly up from the riding direction', () => {
+  const lock={id:'f',root:{u:0.5,v:0.8},dir:[0,0,1] as [number,number,number],length:0.2,height:[0.01,0.03,0.03] as [number,number,number],release:0.5,tipPitch:60};
+  const pts=resample(marchLock(lock,base.scalpSurface,base.realHead,32),12);
+  let worst=0;
+  for(let i=2;i<pts.length;i++){
+    const a=[pts[i-1].x-pts[i-2].x,pts[i-1].y-pts[i-2].y,pts[i-1].z-pts[i-2].z],b=[pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y,pts[i].z-pts[i-1].z];
+    const c=(a[0]*b[0]+a[1]*b[1]+a[2]*b[2])/Math.hypot(...a)/Math.hypot(...b);
+    worst=Math.max(worst,Math.acos(Math.min(1,c))*180/Math.PI);
+  }
+  assert.ok(worst<30,`largest bend between controls ${worst.toFixed(1)} deg`);
+  assert.ok(realHeadDistance(pts.at(-1)!,base.realHead)>0.045,'the flicked tip lifts away from the head');
+});
+
+test('rows interpolate only between their two authored ends, and ids stay unique', () => {
+  const spec:LayoutSpec={basePreset:'',out:'',presetId:'t',displayName:'t',defaults,
+    rows:[{idPrefix:'r',count:3,root:[{u:0.4,v:0.8},{u:0.6,v:0.8}],dir:[[-1,0,1],[1,0,1]],length:[0.1,0.2],height:[0.01,0.02,0.01]}]};
+  const locks=expandLayout(spec);
+  assert.deepEqual(locks.map(l=>l.id),['r_0','r_1','r_2']);
+  assert.equal(locks[1].root.u,0.5);assert.deepEqual(locks[1].dir,[0,0,1]);assert.ok(Math.abs(locks[1].length-0.15)<1e-12);
+  const preset=authorPreset(spec,base);
+  assert.equal(preset.lockGuides.guides.length,3);
+  assert.equal(preset.lockGuides.guides[0].points.length,6);
+  assert.throws(()=>authorPreset({...spec,locks:[{id:'r_0',root:{u:0.5,v:0.9},dir:[0,0,1],length:0.1,height:[0.01,0.01,0.01]}]},base),/Duplicate/);
+});
