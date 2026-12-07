@@ -62,6 +62,8 @@ Shader "AetherStrand/HairV2Tips_URP"
         _SecondaryExp ("Secondary Specular Exponent", Range(4.0, 256.0)) = 32.0
         _StrandJitterAmp ("Per-Strand Shift Jitter (UV1.w)", Range(0.0, 0.35)) = 0.12
         _ShiftMap ("Tangent Shift Map (R)", 2D) = "gray" {}
+        _LockStrandShift ("Per-Strand Shift On Lock Highlights (ShiftMap R)", Range(0.0, 0.5)) = 0.0
+        _StrandSpecVar ("Per-Strand Highlight Strength Variation (ShiftMap G)", Range(0.0, 1.0)) = 0.0
 
         _HighlightRingWeight ("Procedural Angel Ring Weight", Range(0.0, 2.0)) = 0.55
         _AngelRingColor ("Angel Ring Color", Color) = (1.0, 0.96, 0.92, 1.0)

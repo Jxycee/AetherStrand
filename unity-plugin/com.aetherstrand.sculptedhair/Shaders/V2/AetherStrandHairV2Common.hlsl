@@ -61,6 +61,8 @@ CBUFFER_START(UnityPerMaterial)
     float _PrimaryExp;
     float _SecondaryExp;
     float _StrandJitterAmp;
+    float _LockStrandShift;
+    float _StrandSpecVar;
 
     float _HighlightRingWeight;
     float4 _AngelRingColor;
@@ -462,7 +464,8 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
 
     float bakedAO = saturate(IN.uv0.z);   // ambient-only AO (UV0.z)
     float perStrandSeed = IN.uv1.w;
-    float shiftTex = SAMPLE_TEXTURE2D(_ShiftMap, sampler_ShiftMap, TRANSFORM_TEX(IN.uv0.xy, _ShiftMap)).r - 0.5;
+    float4 shiftSample = SAMPLE_TEXTURE2D(_ShiftMap, sampler_ShiftMap, TRANSFORM_TEX(IN.uv0.xy, _ShiftMap));
+    float shiftTex = shiftSample.r - 0.5;
     float strandJitter = ((perStrandSeed - 0.5) * 2.0 + shiftTex) * _StrandJitterAmp;
 
     // One highlight per lock (lockStage.shade.highlight, UV0.w): on these cards the highlights take the lock's rounded
@@ -475,9 +478,16 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
     {
         N_geo = AS_SafeNormalize(lerp(N_geo, N_smooth, lockH), N_smooth);
         strandJitter *= 1.0 - lockH;
+        // Per-strand breakup on lock cards (opt-in, _LockStrandShift > 0): the shift map's strand streaks (R) move each
+        // strand's highlight along the lock, so the one highlight per lock breaks into strands instead of one smooth
+        // stripe. 0 (the default) keeps the lock highlight free of per-strand shift, as before.
+        strandJitter += shiftTex * 2.0 * _LockStrandShift * lockH;
         float lockU = saturate(IN.uv0.x);
         specScale = lerp(1.0, smoothstep(0.0, 0.4, lockU) * smoothstep(0.0, 0.4, 1.0 - lockU), lockH);
     }
+    // Per-strand highlight strength (opt-in, _StrandSpecVar > 0): the shift map's G streaks brighten or dim each strand's
+    // highlight. The default gray map (G = 0.5) or 0 leaves the highlight unchanged.
+    specScale *= max(0.0, 1.0 + (shiftSample.g - 0.5) * 2.0 * _StrandSpecVar);
 
     // Main directional light
     float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);

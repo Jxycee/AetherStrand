@@ -288,6 +288,24 @@ public static class V2LookRender
             { core.SetFloat("_HighlightRingWeight", (float)preset.Appearance.AngelRingWeight); tips.SetFloat("_HighlightRingWeight", (float)preset.Appearance.AngelRingWeight); }
             Debug.Log("V2LOOK highlights " + preset.Appearance.HighlightColor + " / " + preset.Appearance.SecondaryHighlightColor + " ring " + preset.Appearance.AngelRingWeight);
         }
+        // Per-strand highlight breakup (AET-59 step 1c): SC_V2_STRAND_SHIFT=1 binds the card-space strand map
+        // (tools/cards/bake_strand_shift.mjs) as _ShiftMap; SC_V2_LOCK_STRAND_SHIFT / SC_V2_STRAND_SPECVAR set how far it
+        // moves (R) and brightens or dims (G) each strand's highlight. Off by default: renders stay as before.
+        if (ParityRender.Env("SC_V2_STRAND_SHIFT", "0") == "1")
+        {
+            const string shiftPath = "Packages/com.aetherstrand.sculptedhair/Textures/AetherStrand_V2StrandShift.png";
+            var shiftTex = AssetDatabase.LoadAssetAtPath<Texture2D>(shiftPath);
+            if (shiftTex == null) throw new Exception("strand shift map not found: " + shiftPath);
+            float lockShift = float.Parse(ParityRender.Env("SC_V2_LOCK_STRAND_SHIFT", "0.25"), CultureInfo.InvariantCulture);
+            float specVar = float.Parse(ParityRender.Env("SC_V2_STRAND_SPECVAR", "0.6"), CultureInfo.InvariantCulture);
+            foreach (var m in new[] { core, tips })
+            {
+                m.SetTexture("_ShiftMap", shiftTex);
+                m.SetFloat("_LockStrandShift", lockShift);
+                m.SetFloat("_StrandSpecVar", specVar);
+            }
+            Debug.Log("V2LOOK strand shift " + shiftPath + " " + shiftTex.width + "x" + shiftTex.height + " lockShift " + lockShift + " specVar " + specVar);
+        }
         // Strand alpha (AET-51): the package's strand card alpha on both card materials, so cards break into strands
         // toward the tip (uv0.y = 1) instead of drawing as solid leaf-shaped meshes. SC_V2_ALPHA=0 renders without it
         // (the shader default is white, every card solid), for before/after sheets.
