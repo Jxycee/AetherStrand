@@ -1,0 +1,58 @@
+# Messy-quiff fork generator: forward-15 layout -> undercut-messy-quiff.json
+import json,sys
+src='tools/guide-authoring/layouts/undercut-swept-10-forward.json'  # forked from pass 15 (b8d7132); run from the worktree root
+dst='tools/guide-authoring/layouts/undercut-messy-quiff.json'
+s=json.load(open(src)); A=json.loads(sys.argv[1]) if len(sys.argv)>1 else {}
+s['out']='../../../unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutMessyQuiffWip.json'
+s['presetId']='undercutMessyQuiffWip-01'; s['displayName']='Undercut messy quiff (forked from forward sweep pass 15)'
+s['description']='Hand-authored guide layout against the messy-quiff 4-view reference: forward fringe that overhangs the brow, shingled mid-crown waves into a full forward crest, wide asymmetric dome over a clean fade and V-tapered back. Forked from undercut-swept-10-forward (pass 15). Authored with tools/guide-authoring.'
+J=[-1,.8,-.6,1,-.8,.6,-.4,.9,-1,.7,-.5,.8,-.9]   # deterministic messy jitter
+L=[1,.92,1.06,.95,1.08,.94,1.03,.9,1.05,.96,1.02,.93,1]
+bias=A.get('bias',0.25)
+dome=lambda t,lo=A.get('dlo',1.0): lo+(1-lo)*(1-(2*t-1)**2)
+r3=lambda x:round(x,4)
+locks=[]
+# fringe: rooted behind the hairline, rides forward over it, droops over the forehead
+nf=A.get('nf',13)
+for i in range(nf):
+    t=i/(nf-1);u=0.35+0.30*t;j=J[i%13]
+    locks.append({"id":f"fringe_{i}","zone":"fringe","root":{"u":round(u,4),"v":A.get('fv',0.63)+(0.02 if i%2 else 0)},
+      "dir":[round((u-0.5)*A.get('fspread',1.2)+bias,3),0,1],"length":round(A.get('flen',0.17)*L[i%13],3),
+      "height":[0.008,A.get('fmid',0.03),A.get('ftip',0.022)],"release":A.get('frel',0.7),
+      "tipPitch":round(A.get('fp',-12)+8*j,1),"turn":round(6+6*j,1),"layer":3 if i%2 else 2,
+      "width":[0.05,A.get('fw',0.085),0],"thickness":0.6,"strands":2})
+# hairline base: short, under the fringe, hides the roots
+for i in range(11):
+    t=i/10;u=0.36+0.28*t
+    locks.append({"id":f"base_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.48 if i%2==0 else 0.5},
+      "dir":[round((t-0.5)*0.9+0.5,3),1,0.25],"length":A.get('blen',0.1),"height":[0.005,0.01,0.012],"release":1,
+      "layer":1,"width":[0.055,0.09,0],"thickness":0.3})
+# under-layer between fringe and crest
+for i in range(10):
+    t=i/9;u=0.34+0.32*t;j=J[i]
+    locks.append({"id":f"under_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.71+(0.02 if i%2 else 0)},
+      "dir":[round((u-0.5)*1.5+bias,3),0,1],"length":round(A.get('ulen',0.19)*L[i],3),
+      "height":[0.01,r3(A.get('umid',0.034)*dome(t)),r3(A.get('utip',0.03)*dome(t))],"release":0.55,"tipPitch":round(A.get('up',0)+10*j,1),
+      "turn":round(8+6*j,1),"layer":3,"width":[0.05,0.08,0],"thickness":0.6,"strands":2})
+# crest: full forward dome, tips curl forward/down
+nq=A.get('nq',13)
+for i in range(nq):
+    t=i/(nq-1);u=0.30+0.40*t;j=J[i%13]
+    locks.append({"id":f"crest_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.79+(0.015 if i%2 else 0)},
+      "dir":[round((u-0.5)*A.get('qspread',2.2)+bias,3),0,1],"length":round(A.get('qlen',0.26)*L[i%13],3),
+      "height":[0.012,r3(A.get('qmid',0.046)*dome(t)),r3(A.get('qtip',0.042)*dome(t))],"release":A.get('qrel',0.6),
+      "tipPitch":round(A.get('qp',-4)+12*j,1),"turn":round(10+8*j,1),"layer":4,
+      "width":[0.05,A.get('qw',0.08),0],"thickness":0.6,"strands":2})
+# mid-crown shingle row
+for i in range(7):
+    t=i/6;u=0.32+0.36*t;j=J[i]
+    locks.append({"id":f"mid_{i}","zone":"top","root":{"u":round(u,4),"v":0.865},
+      "dir":[round((u-0.5)*1.4+bias,3),0,1],"length":round(A.get('mlen',0.25)*L[i],3),
+      "height":[0.012,r3(A.get('mmid',0.038)*dome(t)),r3(A.get('mtip',0.044)*dome(t))],"release":0.7,"tipPitch":round(6+8*j,1),
+      "turn":round(8+6*j,1),"layer":4,"width":[0.06,0.085,0],"thickness":0.6,"strands":2})
+keep=[l for l in s['locks'] if l['id'].startswith('crown_')]
+s['locks']=locks+keep
+for r in s['rows']:
+    if r['idPrefix']=='top':
+        r['length']=A.get('tlen',0.25); r['height']=[[0.012,0.03,0.036]]*2; r['tipPitch']=A.get('tp',12); r['release']=0.75
+json.dump(s,open(dst,'w'),indent=2); open(dst,'a').write('\n')
