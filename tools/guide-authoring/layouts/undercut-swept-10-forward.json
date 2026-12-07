@@ -48,13 +48,13 @@
       "height": [
         [
           0.012,
-          0.05,
-          0.05
+          0.026,
+          0.03
         ],
         [
           0.012,
-          0.05,
-          0.05
+          0.026,
+          0.03
         ]
       ],
       "release": 0.75,
@@ -709,20 +709,21 @@
       ],
       "length": 0.2,
       "height": [
-        0.012,
-        0.03,
+        0.008,
+        0.014,
         0.04
       ],
       "release": 0.3,
-      "tipPitch": 62,
+      "tipPitch": 36,
       "turn": -22,
       "layer": 3,
       "width": [
-        0.08,
         0.06,
+        0.095,
         0
       ],
-      "thickness": 0.2
+      "thickness": 0.6,
+      "strands": 2
     },
     {
       "id": "quiff_1",
@@ -738,20 +739,21 @@
       ],
       "length": 0.24,
       "height": [
-        0.012,
-        0.03,
+        0.008,
+        0.014,
         0.04
       ],
       "release": 0.3,
-      "tipPitch": 88,
+      "tipPitch": 56,
       "turn": 16,
       "layer": 3,
       "width": [
-        0.08,
         0.06,
+        0.095,
         0
       ],
-      "thickness": 0.2
+      "thickness": 0.6,
+      "strands": 2
     },
     {
       "id": "quiff_2",
@@ -767,20 +769,21 @@
       ],
       "length": 0.195,
       "height": [
-        0.012,
-        0.03,
+        0.008,
+        0.014,
         0.04
       ],
       "release": 0.3,
-      "tipPitch": 66,
+      "tipPitch": 40,
       "turn": -14,
       "layer": 3,
       "width": [
-        0.08,
         0.06,
+        0.095,
         0
       ],
-      "thickness": 0.2
+      "thickness": 0.6,
+      "strands": 2
     },
     {
       "id": "quiff_3",
@@ -796,20 +799,21 @@
       ],
       "length": 0.25,
       "height": [
-        0.012,
-        0.03,
+        0.008,
+        0.014,
         0.04
       ],
       "release": 0.3,
-      "tipPitch": 92,
+      "tipPitch": 60,
       "turn": 24,
       "layer": 3,
       "width": [
-        0.08,
         0.06,
+        0.095,
         0
       ],
-      "thickness": 0.2
+      "thickness": 0.6,
+      "strands": 2
     },
     {
       "id": "quiff_4",
@@ -825,20 +829,21 @@
       ],
       "length": 0.205,
       "height": [
-        0.012,
-        0.03,
+        0.008,
+        0.014,
         0.04
       ],
       "release": 0.3,
-      "tipPitch": 68,
+      "tipPitch": 42,
       "turn": -18,
       "layer": 3,
       "width": [
-        0.08,
         0.06,
+        0.095,
         0
       ],
-      "thickness": 0.2
+      "thickness": 0.6,
+      "strands": 2
     },
     {
       "id": "quiff_5",
@@ -854,20 +859,21 @@
       ],
       "length": 0.235,
       "height": [
-        0.012,
-        0.03,
+        0.008,
+        0.014,
         0.04
       ],
       "release": 0.3,
-      "tipPitch": 84,
+      "tipPitch": 52,
       "turn": 20,
       "layer": 3,
       "width": [
-        0.08,
         0.06,
+        0.095,
         0
       ],
-      "thickness": 0.2
+      "thickness": 0.6,
+      "strands": 2
     },
     {
       "id": "quiff_6",
@@ -883,20 +889,21 @@
       ],
       "length": 0.19,
       "height": [
-        0.012,
-        0.03,
+        0.008,
+        0.014,
         0.04
       ],
       "release": 0.3,
-      "tipPitch": 60,
+      "tipPitch": 34,
       "turn": -8,
       "layer": 3,
       "width": [
-        0.08,
         0.06,
+        0.095,
         0
       ],
-      "thickness": 0.2
+      "thickness": 0.6,
+      "strands": 2
     },
     {
       "id": "crown_0",
@@ -913,8 +920,8 @@
       "length": 0.22,
       "height": [
         0.008,
-        0.034,
-        0.02
+        0.02,
+        0.018
       ],
       "release": 0.8,
       "tipPitch": 15,
@@ -941,8 +948,8 @@
       "length": 0.22,
       "height": [
         0.008,
-        0.034,
-        0.02
+        0.02,
+        0.018
       ],
       "release": 0.8,
       "tipPitch": 15,
@@ -1109,8 +1116,8 @@
       "length": 0.22,
       "height": [
         0.008,
-        0.034,
-        0.02
+        0.02,
+        0.018
       ],
       "release": 0.8,
       "tipPitch": 15,
@@ -1121,6 +1128,180 @@
         0.07,
         0
       ]
+    },
+    {
+      "id": "under_0",
+      "zone": "fringe",
+      "root": {
+        "u": 0.41,
+        "v": 0.745
+      },
+      "dir": [
+        0.092,
+        0.3,
+        1
+      ],
+      "length": 0.13,
+      "height": [
+        0.008,
+        0.022,
+        0.03
+      ],
+      "release": 0.3,
+      "tipPitch": 60,
+      "turn": -14,
+      "layer": 2,
+      "width": [
+        0.05,
+        0.08,
+        0
+      ],
+      "thickness": 0.5
+    },
+    {
+      "id": "under_1",
+      "zone": "fringe",
+      "root": {
+        "u": 0.445,
+        "v": 0.765
+      },
+      "dir": [
+        0.134,
+        0.3,
+        1
+      ],
+      "length": 0.15,
+      "height": [
+        0.008,
+        0.022,
+        0.03
+      ],
+      "release": 0.3,
+      "tipPitch": 74,
+      "turn": 10,
+      "layer": 2,
+      "width": [
+        0.05,
+        0.08,
+        0
+      ],
+      "thickness": 0.5
+    },
+    {
+      "id": "under_2",
+      "zone": "fringe",
+      "root": {
+        "u": 0.48,
+        "v": 0.745
+      },
+      "dir": [
+        0.176,
+        0.3,
+        1
+      ],
+      "length": 0.135,
+      "height": [
+        0.008,
+        0.022,
+        0.03
+      ],
+      "release": 0.3,
+      "tipPitch": 64,
+      "turn": -8,
+      "layer": 2,
+      "width": [
+        0.05,
+        0.08,
+        0
+      ],
+      "thickness": 0.5
+    },
+    {
+      "id": "under_3",
+      "zone": "fringe",
+      "root": {
+        "u": 0.515,
+        "v": 0.765
+      },
+      "dir": [
+        0.218,
+        0.3,
+        1
+      ],
+      "length": 0.155,
+      "height": [
+        0.008,
+        0.022,
+        0.03
+      ],
+      "release": 0.3,
+      "tipPitch": 78,
+      "turn": 16,
+      "layer": 2,
+      "width": [
+        0.05,
+        0.08,
+        0
+      ],
+      "thickness": 0.5
+    },
+    {
+      "id": "under_4",
+      "zone": "fringe",
+      "root": {
+        "u": 0.55,
+        "v": 0.745
+      },
+      "dir": [
+        0.26,
+        0.3,
+        1
+      ],
+      "length": 0.14,
+      "height": [
+        0.008,
+        0.022,
+        0.03
+      ],
+      "release": 0.3,
+      "tipPitch": 66,
+      "turn": -12,
+      "layer": 2,
+      "width": [
+        0.05,
+        0.08,
+        0
+      ],
+      "thickness": 0.5
+    },
+    {
+      "id": "under_5",
+      "zone": "fringe",
+      "root": {
+        "u": 0.585,
+        "v": 0.765
+      },
+      "dir": [
+        0.302,
+        0.3,
+        1
+      ],
+      "length": 0.13,
+      "height": [
+        0.008,
+        0.022,
+        0.03
+      ],
+      "release": 0.3,
+      "tipPitch": 58,
+      "turn": 12,
+      "layer": 2,
+      "width": [
+        0.05,
+        0.08,
+        0
+      ],
+      "thickness": 0.5
     }
   ],
   "modifierPatch": [
