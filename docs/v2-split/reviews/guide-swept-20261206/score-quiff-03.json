@@ -1,0 +1,799 @@
+{
+  "id": "quiff-03",
+  "preset": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutSweptQuiffWip.json",
+  "seeds": [
+    {
+      "seed": 20261127,
+      "views": [
+        {
+          "raw": {
+            "values": {
+              "outline": 0.6086020995269953,
+              "tips": 0.13532894318934993,
+              "flow": 0.24930665476997146,
+              "lockSize": 0.032684444625983494
+            },
+            "iou": 0.7748395378690629,
+            "contourP90": 0.10887410497015454,
+            "overCoverage": 0.0762972060178078,
+            "tips": {
+              "render": 9,
+              "reference": 11,
+              "matched": 5,
+              "f1": 0.5
+            },
+            "fragmentCount": 4.467532467532467,
+            "zones": {
+              "top": 0.14601881754984833
+            },
+            "flowByZone": {
+              "top": {
+                "weight": 14197.668482990586,
+                "agreement": 0.23701150580673752
+              },
+              "sides": {
+                "weight": 2059.1858511418104,
+                "agreement": 0.3340792112792229
+              },
+              "back": {
+                "weight": 0,
+                "agreement": null
+              },
+              "fade": {
+                "weight": 0,
+                "agreement": null
+              },
+              "nape": {
+                "weight": 0,
+                "agreement": null
+              }
+            }
+          },
+          "terms": {
+            "outline": 0.04092994147762788,
+            "tips": 0,
+            "flow": 0.24930665461924145,
+            "lockSize": 0
+          },
+          "unclampedTerms": {
+            "outline": 0.04092994147762788,
+            "tips": -0.009857774436699836,
+            "flow": 0.24930665461924145,
+            "lockSize": -0.6310805377410116
+          },
+          "score": 0.06418681044101805,
+          "disabledReason": null
+        },
+        {
+          "raw": {
+            "values": {
+              "outline": 0.5135996344998234,
+              "tips": 0.08457937373841429,
+              "flow": -0.016921767633851843,
+              "lockSize": 0.022053470758791955
+            },
+            "iou": 0.7434577434577434,
+            "contourP90": 0.16129030857516527,
+            "overCoverage": 0.1792082964461869,
+            "tips": {
+              "render": 8,
+              "reference": 12,
+              "matched": 3,
+              "f1": 0.3
+            },
+            "fragmentCount": 7.714285714285714,
+            "zones": {
+              "top": 0.17012677442496651
+            },
+            "flowByZone": {
+              "top": {
+                "weight": 16363.811030383687,
+                "agreement": -0.0212760792910437
+              },
+              "sides": {
+                "weight": 3234.3696229262277,
+                "agreement": 0.005108223193609141
+              },
+              "back": {
+                "weight": 0,
+                "agreement": null
+              },
+              "fade": {
+                "weight": 0,
+                "agreement": null
+              },
+              "nape": {
+                "weight": 0,
+                "agreement": null
+              }
+            }
+          },
+          "terms": {
+            "outline": 0.18573839215863228,
+            "tips": 0.08457937361671054,
+            "flow": 0,
+            "lockSize": 0
+          },
+          "unclampedTerms": {
+            "outline": 0.18573839215863228,
+            "tips": 0.08457937361671054,
+            "flow": -0.016921767636668705,
+            "lockSize": -0.9357468892785236
+          },
+          "score": 0.08615328065969892,
+          "disabledReason": null
+        },
+        {
+          "raw": {
+            "values": {
+              "outline": 0.41480431244074967,
+              "tips": 0.027596763951111686,
+              "flow": 0.030266473569814416,
+              "lockSize": 0.004928098402880553
+            },
+            "iou": 0.6973045233808043,
+            "contourP90": 0.23923475321484938,
+            "overCoverage": 0.2237375845088056,
+            "tips": {
+              "render": 9,
+              "reference": 14,
+              "matched": 2,
+              "f1": 0.17391304347826086
+            },
+            "fragmentCount": 9.39240506329114,
+            "zones": {
+              "top": 0.09257339278322457,
+              "sides": 0
+            },
+            "flowByZone": {
+              "top": {
+                "weight": 19636.047705436125,
+                "agreement": -0.05184061726429309
+              },
+              "sides": {
+                "weight": 4120.63934075553,
+                "agreement": 0.08868655298945467
+              },
+              "back": {
+                "weight": 3761.025660187006,
+                "agreement": 0.3949357949054964
+              },
+              "fade": {
+                "weight": 0,
+                "agreement": null
+              },
+              "nape": {
+                "weight": 0,
+                "agreement": null
+              }
+            }
+          },
+          "terms": {
+            "outline": 0.07733391944582169,
+            "tips": 0,
+            "flow": 0.030266473581121098,
+            "lockSize": 0
+          },
+          "unclampedTerms": {
+            "outline": 0.07733391944582169,
+            "tips": -0.03614561909229501,
+            "flow": 0.030266473581121098,
+            "lockSize": -0.3156023649809345
+          },
+          "score": 0.03312016652226181,
+          "disabledReason": null
+        },
+        {
+          "raw": {
+            "values": {
+              "outline": 0.42107579044527843,
+              "tips": 0.028951855406679917,
+              "flow": 0.32215704023988156,
+              "lockSize": 0.013337207165453594
+            },
+            "iou": 0.7835458714060983,
+            "contourP90": 0.28534678621892967,
+            "overCoverage": 0.0024493356596430008,
+            "tips": {
+              "render": 15,
+              "reference": 18,
+              "matched": 3,
+              "f1": 0.18181818181818182
+            },
+            "fragmentCount": 4.178571428571429,
+            "zones": {
+              "back": 0.05573047279850252
+            },
+            "flowByZone": {
+              "top": {
+                "weight": 18156.00990771735,
+                "agreement": 0.267539839833895
+              },
+              "sides": {
+                "weight": 0,
+                "agreement": null
+              },
+              "back": {
+                "weight": 19950.19470059406,
+                "agreement": 0.37186234119483186
+              },
+              "fade": {
+                "weight": 0,
+                "agreement": null
+              },
+              "nape": {
+                "weight": 0,
+                "agreement": null
+              }
+            }
+          },
+          "terms": {
+            "outline": 0,
+            "tips": 0,
+            "flow": 0.3221570404274829,
+            "lockSize": 0
+          },
+          "unclampedTerms": {
+            "outline": -0.4575310293120336,
+            "tips": -0.06554967560811584,
+            "flow": 0.3221570404274829,
+            "lockSize": -1.558591419587132
+          },
+          "score": 0.06443140808549658,
+          "disabledReason": null
+        }
+      ],
+      "guards": {
+        "pass": true,
+        "reasons": [],
+        "measurements": {
+          "validationErrors": [],
+          "nonFinite": 0,
+          "bishopStep": 13.539756126613387,
+          "inside": 0,
+          "invalidRoots": 0,
+          "pushShare": 0,
+          "pushP95": 0,
+          "alphaLayers": 3.4817631802167823,
+          "coverage": {
+            "34": 0.9522441195168468,
+            "front": 0.9848694164857575,
+            "side": 0.9392053806963491,
+            "back": 0.9869626188702397
+          }
+        }
+      },
+      "score": 0.06197291642711884,
+      "seconds": 8.507348699999998
+    },
+    {
+      "seed": 20261128,
+      "views": [
+        {
+          "raw": {
+            "values": {
+              "outline": 0.6092027795716807,
+              "tips": 0.17281402443450103,
+              "flow": 0.24884870726457028,
+              "lockSize": 0.03888390885656333
+            },
+            "iou": 0.7762411246399954,
+            "contourP90": 0.10887410497015454,
+            "overCoverage": 0.07672704943199263,
+            "tips": {
+              "render": 10,
+              "reference": 11,
+              "matched": 6,
+              "f1": 0.5714285714285714
+            },
+            "fragmentCount": 4.45,
+            "zones": {
+              "top": 0.17303339441170681
+            },
+            "flowByZone": {
+              "top": {
+                "weight": 14197.668482990586,
+                "agreement": 0.2359514706280118
+              },
+              "sides": {
+                "weight": 2059.1858511418104,
+                "agreement": 0.3377725360734143
+              },
+              "back": {
+                "weight": 0,
+                "agreement": null
+              },
+              "fade": {
+                "weight": 0,
+                "agreement": null
+              },
+              "nape": {
+                "weight": 0,
+                "agreement": null
+              }
+            }
+          },
+          "terms": {
+            "outline": 0.04240183042980014,
+            "tips": 0.03392141815063427,
+            "flow": 0.24884870711411713,
+            "lockSize": 0
+          },
+          "unclampedTerms": {
+            "outline": 0.04240183042980014,
+            "tips": 0.03392141815063427,
+            "flow": 0.24884870711411713,
+            "lockSize": -0.62062704570861
+          },
+          "score": 0.07309073661091205,
+          "disabledReason": null
+        },
+        {
+          "raw": {
+            "values": {
+              "outline": 0.514009230614208,
+              "tips": 0.09633030302055402,
+              "flow": -0.015710847279158037,
+              "lockSize": 0.022307138196824138
+            },
+            "iou": 0.7444134677246408,
+            "contourP90": 0.16129030857516527,
+            "overCoverage": 0.17946123687871507,
+            "tips": {
+              "render": 8,
+              "reference": 12,
+              "matched": 4,
+              "f1": 0.4
+            },
+            "fragmentCount": 7.131578947368421,
+            "zones": {
+              "top": 0.159085117140509
+            },
+            "flowByZone": {
+              "top": {
+                "weight": 16363.811030383687,
+                "agreement": -0.019311896489170376
+              },
+              "sides": {
+                "weight": 3234.3696229262277,
+                "agreement": 0.0025081244691728347
+              },
+              "back": {
+                "weight": 0,
+                "agreement": null
+              },
+              "fade": {
+                "weight": 0,
+                "agreement": null
+              },
+              "nape": {
+                "weight": 0,
+                "agreement": null
+              }
+            }
+          },
+          "terms": {
+            "outline": 0.18642407912418674,
+            "tips": 0.09633030290041254,
+            "flow": 0,
+            "lockSize": 0
+          },
+          "unclampedTerms": {
+            "outline": 0.18642407912418674,
+            "tips": 0.09633030290041254,
+            "flow": -0.015710847281773323,
+            "lockSize": -0.935244780073777
+          },
+          "score": 0.08933100341856849,
+          "disabledReason": null
+        },
+        {
+          "raw": {
+            "values": {
+              "outline": 0.4148570163405688,
+              "tips": 0,
+              "flow": 0.02133094343507637,
+              "lockSize": 0.005578150954006156
+            },
+            "iou": 0.6974274991470488,
+            "contourP90": 0.23923475321484938,
+            "overCoverage": 0.22318671229446624,
+            "tips": {
+              "render": 9,
+              "reference": 14,
+              "matched": 0,
+              "f1": 0
+            },
+            "fragmentCount": 8.716049382716049,
+            "zones": {
+              "top": 0.09723887835872459,
+              "sides": 0
+            },
+            "flowByZone": {
+              "top": {
+                "weight": 19636.047705436125,
+                "agreement": -0.05554781489786895
+              },
+              "sides": {
+                "weight": 4120.63934075553,
+                "agreement": 0.0750060883651129
+              },
+              "back": {
+                "weight": 3761.025660187006,
+                "agreement": 0.3639021377716991
+              },
+              "fade": {
+                "weight": 0,
+                "agreement": null
+              },
+              "nape": {
+                "weight": 0,
+                "agreement": null
+              }
+            }
+          },
+          "terms": {
+            "outline": 0.07741701660752305,
+            "tips": 0,
+            "flow": 0.021330943443044995,
+            "lockSize": 0
+          },
+          "unclampedTerms": {
+            "outline": 0.07741701660752305,
+            "tips": -0.06555138925946766,
+            "flow": 0.021330943443044995,
+            "lockSize": -0.3147429188723166
+          },
+          "score": 0.03136214450124206,
+          "disabledReason": null
+        },
+        {
+          "raw": {
+            "values": {
+              "outline": 0.4215156128109314,
+              "tips": 0.035902412155519335,
+              "flow": 0.3311163997369686,
+              "lockSize": 0.015848876297300075
+            },
+            "iou": 0.784572123592622,
+            "contourP90": 0.28534678621892967,
+            "overCoverage": 0.002292757124323357,
+            "tips": {
+              "render": 15,
+              "reference": 18,
+              "matched": 3,
+              "f1": 0.18181818181818182
+            },
+            "fragmentCount": 4.045977011494253,
+            "zones": {
+              "back": 0.06412418915689226
+            },
+            "flowByZone": {
+              "top": {
+                "weight": 18156.00990771735,
+                "agreement": 0.2777610342258749
+              },
+              "sides": {
+                "weight": 0,
+                "agreement": null
+              },
+              "back": {
+                "weight": 19950.19470059406,
+                "agreement": 0.379673346643379
+              },
+              "fade": {
+                "weight": 0,
+                "agreement": null
+              },
+              "nape": {
+                "weight": 0,
+                "agreement": null
+              }
+            }
+          },
+          "terms": {
+            "outline": 0,
+            "tips": 0,
+            "flow": 0.3311163999297872,
+            "lockSize": 0
+          },
+          "unclampedTerms": {
+            "outline": -0.45642370863906034,
+            "tips": -0.05792269693537106,
+            "flow": 0.3311163999297872,
+            "lockSize": -1.552078216559457
+          },
+          "score": 0.06622327998595744,
+          "disabledReason": null
+        }
+      ],
+      "guards": {
+        "pass": true,
+        "reasons": [],
+        "measurements": {
+          "validationErrors": [],
+          "nonFinite": 0,
+          "bishopStep": 13.222768557911426,
+          "inside": 0,
+          "invalidRoots": 0,
+          "pushShare": 0,
+          "pushP95": 0,
+          "alphaLayers": 3.551998541150791,
+          "coverage": {
+            "34": 0.934850603941513,
+            "front": 0.9871390040128939,
+            "side": 0.9412996637064782,
+            "back": 0.9879048161619702
+          }
+        }
+      },
+      "score": 0.06500179112917001,
+      "seconds": 8.4778901
+    },
+    {
+      "seed": 20261129,
+      "views": [
+        {
+          "raw": {
+            "values": {
+              "outline": 0.6076235620866327,
+              "tips": 0.1436479470172235,
+              "flow": 0.26353915161245683,
+              "lockSize": 0.03472178635292126
+            },
+            "iou": 0.7725562838415503,
+            "contourP90": 0.10887410497015454,
+            "overCoverage": 0.07737181455326989,
+            "tips": {
+              "render": 8,
+              "reference": 11,
+              "matched": 5,
+              "f1": 0.5263157894736842
+            },
+            "fragmentCount": 4.3125,
+            "zones": {
+              "top": 0.14973770364697292
+            },
+            "flowByZone": {
+              "top": {
+                "weight": 14197.668482990586,
+                "agreement": 0.25062239623181953
+              },
+              "sides": {
+                "weight": 2059.1858511418104,
+                "agreement": 0.3525975581999241
+              },
+              "back": {
+                "weight": 0,
+                "agreement": null
+              },
+              "fade": {
+                "weight": 0,
+                "agreement": null
+              },
+              "nape": {
+                "weight": 0,
+                "agreement": null
+              }
+            }
+          },
+          "terms": {
+            "outline": 0.03853216172699377,
+            "tips": 0,
+            "flow": 0.2635391514531219,
+            "lockSize": 0
+          },
+          "unclampedTerms": {
+            "outline": 0.03853216172699377,
+            "tips": -0.00014192859569988605,
+            "flow": 0.2635391514531219,
+            "lockSize": -0.6276451867626527
+          },
+          "score": 0.0661940868950722,
+          "disabledReason": null
+        },
+        {
+          "raw": {
+            "values": {
+              "outline": 0.5141552889582761,
+              "tips": 0.11915445839784655,
+              "flow": -0.015263777127445132,
+              "lockSize": 0.022150213913690982
+            },
+            "iou": 0.7447542705274665,
+            "contourP90": 0.16129030857516527,
+            "overCoverage": 0.18014417604654104,
+            "tips": {
+              "render": 8,
+              "reference": 12,
+              "matched": 4,
+              "f1": 0.4
+            },
+            "fragmentCount": 7.513513513513513,
+            "zones": {
+              "top": 0.16642593156773225
+            },
+            "flowByZone": {
+              "top": {
+                "weight": 16363.811030383687,
+                "agreement": -0.020556204482536002
+              },
+              "sides": {
+                "weight": 3234.3696229262277,
+                "agreement": 0.011512470249126376
+              },
+              "back": {
+                "weight": 0,
+                "agreement": null
+              },
+              "fade": {
+                "weight": 0,
+                "agreement": null
+              },
+              "nape": {
+                "weight": 0,
+                "agreement": null
+              }
+            }
+          },
+          "terms": {
+            "outline": 0.1866685890187409,
+            "tips": 0.1191544582807395,
+            "flow": 0,
+            "lockSize": 0
+          },
+          "unclampedTerms": {
+            "outline": 0.1866685890187409,
+            "tips": 0.1191544582807395,
+            "flow": -0.015263777129985997,
+            "lockSize": -0.9355553959242805
+          },
+          "score": 0.09512262072674418,
+          "disabledReason": null
+        },
+        {
+          "raw": {
+            "values": {
+              "outline": 0.4141179669586181,
+              "tips": 0.07249599320267235,
+              "flow": 0.019724153232969128,
+              "lockSize": 0.006826860549838347
+            },
+            "iou": 0.6957030505891637,
+            "contourP90": 0.23923475321484938,
+            "overCoverage": 0.22684250062599115,
+            "tips": {
+              "render": 10,
+              "reference": 14,
+              "matched": 3,
+              "f1": 0.25
+            },
+            "fragmentCount": 8.2125,
+            "zones": {
+              "top": 0.11213118453109486,
+              "sides": 0
+            },
+            "flowByZone": {
+              "top": {
+                "weight": 19636.047705436125,
+                "agreement": -0.0644525340603656
+              },
+              "sides": {
+                "weight": 4120.63934075553,
+                "agreement": 0.08458104196259601
+              },
+              "back": {
+                "weight": 3761.025660187006,
+                "agreement": 0.3881464202829365
+              },
+              "fade": {
+                "weight": 0,
+                "agreement": null
+              },
+              "nape": {
+                "weight": 0,
+                "agreement": null
+              }
+            }
+          },
+          "terms": {
+            "outline": 0.07625177255142868,
+            "tips": 0.011696817013384776,
+            "flow": 0.019724153240337505,
+            "lockSize": 0
+          },
+          "unclampedTerms": {
+            "outline": 0.07625177255142868,
+            "tips": 0.011696817013384776,
+            "flow": 0.019724153240337505,
+            "lockSize": -0.31309197757368834
+          },
+          "score": 0.03355715529441373,
+          "disabledReason": null
+        },
+        {
+          "raw": {
+            "values": {
+              "outline": 0.4214972236397668,
+              "tips": 0.05892581099135471,
+              "flow": 0.3210911813977114,
+              "lockSize": 0.012064904058571678
+            },
+            "iou": 0.7845292155265713,
+            "contourP90": 0.28534678621892967,
+            "overCoverage": 0.0024045989352659597,
+            "tips": {
+              "render": 16,
+              "reference": 18,
+              "matched": 4,
+              "f1": 0.23529411764705882
+            },
+            "fragmentCount": 4.974683544303797,
+            "zones": {
+              "back": 0.060019079683780625
+            },
+            "flowByZone": {
+              "top": {
+                "weight": 18156.00990771735,
+                "agreement": 0.2667180582330276
+              },
+              "sides": {
+                "weight": 0,
+                "agreement": null
+              },
+              "back": {
+                "weight": 19950.19470059406,
+                "agreement": 0.37057435575801556
+              },
+              "fade": {
+                "weight": 0,
+                "agreement": null
+              },
+              "nape": {
+                "weight": 0,
+                "agreement": null
+              }
+            }
+          },
+          "terms": {
+            "outline": 0,
+            "tips": 0,
+            "flow": 0.321091181584692,
+            "lockSize": 0
+          },
+          "unclampedTerms": {
+            "outline": -0.45647000621503553,
+            "tips": -0.0326586816571224,
+            "flow": 0.321091181584692,
+            "lockSize": -1.561890726945252
+          },
+          "score": 0.0642182363169384,
+          "disabledReason": null
+        }
+      ],
+      "guards": {
+        "pass": true,
+        "reasons": [],
+        "measurements": {
+          "validationErrors": [],
+          "nonFinite": 0,
+          "bishopStep": 13.017393720533269,
+          "inside": 0,
+          "invalidRoots": 0,
+          "pushShare": 0,
+          "pushP95": 0,
+          "alphaLayers": 3.5265266682891534,
+          "coverage": {
+            "34": 0.9353591862682772,
+            "front": 0.9890138806657457,
+            "side": 0.9231357860609356,
+            "back": 0.9877514352075025
+          }
+        }
+      },
+      "score": 0.06477302480829213,
+      "seconds": 8.3384722
+    }
+  ],
+  "score": 0.06253883566974673
+}
