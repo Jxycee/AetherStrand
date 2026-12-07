@@ -53,6 +53,9 @@ export interface LayoutSpec{
   lockGuides?:Record<string,unknown>;
   /** Fields merged into the base preset's modifiers of the same type, e.g. {type:'clump',directionPower:1}. */
   modifierPatch?:({type:string}&Record<string,unknown>)[];
+  /** Lock-stage settings layered over the base preset's, one level deep, e.g. {body:{core:0}} keeps the base's other
+   *  body fields. Omitted leaves the base preset's lockStage as it is. */
+  lockStage?:Record<string,unknown>;
 }
 
 const add=(a:Vec3,b:Vec3):Vec3=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
@@ -179,6 +182,11 @@ export function authorPreset(spec:LayoutSpec,base:any){
     const hits=(out.modifiers??[]).filter((m:any)=>m.type===patch.type);
     if(!hits.length)throw Error(`modifierPatch: base preset has no ${patch.type} modifier`);
     for(const m of hits)Object.assign(m,patch);
+  }
+  for(const [k,v] of Object.entries(spec.lockStage??{})){
+    out.lockStage??={};
+    const cur=out.lockStage[k];
+    out.lockStage[k]=v&&typeof v==='object'&&!Array.isArray(v)&&cur&&typeof cur==='object'?{...cur,...v}:v;
   }
   return out;
 }

@@ -5,6 +5,26 @@ dst='tools/guide-authoring/layouts/undercut-messy-quiff.json'
 s=json.load(open(src)); A=json.loads(sys.argv[1]) if len(sys.argv)>1 else {}
 s['out']='../../../unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutMessyQuiffWip.json'
 s['presetId']='undercutMessyQuiffWip-01'; s['displayName']='Undercut messy quiff (forked from forward sweep pass 15)'
+# "name" writes a separate layout + preset (e.g. mq07), so the frozen mq-06 files are never overwritten.
+NAME=A.get('name')
+if NAME:
+    dst=f'tools/guide-authoring/layouts/undercut-messy-quiff-{NAME}.json'
+    s['out']=f'../../../unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutMessyQuiff{NAME[0].upper()+NAME[1:]}Wip.json'
+    s['presetId']=f'undercutMessyQuiffWip-{NAME}'; s['displayName']=f'Undercut messy quiff ({NAME})'
+# Foundation stack (AET-59): "core" sets lockStage.body.core; "frontMid"+"frontScale" narrow the front families'
+# mid widths (mid*scale clamped to [lo,hi], root capped at the new mid, tip kept); "taperStart" moves their width knot.
+if 'core' in A: s['lockStage']={'body':{'core':A['core']}}
+def W(root,mid,tip):
+    if 'frontMid' not in A: return [root,mid,tip]
+    lo,hi=A['frontMid']; nm=round(min(hi,max(lo,mid*A.get('frontScale',1.0))),4)
+    return [round(min(root,nm),4),nm,tip]
+TS={'taperStart':A['taperStart']} if 'taperStart' in A else {}
+# Tip-row breakup (mq-07): "vj" replaces the two-step odd/even root stagger with an uneven one (VS * vj in v), "lj"
+# scales the length jitter, "pj" the pitch jitter, so neighbouring tips stop lining up in rows. Omitted = mq-06.
+VS=[0,.62,.27,1,.12,.81,.43,.95,.18,.7,.33,.88,.52]
+stag=lambda i,alt: round(VS[i%13]*A['vj'],4) if 'vj' in A else (alt if i%2 else 0)
+Lj=lambda i: (1+(L[i%13]-1)*A['lj']) if 'lj' in A else L[i%13]
+pj=A.get('pj',1)
 s['description']='Hand-authored guide layout against the messy-quiff 4-view reference: forward fringe that overhangs the brow, shingled mid-crown waves into a full forward crest, wide asymmetric dome over a clean fade and V-tapered back. Forked from undercut-swept-10-forward (pass 15). Authored with tools/guide-authoring.'
 J=[-1,.8,-.6,1,-.8,.6,-.4,.9,-1,.7,-.5,.8,-.9]   # deterministic messy jitter
 L=[1,.92,1.06,.95,1.08,.94,1.03,.9,1.05,.96,1.02,.93,1]
@@ -16,48 +36,48 @@ locks=[]
 nf=A.get('nf',7)
 FJ=[-1,.7,-.4,.9,-.7,.5,-.2,.8,-.9]
 for i in range(nf):
-    t=i/(nf-1);u=0.35+0.30*t;j=FJ[i%9]
-    locks.append({"id":f"fringe_{i}","zone":"fringe","root":{"u":round(u,4),"v":A.get('fv',0.62)+(0.025 if i%2 else 0)},
+    t=i/(nf-1);u=A.get('fu0',0.35)+A.get('fspan',0.30)*t;j=FJ[i%9]
+    locks.append({"id":f"fringe_{i}","zone":"fringe","root":{"u":round(u,4),"v":A.get('fv',0.62)+stag(i,0.025)},
       "dir":[round((u-0.5)*A.get('fspread',0.6)+A.get('fbias',0.85),3),0,1],
-      "length":round(A.get('flen',0.2)*(1-A.get('fshort',0.25)*t)*(1+0.06*j),3),
-      "height":[0.008,A.get('fmid',0.034),round(A.get('ftip',0.02)+A.get('flift',0.02)*t,4)],"release":A.get('frel',0.65),
-      "tipPitch":round(A.get('fp',-10)+A.get('fpl',28)*t+6*j,1),"turn":round(A.get('fturn',16)+6*j,1),"layer":3 if i%2 else 2,
-      "width":[0.06,A.get("fw",0.12),A.get("fwt",0.012)],"tip":"blunt","thickness":0.6,"strands":2})
+      "length":round(A.get('flen',0.2)*(1-A.get('fshort',0.25)*t)*(1+0.06*A.get('lj',1)*j),3),
+      "height":[A.get('froot',0.008),A.get('fmid',0.034),round(A.get('ftip',0.02)+A.get('flift',0.02)*t,4)],"release":A.get('frel',0.65),
+      "tipPitch":round(A.get('fp',-10)+A.get('fpl',28)*t+6*pj*j,1),"turn":round(A.get('fturn',16)+6*j,1),"layer":3 if i%2 else 2,
+      "width":W(0.06,A.get("fw",0.12),A.get("fwt",0.012)),**TS,"tip":"blunt","thickness":0.6,"strands":2})
 # hairline base: short, under the fringe, hides the roots
 for i in range(11):
     t=i/10;u=0.36+0.28*t
     locks.append({"id":f"base_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.48 if i%2==0 else 0.5},
       "dir":[round((t-0.5)*0.9+0.5,3),1,0.25],"length":A.get('blen',0.1),"height":[0.005,0.01,0.012],"release":1,
-      "layer":1,"width":[0.055,0.09,0],"thickness":0.3})
+      "layer":1,"width":W(0.055,0.09,0),**TS,"thickness":0.3})
 # under-layer between fringe and crest
 for i in range(10):
     t=i/9;u=0.34+0.32*t;j=J[i]
-    locks.append({"id":f"under_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.71+(0.02 if i%2 else 0)},
-      "dir":[round((u-0.5)*1.5+bias,3),0,1],"length":round(A.get('ulen',0.19)*L[i],3),
-      "height":[0.01,r3(A.get('umid',0.034)*dome(t)),r3(A.get('utip',0.03)*dome(t))],"release":0.55,"tipPitch":round(A.get('up',0)+10*j,1),
-      "turn":round(8+6*j,1),"layer":3,"width":[0.05,0.08,0],"thickness":0.6,"strands":2})
+    locks.append({"id":f"under_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.71+stag(i,0.02)},
+      "dir":[round((u-0.5)*1.5+A.get('ubias',bias),3),0,1],"length":round(A.get('ulen',0.19)*Lj(i),3),
+      "height":[0.01,r3(A.get('umid',0.034)*dome(t)),r3(A.get('utip',0.03)*dome(t))],"release":0.55,"tipPitch":round(A.get('up',0)+10*pj*j,1),
+      "turn":round(8+6*j,1),"layer":3,"width":W(0.05,0.08,0),**TS,"thickness":0.6,"strands":2})
 # crest: full forward dome, tips curl forward/down
 nq=A.get('nq',13)
 for i in range(nq):
     t=i/(nq-1);u=0.30+0.40*t;j=J[i%13]
-    locks.append({"id":f"crest_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.79+(0.015 if i%2 else 0)},
-      "dir":[round((u-0.5)*A.get('qspread',2.2)+bias,3),0,1],"length":round(A.get('qlen',0.26)*L[i%13],3),
+    locks.append({"id":f"crest_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.79+stag(i,0.015)},
+      "dir":[round((u-0.5)*A.get('qspread',2.2)+A.get('qbias',bias),3),0,1],"length":round(A.get('qlen',0.26)*Lj(i),3),
       "height":[0.012,r3(A.get('qmid',0.046)*dome(t)),r3(A.get('qtip',0.042)*dome(t))],"release":A.get('qrel',0.6),
       "tipPitch":round(A.get("qp",-4)-A.get("qedge",0)*(2*t-1)**2+A.get("qpj",12)*min(j,A.get("qjcap",1.0)),1),"turn":round(10+8*j,1),"layer":4,
-      "width":[0.05,A.get('qw',0.08),0],"thickness":0.6,"strands":2})
+      "width":W(0.05,A.get('qw',0.08),0),**TS,"thickness":0.6,"strands":2})
 # mid-crown shingle row
 for i in range(7):
     t=i/6;u=0.32+0.36*t;j=J[i]
-    locks.append({"id":f"mid_{i}","zone":"top","root":{"u":round(u,4),"v":0.865},
-      "dir":[round((u-0.5)*1.4+bias,3),0,1],"length":round(A.get('mlen',0.25)*L[i],3),
-      "height":[0.012,r3(A.get('mmid',0.038)*dome(t)),r3(A.get('mtip',0.044)*dome(t))],"release":0.7,"tipPitch":round(A.get('mp',6)+8*j,1),
-      "turn":round(8+6*j,1),"layer":4,"width":[0.06,0.085,0],"thickness":0.6,"strands":2})
+    locks.append({"id":f"mid_{i}","zone":"top","root":{"u":round(u,4),"v":0.865+(round(VS[(i+5)%13]*A['vj'],4) if 'vj' in A else 0)},
+      "dir":[round((u-0.5)*1.4+A.get('mbias',bias),3),0,1],"length":round(A.get('mlen',0.25)*Lj(i),3),
+      "height":[0.012,r3(A.get('mmid',0.038)*dome(t)),r3(A.get('mtip',0.044)*dome(t))],"release":0.7,"tipPitch":round(A.get('mp',6)+8*pj*j,1),
+      "turn":round(8+6*j,1),"layer":4,"width":W(0.06,0.085,0),**TS,"thickness":0.6,"strands":2})
 nfl=A.get('nfl',4)
 for side in (-1,1):
     for i in range(nfl):
         t=i/max(1,nfl-1);u=0.5+side*(0.19+0.03*t);j=J[(i+(side>0)*5)%13]
         locks.append({"id":f"flare{'L' if side<0 else 'R'}_{i}","zone":"side","root":{"u":round(u,4),"v":round(0.72+0.08*t,4)},
-          "dir":[side*1.0,-0.15,round(0.7-0.5*t,3)],"length":round(A.get('fllen',0.15)*(1.15 if side>0 else 1)*(1+0.08*j),3),
+          "dir":[side*1.0,-0.15,round(0.7-0.5*t,3)],"length":round(A.get('fllen',0.15)*(A.get('flrs',1.15) if side>0 else 1)*(1+0.08*j),3),
           "height":[0.01,A.get('flmid',0.03),A.get('fltip',0.04)],"release":0.55,"tipPitch":round(A.get('flp',14)+8*j,1),
           "turn":round(side*8*j,1),"layer":4,"width":[0.04,A.get('flw',0.05),0],"thickness":0.5,"strands":2})
 keep=[l for l in s['locks'] if l['id'].startswith('crown_')]
