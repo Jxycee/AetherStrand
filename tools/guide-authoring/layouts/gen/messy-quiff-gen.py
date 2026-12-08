@@ -40,6 +40,11 @@ clampx=lambda x: max(-A['qxc'],min(A['qxc'],x)) if 'qxc' in A else x
 # (default 10+8j / 8+6j); "qeL" scales length and height of the outer 2 crest locks on each side so they round over
 # the temples. Omitted = mq-11.
 QE=lambda i: A['qeL'] if 'qeL' in A and (i<2 or i>=A.get('nq',13)-2) else 1
+# mq-13: "qL" is a per-crest-lock length scale (list by crest index, e.g. to rein in single locks that spill past a
+# temple); "bst" staggers each hairline base lock's length and height by +-bst/2 (VS pattern) so the base row stops
+# reading as one flat bar. Omitted = mq-12.
+QL=lambda i: A['qL'][i] if 'qL' in A else 1
+BS=lambda i,k: 1+A['bst']*(VS[(i+k)%13]-0.5)
 def tipk(shape,taper):
     o={}
     if taper in A: o['taperStart']=A[taper]
@@ -72,7 +77,7 @@ for i in range(nf):
 for i in range(11):
     t=i/10;u=0.36+0.28*t
     locks.append({"id":f"base_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.48 if i%2==0 else 0.5},
-      "dir":[round(sx(A['bdir'][0])+(t-0.5)*A['bdir'][3],3),A['bdir'][1],A['bdir'][2]] if 'bdir' in A else [round((t-0.5)*0.9+0.5,3),1,0.25],"length":A.get('blen',0.1),"height":[0.005,0.01,0.012],"release":1,
+      "dir":[round(sx(A['bdir'][0])+(t-0.5)*A['bdir'][3],3),A['bdir'][1],A['bdir'][2]] if 'bdir' in A else [round((t-0.5)*0.9+0.5,3),1,0.25],"length":r3(A.get('blen',0.1)*BS(i,0)) if 'bst' in A else A.get('blen',0.1),"height":[0.005,r3(0.01*BS(i,3)),r3(0.012*BS(i,3))] if 'bst' in A else [0.005,0.01,0.012],"release":1,
       "layer":1,"width":W(0.055,0.09,0),**TS,"thickness":0.3})
 # under-layer between fringe and crest
 for i in range(10):
@@ -86,7 +91,7 @@ nq=A.get('nq',13)
 for i in range(nq):
     t=i/(nq-1);u=0.30+0.40*t;j=J[i%13]
     locks.append({"id":f"crest_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.79+stag(i,0.015)},
-      "dir":[round(clampx((u-0.5)*A.get('qspread',2.2)+sx(A.get('qbias',bias))),3),0,1],"length":round(A.get('qlen',0.26)*Lj(i)*AS(u)*QE(i),3),
+      "dir":[round(clampx((u-0.5)*A.get('qspread',2.2)+sx(A.get('qbias',bias))),3),0,1],"length":round(A.get('qlen',0.26)*Lj(i)*AS(u)*QE(i)*QL(i),3),
       "height":[0.012,r3(A.get('qmid',0.046)*dome(t)*AS(u)*QE(i)),r3(A.get('qtip',0.042)*dome(t)*AS(u)*QE(i))],"release":A.get('qrel',0.6),
       "tipPitch":round(A.get("qp",-4)-A.get("qedge",0)*(2*t-1)**2+A.get("qpj",12)*min(j,A.get("qjcap",1.0)),1),"turn":round(sx(A['qturn'])+A.get('qtj',8)*j if 'qturn' in A else 10+8*j,1),"layer":4,
       "width":W(0.05,A.get('qw',0.08),A.get('qwt',0),A.get('qwhi')),**tipk('qtipk','qtaper'),"thickness":0.6,"strands":2})
