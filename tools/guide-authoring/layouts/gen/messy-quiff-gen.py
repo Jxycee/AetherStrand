@@ -36,6 +36,10 @@ sx=lambda x: -x if SX==-1 else x
 # "qwhi"/"mwhi" lift the frontMid width cap, "mw" mid width. Fringe jitter: "fpj" pitch, "ftj" turn (default 6*pj, 6).
 AS=lambda u: (1+A['asy']*max(-1,min(1,(0.5-u)/0.2))) if 'asy' in A else 1
 clampx=lambda x: max(-A['qxc'],min(A['qxc'],x)) if 'qxc' in A else x
+# mq-12: "qturn"/"mturn" set the crest/mid base turn (mirrored by sx, like the fringe), "qtj"/"mtj" their turn jitter
+# (default 10+8j / 8+6j); "qeL" scales length and height of the outer 2 crest locks on each side so they round over
+# the temples. Omitted = mq-11.
+QE=lambda i: A['qeL'] if 'qeL' in A and (i<2 or i>=A.get('nq',13)-2) else 1
 def tipk(shape,taper):
     o={}
     if taper in A: o['taperStart']=A[taper]
@@ -82,9 +86,9 @@ nq=A.get('nq',13)
 for i in range(nq):
     t=i/(nq-1);u=0.30+0.40*t;j=J[i%13]
     locks.append({"id":f"crest_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.79+stag(i,0.015)},
-      "dir":[round(clampx((u-0.5)*A.get('qspread',2.2)+sx(A.get('qbias',bias))),3),0,1],"length":round(A.get('qlen',0.26)*Lj(i)*AS(u),3),
-      "height":[0.012,r3(A.get('qmid',0.046)*dome(t)*AS(u)),r3(A.get('qtip',0.042)*dome(t)*AS(u))],"release":A.get('qrel',0.6),
-      "tipPitch":round(A.get("qp",-4)-A.get("qedge",0)*(2*t-1)**2+A.get("qpj",12)*min(j,A.get("qjcap",1.0)),1),"turn":round(10+8*j,1),"layer":4,
+      "dir":[round(clampx((u-0.5)*A.get('qspread',2.2)+sx(A.get('qbias',bias))),3),0,1],"length":round(A.get('qlen',0.26)*Lj(i)*AS(u)*QE(i),3),
+      "height":[0.012,r3(A.get('qmid',0.046)*dome(t)*AS(u)*QE(i)),r3(A.get('qtip',0.042)*dome(t)*AS(u)*QE(i))],"release":A.get('qrel',0.6),
+      "tipPitch":round(A.get("qp",-4)-A.get("qedge",0)*(2*t-1)**2+A.get("qpj",12)*min(j,A.get("qjcap",1.0)),1),"turn":round(sx(A['qturn'])+A.get('qtj',8)*j if 'qturn' in A else 10+8*j,1),"layer":4,
       "width":W(0.05,A.get('qw',0.08),A.get('qwt',0),A.get('qwhi')),**tipk('qtipk','qtaper'),"thickness":0.6,"strands":2})
 # mid-crown shingle row
 for i in range(7):
@@ -92,7 +96,7 @@ for i in range(7):
     locks.append({"id":f"mid_{i}","zone":"top","root":{"u":round(u,4),"v":0.865+(round(VS[(i+5)%13]*A['vj'],4) if 'vj' in A else 0)},
       "dir":[round((u-0.5)*1.4+sx(A.get('mbias',bias)),3),0,1],"length":round(A.get('mlen',0.25)*Lj(i)*AS(u),3),
       "height":[0.012,r3(A.get('mmid',0.038)*dome(t)*AS(u)),r3(A.get('mtip',0.044)*dome(t)*AS(u))],"release":0.7,"tipPitch":round(A.get('mp',6)+8*pj*j,1),
-      "turn":round(8+6*j,1),"layer":4,"width":W(0.06,A.get('mw',0.085),A.get('mwt',0),A.get('mwhi')),**tipk('mtipk','mtaper'),"thickness":0.6,"strands":2})
+      "turn":round(sx(A['mturn'])+A.get('mtj',6)*j if 'mturn' in A else 8+6*j,1),"layer":4,"width":W(0.06,A.get('mw',0.085),A.get('mwt',0),A.get('mwhi')),**tipk('mtipk','mtaper'),"thickness":0.6,"strands":2})
 nfl=A.get('nfl',4)
 for side in (-1,1):
     for i in range(nfl):
