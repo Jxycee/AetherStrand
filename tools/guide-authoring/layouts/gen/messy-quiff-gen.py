@@ -42,7 +42,7 @@ nf=A.get('nf',7)
 FJ=[-1,.7,-.4,.9,-.7,.5,-.2,.8,-.9]
 # mq-08: "fu" places each fringe root by hand (pairs set close so they read as one fuller wave), "fl" scales each
 # length, "fts" fans the heading (left edge turns toward -u, right toward +u) against the brow's pull to the centre,
-# "fstr" sets fringe strands, "fwhi" lets the fringe mid width exceed the frontMid cap. Omitted = mq-07.
+# "fpi" sets each fringe lock's base pitch (jitter still added), "fstr" sets fringe strands, "fwhi" lets the fringe mid width exceed the frontMid cap. Omitted = mq-07.
 for i in range(nf):
     t=i/(nf-1);u=A['fu'][i] if 'fu' in A else A.get('fu0',0.35)+A.get('fspan',0.30)*t;j=FJ[i%9]
     if SX==-1: u=1-u
@@ -50,7 +50,7 @@ for i in range(nf):
       "dir":[round(sx((sx(u)-sx(0.5))*A.get('fspread',0.6)+A.get('fbias',0.85)),3),0,1],
       "length":round(A.get('flen',0.2)*(1-A.get('fshort',0.25)*t)*(1+0.06*A.get('lj',1)*j)*(A['fl'][i] if 'fl' in A else 1),3),
       "height":[A.get('froot',0.008),A.get('fmid',0.034),round(A.get('ftip',0.02)+A.get('flift',0.02)*t,4)],"release":A['frl'][i] if 'frl' in A else A.get('frel',0.65),
-      "tipPitch":round(A.get('fp',-10)+A.get('fpl',28)*t+6*pj*j,1),"turn":round(sx(A.get('fturn',16)+(A['fts']*(2*t-1) if 'fts' in A else 0)+6*j),1),"layer":A['flay'][i] if 'flay' in A else 3 if i%2 else 2,
+      "tipPitch":round((A['fpi'][i] if 'fpi' in A else A.get('fp',-10)+A.get('fpl',28)*t)+6*pj*j,1),"turn":round(sx(A.get('fturn',16)+(A['fts']*(2*t-1) if 'fts' in A else 0)+6*j),1),"layer":A['flay'][i] if 'flay' in A else 3 if i%2 else 2,
       "width":W(0.06,A.get("fw",0.12),A.get("fwt",0.012),A.get("fwhi")),**({'taperStart':A['ftaper']} if 'ftaper' in A else TS),"tip":A.get("ftipk","blunt"),"thickness":0.6,"strands":A.get("fstr",2)})
 # hairline base: short, under the fringe, hides the roots
 for i in range(11):
@@ -93,6 +93,7 @@ keep=[l for l in s['locks'] if l['id'].startswith('crown_')]
 for k,l in enumerate(keep):
     l['height'][2]=A.get('ctip',0.018); l['tipPitch']=round(A.get('cp',15)+A.get('cpj',0)*J[k],1); l['release']=A.get('crel',0.8)
 s['locks']=locks+keep
+if 'ctl' in A: s['defaults']['controls']=A['ctl']
 for r in s['rows']:
     if r['idPrefix']=='top':
         r['length']=A.get('tlen',0.25); r['height']=[[0.012,0.03,0.036]]*2; r['tipPitch']=A.get('tp',12); r['release']=0.75
