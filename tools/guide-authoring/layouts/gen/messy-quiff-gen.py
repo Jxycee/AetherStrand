@@ -25,6 +25,11 @@ VS=[0,.62,.27,1,.12,.81,.43,.95,.18,.7,.33,.88,.52]
 stag=lambda i,alt: round(VS[i%13]*A['vj'],4) if 'vj' in A else (alt if i%2 else 0)
 Lj=lambda i: (1+(L[i%13]-1)*A['lj']) if 'lj' in A else L[i%13]
 pj=A.get('pj',1)
+# mq-09: "sx" = -1 mirrors the front sweep toward -x (viewer-left on the front camera): the fringe is mirrored whole
+# (root u, heading x, turn), and under/crest/mid keep their symmetric fan but flip their sweep bias. "bdir" lays the
+# hairline base locks along the sweep instead of straight up (x is toward the sweep side, plus a small fan).
+SX=A.get('sx')
+sx=lambda x: -x if SX==-1 else x
 s['description']='Hand-authored guide layout against the messy-quiff 4-view reference: forward fringe that overhangs the brow, shingled mid-crown waves into a full forward crest, wide asymmetric dome over a clean fade and V-tapered back. Forked from undercut-swept-10-forward (pass 15). Authored with tools/guide-authoring.'
 J=[-1,.8,-.6,1,-.8,.6,-.4,.9,-1,.7,-.5,.8,-.9]   # deterministic messy jitter
 L=[1,.92,1.06,.95,1.08,.94,1.03,.9,1.05,.96,1.02,.93,1]
@@ -40,31 +45,32 @@ FJ=[-1,.7,-.4,.9,-.7,.5,-.2,.8,-.9]
 # "fstr" sets fringe strands, "fwhi" lets the fringe mid width exceed the frontMid cap. Omitted = mq-07.
 for i in range(nf):
     t=i/(nf-1);u=A['fu'][i] if 'fu' in A else A.get('fu0',0.35)+A.get('fspan',0.30)*t;j=FJ[i%9]
-    locks.append({"id":f"fringe_{i}","zone":"fringe","root":{"u":round(u,4),"v":A.get('fv',0.62)+stag(i,0.025)},
-      "dir":[round((u-0.5)*A.get('fspread',0.6)+A.get('fbias',0.85),3),0,1],
+    if SX==-1: u=1-u
+    locks.append({"id":f"fringe_{i}","zone":"fringe","root":{"u":round(u,4),"v":A['fvl'][i] if 'fvl' in A else A.get('fv',0.62)+stag(i,0.025)},
+      "dir":[round(sx((sx(u)-sx(0.5))*A.get('fspread',0.6)+A.get('fbias',0.85)),3),0,1],
       "length":round(A.get('flen',0.2)*(1-A.get('fshort',0.25)*t)*(1+0.06*A.get('lj',1)*j)*(A['fl'][i] if 'fl' in A else 1),3),
-      "height":[A.get('froot',0.008),A.get('fmid',0.034),round(A.get('ftip',0.02)+A.get('flift',0.02)*t,4)],"release":A.get('frel',0.65),
-      "tipPitch":round(A.get('fp',-10)+A.get('fpl',28)*t+6*pj*j,1),"turn":round(A.get('fturn',16)+(A['fts']*(2*t-1) if 'fts' in A else 0)+6*j,1),"layer":3 if i%2 else 2,
-      "width":W(0.06,A.get("fw",0.12),A.get("fwt",0.012),A.get("fwhi")),**TS,"tip":"blunt","thickness":0.6,"strands":A.get("fstr",2)})
+      "height":[A.get('froot',0.008),A.get('fmid',0.034),round(A.get('ftip',0.02)+A.get('flift',0.02)*t,4)],"release":A['frl'][i] if 'frl' in A else A.get('frel',0.65),
+      "tipPitch":round(A.get('fp',-10)+A.get('fpl',28)*t+6*pj*j,1),"turn":round(sx(A.get('fturn',16)+(A['fts']*(2*t-1) if 'fts' in A else 0)+6*j),1),"layer":A['flay'][i] if 'flay' in A else 3 if i%2 else 2,
+      "width":W(0.06,A.get("fw",0.12),A.get("fwt",0.012),A.get("fwhi")),**({'taperStart':A['ftaper']} if 'ftaper' in A else TS),"tip":A.get("ftipk","blunt"),"thickness":0.6,"strands":A.get("fstr",2)})
 # hairline base: short, under the fringe, hides the roots
 for i in range(11):
     t=i/10;u=0.36+0.28*t
     locks.append({"id":f"base_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.48 if i%2==0 else 0.5},
-      "dir":[round((t-0.5)*0.9+0.5,3),1,0.25],"length":A.get('blen',0.1),"height":[0.005,0.01,0.012],"release":1,
+      "dir":[round(sx(A['bdir'][0])+(t-0.5)*A['bdir'][3],3),A['bdir'][1],A['bdir'][2]] if 'bdir' in A else [round((t-0.5)*0.9+0.5,3),1,0.25],"length":A.get('blen',0.1),"height":[0.005,0.01,0.012],"release":1,
       "layer":1,"width":W(0.055,0.09,0),**TS,"thickness":0.3})
 # under-layer between fringe and crest
 for i in range(10):
     t=i/9;u=0.34+0.32*t;j=J[i]
     locks.append({"id":f"under_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.71+stag(i,0.02)},
-      "dir":[round((u-0.5)*1.5+A.get('ubias',bias),3),0,1],"length":round(A.get('ulen',0.19)*Lj(i),3),
-      "height":[0.01,r3(A.get('umid',0.034)*dome(t)),r3(A.get('utip',0.03)*dome(t))],"release":0.55,"tipPitch":round(A.get('up',0)+10*pj*j,1),
+      "dir":[round((u-0.5)*1.5+sx(A.get('ubias',bias)),3),0,1],"length":round(A.get('ulen',0.19)*Lj(i),3),
+      "height":[0.01,r3(A.get('umid',0.034)*dome(t)),r3(A.get('utip',0.03)*dome(t))],"release":A.get('urel',0.55),"tipPitch":round(A.get('up',0)+10*pj*j,1),
       "turn":round(8+6*j,1),"layer":3,"width":W(0.05,0.08,0),**TS,"thickness":0.6,"strands":2})
 # crest: full forward dome, tips curl forward/down
 nq=A.get('nq',13)
 for i in range(nq):
     t=i/(nq-1);u=0.30+0.40*t;j=J[i%13]
     locks.append({"id":f"crest_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.79+stag(i,0.015)},
-      "dir":[round((u-0.5)*A.get('qspread',2.2)+A.get('qbias',bias),3),0,1],"length":round(A.get('qlen',0.26)*Lj(i),3),
+      "dir":[round((u-0.5)*A.get('qspread',2.2)+sx(A.get('qbias',bias)),3),0,1],"length":round(A.get('qlen',0.26)*Lj(i),3),
       "height":[0.012,r3(A.get('qmid',0.046)*dome(t)),r3(A.get('qtip',0.042)*dome(t))],"release":A.get('qrel',0.6),
       "tipPitch":round(A.get("qp",-4)-A.get("qedge",0)*(2*t-1)**2+A.get("qpj",12)*min(j,A.get("qjcap",1.0)),1),"turn":round(10+8*j,1),"layer":4,
       "width":W(0.05,A.get('qw',0.08),0),**TS,"thickness":0.6,"strands":2})
@@ -72,7 +78,7 @@ for i in range(nq):
 for i in range(7):
     t=i/6;u=0.32+0.36*t;j=J[i]
     locks.append({"id":f"mid_{i}","zone":"top","root":{"u":round(u,4),"v":0.865+(round(VS[(i+5)%13]*A['vj'],4) if 'vj' in A else 0)},
-      "dir":[round((u-0.5)*1.4+A.get('mbias',bias),3),0,1],"length":round(A.get('mlen',0.25)*Lj(i),3),
+      "dir":[round((u-0.5)*1.4+sx(A.get('mbias',bias)),3),0,1],"length":round(A.get('mlen',0.25)*Lj(i),3),
       "height":[0.012,r3(A.get('mmid',0.038)*dome(t)),r3(A.get('mtip',0.044)*dome(t))],"release":0.7,"tipPitch":round(A.get('mp',6)+8*pj*j,1),
       "turn":round(8+6*j,1),"layer":4,"width":W(0.06,0.085,0),**TS,"thickness":0.6,"strands":2})
 nfl=A.get('nfl',4)
