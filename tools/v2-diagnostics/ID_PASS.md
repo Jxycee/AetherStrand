@@ -24,12 +24,16 @@ Guides without an authored id are written `guide#<index>`. In the messy-quiff pr
 
 ```
 python tools/v2-diagnostics/id_overlay.py sheet <results-dir> <tag> [out.png]
+python tools/v2-diagnostics/id_overlay.py sheet4 <results-dir> <tag> [out.png]
 python tools/v2-diagnostics/id_overlay.py query <results-dir> <tag> <view> x0 y0 x1 y1 [--by card|guide|family]
 ```
 
 - `sheet`: family colours for front and 3/4, with each authored guide labelled at its tip (f0 = fringe_0, b3 =
   base_3, u = under, c = crest, m = mid, fl = flare, cr = crown, t = top). A white label means the guide or one of its
   children owns a pixel within 12 px of the tip; a gray label means the tip is hidden.
+- `sheet4`: all four views, each cropped to the hair and shown at 2x on the light background. The top row has family
+  colours and larger tip labels (black = visible, gray = hidden); the bottom row has the look shot in the same crop.
+  Use this one to share with others.
 - `query`: who owns the pixels in a box, largest first. For example:
   `query work/unity-results/mq10-id2 mq10-id2 front 0 0 1024 230 --by guide` lists the crest guides that make the top
   spikes.
