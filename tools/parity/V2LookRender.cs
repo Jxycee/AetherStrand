@@ -531,8 +531,200 @@ public static class V2LookRender
                   " | pixel coverage " + pixLog + " | ray (geom) top " + F(topCov) + " fade " + F(fadeCov) + " | invalid roots " + rootStats.InvalidBindings +
                   " | inside after push " + after.VerticesInside + " | bishop max " + F(result.Stats.MaxBishopNormalStepDeg));
 
+        // SC_V2_ID_PASS=1: guide/card ID frames, run after every look shot, metric and report above, so none of them change.
+        if (renderCards && !hideHair && ParityRender.Env("SC_V2_ID_PASS", "0") == "1")
+            IdPass(result, curves, cardBase, innerStart, mesh.VertexCount, unityMesh, hairRenderer, tobin, head, cam, frameHair, core, outDir, tag);
+
         // Clean the generated assets so the scratch project stays as it was.
         DeleteTagAssets(tag);
+    }
+
+    // ---- SC_V2_ID_PASS=1: which guide or card made each pixel (debug only).
+    // Draws a copy of the hair mesh (same vertices, UVs, bones and bind poses; only vertex colours added) through the
+    // hair's own SkinnedMeshRenderer, so it lands on exactly the pixels of the look shots (a BakeMesh copy does not:
+    // batchmode does not tick the skinning, see WithBakedSkins). The compiled mesh and the parity hash are untouched.
+    // The shader is unlit
+    // that keeps the hair shader's alpha (SampleHairAlphaCard: atlas tile and lock core) as a hard cutout at _A2CCutoff,
+    // no MSAA, the head and body drawn black as occluders. Each card writes its index + 1 as 24-bit RGB (R low byte).
+    // Output per pinned view (front, 34, side, back): <tag>_id_<view>.png and <tag>_family_<view>.png (one hue per family);
+    // <tag>_id_legend.json maps RGB to {card, guideId, family, childIndex, kind} and gives every card's projected tip per
+    // view. Labels are drawn from that by tools/v2-diagnostics/id_overlay.py.
+    const string IdShaderSource = @"Shader ""Hidden/AetherStrand/V2IdPass""
+{
+    Properties { _AlphaMap (""Alpha"", 2D) = ""white"" {} }
+    SubShader
+    {
+        Tags { ""RenderPipeline"" = ""UniversalPipeline"" ""RenderType"" = ""Opaque"" ""Queue"" = ""Geometry"" }
+        Pass
+        {
+            Name ""IdPass""
+            Tags { ""LightMode"" = ""UniversalForward"" }
+            Cull Off ZWrite On ZTest LEqual
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex IdVert
+            #pragma fragment IdFrag
+            #include ""Packages/com.aetherstrand.sculptedhair/Shaders/V2/AetherStrandHairV2Common.hlsl""
+            float _IdOccluder;
+            struct IdIn { float4 positionOS : POSITION; float4 uv0 : TEXCOORD0; float4 uv1 : TEXCOORD1; float4 uv3 : TEXCOORD3; float4 color : COLOR; };
+            struct IdOut { float4 positionCS : SV_POSITION; float4 uv0 : TEXCOORD0; float2 key : TEXCOORD1; nointerpolation float4 color : COLOR; };
+            IdOut IdVert(IdIn i) { IdOut o; o.positionCS = TransformObjectToHClip(i.positionOS.xyz); o.uv0 = i.uv0; o.key = float2(i.uv1.w, i.uv3.w); o.color = i.color; return o; }
+            float4 IdFrag(IdOut i) : SV_Target
+            {
+                if (_IdOccluder > 0.5) return float4(0, 0, 0, 1);
+                clip(SampleHairAlphaCard(i.uv0, i.key) - _A2CCutoff);
+                return float4(i.color.rgb, 1);
+            }
+            ENDHLSL
+        }
+    }
+}";
+
+    static string IdFamily(string id, int layer)
+    {
+        if (string.IsNullOrEmpty(id)) return layer == (int)CardLayerId.InnerMass ? "inner" : ((CardLayerId)layer).ToString();
+        int cut = id.LastIndexOf('_');
+        string f = cut > 0 ? id.Substring(0, cut) : id;
+        return f.StartsWith("flare") ? "flare" : f;
+    }
+
+    static void IdPass(HairCompileResult result, List<CompiledGuideCurve> curves, int[] cardBase, int innerStart, int vertexCount, Mesh unityMesh,
+        SkinnedMeshRenderer hairRenderer, GameObject tobin, Transform head, Camera cam, Bounds? frameHair, Material core, string outDir, string tag)
+    {
+        int cardCount = curves.Count;
+        if (cardCount >= (1 << 24) - 1) throw new Exception("ID pass: too many cards for 24-bit ids");
+        var guideIndex = new Dictionary<CompiledGuideCurve, int>();
+        for (int k = 0; k < result.Guides.Count; k++) guideIndex[result.Guides[k]] = k;
+        var uv3 = new List<Vector4>(); unityMesh.GetUVs(3, uv3);
+        var uv0 = new List<Vector4>(); unityMesh.GetUVs(0, uv0);
+
+        // Card metadata (a debug list only; nothing is written into the mesh).
+        var gid = new string[cardCount]; var fam = new string[cardCount]; var kind = new string[cardCount]; var child = new int[cardCount]; var parent = new int[cardCount];
+        var childSeen = new Dictionary<int, int>();
+        for (int c = 0; c < cardCount; c++)
+        {
+            var g = curves[c]; int layer = Mathf.RoundToInt(uv3[cardBase[c]].w);
+            int p = g.ParentIndex >= 0 ? g.ParentIndex : (guideIndex.TryGetValue(g, out int gi) ? gi : -1);
+            parent[c] = p;
+            var src = p >= 0 && p < result.Guides.Count ? result.Guides[p] : g;
+            string id = src.AuthoredGuide != null ? src.AuthoredGuide.Id : null;
+            kind[c] = c >= innerStart ? "inner" : g.ParentIndex >= 0 ? "child" : "guide";
+            if (kind[c] == "child") { childSeen.TryGetValue(p, out int n); child[c] = n; childSeen[p] = n + 1; } else child[c] = -1;
+            fam[c] = kind[c] == "inner" ? "inner" : IdFamily(id, layer);
+            gid[c] = id ?? (kind[c] == "inner" ? "inner_" + (c - innerStart) : "guide#" + p);
+        }
+        var families = fam.Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
+        var known = new Dictionary<string, Color32>
+        {
+            { "fringe", new Color32(255, 70, 70, 255) }, { "base", new Color32(255, 220, 0, 255) }, { "under", new Color32(255, 140, 0, 255) },
+            { "crest", new Color32(60, 200, 255, 255) }, { "mid", new Color32(60, 90, 255, 255) }, { "flare", new Color32(200, 70, 255, 255) },
+            { "crown", new Color32(40, 220, 90, 255) }, { "top", new Color32(150, 255, 150, 255) }, { "inner", new Color32(110, 110, 110, 255) },
+        };
+        var famColor = new Dictionary<string, Color32>();
+        int extra = 0;
+        foreach (string f in families)
+        {
+            if (known.TryGetValue(f, out var kc)) { famColor[f] = kc; continue; }
+            Color h = Color.HSVToRGB((0.13f + 0.37f * extra++) % 1f, 0.55f, 1f); famColor[f] = h;
+        }
+
+        // Copy of the hair mesh for colours, drawn by the hair renderer itself (swapped back in the finally below).
+        var bm = UnityEngine.Object.Instantiate(hairRenderer.sharedMesh);
+        var oldMesh = hairRenderer.sharedMesh; var oldMats = hairRenderer.sharedMaterials;
+        Vector3[] bv = bm.vertices;
+        var idCols = new Color32[vertexCount]; var famCols = new Color32[vertexCount];
+        for (int c = 0; c < cardCount; c++)
+        {
+            int b = cardBase[c], e = c + 1 < cardCount ? cardBase[c + 1] : vertexCount, id = c + 1;
+            var ic = new Color32((byte)(id & 255), (byte)((id >> 8) & 255), (byte)((id >> 16) & 255), 255);
+            for (int v = b; v < e; v++) { idCols[v] = ic; famCols[v] = famColor[fam[c]]; }
+        }
+        var shader = ShaderUtil.CreateShaderAsset(IdShaderSource, true);
+        var idMat = new Material(shader);
+        foreach (string pn in new[] { "_AtlasMode", "_A2CCutoff", "_MipCoverageScale" }) if (core.HasProperty(pn)) idMat.SetFloat(pn, core.GetFloat(pn));
+        foreach (string pn in new[] { "_AtlasGrid", "_AtlasLayerStart", "_AtlasLayerCount", "_AtlasFadeTiles", "_AlphaMap_ST" }) if (core.HasProperty(pn)) idMat.SetVector(pn, core.GetVector(pn));
+        idMat.SetTexture("_AlphaMap", core.GetTexture("_AlphaMap"));
+        idMat.SetFloat("_IdOccluder", 0f);
+        var occ = new Material(shader); occ.SetFloat("_IdOccluder", 1f);
+        hairRenderer.sharedMesh = bm;
+        hairRenderer.sharedMaterials = Enumerable.Repeat(idMat, oldMats.Length).ToArray();
+        var restore = new List<(Renderer r, Material[] m)>();
+        foreach (var r in tobin.GetComponentsInChildren<Renderer>())
+        {
+            if (!r.enabled || r == hairRenderer) continue;
+            restore.Add((r, r.sharedMaterials));
+            r.sharedMaterials = Enumerable.Repeat(occ, r.sharedMaterials.Length).ToArray();
+        }
+        var oldBg = cam.backgroundColor; bool oldHdr = cam.allowHDR, oldMsaa = cam.allowMSAA; var oldRt = cam.targetTexture;
+        var rtId = new RenderTexture(1024, 1024, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear) { antiAliasing = 1 };
+        cam.backgroundColor = new Color(0, 0, 0, 0); cam.allowHDR = false; cam.allowMSAA = false;
+        var sb = new StringBuilder();
+        sb.Append("{\n  \"tag\": \"").Append(tag).Append("\", \"encoding\": \"rgb = card + 1, R low byte; 0 = no hair\", \"cutoff\": ")
+          .Append(F(idMat.GetFloat("_A2CCutoff"))).Append(",\n  \"families\": {");
+        sb.Append(string.Join(", ", families.Select(f => "\"" + f + "\": [" + famColor[f].r + "," + famColor[f].g + "," + famColor[f].b + "]"))).Append("},\n  \"views\": {");
+        var tipsByView = new List<string>();
+        var views = new (string name, float yaw)[] { ("front", 0f), ("34", 35f), ("side", 90f), ("back", 180f) };
+        var tex = new Texture2D(1024, 1024, TextureFormat.RGBA32, false, true);
+        // Tip of each card: centre of its tip-most vertices (largest uv0.y), mesh space (checked against the id frames).
+        var tipLocal = new Vector3[cardCount];
+        for (int c = 0; c < cardCount; c++)
+        {
+            int b = cardBase[c], e = c + 1 < cardCount ? cardBase[c + 1] : vertexCount;
+            float vmax = float.NegativeInfinity; for (int v = b; v < e; v++) vmax = Mathf.Max(vmax, uv0[v].y);
+            Vector3 sum = Vector3.zero; int n = 0;
+            for (int v = b; v < e; v++) if (uv0[v].y >= vmax - 1e-4f) { sum += bv[v]; n++; }
+            tipLocal[c] = sum / Mathf.Max(1, n);
+        }
+        try
+        {
+            for (int vi = 0; vi < views.Length; vi++)
+            {
+                var (name, yaw) = views[vi];
+                Vector3 target = head.position + head.up * 0.08f;
+                Vector3 dir = Quaternion.AngleAxis(yaw, Vector3.up) * tobin.transform.forward;
+                V2OutlineCapture.Frame(cam, target, dir, 0.68f, frameHair);
+                cam.targetTexture = rtId;
+                foreach (var pass in new[] { "id", "family" })
+                {
+                    bm.colors32 = pass == "id" ? idCols : famCols;
+                    cam.Render(); RenderTexture.active = rtId;
+                    tex.ReadPixels(new Rect(0, 0, 1024, 1024), 0, 0); tex.Apply();
+                    File.WriteAllBytes(Path.Combine(outDir, tag + "_" + pass + "_" + name + ".png"), tex.EncodeToPNG());
+                }
+                // Projected tips, png pixels (y down); z = distance in front of the camera.
+                var tips = new StringBuilder();
+                for (int c = 0; c < cardCount; c++)
+                {
+                    Vector3 sp = cam.WorldToScreenPoint(hairRenderer.transform.TransformPoint(tipLocal[c]));
+                    if (c > 0) tips.Append(',');
+                    tips.Append('[').Append(F(sp.x)).Append(',').Append(F(1023 - sp.y)).Append(',').Append(F(sp.z)).Append(']');
+                }
+                tipsByView.Add("\"" + name + "\": [" + tips + "]");
+                Matrix4x4 vp = cam.projectionMatrix * cam.worldToCameraMatrix;
+                sb.Append(vi > 0 ? ", " : "").Append('"').Append(name).Append("\": { \"worldToClip\": [")
+                  .Append(string.Join(",", Enumerable.Range(0, 16).Select(k => F(vp[k % 4, k / 4])))).Append("] }");
+            }
+        }
+        finally
+        {
+            foreach (var (r, m) in restore) r.sharedMaterials = m;
+            cam.targetTexture = oldRt; cam.backgroundColor = oldBg; cam.allowHDR = oldHdr; cam.allowMSAA = oldMsaa;
+            hairRenderer.sharedMesh = oldMesh; hairRenderer.sharedMaterials = oldMats;
+            RenderTexture.active = null;
+            UnityEngine.Object.DestroyImmediate(bm); rtId.Release();
+        }
+        sb.Append("},\n  \"cards\": [\n");
+        for (int c = 0; c < cardCount; c++)
+        {
+            int id = c + 1;
+            sb.Append("    {\"card\": ").Append(c).Append(", \"rgb\": [").Append(id & 255).Append(',').Append((id >> 8) & 255).Append(',').Append((id >> 16) & 255)
+              .Append("], \"guideId\": \"").Append(gid[c]).Append("\", \"family\": \"").Append(fam[c]).Append("\", \"kind\": \"").Append(kind[c])
+              .Append("\", \"parent\": ").Append(parent[c]).Append(", \"childIndex\": ").Append(child[c]).Append(", \"layer\": ")
+              .Append(Mathf.RoundToInt(uv3[cardBase[c]].w)).Append(c + 1 < cardCount ? "},\n" : "}\n");
+        }
+        sb.Append("  ],\n  \"tips\": {").Append(string.Join(", ", tipsByView)).Append("}\n}\n");
+        File.WriteAllText(Path.Combine(outDir, tag + "_id_legend.json"), sb.ToString(), new UTF8Encoding(false));
+        Debug.Log("V2LOOK id pass: " + cardCount + " cards, " + families.Count + " families (" + string.Join(",", families) + ")");
     }
 
     // Which URP asset, renderer and rendering mode (Forward / Forward+ / Deferred) this run draws with, read from the
