@@ -56,6 +56,15 @@ using HeadFit = global::AetherStrand.Editor.AetherStrandHeadFit;
 public static class V2LookRender
 {
     [Serializable] class V3 { public float x, y, z; }
+    // Look-shot clear colour. Default is a light cream (#e8e2d8): dark hair on the rig's charcoal hid the top
+    // silhouette (Jaycee, 2026-12-08: light background for all renders). SC_V2_LOOK_BG=rig keeps the studio rig's
+    // colour; any other value is an HTML colour. Only the clear colour changes: lights, cameras, masks and the ID pass
+    // do not read it. The shared rig file is left alone (the web/Unity parity tests use it).
+    static Color LookBg(string rigBg)
+    {
+        string v = ParityRender.Env("SC_V2_LOOK_BG", "#e8e2d8");
+        Color c; ColorUtility.TryParseHtmlString(v == "rig" ? rigBg : v, out c); return c;
+    }
     [Serializable] class Rig { public string bg, keyC, fillC, rimC, skyC, gndC; public V3 keyD, fillD, rimD; public float keyI, fillI, rimI, hemiI; }
 
     public static void Run()
@@ -423,7 +432,7 @@ public static class V2LookRender
 
         // ---- lights and renders (TobinFitTest's web studio rig)
         var rig = JsonUtility.FromJson<Rig>(File.ReadAllText(ParityRender.Env("SC_PARITY_RIG", "<scratch>/web_out/rig_studio.json")));
-        Color bg; ColorUtility.TryParseHtmlString(rig.bg, out bg);
+        Color bg = LookBg(rig.bg);
         Action<string, V3, string, float> Dir = (n, d, col, inten) =>
         {
             var g = new GameObject(n); var l = g.AddComponent<Light>(); l.type = LightType.Directional;
@@ -1472,7 +1481,7 @@ public static class V2LookRender
         Renderer paintR = paintT != null ? paintT.GetComponent<Renderer>() : null;
         if (paintR != null && !paint) { paintR.enabled = false; added.Remove(paintR); }
 
-        Color bg; ColorUtility.TryParseHtmlString(rig.bg, out bg);
+        Color bg = LookBg(rig.bg);
         Action<string, V3, string, float> Dir = (n, d, col, inten) =>
         {
             var g = new GameObject(n); var l = g.AddComponent<Light>(); l.type = LightType.Directional;
