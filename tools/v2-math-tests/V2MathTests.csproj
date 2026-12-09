@@ -10,6 +10,16 @@
                       $(Plugin)/Editor/AetherStrandHeadFit.cs;
                       $(Plugin)/Editor/V2/AetherStrandV2HeadBinding.cs;
                       $(Plugin)/Runtime/V2/AetherStrandDoubleMath.cs;
-                      $(Plugin)/Runtime/V2/AetherStrandMeshSchema.cs" />
+                      $(Plugin)/Runtime/V2/AetherStrandMeshSchema.cs;
+                      $(Plugin)/Runtime/V2/AetherStrandCardLod.cs;
+                      $(Plugin)/Runtime/V2/AetherStrandDeterministicRng.cs;
+                      $(Plugin)/Runtime/V2/AetherStrandDomeNormals.cs;
+                      $(Plugin)/Runtime/V2/AetherStrandHeadSdf.cs;
+                      $(Plugin)/Runtime/V2/AetherStrandLockGuides.cs;
+                      $(Plugin)/Runtime/V2/AetherStrandRealHeadSurface.cs;
+                      $(Plugin)/Runtime/V2/AetherStrandPresetV2Json.cs;
+                      $(Plugin)/Runtime/V2/AetherStrandRibbonGeometry.cs;
+                      $(Plugin)/Runtime/V2/AetherStrandScalpFields.cs;
+                      $(Plugin)/Runtime/V2/AetherStrandUniversalCompiler.cs" />
   </ItemGroup>
 </Project>

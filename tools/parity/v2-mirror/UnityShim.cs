@@ -71,6 +71,7 @@ namespace UnityEngine
         public static float Min(float a, float b) => a < b ? a : b;
         public static int Min(int a, int b) => Math.Min(a, b);
         public static float Pow(float value, float power) => (float)Math.Pow(value, power);
+        public static int RoundToInt(float value) => (int)Math.Round(value);
         public static float Sin(float value) => (float)Math.Sin(value);
         public static float Sqrt(float value) => (float)Math.Sqrt(value);
     }

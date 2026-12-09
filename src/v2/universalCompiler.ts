@@ -13,7 +13,7 @@
  * Clean-room, IP-free, deterministic, mirrors AetherStrandUniversalCompiler.cs within float32 tolerance.
  */
 
-import {createLockGuides,interpolateGuideChildren,interpolateHairlineRows,guideWidth,guideArc,type LockGuidesConfig} from './lockGuides';
+import {createLockGuides,interpolateGuideChildren,interpolateHairlineRows,guideWidth,guideArc,pointOnGuide,type LockGuidesConfig} from './lockGuides';
 import {
   CardLayerId,
   CompiledHairMesh,
@@ -100,6 +100,10 @@ export interface ClumpModifierConfig {
    * root-to-tip chords, so strands never clump into a leader heading another way (no U-turns across locks).
    * Absent or 0 keeps the plain clump. */
   directionPower?: number;
+  /** Opt-in (AET-64): when a strand and its leader have different point counts, pair them by normalized arc
+   * fraction along both paths instead of by index (which stops at the shorter count and leaves the longer strand's
+   * tail unclumped, a kink). Equal counts always use the index path. Absent or false keeps the index pairing. */
+  arcPairing?: boolean;
 }
 
 export interface CutModifierConfig {
@@ -1658,6 +1662,23 @@ function applyClumpModifier(
     const lPts = leaderSnapshots.get(nearestLeader)!;
     const falloff = (1.0 - nearestDist / radius) * clumpDirectionFactor(g.points, lPts, mod.directionPower ?? 0);
     if (falloff <= 0) continue;
+    if (mod.arcPairing === true && g.points.length !== lPts.length) {
+      // AET-64: unequal point counts pair by normalized arc fraction, so a lock with more points than its leader
+      // is pulled toward the matching place on the leader's path (not the leader's same-index point) along its whole
+      // length. The arc is taken before the loop moves any point. Equal counts keep the index path below, bit for bit.
+      const arc = guideArc(g.points), total = Math.max(arc[arc.length - 1], 1e-12);
+      for (let pIdx = 1; pIdx < g.points.length; pIdx++) {
+        const t = arc[pIdx] / total;
+        const l = pointOnGuide(lPts, t);
+        const w = clamp01(mod.strength * falloff * g.clumpDensity * Math.pow(t, tightness));
+        g.points[pIdx] = {
+          x: g.points[pIdx].x + (l.x - g.points[pIdx].x) * w,
+          y: g.points[pIdx].y + (l.y - g.points[pIdx].y) * w,
+          z: g.points[pIdx].z + (l.z - g.points[pIdx].z) * w,
+        };
+      }
+      continue;
+    }
     const nPts = Math.min(g.points.length, lPts.length);
 
     for (let pIdx = 1; pIdx < nPts; pIdx++) {

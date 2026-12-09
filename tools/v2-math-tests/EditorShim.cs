@@ -21,7 +21,9 @@ namespace UnityEngine
         public Vector3[] vertices => throw new System.NotSupportedException();
         public int vertexCount => throw new System.NotSupportedException();
         public int[] triangles => throw new System.NotSupportedException();
-        public Matrix4x4[] bindposes => throw new System.NotSupportedException();
+        public Matrix4x4[] bindposes { get => throw new System.NotSupportedException(); set => throw new System.NotSupportedException(); }
+        public BoneWeight[] boneWeights { set => throw new System.NotSupportedException(); }
+        public Bounds bounds => throw new System.NotSupportedException();
         public int blendShapeCount => throw new System.NotSupportedException();
         public string GetBlendShapeName(int index) => throw new System.NotSupportedException();
         public BoneWeight1[] GetAllBoneWeights() => throw new System.NotSupportedException();
@@ -49,6 +51,7 @@ namespace UnityEngine
         public Quaternion rotation => throw new System.NotSupportedException();
         public Quaternion localRotation { get => throw new System.NotSupportedException(); set => throw new System.NotSupportedException(); }
         public Matrix4x4 worldToLocalMatrix => throw new System.NotSupportedException();
+        public Matrix4x4 localToWorldMatrix => throw new System.NotSupportedException();
         public void SetParent(Transform parent, bool worldPositionStays) => throw new System.NotSupportedException();
         public Vector3 TransformPoint(Vector3 p) => throw new System.NotSupportedException();
         public Vector3 InverseTransformPoint(Vector3 p) => throw new System.NotSupportedException();
@@ -64,6 +67,8 @@ namespace UnityEngine
     {
         public static Matrix4x4 TRS(Vector3 p, Quaternion r, Vector3 s) => throw new System.NotSupportedException();
         public Vector3 MultiplyPoint3x4(Vector3 p) => throw new System.NotSupportedException();
+        public static Matrix4x4 identity => throw new System.NotSupportedException();
+        public static Matrix4x4 operator *(Matrix4x4 a, Matrix4x4 b) => throw new System.NotSupportedException();
     }
 
     public struct BoneWeight1
@@ -72,16 +77,34 @@ namespace UnityEngine
         public float weight { get; set; }
     }
 
+    // Card skinning (AttachSkinnedHair) types: compile-only, exercised by the EditMode suite.
+    public struct BoneWeight
+    {
+        public int boneIndex0, boneIndex1, boneIndex2, boneIndex3;
+        public float weight0, weight1, weight2, weight3;
+    }
+
+    public enum SkinQuality { Bone4 = 4 }
+
+    public readonly struct Bounds { }
+
     public class SkinnedMeshRenderer
     {
-        public Mesh sharedMesh => throw new System.NotSupportedException();
-        public Transform[] bones => throw new System.NotSupportedException();
+        public Mesh sharedMesh { get => throw new System.NotSupportedException(); set => throw new System.NotSupportedException(); }
+        public Transform[] bones { get => throw new System.NotSupportedException(); set => throw new System.NotSupportedException(); }
+        public Transform rootBone { set => throw new System.NotSupportedException(); }
+        public SkinQuality quality { set => throw new System.NotSupportedException(); }
+        public Bounds localBounds { set => throw new System.NotSupportedException(); }
+        public bool updateWhenOffscreen { set => throw new System.NotSupportedException(); }
         public Transform transform => throw new System.NotSupportedException();
         public string name => throw new System.NotSupportedException();
         public void BakeMesh(Mesh scratch, bool useScale) => throw new System.NotSupportedException();
         public float GetBlendShapeWeight(int index) => throw new System.NotSupportedException();
         public void SetBlendShapeWeight(int index, float value) => throw new System.NotSupportedException();
+        public Material[] sharedMaterials { get => throw new System.NotSupportedException(); set => throw new System.NotSupportedException(); }
     }
+
+    public class Material { }
 
     public class MeshCollider
     {

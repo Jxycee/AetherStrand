@@ -31,6 +31,8 @@ namespace AetherStrand.V2
         public double HairlineTuck;
         /// <summary>Opt-in: drop hairline rows rooted within this scalp distance of an authored guide root. Mirrors TS hairlineCoverRadius.</summary>
         public double HairlineCoverRadius;
+        /// <summary>Opt-in: a lock child blends only guides on its parent's layer; false = all guides. Mirrors TS blendSameLayer.</summary>
+        public bool BlendSameLayer;
         public LockGuideDefinition[] Guides;
     }
 
@@ -103,7 +105,7 @@ namespace AetherStrand.V2
         {
             var arc = new double[points.Length];for (int i = 1; i < points.Length; i++) arc[i] = arc[i - 1] + Vector3d.Distance(points[i - 1], points[i]);return arc;
         }
-        static Vector3d Point(Vector3d[] points, double t)
+        internal static Vector3d Point(Vector3d[] points, double t)
         {
             double[] arc = Arc(points);double target = Math.Clamp(t, 0, 1) * arc[arc.Length - 1];
             int i = 0;while (i < points.Length - 2 && arc[i + 1] < target) i++;
@@ -134,7 +136,9 @@ namespace AetherStrand.V2
                 var parent = guides[child.ParentIndex];if (parent.AuthoredGuide == null) continue;
                 Vector3d root = child.Points[0];double[] arc = Arc(child.Points);double total = arc[arc.Length - 1];
                 double parentLength = Arc(parent.Points).Last();
-                var nearest = authored.Select((g, i) => new { G = g, I = i, D = (root - g.Points[0]).LengthSquared + Math.Pow(Arc(g.Points).Last()-parentLength,2) }).OrderBy(n => n.D).ThenBy(n => n.I).Take(config.InterpolationGuides).ToArray();
+                // Opt-in: a lock child blends only guides on its parent's layer (the parent is always one). Hairline rows keep all.
+                var candidates = config.BlendSameLayer && !child.IsHairlineRow ? authored.Where(g => g.AuthoredGuide.Layer == parent.AuthoredGuide.Layer).ToArray() : authored;
+                var nearest = candidates.Select((g, i) => new { G = g, I = i, D = (root - g.Points[0]).LengthSquared + Math.Pow(Arc(g.Points).Last()-parentLength,2) }).OrderBy(n => n.D).ThenBy(n => n.I).Take(config.InterpolationGuides).ToArray();
                 double sum = nearest.Sum(n => 1 / Math.Max(n.D, 1e-12));
                 var points = new Vector3d[child.Points.Length];
                 for (int i = 0; i < points.Length; i++)

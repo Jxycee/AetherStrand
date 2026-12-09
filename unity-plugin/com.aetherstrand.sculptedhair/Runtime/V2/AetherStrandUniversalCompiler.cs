@@ -30,6 +30,9 @@ namespace AetherStrand.V2
         public double TipTightness = 1.4;
         /// <summary>Clump only: opt-in direction factor power (0 = plain clump). Mirrors TS ClumpModifierConfig.directionPower.</summary>
         public double DirectionPower;
+        /// <summary>Clump only (AET-64): opt-in arc-fraction pairing when a strand and its leader have different point counts
+        /// (false = index pairing up to the shorter count). Mirrors TS ClumpModifierConfig.arcPairing.</summary>
+        public bool ArcPairing;
         public double Radius = 0.14;
 
         // Cut
@@ -1349,6 +1352,19 @@ namespace AetherStrand.V2
                 Vector3d[] lPts = leaderSnapshots[nearestLeader];
                 double falloff = (1.0 - nearestDist / radius) * ClumpDirectionFactor(g.Points, lPts, mod.DirectionPower);
                 if (falloff <= 0) continue;
+                if (mod.ArcPairing && g.Points.Length != lPts.Length)
+                {
+                    // AET-64: pair by normalized arc fraction (arc taken before any point moves). Mirrors TS.
+                    double[] arc = AetherStrandLockGuides.Arc(g.Points);
+                    double total = Math.Max(arc[arc.Length - 1], 1e-12);
+                    for (int pIdx = 1; pIdx < g.Points.Length; pIdx++)
+                    {
+                        double t = arc[pIdx] / total;
+                        double w = Mathd.Clamp01(mod.Strength * falloff * g.ClumpDensity * Math.Pow(t, tightness));
+                        g.Points[pIdx] = Vector3d.Lerp(g.Points[pIdx], AetherStrandLockGuides.Point(lPts, t), w);
+                    }
+                    continue;
+                }
                 int nPts = Math.Min(g.Points.Length, lPts.Length);
 
                 for (int pIdx = 1; pIdx < nPts; pIdx++)

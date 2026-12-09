@@ -73,7 +73,9 @@ The last two commands generate separate experimental studies under `work/guide-a
 
 **Root height and layers.** The compiler re-anchors each root to `sdfMargin + layer × layerThickness` and shifts the whole lock by the same offset. A root height below that margin therefore has no effect. Author heights with the margin in mind; the generator is the place for margin-relative heights.
 
-**Uniform control count.** `authorPreset` refuses a preset whose locks have different control counts. The compiler's clump modifier pairs child and leader points by index, so mixed counts kink children (AET-64). Remove this check once that pairing is by arc fraction.
+**Mixed control counts.** By default the compiler's clump modifier pairs child and leader points by index, so locks with different control counts kink children (AET-64). Set `arcPairing: true` on the clump modifier (`modifierPatch: [{type: 'clump', arcPairing: true}]`) to pair by arc fraction instead. `authorPreset` refuses mixed counts while any enabled clump modifier still pairs by index.
+
+**Same-layer child blending.** Lock children blend the paths of their nearest authored guides on every layer by default, so a fringe child can be lifted toward a nearby base lock. Set `lockGuides: {blendSameLayer: true}` in the layout to blend only guides on the child's own layer. Hairline rows still blend every guide.
 
 For mesh-assisted placement, provide a hair-only OBJ aligned to canonical `headFrame` coordinates, or provide a neutral head-metric mesh and its explicit `HeadFit` JSON. Do not guess Tripo mesh units or orientation. Flow and guide identity come from the agent's existing strokes; the tool projects controls to the surface and offsets them along the normal. Root anchors stay on the real scalp.
 

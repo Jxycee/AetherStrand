@@ -38,6 +38,10 @@ export interface LockGuidesConfig {
   /** Opt-in: drop hairline rows whose root lies within this scalp distance (preset units) of an authored guide root:
    * that lock covers them. Rows farther out (e.g. temples) stay. Absent or 0 keeps every row. */
   hairlineCoverRadius?:number;
+  /** Opt-in: a lock child blends only the guides on its parent's layer (the parent is always one of them), so a
+   * fringe child is not lifted toward a nearby base lock. Hairline rows still blend every guide. Absent or false
+   * blends all guides, as before. */
+  blendSameLayer?:boolean;
   guides:LockGuide[];
 }
 const add=(a:Vec3,b:Vec3):Vec3=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
@@ -132,7 +136,8 @@ export function interpolateGuideChildren(children:CompiledGuideCurve[],guides:re
   for(const child of children){
     const parent=guides[child.parentIndex];if(!parent?.authoredGuide)continue;
     const root=child.points[0],arc=guideArc(child.points),total=arc.at(-1)!,parentLength=guideArc(parent.points).at(-1)!;
-    const nearest=authored.map((g,i)=>({g,i,d:distance(root,g.points[0])**2+(guideArc(g.points).at(-1)!-parentLength)**2})).sort((a,b)=>a.d-b.d||a.i-b.i).slice(0,config.interpolationGuides??3);
+    const candidates=config.blendSameLayer===true&&!child.isHairlineRow?authored.filter(g=>g.authoredGuide!.layer===parent.authoredGuide!.layer):authored;
+    const nearest=candidates.map((g,i)=>({g,i,d:distance(root,g.points[0])**2+(guideArc(g.points).at(-1)!-parentLength)**2})).sort((a,b)=>a.d-b.d||a.i-b.i).slice(0,config.interpolationGuides??3);
     const sum=nearest.reduce((s,n)=>s+1/Math.max(n.d,1e-12),0);
     const original=child.points;
     const blended=original.map((_,i)=>{

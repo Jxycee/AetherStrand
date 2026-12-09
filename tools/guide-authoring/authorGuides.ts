@@ -243,10 +243,6 @@ export function authorPreset(spec:LayoutSpec,base:any){
       width:l.width??d.width,...(l.taperStart!==undefined?{taperStart:l.taperStart}:{}),thickness:l.thickness??d.thickness,
       tip:{shape:l.tip??d.tip},strands:l.strands??d.strands};
   });
-  // AET-64: the compiler's clump modifier pairs points by index, so mixed control counts kink children.
-  // Refuse them until the compiler pairs by arc fraction.
-  const counts=[...new Set(guides.map(g=>g.points.length))];
-  if(counts.length>1)throw Error(`Mixed control counts (${counts.join(', ')}) across locks: the compiler clump pairs by index (AET-64)`);
   const out=JSON.parse(JSON.stringify(base));
   out.presetId=spec.presetId;out.displayName=spec.displayName;
   if(spec.description)out.description=spec.description;
@@ -257,6 +253,11 @@ export function authorPreset(spec:LayoutSpec,base:any){
     if(!hits.length)throw Error(`modifierPatch: base preset has no ${patch.type} modifier`);
     for(const m of hits)Object.assign(m,patch);
   }
+  // AET-64: a clump modifier pairs strand and leader points by index unless it sets arcPairing, so mixed control
+  // counts kink children. Allow them only when every enabled clump pairs by arc fraction.
+  const counts=[...new Set(guides.map(g=>g.points.length))];
+  const indexClump=(out.modifiers??[]).some((m:any)=>m.type==='clump'&&m.enabled!==false&&m.arcPairing!==true);
+  if(counts.length>1&&indexClump)throw Error(`Mixed control counts (${counts.join(', ')}) across locks need arcPairing:true on every enabled clump modifier (AET-64); add it with modifierPatch`);
   for(const [k,v] of Object.entries(spec.lockStage??{})){
     out.lockStage??={};
     const cur=out.lockStage[k];

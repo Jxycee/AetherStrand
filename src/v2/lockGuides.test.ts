@@ -79,3 +79,18 @@ test('hairline tuck ends a row just past where it passes under its guide root, k
   assert.equal(tuckRow(row,{x:0,y:0,z:0.095},0.015),row);
   assert.match(validateLockGuides({...config,hairlineTuck:-1}).join(),/hairlineTuck/);
 });
+test('blendSameLayer keeps a lock child on its parent layer; hairline rows still blend every guide',()=>{
+  const down=(x:number)=>[{x,y:0,z:0},{x,y:-.5,z:0},{x,y:-1,z:0}],forward=(x:number)=>[{x,y:0,z:0},{x,y:0,z:.5},{x,y:0,z:1}];
+  // A hanging fringe guide (layer 3) and an equally near base lock heading forward (layer 1).
+  const fringe:any={points:down(0),authoredGuide:{...guide,id:'fringe',layer:3}};
+  const base:any={points:forward(.02),authoredGuide:{...guide,id:'base',layer:1}};
+  const cfg={...config,interpolationGuides:2};
+  const blend=(c:LockGuidesConfig,row=false)=>{const k:any={parentIndex:0,points:down(.01),...(row?{isHairlineRow:true}:{})};interpolateGuideChildren([k],[fringe,base],c,0);return k.points;};
+  // Legacy: the base lock lifts the fringe child's tip. Opt-in: the child follows the fringe layer only.
+  assert.ok(blend(cfg).at(-1).y>-.8,'legacy blend lifts the child toward the base lock');
+  const same=blend({...cfg,blendSameLayer:true});
+  for(let i=0;i<same.length;i++)for(const k of ['x','y','z'] as const)assert.ok(Math.abs(same[i][k]-down(.01)[i][k])<1e-12,`point ${i}.${k}`);
+  // Omitted and false are the legacy path, bit for bit; a hairline row ignores the flag.
+  assert.deepEqual(blend({...cfg,blendSameLayer:false}),blend(cfg));
+  assert.deepEqual(blend({...cfg,blendSameLayer:true},true),blend(cfg,true));
+});

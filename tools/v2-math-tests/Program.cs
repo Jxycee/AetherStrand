@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using AetherStrand.V2;
 using UnityEngine;
@@ -138,3 +139,54 @@ Check(mixed[0].Min == 0f && Near(mixed[0].Mean, 0.35f / 3f) &&
 Check(Binding.MeasureTriangleBoneWeights(rigid, rigid, rigid).SequenceEqual(new[] { (4, 1f, 1f) }),
     "A fully head-weighted triangle should report one bone at full weight");
 Console.WriteLine("PASS: triangle bone weights, sparse and overlapping influences, rigid head weights");
+
+// AET-64 clump arc pairing and opt-in same-layer child blending. Mirrors src/v2/clumpDirection.test.ts and lockGuides.test.ts.
+static Vector3d[] Strand(double x, int n) => Enumerable.Range(0, n).Select(i => new Vector3d(x, -(double)i / (n - 1), 0)).ToArray();
+static double MaxTurnDeg(Vector3d[] p)
+{
+    double m = 0;
+    for (int i = 2; i < p.Length; i++)
+    {
+        Vector3d a = p[i - 1] - p[i - 2], b = p[i] - p[i - 1];
+        m = Math.Max(m, Math.Acos(Math.Clamp(Vector3d.Dot(a, b) / (a.Length * b.Length), -1, 1)) * 180 / Math.PI);
+    }
+    return m;
+}
+static List<CompiledGuideCurve> RunClump(int a, int b, bool arcPairing)
+{
+    var guides = new List<CompiledGuideCurve> { new() { Points = Strand(0, a), ClumpDensity = 1 }, new() { Points = Strand(0.05, b), ClumpDensity = 1 } };
+    AetherStrandUniversalCompiler.ApplyModifierStack(guides,
+        new[] { new HairModifierConfig { Type = "clump", ClumpCount = 1, Strength = 1, TipTightness = 1, Radius = 1, ArcPairing = arcPairing } }, 7);
+    return guides;
+}
+Check(RunClump(3, 7, false).Max(g => MaxTurnDeg(g.Points)) > 30, "Index clump pairing of unequal counts should fold the longer strand");
+var arcClumped = RunClump(3, 7, true);
+Check(arcClumped.Max(g => MaxTurnDeg(g.Points)) < 1, "Arc clump pairing left a kink");
+Check(Math.Abs(Math.Abs(arcClumped[0].Points[^1].x - arcClumped[1].Points[^1].x) - 0.0025) < 1e-12, "Arc clump pairing tip gap");
+Check(arcClumped.All(g => Enumerable.Range(1, g.Points.Length - 1).All(i => g.Points[i].y < g.Points[i - 1].y)), "Arc clump pairing folded a strand");
+var equalOff = RunClump(4, 4, false);
+var equalOn = RunClump(4, 4, true);
+Check(equalOff.Zip(equalOn).All(p => p.First.Points.SequenceEqual(p.Second.Points)), "Equal counts must keep the index clump path bit for bit");
+
+static Vector3d[] Down(double x) => new[] { new Vector3d(x, 0, 0), new Vector3d(x, -0.5, 0), new Vector3d(x, -1, 0) };
+static Vector3d[] Forward(double x) => new[] { new Vector3d(x, 0, 0), new Vector3d(x, 0, 0.5), new Vector3d(x, 0, 1) };
+static Vector3d[] BlendChild(bool? sameLayer, bool hairlineRow)
+{
+    LockGuideDefinition Def(string id, int layer) => new() { Id = id, Layer = layer, Width = new[] { 0.1, 0.15, 0 }, Tip = new LockGuideTip { Shape = "point" } };
+    var guides = new List<CompiledGuideCurve>
+    {
+        new() { Points = Down(0), AuthoredGuide = Def("fringe", 3) },
+        new() { Points = Forward(0.02), AuthoredGuide = Def("base", 1) }
+    };
+    var config = new LockGuidesConfig { Version = 1, Space = "headFrame", InterpolationGuides = 2 };
+    if (sameLayer.HasValue) config.BlendSameLayer = sameLayer.Value;
+    var child = new CompiledGuideCurve { ParentIndex = 0, Points = Down(0.01), IsHairlineRow = hairlineRow };
+    AetherStrandLockGuides.InterpolateChildren(new List<CompiledGuideCurve> { child }, guides, config, 0);
+    return child.Points;
+}
+Check(BlendChild(null, false)[^1].y > -0.8, "Legacy blend should lift the fringe child toward the base lock");
+var sameLayerChild = BlendChild(true, false);
+Check(sameLayerChild.Zip(Down(0.01)).All(p => Vector3d.Distance(p.First, p.Second) < 1e-12), "blendSameLayer child left its parent layer");
+Check(BlendChild(false, false).SequenceEqual(BlendChild(null, false)), "blendSameLayer false must be the legacy path");
+Check(BlendChild(true, true).SequenceEqual(BlendChild(null, true)), "A hairline row must still blend every guide");
+Console.WriteLine("PASS: clump arc pairing of unequal counts, equal-count index path, same-layer child blending, hairline rows exempt");
