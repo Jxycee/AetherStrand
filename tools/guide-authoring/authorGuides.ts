@@ -2,7 +2,8 @@
 //
 // Each lock is authored by hand: a scalp-UV root, an explicit head-frame heading, a length and a height
 // profile above the REAL head (not the scalp ellipsoid, which sits 20-30 mm inside the forehead). The lock is
-// marched along the head at that height, then optionally released into a straight flick (spiky tips). There is
+// marched along the head at that height, then optionally released into a flick (spiky tips): a constant-curvature
+// arc to tipPitch, or an opt-in head-frame elevation profile (J-scoops, S-waves). There is
 // no global sweep or flow field: every heading is written in the spec, so a style is a layout, not a tuned field.
 // Rows only interpolate between two explicitly authored end locks.
 //
@@ -30,6 +31,11 @@ export interface LockSpec{
   tipPitch?:number;
   /** Heading turn about the scalp normal over the riding part, degrees (positive = toward +u side). */
   turn?:number;
+  /** Optional head-frame flick profile, replacing tipPitch: [s, elevDeg] knots, s = fraction of the free (post-release)
+   *  arc in [0, 1], ascending. The free tangent stays in the vertical plane of the release heading's horizontal part
+   *  and head up (0, 1, 0), at elevation elevDeg (90 = straight up, over 90 curls back), linear between knots and held
+   *  past the last. If the first knot is at s > 0, s = 0 is anchored to the ride's exit elevation (no kink). */
+  profile?:[number,number][];
   width?:V3;layer?:number;thickness?:number;tip?:'point'|'blunt';strands?:number;
   /** Optional lock taper start (see LockGuide.taperStart); omitted keeps the midpoint. */
   taperStart?:number;
@@ -39,6 +45,8 @@ export interface RowSpec{
   idPrefix:string;zone?:string;count:number;
   root:[{u:number;v:number},{u:number;v:number}];dir:[V3,V3];
   length:Lerp<number>;height:[V3,V3]|V3;release?:Lerp<number>;tipPitch?:Lerp<number>;turn?:Lerp<number>;
+  /** One flick profile (see LockSpec.profile) shared by every lock of the row. */
+  profile?:[number,number][];
   width?:V3;layer?:number;thickness?:number;tip?:'point'|'blunt';strands?:number;
   /** Optional lock taper start (see LockGuide.taperStart); omitted keeps the midpoint. */
   taperStart?:number;
@@ -47,7 +55,14 @@ export interface RowSpec{
 }
 export interface LayoutSpec{
   basePreset:string;out:string;presetId:string;displayName:string;description?:string;
-  defaults:{width:V3;layer:number;thickness:number;tip:'point'|'blunt';strands:number;controls?:number;steps?:number};
+  defaults:{width:V3;layer:number;thickness:number;tip:'point'|'blunt';strands:number;controls?:number;steps?:number;
+    /** Control placement: 0 or omitted = equal arc length (legacy). Above 0, controls are spaced evenly in
+     *  integral(1 + curvatureWeight * kappa) ds, so bends keep more controls. Units: length per radian of turn. */
+    curvatureWeight?:number;
+    /** Opt-in ride on the real head: each step starts from the real-head surface point (so ride arc length is measured
+     *  on the real head, not the ellipsoid inside it), and the flick's side axis uses the last ride point's normal.
+     *  Heights stay along the ellipsoid normal. Omitted = legacy ellipsoid ride. */
+    realHeadRide?:boolean};
   rows?:RowSpec[];locks?:LockSpec[];
   /** Lock-guide settings layered over the base preset's (never the guides themselves), e.g. hairlineTuck. */
   lockGuides?:Record<string,unknown>;
@@ -79,7 +94,7 @@ export function expandLayout(spec:LayoutSpec):LockSpec[]{
       const h=Array.isArray(r.height[0])?lerpV3((r.height as [V3,V3])[0],(r.height as [V3,V3])[1],t):r.height as V3;
       out.push({id:`${r.idPrefix}_${i}`,zone:r.zone,root:{u:lerp(r.root[0].u,r.root[1].u,t),v:lerp(r.root[0].v,r.root[1].v,t)+(i%2?r.stagger??0:0)},
         dir:lerpV3(r.dir[0],r.dir[1],t),length:pick(r.length,t)!,height:h,release:pick(r.release,t),
-        tipPitch:pick(r.tipPitch,t),turn:pick(r.turn,t),width:r.width,layer:r.layer,thickness:r.thickness,tip:r.tip,strands:r.strands,
+        tipPitch:pick(r.tipPitch,t),turn:pick(r.turn,t),...(r.profile?{profile:r.profile}:{}),width:r.width,layer:r.layer,thickness:r.thickness,tip:r.tip,strands:r.strands,
         ...(r.taperStart!==undefined?{taperStart:r.taperStart}:{})});
     }
   }
@@ -99,12 +114,22 @@ function onHead(u:number,v:number,h:number,surface:ScalpSurfaceConfig,head:Param
   return {p:add(sp.position,mul(sp.normal,(lo+hi)/2+h)),sp};
 }
 
+/** Elevation (degrees) of a flick profile at free-arc fraction s; knots before s = 0 are anchored by the caller. */
+function profileElev(prof:[number,number][],s:number):number{
+  if(s<=prof[0][0])return prof[0][1];
+  for(let i=1;i<prof.length;i++)if(s<=prof[i][0]){
+    const [s0,e0]=prof[i-1],[s1,e1]=prof[i];return s1>s0?lerp(e0,e1,(s-s0)/(s1-s0)):e1;
+  }
+  return prof[prof.length-1][1];
+}
+
 const smooth3=(h:V3,t:number)=>{
   // Quadratic through (0,h0), (0.5,h1), (1,h2).
   const [a,b,c]=h;return a*(1-t)*(1-2*t)+4*b*t*(1-t)+c*t*(2*t-1);
 };
 
-export function marchLock(l:LockSpec,surface:ScalpSurfaceConfig,head:Parameters<typeof realHeadDistance>[1],steps:number):Vec3[]{
+export function marchLock(l:LockSpec,surface:ScalpSurfaceConfig,head:Parameters<typeof realHeadDistance>[1],steps:number,
+  opts:{realHeadRide?:boolean}={}):Vec3[]{
   const release=Math.max(0.05,Math.min(1,l.release??1));
   const rideLen=l.length*release,flyLen=l.length-rideLen;
   const rideSteps=Math.max(2,Math.round(steps*release)),ds=rideLen/rideSteps;
@@ -112,31 +137,59 @@ export function marchLock(l:LockSpec,surface:ScalpSurfaceConfig,head:Parameters<
   const turn=((l.turn??0)*Math.PI)/180;
   let heading=v3(l.dir);
   const pts:Vec3[]=[];
-  let prev:Vec3|undefined;
+  let prev:Vec3|undefined,lastUp:Vec3|undefined;
   for(let s=0;s<=rideSteps;s++){
     const t=s/rideSteps;
-    const {p,sp}=onHead(u,v,smooth3(l.height,t),surface,head);
-    pts.push(p);
+    let p:Vec3,sp:ReturnType<typeof evalScalpSurface>,n:Vec3,from:Vec3;
+    if(opts.realHeadRide){
+      // Real-head ride: step from the real-head surface point, not the ellipsoid point 20-30 mm inside it, so ds is
+      // arc length on the real head. Height and heading stay on the smooth ellipsoid normal: a gradient of the
+      // faceted real-head distance zigzags the ride (measured: 32-48 deg kinks vs 9-10 deg).
+      const o=onHead(u,v,smooth3(l.height,t),surface,head);p=o.p;sp=o.sp;n=sp.normal;
+      from=sub(p,mul(n,smooth3(l.height,t)));
+    }else{
+      const o=onHead(u,v,smooth3(l.height,t),surface,head);p=o.p;sp=o.sp;n=sp.normal;from=sp.position;
+    }
+    pts.push(p);lastUp=n;
     // Heading laid into this tangent plane, turned about the normal by the authored turn so far.
-    let d=sub(heading,mul(sp.normal,dot(heading,sp.normal)));
+    let d=sub(heading,mul(n,dot(heading,n)));
     if(len(d)<1e-9)d=sp.tangentV;
     d=norm(d);
-    const a=turn/rideSteps;d=norm(add(mul(d,Math.cos(a)),mul(cross(sp.normal,d),Math.sin(a))));
+    const a=turn/rideSteps;d=norm(add(mul(d,Math.cos(a)),mul(cross(n,d),Math.sin(a))));
     heading=d;
-    const next=add(sp.position,mul(d,ds));
+    const next=add(from,mul(d,ds));
     const uv=worldToScalpUv(next,surface);u=uv.x;v=uv.y;
     prev=p;
   }
   if(flyLen>1e-9&&pts.length>=2){
     const last=pts[pts.length-1];
     const dir=norm(sub(last,pts[pts.length-2]));
-    const up=evalScalpSurface(u,v,surface).normal;
+    // Legacy reads the normal at the uv already stepped past the last ride point; the real-head ride uses that point's.
+    const up=opts.realHeadRide&&lastUp?lastUp:evalScalpSurface(u,v,surface).normal;
     const side=norm(cross(dir,up));
     const pitch=((l.tipPitch??0)*Math.PI)/180;
     // The flick bends as a circular arc: the direction turns up about the side axis evenly over the free part,
     // reaching tipPitch at the tip (no kink at release, so the card frames do not twist).
     const flySteps=Math.max(4,Math.round(steps*(1-release))*2);
     let p=last;
+    if(l.profile?.length){
+      // Head-frame profile: elevation over free-arc fraction in the vertical plane of the release heading.
+      const prof=l.profile.map(k=>[k[0],k[1]] as [number,number]);
+      for(let i=0;i<prof.length;i++){
+        if(!(prof[i][0]>=0&&prof[i][0]<=1)||(i>0&&prof[i][0]<prof[i-1][0]))throw Error(`${l.id}: profile s must be ascending in [0, 1]`);
+      }
+      let hz={x:dir.x,y:0,z:dir.z};
+      if(len(hz)<1e-6)hz={x:l.dir[0],y:0,z:l.dir[2]};
+      if(len(hz)<1e-6)hz={x:0,y:0,z:1};
+      hz=norm(hz);
+      if(prof[0][0]>0)prof.unshift([0,(Math.asin(Math.max(-1,Math.min(1,dir.y)))*180)/Math.PI]);
+      for(let s=1;s<=flySteps;s++){
+        const e=(profileElev(prof,(s-0.5)/flySteps)*Math.PI)/180;
+        p=add(p,mul(add(mul(hz,Math.cos(e)),{x:0,y:Math.sin(e),z:0}),flyLen/flySteps));pts.push(p);
+      }
+      void prev;
+      return pts;
+    }
     for(let s=1;s<=flySteps;s++){
       const a=pitch*(s-0.5)/flySteps;
       const d=norm(add(mul(dir,Math.cos(a)),mul(cross(side,dir),Math.sin(a))));
@@ -147,8 +200,25 @@ export function marchLock(l:LockSpec,surface:ScalpSurfaceConfig,head:Parameters<
   return pts;
 }
 
-/** Resample a polyline to n controls at equal arc length. */
-export function resample(pts:Vec3[],n:number):Vec3[]{
+/** Resample a polyline to n controls at equal arc length, or with curvatureWeight > 0 evenly in
+ * integral(1 + curvatureWeight * kappa) ds (each segment weighs its length plus curvatureWeight times half the turn
+ * angle at each of its two vertices), so bends keep more controls. */
+export function resample(pts:Vec3[],n:number,curvatureWeight=0):Vec3[]{
+  if(curvatureWeight>0){
+    const seg=pts.slice(1).map((p,i)=>sub(p,pts[i]));
+    const theta=pts.map((_,i)=>{
+      if(i===0||i===pts.length-1)return 0;
+      const a=seg[i-1],b=seg[i];if(len(a)<1e-12||len(b)<1e-12)return 0;
+      return Math.acos(Math.max(-1,Math.min(1,dot(a,b)/(len(a)*len(b)))));
+    });
+    const W=[0];for(let i=1;i<pts.length;i++)W.push(W[i-1]+len(seg[i-1])+curvatureWeight*0.5*(theta[i-1]+theta[i]));
+    const total=W[W.length-1],out:Vec3[]=[];
+    for(let k=0;k<n;k++){
+      const target=total*k/(n-1);let i=1;while(i<W.length-1&&W[i]<target)i++;
+      const t=(target-W[i-1])/Math.max(W[i]-W[i-1],1e-12);out.push(add(pts[i-1],mul(sub(pts[i],pts[i-1]),Math.max(0,Math.min(1,t)))));
+    }
+    return out;
+  }
   const arc=[0];for(let i=1;i<pts.length;i++)arc.push(arc[i-1]+len(sub(pts[i],pts[i-1])));
   const total=arc[arc.length-1],out:Vec3[]=[];
   for(let k=0;k<n;k++){
@@ -166,13 +236,17 @@ export function authorPreset(spec:LayoutSpec,base:any){
   const ids=new Set<string>();
   const guides:LockGuide[]=locks.map(l=>{
     if(ids.has(l.id))throw Error(`Duplicate lock id ${l.id}`);ids.add(l.id);
-    const pts=resample(marchLock(l,surface,head,steps),controls);
+    const pts=resample(marchLock(l,surface,head,steps,{realHeadRide:d.realHeadRide===true}),controls,d.curvatureWeight??0);
     const r=(x:number)=>Math.round(x*1e6)/1e6;
     return {id:l.id,...(l.zone?{zone:l.zone}:{}),root:{u:r(((l.root.u%1)+1)%1),v:r(l.root.v)},
       points:pts.map(p=>({x:r(p.x),y:r(p.y),z:r(p.z)})),layer:l.layer??d.layer,
       width:l.width??d.width,...(l.taperStart!==undefined?{taperStart:l.taperStart}:{}),thickness:l.thickness??d.thickness,
       tip:{shape:l.tip??d.tip},strands:l.strands??d.strands};
   });
+  // AET-64: the compiler's clump modifier pairs points by index, so mixed control counts kink children.
+  // Refuse them until the compiler pairs by arc fraction.
+  const counts=[...new Set(guides.map(g=>g.points.length))];
+  if(counts.length>1)throw Error(`Mixed control counts (${counts.join(', ')}) across locks: the compiler clump pairs by index (AET-64)`);
   const out=JSON.parse(JSON.stringify(base));
   out.presetId=spec.presetId;out.displayName=spec.displayName;
   if(spec.description)out.description=spec.description;
