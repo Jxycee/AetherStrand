@@ -113,11 +113,28 @@ for side in (-1,1):
           "dir":[side*1.0,-0.15,round(0.7-0.5*t,3)],"length":round(A.get('fllen',0.15)*(A.get('flrs',1.15) if side>0 else 1)*(1+0.08*j)*FR(side,i),3),
           "height":[0.01,A.get('flmid',0.03),A.get('fltip',0.04)],"release":0.55,"tipPitch":round(A.get('flp',14)+8*j,1),
           "turn":round(side*8*j,1),"layer":4,"width":[0.04,A.get('flw',0.05),0],"thickness":0.5,"strands":2})
+# mq-17: head-frame flick profiles (authorGuides LockSpec.profile: [s, elevation deg] over the free arc) replace
+# tipPitch. "qprof"/"uprof" give one profile for every crest/under lock; "qprofe"/"uprofe" lower each knot after the
+# first by that many degrees * (2t-1)^2, so the outer locks curl up less; "fprof" is a per-fringe-lock profile list
+# (by fringe index, null keeps tipPitch). "fth" sets fringe thickness; "cw" defaults.curvatureWeight; "bsl" sets
+# lockGuides.blendSameLayer. Omitted = mq-16.
+def prof(l,p,t,edge):
+    l.pop('tipPitch',None)
+    l['profile']=[[k[0],round(k[1]-(edge*(2*t-1)**2 if n else 0),1)] for n,k in enumerate(p)]
+for l in locks:
+    fam,i=l['id'].rsplit('_',1);i=int(i)
+    if fam=='crest' and 'qprof' in A: prof(l,A['qprof'],i/(nq-1),A.get('qprofe',0))
+    if fam=='under' and 'uprof' in A: prof(l,A['uprof'],i/9,A.get('uprofe',0))
+    if fam=='fringe':
+        if 'fprof' in A and A['fprof'][i]: prof(l,A['fprof'][i],0,0)
+        if 'fth' in A: l['thickness']=A['fth']
 keep=[l for l in s['locks'] if l['id'].startswith('crown_')]
 for k,l in enumerate(keep):
     l['height'][2]=A.get('ctip',0.018); l['tipPitch']=round(A.get('cp',15)+A.get('cpj',0)*J[k],1); l['release']=A.get('crel',0.8)
 s['locks']=locks+keep
 if 'ctl' in A: s['defaults']['controls']=A['ctl']
+if 'cw' in A: s['defaults']['curvatureWeight']=A['cw']
+if 'bsl' in A: s['lockGuides']={**s.get('lockGuides',{}),'blendSameLayer':A['bsl']}
 for r in s['rows']:
     if r['idPrefix']=='top':
         r['length']=A.get('tlen',0.25); r['height']=[[0.012,0.03,0.036]]*2; r['tipPitch']=A.get('tp',12); r['release']=0.75
