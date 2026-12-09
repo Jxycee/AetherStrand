@@ -103,11 +103,14 @@ for i in range(7):
       "height":[0.012,r3(A.get('mmid',0.038)*dome(t)*AS(u)),r3(A.get('mtip',0.044)*dome(t)*AS(u))],"release":0.7,"tipPitch":round(A.get('mp',6)+8*pj*j,1),
       "turn":round(sx(A['mturn'])+A.get('mtj',6)*j if 'mturn' in A else 8+6*j,1),"layer":4,"width":W(0.06,A.get('mw',0.085),A.get('mwt',0),A.get('mwhi')),**tipk('mtipk','mtaper'),"thickness":0.6,"strands":2})
 nfl=A.get('nfl',4)
+# mq-15: "flRs" is a per-lock length scale for the right flares (list by flare index) to tuck a single stray wing
+# without thinning the rest of the corner tuft. Omitted = mq-14.
+FR=lambda side,i: A['flRs'][i] if side>0 and 'flRs' in A else 1
 for side in (-1,1):
     for i in range(nfl):
         t=i/max(1,nfl-1);u=0.5+side*(0.19+0.03*t);j=J[(i+(side>0)*5)%13]
         locks.append({"id":f"flare{'L' if side<0 else 'R'}_{i}","zone":"side","root":{"u":round(u,4),"v":round(0.72+0.08*t,4)},
-          "dir":[side*1.0,-0.15,round(0.7-0.5*t,3)],"length":round(A.get('fllen',0.15)*(A.get('flrs',1.15) if side>0 else 1)*(1+0.08*j),3),
+          "dir":[side*1.0,-0.15,round(0.7-0.5*t,3)],"length":round(A.get('fllen',0.15)*(A.get('flrs',1.15) if side>0 else 1)*(1+0.08*j)*FR(side,i),3),
           "height":[0.01,A.get('flmid',0.03),A.get('fltip',0.04)],"release":0.55,"tipPitch":round(A.get('flp',14)+8*j,1),
           "turn":round(side*8*j,1),"layer":4,"width":[0.04,A.get('flw',0.05),0],"thickness":0.5,"strands":2})
 keep=[l for l in s['locks'] if l['id'].startswith('crown_')]
