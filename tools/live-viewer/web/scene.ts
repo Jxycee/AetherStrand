@@ -12,7 +12,7 @@ import { ID_BACKGROUND, idHairMaterial, idHeadMaterial } from './passes/id';
 import { layerHairMaterial, layerHeadMaterial } from './passes/layer';
 import { lookHairMaterial, lookHeadMaterial, type Appearance, type Rig } from './passes/look';
 import type { AtlasInfo } from './passes/shared';
-import { fadePackUniforms, loadFadePack, setFadeMode, setScalpFade, type ScalpFadeInfo } from './passes/scalp';
+import { fadePackUniforms, fitScalpVPerMetre, loadFadePack, setFadeMode, setScalpFade, type ScalpFadeInfo } from './passes/scalp';
 import type { FadeMode } from '../server/fadePack';
 import { silhouetteHairMaterial, silhouetteHeadMaterial, silhouettePaintedMaterial } from './passes/silhouette';
 
@@ -153,6 +153,8 @@ export class ViewerScene {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(blocks.positions as Float32Array, 3));
     g.setAttribute('scalp', new THREE.BufferAttribute(blocks.scalp as Float32Array, 3));
+    this.headScalp = { positions: blocks.positions as Float32Array, scalp: blocks.scalp as Float32Array };
+    this.fitPackV();
     const indices = blocks.indices as Uint32Array;
     g.setIndex(new THREE.BufferAttribute(indices, 1));
     g.setAttribute('normal', new THREE.BufferAttribute(weldedNormals(blocks.positions as Float32Array, indices), 3));
@@ -196,7 +198,14 @@ export class ViewerScene {
     setFadeMode(this.fadeMode, tilingU);
   }
 
-  setHeadUp(up: [number, number, number]) { fadePackUniforms.headUp.value.set(...up).normalize(); }
+  setHeadUp(up: [number, number, number]) { fadePackUniforms.headUp.value.set(...up).normalize(); this.fitPackV(); }
+  private headScalp: { positions: Float32Array; scalp: Float32Array } | null = null;
+  /** Refits the PBR pack's V-per-metre slope whenever the head or its up axis changes. */
+  private fitPackV() {
+    if (!this.headScalp) return;
+    const u = fadePackUniforms.headUp.value;
+    fadePackUniforms.packVPerM.value = fitScalpVPerMetre(this.headScalp.positions, this.headScalp.scalp, [u.x, u.y, u.z]);
+  }
 
   /** Builds the hair geometry from an AESV mesh message; returns the decoded header. */
   setHair(buffer: ArrayBuffer, state: MeshState) {

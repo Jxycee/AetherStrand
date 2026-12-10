@@ -33,10 +33,17 @@ export function lightUniforms(rig: Rig) {
  */
 export const LOOK_AMBIENT = 0.6;
 export const LOOK_DIFFUSE = 0.55;
+/**
+ * ScalpFade paint vs cards (Neon V3 spec 2C). The painted scalp blends its diffuse toward the cards' wrapped diffuse by
+ * the fade weight, and its paint colour is lifted by FADE_LIFT (bare clay untouched), so the card-to-scalp luminance
+ * ratio lands in Unity's 1.0-1.6x band instead of the M3 3-4x step at the hair edge.
+ */
+export const FADE_LIFT = 1.55;
 
 const lightsGlsl = /* glsl */ `
   const float LOOK_AMBIENT = ${LOOK_AMBIENT.toFixed(3)};
   const float LOOK_DIFFUSE = ${LOOK_DIFFUSE.toFixed(3)};
+  const float FADE_LIFT = ${FADE_LIFT.toFixed(3)};
   uniform vec3 lightDir[3];
   uniform vec3 lightColor[3];
   uniform vec3 skyColor;
@@ -122,22 +129,27 @@ export function lookHeadMaterial(rig: Rig, painted = false) {
         vec3 Ng = normalize(cross(dFdx(vP), dFdy(vP))); if (dot(Ng, V) < 0.0) Ng = -Ng;
         vec3 N = normalize(vN); if (dot(N, Ng) < 0.0) N = -N;
         vec3 a = albedo;
-        float specW = 0.0, rough = 1.0;
+        float specW = 0.0, rough = 1.0, fadeW = 0.0, fadeAo = 1.0;
+        vec3 sheen = vec3(0.0);
         ${painted ? `
         if (packOn > 0.5) {
           FadePack f = fadePackSample(vP, N);
-          a = mix(albedo, fadeColor * f.ao, clamp(f.opacity, 0.0, 1.0));
-          N = f.normal; specW = clamp(f.opacity, 0.0, 1.0); rough = f.roughness;
+          fadeW = clamp(f.opacity, 0.0, 1.0); fadeAo = f.ao;
+          N = f.normal; specW = fadeW; rough = f.roughness;
+          // Hair-tinted, AO-damped matte sheen instead of an untinted 0.04 (no grey-blue cast on dark paint).
+          sheen = mix(vec3(0.02), fadeColor * 0.30, 0.75) * fadeAo * 0.45;
         } else {
-          a = mix(albedo, fadeColor, scalpFade());
-        }` : ''}
+          fadeW = scalpFade();
+        }
+        a = mix(albedo, fadeColor * FADE_LIFT * fadeAo, fadeW);` : ''}
         vec3 col = a * hemi(N) * LOOK_AMBIENT;
         float e = 2.0 / max(rough * rough, 1e-3) - 2.0;
         for (int i = 0; i < 3; i++) {
           vec3 L = normalize(lightDir[i]);
           float ndl = max(0.0, dot(N, L));
-          col += a * lightColor[i] * ndl * LOOK_DIFFUSE;
-          if (specW > 0.0) col += lightColor[i] * specW * 0.04 * (e + 2.0) / 8.0 * pow(max(0.0, dot(N, normalize(L + V))), e) * ndl;
+          float wrap = clamp((dot(N, L) + 0.35) / 1.35, 0.0, 1.0);
+          col += a * lightColor[i] * mix(ndl, wrap, fadeW) * LOOK_DIFFUSE;
+          if (specW > 0.0) col += lightColor[i] * sheen * specW * (e + 2.0) / 8.0 * pow(max(0.0, dot(N, normalize(L + V))), e) * ndl;
         }
         gl_FragColor = vec4(col, 1.0);
       }`,

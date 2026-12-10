@@ -28,7 +28,7 @@ Opens on `http://127.0.0.1:5180` (the next free port if 5180 is busy). Localhost
 | `fade` | `0` turns ScalpFade off (look and silhouette passes; the id pass never paints it) |
 | `draft` | `1` quick draft first on every edit, `0` never; unset = auto (on when a full compile takes over 1.5 s) |
 | `fadeMode` | `procedural` (default) or `pbr`: the look pass paints the scalp with the optional PBR Fade Pack |
-| `fadeTile` | PBR Fade Pack U tiling, 1.5–4.0 (default 2.5) |
+| `fadeTile` | PBR Fade Pack U tiling, whole numbers 3–8 (default 6) |
 
 ## Live reload (M2)
 
@@ -59,17 +59,23 @@ ScalpFade paint (numbers in `M3_VERIFICATION.md`). The badge stays: it is an app
 ## PBR Fade Pack (optional, look pass only)
 
 Put `hair_fade_alpha.png`, `hair_fade_normal.png`, `hair_fade_ao.png` and `hair_fade_roughness.png` (linear, seamless
-in U) into the viewer repo's gitignored `work/fade-pack/` (`fadePackDir` in `viewer.local.json` overrides the folder).
+in U and V: the V3 stubble tile) into the viewer repo's gitignored `work/fade-pack/` (`fadePackDir` in `viewer.local.json` overrides the folder).
 They are never committed, bundled or synced. `/api/fade-pack/<file>` serves only those four names; anything else gets
 403. Without them, the "PBR Fade Pack" option is disabled.
 
-In PBR mode the painted scalp samples the maps at `(scalpU * tilingU, mix(0.14, 0.62, progress))`:
+In PBR mode (V3 stubble tile, Neon's `CLAUDE_FADE_V3_SHADER_SPEC`) the painted scalp samples the maps at
+`(scalpU * tilingU, scalpV * tilingU * 0.5)`, repeating in both U and V:
 
-- `progress` is the fade's length progress `sstep(start, full, lengthMm)`.
-- Opacity = pack alpha × AetherStrand's hairline edge weight × on-scalp weight. The ear arch, temple edge and nape taper
-  therefore still come from the scalp fields.
-- The pack AO multiplies the preset's hair colour, the normal map (OpenGL Y+) perturbs the head normal by opacity, and
-  roughness drives a small specular term.
+- `uv` depends on the scalp coordinates only, never on the fade progress, so the tile can't stretch where progress is
+  flat (below the nape line). Whole-number U repeats keep the seam at the back of the head exact.
+- `fadeEnv` = hairline edge × `progress^fadeA.z` × on-scalp, the procedural fade's own envelope. The stubble height
+  breaks it up only between 0 and 1: opacity = `fadeEnv + bell(fadeEnv) * 0.44 * micro(h) + tipPop(h)`, exactly 0 on
+  bare skin and exactly 1 under dense hair.
+- AO (70%) tints the paint, the normal map (OpenGL Y+) perturbs the head normal by opacity × 0.85, and the matte
+  roughness drives a hair-tinted, AO-damped sheen.
+
+In both modes the paint colour is lifted by `FADE_LIFT` and its diffuse blends toward the cards' wrapped diffuse by the
+fade weight (`web/passes/look.ts`), so cards and fade sit in Unity's brightness ratio.
 
 The silhouette and id passes never use the pack, so scorer and ID parity can't drift.
 

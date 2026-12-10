@@ -109,6 +109,7 @@ export const fadePackUniforms = {
   packRough: { value: null as THREE.Texture | null },
   packOn: { value: 0 },        // 1 = PBR Fade Pack, 0 = procedural
   packTilingU: { value: 2.5 },
+  packVPerM: { value: 0 }, // fitted scalp V per metre of height along headUp (fitScalpVPerMetre); 0 = use vScalp.y
   headUp: { value: new THREE.Vector3(0, 1, 0) }, // head anchor up (/api/rig), orients the pack's strands down the head
 };
 
@@ -120,7 +121,7 @@ export async function loadFadePack(base = '/api/fade-pack/'): Promise<boolean> {
     for (const t of [a, n, o, r]) {
       t.colorSpace = THREE.NoColorSpace;
       t.wrapS = THREE.RepeatWrapping;
-      t.wrapT = THREE.ClampToEdgeWrapping;
+      t.wrapT = THREE.RepeatWrapping; // V3 tiles seamlessly in U and V
       t.generateMipmaps = true;
       t.minFilter = THREE.LinearMipmapLinearFilter;
       t.magFilter = THREE.LinearFilter;
@@ -149,6 +150,25 @@ export function setFadeMode(mode: FadeMode, tilingU: number) {
  * U seam at the back of the head would otherwise give a huge du in pixel quads that straddle it); B = N x T, turned to
  * point up the head (image up = denser hair, as the strands grow down).
  */
+/**
+ * Least-squares slope of scalp V against height along `up` (metres), over painted-scalp vertices whose V is inside the
+ * scalp (0.01 < v < 0.4: above the clamp at 0, below the crown where V stops tracking height). 0 when under 50 vertices.
+ */
+export function fitScalpVPerMetre(positions: ArrayLike<number>, scalp: ArrayLike<number>, up: readonly [number, number, number]): number {
+  const l = Math.hypot(up[0], up[1], up[2]) || 1, ux = up[0] / l, uy = up[1] / l, uz = up[2] / l;
+  let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+  for (let i = 0; i < scalp.length / 3; i++) {
+    const v = scalp[i * 3 + 1];
+    if (!(v > 0.01 && v < 0.4)) continue;
+    const h = positions[i * 3] * ux + positions[i * 3 + 1] * uy + positions[i * 3 + 2] * uz;
+    n++; sx += h; sy += v; sxx += h * h; sxy += h * v;
+  }
+  if (n < 50) return 0;
+  const den = n * sxx - sx * sx;
+  const slope = den > 0 ? (n * sxy - sx * sy) / den : 0;
+  return slope > 0 ? slope : 0;
+}
+
 export const fadePackGlsl = /* glsl */ `
   uniform sampler2D packAlpha;
   uniform sampler2D packNormal;
@@ -157,18 +177,42 @@ export const fadePackGlsl = /* glsl */ `
   uniform float packOn;
   uniform float packTilingU;
   uniform vec3 headUp;
+  uniform float packVPerM;
   struct FadePack { float opacity; float ao; float roughness; vec3 normal; };
   float unwrapDu(float du) { return du - floor(du + 0.5); }
+  // V3 seamless U+V stubble tile (Neon CLAUDE_FADE_V3_SHADER_SPEC 2B). uv never depends on the fade progress. V tiles at
+  // half the U rate (Tobin's scalp is about 2:1 around:up), keeping the stubble square.
+  // Deviation from the spec: V is the height along headUp times the fitted slope of scalp V per metre, not vScalp.y.
+  // Tobin's scalp V is clamped to 0 below the scalp region (over half the painted vertices), exactly where the fade's
+  // low-density tail reaches the neck, and a constant V there smears the tile into vertical streaks. The fitted height
+  // gives the same tile density where scalp V is valid and keeps going below it. A head with no usable fit falls back
+  // to vScalp.y. The opacity follows AetherStrand's own fade
+  // envelope exactly at 0 and 1; between them the stubble height breaks it up with a shelf-free bell and tip pop.
   FadePack fadePackSample(vec3 P, vec3 N) {
-    FadePack f; f.opacity = 0.0; f.ao = 1.0; f.roughness = 1.0; f.normal = N;
+    FadePack f; f.opacity = 0.0; f.ao = 1.0; f.roughness = 0.85; f.normal = N;
     float edge, progress, onScalp;
     if (!scalpFadeTerms(edge, progress, onScalp)) return f;
-    vec2 uv = vec2(vScalp.x * packTilingU, mix(0.14, 0.62, progress));
+    float fadeEnv = edge * pow(progress, fadeA.z) * onScalp;
+    if (fadeEnv <= 1e-4) return f;
+
+    float tileV = packTilingU * 0.5;
+    float vCoord = packVPerM > 0.0 ? dot(P, headUp) * packVPerM : vScalp.y;
+    vec2 uv = vec2(vScalp.x * packTilingU, vCoord * tileV);
     float dux = unwrapDu(dFdx(vScalp.x)), duy = unwrapDu(dFdy(vScalp.x));
-    vec2 gx = vec2(dux * packTilingU, dFdx(uv.y)), gy = vec2(duy * packTilingU, dFdy(uv.y));
-    f.opacity = textureGrad(packAlpha, uv, gx, gy).r * edge * onScalp;
-    f.ao = textureGrad(packAo, uv, gx, gy).r;
+    vec2 gx = vec2(dux * packTilingU, dFdx(vCoord) * tileV);
+    vec2 gy = vec2(duy * packTilingU, dFdy(vCoord) * tileV);
+
+    float h = textureGrad(packAlpha, uv, gx, gy).r;
+    float bell = 4.0 * fadeEnv * (1.0 - fadeEnv);
+    float micro = (h - 0.5) * 2.0;
+    float tipPop = smoothstep(0.58, 0.92, h) * smoothstep(0.02, 0.25, fadeEnv) * (1.0 - fadeEnv) * 0.34;
+    f.opacity = clamp(fadeEnv + bell * 0.44 * micro + tipPop, 0.0, 1.0);
+
+    // AO keeps its crevice contrast but is normalised to the V3 tile's mean (0.929, Neon QA), so it no longer darkens the
+    // whole fade by ~5% (that pushed the back view's card-to-fade ratio past Unity's band).
+    f.ao = mix(1.0, textureGrad(packAo, uv, gx, gy).r, 0.70) / mix(1.0, 0.929, 0.70);
     f.roughness = textureGrad(packRough, uv, gx, gy).r;
+
     // dP/du from the screen derivatives (least squares on the two screen axes), made orthogonal to N.
     vec3 dpx = dFdx(P), dpy = dFdy(P);
     float den = dux * dux + duy * duy;
@@ -178,8 +222,8 @@ export const fadePackGlsl = /* glsl */ `
     T = normalize(T);
     vec3 B = cross(N, T);
     if (dot(B, headUp) < 0.0) B = -B;
-    vec3 nt = textureGrad(packNormal, uv, gx, gy).xyz * 2.0 - 1.0; // OpenGL Y+: green points along +v (image up)
-    f.normal = normalize(mix(N, normalize(T * nt.x + B * nt.y + N * nt.z), clamp(f.opacity, 0.0, 1.0)));
+    vec3 nt = textureGrad(packNormal, uv, gx, gy).xyz * 2.0 - 1.0; // OpenGL Y+
+    f.normal = normalize(mix(N, normalize(T * nt.x + B * nt.y + N * nt.z), f.opacity * 0.85));
     return f;
   }
 `;

@@ -89,7 +89,7 @@ export class Panel {
     this.fadeMode = el('select', { id: 'fademode' });
     this.fadeMode.append(el('option', { value: 'procedural' }, 'Procedural'), el('option', { value: 'pbr' }, 'PBR Fade Pack'));
     const tileRow = el('label', { class: 'row', for: 'fadetile' });
-    this.fadeTile = el('input', { type: 'range', id: 'fadetile', min: String(FADE_PACK_TILING.min), max: String(FADE_PACK_TILING.max), step: '0.5', value: String(FADE_PACK_TILING.default) });
+    this.fadeTile = el('input', { type: 'range', id: 'fadetile', min: String(FADE_PACK_TILING.min), max: String(FADE_PACK_TILING.max), step: '1', value: String(FADE_PACK_TILING.default) });
     this.fadeTileOut = el('span', {}, String(FADE_PACK_TILING.default));
     tileRow.append(document.createTextNode('U tiling '), this.fadeTile, this.fadeTileOut);
     const fire = () => h.onFadeMode(this.fadeMode.value as FadeMode, Number(this.fadeTile.value));

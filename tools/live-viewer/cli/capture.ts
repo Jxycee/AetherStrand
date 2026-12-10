@@ -15,7 +15,7 @@
 //
 // Usage (from the viewer worktree root):
 //   node --import tsx tools/live-viewer/cli/capture.ts [--preset <contentRoot-relative path>] [--tag mq17] [--atlas default|<name>]
-//     [--fade-mode procedural|pbr] [--fade-tile 2.5] [--close] [--ab <png>] [--frame cx,cy,cz,sx,sy,sz] [--url http://127.0.0.1:5180]
+//     [--fade-mode procedural|pbr] [--fade-tile 6] [--close] [--ab <png>] [--frame cx,cy,cz,sx,sy,sz] [--url http://127.0.0.1:5180]
 //     [--out work/live-viewer/captures] [--gpu]
 import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';

@@ -2,7 +2,7 @@
 //   ?preset=<contentRoot-relative path>&view=look:front|orbit:yaw=..:pitch=..:dist=..&pass=look&atlas=default&head=1
 //   &frame=cx,cy,cz,sx,sy,sz  look views back off as Unity's V2OutlineCapture.Frame does for these pinned bounds (C5c)
 //   &fade=0  ScalpFade off (look, silhouette)   &draft=1|0  quick draft first (default: on when a full compile is slow)
-//   &fadeMode=procedural|pbr&fadeTile=2.5  look-pass fade source (pbr = the optional PBR Fade Pack in work/fade-pack)
+//   &fadeMode=procedural|pbr&fadeTile=6    look-pass fade source (pbr = the optional PBR Fade Pack in work/fade-pack)
 // Live reload (M2): the server pushes 'aether:live' events over Vite's WebSocket; the tab refetches the mesh and keeps
 // its camera, pass and toggles. A broken preset file shows a toast and the last good mesh stays on screen.
 import { parseView, shotFor, SHEET, unityFrameRadius, unityLookAt, type V3, type ViewSpec } from './camera';
