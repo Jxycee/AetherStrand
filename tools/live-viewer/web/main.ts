@@ -2,14 +2,19 @@
 //   ?preset=<contentRoot-relative path>&view=look:front|orbit:yaw=..:pitch=..:dist=..&pass=look&atlas=default&head=1
 //   &frame=cx,cy,cz,sx,sy,sz  look views back off as Unity's V2OutlineCapture.Frame does for these pinned bounds (C5c)
 //   &fade=0  ScalpFade off (look, silhouette)   &draft=1|0  quick draft first (default: on when a full compile is slow)
+//   &fadeMode=procedural|pbr&fadeTile=2.5  look-pass fade source (pbr = the optional PBR Fade Pack in work/fade-pack)
 // Live reload (M2): the server pushes 'aether:live' events over Vite's WebSocket; the tab refetches the mesh and keeps
 // its camera, pass and toggles. A broken preset file shows a toast and the last good mesh stays on screen.
-import { parseView, shotFor, SHEET, unityFrameRadius, type V3, type ViewSpec } from './camera';
+import { parseView, shotFor, SHEET, unityFrameRadius, unityLookAt, type V3, type ViewSpec } from './camera';
 import { PASSES, ViewerScene, type MeshState, type PassName } from './scene';
 import { Panel } from './ui/panel';
 import type { Rig } from './passes/look';
+import { FADE_PACK_TILING, type FadeMode } from '../server/fadePack';
 
 declare global { interface Window { __aetherReady?: string; __aetherState?: MeshState } }
+
+/** What headless captures (cli/capture.ts) ask the page for, one shot at a time. */
+export interface ShotRequest { view?: string; pass?: PassName; fade?: boolean; fadeMode?: FadeMode; fadeTile?: number; head?: boolean }
 
 const DEFAULT_PRESET = 'unity-plugin/com.aetherstrand.sculptedhair/Presets/V2/undercutLocksV2Preset.json';
 
@@ -36,6 +41,8 @@ async function main() {
     head: params.get('head') !== '0',
     fade: params.get('fade') !== '0',
     draft: params.get('draft') === '1',
+    fadeMode: (params.get('fadeMode') === 'pbr' ? 'pbr' : 'procedural') as FadeMode,
+    fadeTile: Math.min(FADE_PACK_TILING.max, Math.max(FADE_PACK_TILING.min, Number(params.get('fadeTile') ?? FADE_PACK_TILING.default) || FADE_PACK_TILING.default)),
   };
   const draftPinned = params.has('draft'); // the URL decided; auto mode won't flip it
   const size = Number(params.get('w') ?? 0);
@@ -55,6 +62,11 @@ async function main() {
   scene.setPass(state.pass);
   scene.setShowHead(state.head);
   scene.setScalpFadeOn(state.fade);
+  scene.setHeadUp(rig.anchors.up);
+  const fadePack = await getJson<{ available: boolean }>('/api/fade-pack').catch(() => ({ available: false }));
+  if (fadePack.available) await scene.loadFadePack();
+  scene.setFadeMode(state.fadeMode, state.fadeTile);
+  state.fadeMode = scene.fadeMode; // pbr without the pack falls back to procedural
   const badgeDraft = document.getElementById('badge-draft')!;
   const toast = document.getElementById('toast')!;
   const showToast = (text: string | null) => { toast.hidden = !text; toast.textContent = text ?? ''; };
@@ -71,15 +83,19 @@ async function main() {
     if (!state.head) p.set('head', '0');
     if (!state.fade) p.set('fade', '0');
     if (draftPinned || state.draft) p.set('draft', state.draft ? '1' : '0');
+    if (state.fadeMode === 'pbr') { p.set('fadeMode', 'pbr'); p.set('fadeTile', String(state.fadeTile)); }
     if (size) p.set('w', String(size));
     if (frameParam) p.set('frame', frameParam);
     history.replaceState(null, '', '?' + p.toString());
   };
 
+  const shotOf = (s: ViewSpec) => {
+    const shot = shotFor(s, rig.anchors.position, rig.anchors.up);
+    if (frame && s.kind === 'look') shot.radius = unityFrameRadius(shot, { center: [frame[0], frame[1], frame[2]], size: [frame[3], frame[4], frame[5]] });
+    return shot;
+  };
   const draw = () => {
-    const shot = shotFor(spec, rig.anchors.position, rig.anchors.up);
-    if (frame && spec.kind === 'look') shot.radius = unityFrameRadius(shot, { center: [frame[0], frame[1], frame[2]], size: [frame[3], frame[4], frame[5]] });
-    scene.setShot(shot);
+    scene.setShot(shotOf(spec));
     scene.render();
   };
 
@@ -97,9 +113,11 @@ async function main() {
     onAtlas: a => { state.atlas = a; loadAtlas().then(sync); },
     onHead: v => { state.head = v; scene.setShowHead(v); sync(); },
     onScalpFade: v => { state.fade = v; scene.setScalpFadeOn(v); sync(); },
+    onFadeMode: (m, t) => { scene.setFadeMode(m, t); state.fadeMode = scene.fadeMode; state.fadeTile = t; sync(); },
     onDraft: v => { state.draft = v; subscribe(); sync(); },
     onCapture: () => { capture().catch(err => showToast(String(err?.message ?? err))); },
   });
+  panel.setFadePackAvailable(scene.fadePackAvailable);
   const sync = () => { panel.sync(state); writeUrl(); draw(); };
 
   async function loadAtlas() {
@@ -227,6 +245,30 @@ async function main() {
     const r = await fetch(`/api/capture?name=${encodeURIComponent(name)}`, { method: 'POST', body: blob, headers: { 'Content-Type': 'image/png' } });
     return r.json();
   };
+  /** Headless: set view / pass / fade, draw with the full compile, return the PNG data URL (and the camera used). */
+  (window as any).__aetherShot = async (r: ShotRequest) => {
+    await ensureFull();
+    if (r.view) { state.view = r.view; spec = parseView(r.view); }
+    if (r.pass) { state.pass = r.pass; scene.setPass(r.pass); }
+    if (r.fade !== undefined) { state.fade = r.fade; scene.setScalpFadeOn(r.fade); }
+    if (r.head !== undefined) { state.head = r.head; scene.setShowHead(r.head); }
+    if (r.fadeMode) { scene.setFadeMode(r.fadeMode, r.fadeTile ?? state.fadeTile); state.fadeMode = scene.fadeMode; state.fadeTile = r.fadeTile ?? state.fadeTile; }
+    sync();
+    if (r.fadeMode === 'pbr' && scene.fadeMode !== 'pbr') throw new Error('PBR Fade Pack requested but not installed');
+    return { png: snapshot(), camera: shotOf(spec), mode: shown?.mode, version: shown?.version, fadeMode: scene.fadeMode, fadeTile: state.fadeTile, size: canvas.width };
+  };
+  /** Headless: the id legend's per-view camera (column-major worldToClip, as V2LookRender writes it) and card tips. */
+  (window as any).__aetherLegend = (views: string[]) => {
+    const out: Record<string, { worldToClip: number[]; tips: [number, number, number][] }> = {};
+    for (const v of views) {
+      const shot = shotOf(parseView(v));
+      const m = unityLookAt(shot).worldToClip;
+      out[v] = { worldToClip: [0, 1, 2, 3].flatMap(c => [0, 1, 2, 3].map(r => +m[r * 4 + c].toFixed(6))), tips: scene.cardTips(shot, canvas.width) };
+    }
+    return out;
+  };
+  (window as any).__aetherFadePack = () => scene.fadePackAvailable;
+
   async function capture() {
     await ensureFull();
     const a = document.createElement('a');

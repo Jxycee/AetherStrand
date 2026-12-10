@@ -1,4 +1,5 @@
 // Side panel (plain DOM): preset picker, views, pass, atlas, head toggle, and the compile numbers next to CompilerStats.
+import { FADE_PACK_TILING, type FadeMode } from '../../server/fadePack';
 import { PASSES, type MeshState, type PassName } from '../scene';
 
 export interface PanelHandlers {
@@ -8,11 +9,12 @@ export interface PanelHandlers {
   onAtlas(name: string): void;
   onHead(show: boolean): void;
   onScalpFade(on: boolean): void;
+  onFadeMode(mode: FadeMode, tilingU: number): void;
   onDraft(on: boolean): void;
   onCapture(): void;
 }
 
-const VIEWS = ['look:front', 'look:34', 'look:side', 'look:back', 'proof:front', 'proof:34'];
+const VIEWS = ['look:front', 'look:34', 'look:side', 'look:back', 'top', 'under', 'proof:front', 'proof:34'];
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string) {
   const e = document.createElement(tag);
@@ -29,6 +31,9 @@ export class Panel {
   private head: HTMLInputElement;
   private fade: HTMLInputElement;
   private draft: HTMLInputElement;
+  private fadeMode: HTMLSelectElement;
+  private fadeTile: HTMLInputElement;
+  private fadeTileOut: HTMLElement;
   private stats: HTMLElement;
   private status: HTMLElement;
   private viewButtons = new Map<string, HTMLButtonElement>();
@@ -79,6 +84,19 @@ export class Panel {
     fadeRow.append(this.fade, document.createTextNode(' ScalpFade (look, silhouette)'));
     this.root.append(fadeRow);
 
+    // Look pass only: the procedural fade, or the optional PBR Fade Pack (work/fade-pack, disabled when not on disk).
+    this.root.append(el('label', { for: 'fademode' }, 'Fade look (look pass)'));
+    this.fadeMode = el('select', { id: 'fademode' });
+    this.fadeMode.append(el('option', { value: 'procedural' }, 'Procedural'), el('option', { value: 'pbr' }, 'PBR Fade Pack'));
+    const tileRow = el('label', { class: 'row', for: 'fadetile' });
+    this.fadeTile = el('input', { type: 'range', id: 'fadetile', min: String(FADE_PACK_TILING.min), max: String(FADE_PACK_TILING.max), step: '0.5', value: String(FADE_PACK_TILING.default) });
+    this.fadeTileOut = el('span', {}, String(FADE_PACK_TILING.default));
+    tileRow.append(document.createTextNode('U tiling '), this.fadeTile, this.fadeTileOut);
+    const fire = () => h.onFadeMode(this.fadeMode.value as FadeMode, Number(this.fadeTile.value));
+    this.fadeMode.onchange = fire;
+    this.fadeTile.oninput = fire;
+    this.root.append(this.fadeMode, tileRow);
+
     const draftRow = el('label', { class: 'row' });
     this.draft = el('input', { type: 'checkbox', id: 'draft' });
     this.draft.onchange = () => h.onDraft(this.draft.checked);
@@ -95,7 +113,18 @@ export class Panel {
     parent.append(this.root);
   }
 
-  sync(s: { preset: string; view: string; pass: PassName; atlas: string; head: boolean; fade: boolean; draft: boolean }) {
+  /** Disables the PBR option when /api/fade-pack reports the maps missing. */
+  setFadePackAvailable(ok: boolean) {
+    const opt = this.fadeMode.querySelector('option[value="pbr"]') as HTMLOptionElement;
+    opt.disabled = !ok;
+    opt.textContent = ok ? 'PBR Fade Pack' : 'PBR Fade Pack (not installed)';
+  }
+
+  sync(s: { preset: string; view: string; pass: PassName; atlas: string; head: boolean; fade: boolean; draft: boolean; fadeMode: FadeMode; fadeTile: number }) {
+    this.fadeMode.value = s.fadeMode;
+    this.fadeTile.value = String(s.fadeTile);
+    this.fadeTileOut.textContent = s.fadeTile.toFixed(1);
+    this.fadeTile.disabled = s.fadeMode !== 'pbr';
     this.preset.value = s.preset;
     this.pass.value = s.pass;
     this.atlas.value = s.atlas;

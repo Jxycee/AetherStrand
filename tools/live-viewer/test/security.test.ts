@@ -2,11 +2,13 @@
 // binds 127.0.0.1 only. Includes the HTTP-level 403 check through the real request handler.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { loadConfig } from '../server/config';
 import { createApi, listPresets } from '../server/plugin';
 import { createGuard, Forbidden, globToRegExp } from '../server/security';
+import { FADE_PACK_FILES } from '../server/fadePack';
 import { config, root } from './helpers';
 
 const guard = createGuard(root, config.blockedPaths);
@@ -96,4 +98,22 @@ test('capture route: POST only, PNG bytes only, safe names only, writes only int
   const saved = JSON.parse(ok.text).saved as string;
   assert.equal(path.dirname(saved), captureDir);
   fs.rmSync(saved);
+});
+
+test('fade pack route: fixed allowlist of four maps, everything else 403, absent pack is a clean 404 / available false', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aether-fadepack-'));
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16)]);
+  try {
+    const empty = createApi({ ...config, fadePackDir: dir });
+    assert.deepEqual(JSON.parse((await call(empty, '/api/fade-pack')).body), { available: false, files: [] });
+    assert.equal((await call(empty, '/api/fade-pack/hair_fade_alpha.png')).status, 404);
+    for (const f of FADE_PACK_FILES) fs.writeFileSync(path.join(dir, f), png);
+    fs.writeFileSync(path.join(dir, 'hair_fade_albedo.png'), png);
+    const api = createApi({ ...config, fadePackDir: dir });
+    assert.equal(JSON.parse((await call(api, '/api/fade-pack')).body).available, true);
+    for (const f of FADE_PACK_FILES) assert.equal((await call(api, `/api/fade-pack/${f}`)).status, 200, f);
+    for (const bad of ['hair_fade_albedo.png', 'hair_fade_rgba.png', '..%2F..%2Fpackage.json', '%2E%2E%5Cx.png', 'sub%2Fhair_fade_alpha.png',
+      'HAIR_FADE_ALPHA.PNG', 'x_ref_sheet.png', ''])
+      assert.equal((await call(api, `/api/fade-pack/${bad}`)).status, 403, bad);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

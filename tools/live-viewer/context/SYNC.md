@@ -26,6 +26,14 @@ The pack output sits in the Claude session folder because the Drive upload tool 
    turning `<issue … label="AET-n" … />` tags into plain `AET-n`.
 2. **Build.** `node --import tsx tools/live-viewer/context/buildPack.ts` (optional `--preset <path> --tag <tag>`;
    for a lasting change, edit `pack.config.json` instead).
+   * **Live viewer renders (slots 44–48).** Run `node --import tsx tools/live-viewer/cli/capture.ts` first (full compile
+     only). It writes `44-lv-6view.png`, `45-lv-idsheet4.png`, `46-lv-silhouette-light.png`, `47-lv-ab-diff.png` and
+     `48-lv-manifest.json` into the viewer repo's `work/live-viewer/captures/`. `buildPack.ts` picks them up under the
+     same names (`liveRenders` in `pack.config.json`) and skips any that are missing.
+   * **Fast look-dev loop: `--renders-only`.** Rebuilds only `00-README-START-HERE.md`, `02-state.json`, `03`/`04` and
+     the renders `40`–`48`. Every other file (the plan copy and the static sources `10`–`37`) is carried over from the
+     previous `pack-manifest.json` without being read or hashed. It needs a previous full build and refuses to run
+     without one. Steps 3–6 are unchanged.
 3. **Plan.** `node --import tsx tools/live-viewer/context/driveState.ts plan` prints the actions, in order:
    * `remove`: trash `trashFileId`, then `driveState.ts forget <name>`.
    * `replace`: trash `trashFileId` **first**, then upload, then `record`.
@@ -45,7 +53,21 @@ The pack output sits in the Claude session folder because the Drive upload tool 
 Jaycee asks. Neon may automate steps 1–6, for example through a Drive API client with Jaycee's approval, but must keep
 the trash-first, single-name rule and the `verify` gate.
 
+## What `02-state.json` holds
+
+* `contentRoot`: branch, short HEAD, `dirtyTracked` (edits to tracked files only), and `untrackedFiles` (sorted, at most
+  50) with `untrackedCount`. A stray untracked preview PNG no longer reads as a code change, and a loose file under
+  `Textures/` shows up by name.
+* `compile`: counts, `CompilerStats`, and the largest Bishop step over all cards.
+* `guides[]`: every guide with zone, layer, length and card count. Authored guides also carry `tipElevDeg`,
+  `maxBishopDeg` (own card) and `maxBishopDegWithChildren`, plus `rootWorld`/`tipWorld` (Unity world, metres,
+  4 decimals). `telemetryNotes` defines each field.
+* `familyBounds`: the world-space box of every card vertex per id-legend family (`min`, `max`, `extent`, `cards`).
+* The compile runs through the viewer's `contract.ts` + `prepareWithFrames`, which is byte-equal to the frozen scorer's
+  `prepareHair` (`contract.test.ts`). No timestamps or timings, so an unchanged preset gives unchanged bytes.
+
 ## Never in this folder
 
-Reference photos (`work/refs/**`), held-out shag sheets, any `*_ref_sheet.png`, or the photo half of
-`undercut-fade_views.png`. `buildPack.ts` refuses these paths, and every PNG must come from a render folder.
+Reference photos (`work/refs/**`), held-out shag sheets, any `*_ref_sheet.png`, the photo half of
+`undercut-fade_views.png`, or the PBR Fade Pack maps (`work/fade-pack/`). `buildPack.ts` refuses blocked paths, every PNG
+must come from a render folder or the live viewer's captures folder, and live slots must be the fixed names 44–48.

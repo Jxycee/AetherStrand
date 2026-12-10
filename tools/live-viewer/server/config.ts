@@ -23,6 +23,12 @@ export interface ViewerConfig {
   blockedPaths: string[];
   /** Quick draft before each full compile (plan §6.3): auto = when the last full compile took over 1.5 s. */
   progressive: 'auto' | 'always' | 'off';
+  /** Absolute folder of the optional PBR Fade Pack maps (gitignored, never committed or synced). */
+  fadePackDir: string;
+  /** Optional absolute path of a playwright-core package folder (reused from another checkout; see README). */
+  playwrightCore: string | null;
+  /** Python with Pillow + numpy for the unchanged diagnostics scripts (id_overlay.py, silhouette_sheet.py). */
+  python?: string;
 }
 
 function readJson(file: string): Record<string, unknown> {
@@ -41,6 +47,8 @@ export function loadConfig(dir = viewerDir): ViewerConfig {
   // An explicit "atlas": null in the local file means "use the committed default".
   if (!merged.atlas) merged.atlas = base.atlas;
   if (!['auto', 'always', 'off'].includes(merged.progressive)) merged.progressive = 'auto';
+  merged.fadePackDir = path.resolve(merged.fadePackDir ?? path.join(viewerRepoRoot, 'work', 'fade-pack'));
+  merged.playwrightCore = merged.playwrightCore ?? null;
   merged.lan = false; // Bound to localhost only (plan §15 #5); there is no LAN switch.
   merged.host = '127.0.0.1';
   return merged as ViewerConfig;

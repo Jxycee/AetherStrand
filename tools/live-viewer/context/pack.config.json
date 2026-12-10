@@ -7,25 +7,126 @@
     "params": "tools/guide-authoring/layouts/gen/messy-quiff-mq17-params.json"
   },
   "renders": [
-    { "path": "docs/previews/v2-slice2/guide-fit/messy-quiff/{tag}_4view.png", "as": "40-render-4view.png", "what": "Latest Unity look sheet: front, 3/4, side, back" },
-    { "path": "docs/previews/v2-slice2/guide-fit/messy-quiff/{tag}_close.png", "as": "41-render-close.png", "what": "Latest Unity face close-up (front, 3/4)" },
-    { "path": "docs/previews/v2-slice2/guide-fit/messy-quiff/{tag}_silhouette_light.png", "as": "42-render-silhouette-light.png", "what": "Light-background silhouette crop (front, side)" },
-    { "path": "docs/previews/v2-slice2/guide-fit/messy-quiff/{tag}_idsheet4.png", "as": "43-render-idsheet4.png", "what": "ID sheet: family colours and guide tip labels, 4 views" }
+    {
+      "path": "docs/previews/v2-slice2/guide-fit/messy-quiff/{tag}_4view.png",
+      "as": "40-render-4view.png",
+      "what": "Latest Unity look sheet: front, 3/4, side, back"
+    },
+    {
+      "path": "docs/previews/v2-slice2/guide-fit/messy-quiff/{tag}_close.png",
+      "as": "41-render-close.png",
+      "what": "Latest Unity face close-up (front, 3/4)"
+    },
+    {
+      "path": "docs/previews/v2-slice2/guide-fit/messy-quiff/{tag}_silhouette_light.png",
+      "as": "42-render-silhouette-light.png",
+      "what": "Light-background silhouette crop (front, side)"
+    },
+    {
+      "path": "docs/previews/v2-slice2/guide-fit/messy-quiff/{tag}_idsheet4.png",
+      "as": "43-render-idsheet4.png",
+      "what": "ID sheet: family colours and guide tip labels, 4 views"
+    }
+  ],
+  "liveRenders": [
+    {
+      "path": "44-lv-6view.png",
+      "as": "44-lv-6view.png",
+      "what": "Live viewer look sheet (approx look, not URP): front, 3/4, side, back, top, under; full compile"
+    },
+    {
+      "path": "45-lv-idsheet4.png",
+      "as": "45-lv-idsheet4.png",
+      "what": "Live viewer ID sheet: family colours and guide tip labels, 4 views (id_overlay.py sheet4, unchanged)"
+    },
+    {
+      "path": "46-lv-silhouette-light.png",
+      "as": "46-lv-silhouette-light.png",
+      "what": "Live viewer light-background silhouette crop, front and side (silhouette_sheet.py, unchanged)"
+    },
+    {
+      "path": "47-lv-ab-diff.png",
+      "as": "47-lv-ab-diff.png",
+      "what": "Live viewer A/B: this 6-view sheet against the previous capture (or a named baseline), with a difference panel"
+    },
+    {
+      "path": "48-lv-manifest.json",
+      "as": "48-lv-manifest.json",
+      "what": "Live viewer capture manifest: preset path and sha256, contentRoot HEAD, cameras, mode full, atlas, fade mode, viewer commit"
+    }
   ],
   "sources": [
-    { "path": "CLAUDE.md", "root": "start", "as": "10-project-rules-CLAUDE.md", "what": "Project rules every agent follows" },
-    { "path": "tools/v2-diagnostics/GUIDE_AUTHORING.md", "as": "20-guide-authoring-spec.md", "what": "Guide layout spec" },
-    { "path": "tools/v2-diagnostics/ID_PASS.md", "as": "21-id-pass.md", "what": "How the ID debug pass encodes cards and families" },
-    { "path": "tools/guide-authoring/layouts/gen/messy-quiff-gen.py", "as": "22-generator-messy-quiff-gen.py", "what": "Layout generator (stage 1): params JSON to layout JSON" },
-    { "path": "tools/guide-authoring/authorGuides.ts", "as": "23-generator-authorGuides.ts", "what": "Guide authoring tool (stage 2): layout JSON to preset" },
-    { "path": "src/v2/lockGuides.ts", "as": "30-src-v2-lockGuides.ts", "what": "Lock guide format, children, hairline rows" },
-    { "path": "src/v2/meshSchema.ts", "as": "31-src-v2-meshSchema.ts", "what": "Compiled mesh channels and card layers" },
-    { "path": "src/v2/cardAtlas.ts", "as": "32-src-v2-cardAtlas.ts", "what": "Card alpha atlas layout" },
-    { "path": "src/v2/universalCompiler.ts", "as": "33-src-v2-universalCompiler.ts", "what": "The V2 hair compiler (TS side of the TS/C# pair)" },
-    { "path": "tools/scorer/raster.ts", "as": "34-scorer-raster.ts", "what": "Frozen scorer: fit to Tobin, push-out, raster (read-only)" },
-    { "path": "tools/scorer/head.ts", "as": "35-scorer-head.ts", "what": "Frozen scorer: head fit and surface queries (read-only)" },
-    { "path": "tools/parity/V2LookRender.cs", "as": "36-unity-V2LookRender.cs", "what": "Unity look-shot renderer: cameras, rig, ID pass" },
-    { "path": "tools/parity/V2OutlineCapture.cs", "as": "37-unity-V2OutlineCapture.cs", "what": "Unity outline capture and auto-framing" }
+    {
+      "path": "CLAUDE.md",
+      "root": "start",
+      "as": "10-project-rules-CLAUDE.md",
+      "what": "Project rules every agent follows"
+    },
+    {
+      "path": "tools/v2-diagnostics/GUIDE_AUTHORING.md",
+      "as": "20-guide-authoring-spec.md",
+      "what": "Guide layout spec"
+    },
+    {
+      "path": "tools/v2-diagnostics/ID_PASS.md",
+      "as": "21-id-pass.md",
+      "what": "How the ID debug pass encodes cards and families"
+    },
+    {
+      "path": "tools/guide-authoring/layouts/gen/messy-quiff-gen.py",
+      "as": "22-generator-messy-quiff-gen.py",
+      "what": "Layout generator (stage 1): params JSON to layout JSON"
+    },
+    {
+      "path": "tools/guide-authoring/authorGuides.ts",
+      "as": "23-generator-authorGuides.ts",
+      "what": "Guide authoring tool (stage 2): layout JSON to preset"
+    },
+    {
+      "path": "src/v2/lockGuides.ts",
+      "as": "30-src-v2-lockGuides.ts",
+      "what": "Lock guide format, children, hairline rows"
+    },
+    {
+      "path": "src/v2/meshSchema.ts",
+      "as": "31-src-v2-meshSchema.ts",
+      "what": "Compiled mesh channels and card layers"
+    },
+    {
+      "path": "src/v2/cardAtlas.ts",
+      "as": "32-src-v2-cardAtlas.ts",
+      "what": "Card alpha atlas layout"
+    },
+    {
+      "path": "src/v2/universalCompiler.ts",
+      "as": "33-src-v2-universalCompiler.ts",
+      "what": "The V2 hair compiler (TS side of the TS/C# pair)"
+    },
+    {
+      "path": "tools/scorer/raster.ts",
+      "as": "34-scorer-raster.ts",
+      "what": "Frozen scorer: fit to Tobin, push-out, raster (read-only)"
+    },
+    {
+      "path": "tools/scorer/head.ts",
+      "as": "35-scorer-head.ts",
+      "what": "Frozen scorer: head fit and surface queries (read-only)"
+    },
+    {
+      "path": "tools/parity/V2LookRender.cs",
+      "as": "36-unity-V2LookRender.cs",
+      "what": "Unity look-shot renderer: cameras, rig, ID pass"
+    },
+    {
+      "path": "tools/parity/V2OutlineCapture.cs",
+      "as": "37-unity-V2OutlineCapture.cs",
+      "what": "Unity outline capture and auto-framing"
+    }
   ],
-  "blocked": ["work/refs/**", "work/scorer/private-held-out/**", "**/*_ref_sheet.png", "tools/hair-blocks/refs/undercut-fade_views.png"]
+  "blocked": [
+    "work/refs/**",
+    "work/scorer/private-held-out/**",
+    "**/*_ref_sheet.png",
+    "tools/hair-blocks/refs/undercut-fade_views.png"
+  ]
 }

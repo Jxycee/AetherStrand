@@ -42,7 +42,25 @@ test('named views use the V2LookRender sheet and proof cameras', () => {
   assert.ok(dist(p.target, headTarget(pos, up, 0.06)) < 1e-12);
   const o = parseView('orbit:yaw=-120:pitch=-30:dist=0.9');
   assert.deepEqual(o, { kind: 'orbit', yawDeg: -120, pitchDeg: -30, radius: 0.9 });
-  assert.throws(() => parseView('look:top'));
+  assert.throws(() => parseView('look:nowhere'));
+});
+
+test('top and under (plan §7.2): pitch +-89.9 at the sheet radius, under aims lower, both still a valid camera', () => {
+  const pos: V3 = [0, 1.721, -0.0119], up: V3 = [0, 0.99255, -0.12187];
+  const top = shotFor(parseView('top'), pos, up), under = shotFor(parseView('under'), pos, up);
+  assert.deepEqual(parseView('look:top'), parseView('top'));
+  assert.equal(top.pitchDeg, 89.9); assert.equal(under.pitchDeg, -89.9);
+  assert.equal(top.radius, 0.68); assert.equal(under.radius, 0.68);
+  assert.ok(dist(top.target, headTarget(pos, up, 0.08)) < 1e-12);
+  assert.ok(under.target[1] < top.target[1] - 0.1, 'under looks up from the jaw line, below the sheet target');
+  for (const s of [top, under]) {
+    const { position, worldToClip } = unityLookAt(s);
+    assert.ok(Math.abs(Math.abs(position[1] - s.target[1]) - 0.68) < 1e-3, 'camera straight above / below the target');
+    assert.ok(worldToClip.every(Number.isFinite));
+    // The target projects to the image centre.
+    const t = s.target, m = worldToClip, w = m[12] * t[0] + m[13] * t[1] + m[14] * t[2] + m[15];
+    assert.ok(w > 0 && Math.abs((m[0] * t[0] + m[1] * t[1] + m[2] * t[2] + m[3]) / w) < 1e-9 && Math.abs((m[4] * t[0] + m[5] * t[1] + m[6] * t[2] + m[7]) / w) < 1e-9);
+  }
 });
 
 test('unityFrameRadius keeps fitting hair at 0.68 m and backs off for big bounds', () => {

@@ -12,7 +12,8 @@ import { ID_BACKGROUND, idHairMaterial, idHeadMaterial } from './passes/id';
 import { layerHairMaterial, layerHeadMaterial } from './passes/layer';
 import { lookHairMaterial, lookHeadMaterial, type Appearance, type Rig } from './passes/look';
 import type { AtlasInfo } from './passes/shared';
-import { setScalpFade, type ScalpFadeInfo } from './passes/scalp';
+import { fadePackUniforms, loadFadePack, setFadeMode, setScalpFade, type ScalpFadeInfo } from './passes/scalp';
+import type { FadeMode } from '../server/fadePack';
 import { silhouetteHairMaterial, silhouetteHeadMaterial, silhouettePaintedMaterial } from './passes/silhouette';
 
 export const PASSES = ['look', 'id', 'family', 'layer', 'silhouette'] as const;
@@ -109,6 +110,10 @@ export class ViewerScene {
   /** ScalpFade on Tobin's scalp (look and silhouette passes; the id pass keeps a black occluder). */
   scalpFade = true;
   lookBg = '#e8e2d8';
+  /** ScalpFade source in the look pass: procedural (fieldPaint) or the optional PBR Fade Pack. Silhouette and id never change. */
+  fadeMode: FadeMode = 'procedural';
+  fadeTilingU = 2.5;
+  fadePackAvailable = false;
 
   constructor(readonly canvas: HTMLCanvasElement, private rig: Rig) {
     // No canvas MSAA: the flat passes must write exact colours. The look pass gets 4x MSAA through the composer target.
@@ -178,6 +183,21 @@ export class ViewerScene {
     }
   }
 
+  /** Loads the PBR Fade Pack maps once; false when the pack isn't on disk (the toggle stays disabled). */
+  async loadFadePack() {
+    this.fadePackAvailable = await loadFadePack();
+    this.setFadeMode(this.fadeMode, this.fadeTilingU);
+    return this.fadePackAvailable;
+  }
+
+  setFadeMode(mode: FadeMode, tilingU: number) {
+    this.fadeMode = mode === 'pbr' && this.fadePackAvailable ? 'pbr' : 'procedural';
+    this.fadeTilingU = tilingU;
+    setFadeMode(this.fadeMode, tilingU);
+  }
+
+  setHeadUp(up: [number, number, number]) { fadePackUniforms.headUp.value.set(...up).normalize(); }
+
   /** Builds the hair geometry from an AESV mesh message; returns the decoded header. */
   setHair(buffer: ArrayBuffer, state: MeshState) {
     const { header, blocks } = decodeMessage<Record<string, unknown>>(buffer);
@@ -236,6 +256,37 @@ export class ViewerScene {
   }
 
   setShowHead(v: boolean) { this.showHead = v; this.applyPass(); }
+
+  /**
+   * Every card's tip projected for a camera, as V2LookRender's id legend writes it: tip = centre of the card's vertices
+   * with the largest uv0.y; [x, y, z] with x, y in png pixels (y down: size - 1 - screen y) and z the distance in front
+   * of the camera (Unity's WorldToScreenPoint).
+   */
+  cardTips(p: ShotParams, size: number): [number, number, number][] {
+    if (!this.hairMesh) return [];
+    const g = this.hairMesh.geometry;
+    const pos = g.getAttribute('position').array as Float32Array, uv0 = g.getAttribute('uv0v').array as Float32Array;
+    const card = g.getAttribute('cardIndex').array as Float32Array;
+    const n = pos.length / 3;
+    const { view, worldToClip: m } = unityLookAt(p);
+    const tips: [number, number, number][] = [];
+    for (let start = 0; start < n;) {
+      let end = start + 1;
+      while (end < n && card[end] === card[start]) end++;
+      let vmax = -Infinity;
+      for (let v = start; v < end; v++) vmax = Math.max(vmax, uv0[v * 4 + 1]);
+      let x = 0, y = 0, z = 0, k = 0;
+      for (let v = start; v < end; v++) if (uv0[v * 4 + 1] >= vmax - 1e-4) { x += pos[v * 3]; y += pos[v * 3 + 1]; z += pos[v * 3 + 2]; k++; }
+      x /= k; y /= k; z /= k;
+      const w = m[12] * x + m[13] * y + m[14] * z + m[15];
+      const sx = ((m[0] * x + m[1] * y + m[2] * z + m[3]) / w * 0.5 + 0.5) * size;
+      const sy = ((m[4] * x + m[5] * y + m[6] * z + m[7]) / w * 0.5 + 0.5) * size;
+      const depth = -(view[8] * x + view[9] * y + view[10] * z + view[11]); // Unity view space looks down -z
+      tips.push([+sx.toFixed(3), +(size - 1 - sy).toFixed(3), +depth.toFixed(3)]);
+      start = end;
+    }
+    return tips;
+  }
 
   /** Sets the camera from Unity matrices; three's own camera maths is bypassed. */
   setShot(p: ShotParams) {

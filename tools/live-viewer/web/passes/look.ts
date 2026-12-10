@@ -2,7 +2,7 @@
 // form. It is NOT Unity's V2 hair shader; style approval stays with Unity renders. Output is linear HDR; the renderer's
 // output pass applies ACES filmic (exposure 1.16) and sRGB, as the web rig does.
 import * as THREE from 'three';
-import { scalpFadeGlsl, scalpUniforms } from './scalp';
+import { fadePackGlsl, fadePackUniforms, scalpFadeGlsl, scalpUniforms } from './scalp';
 import { alphaTestGlsl, atlasUniforms, hairVertexBody, hairVertexHead, type AtlasInfo } from './shared';
 
 export interface Rig {
@@ -26,7 +26,17 @@ export function lightUniforms(rig: Rig) {
   };
 }
 
+/**
+ * One lighting scale for everything the look pass draws: ambient (hemisphere) and direct diffuse weights shared by the
+ * hair cards and the clay head, so the cards and the ScalpFade paint (the same base colour on the scalp) read as the same
+ * brown. Before M3 the hair used unscaled ambient and wrap diffuse (1.0) against the clay's 0.6 / 0.55.
+ */
+export const LOOK_AMBIENT = 0.6;
+export const LOOK_DIFFUSE = 0.55;
+
 const lightsGlsl = /* glsl */ `
+  const float LOOK_AMBIENT = ${LOOK_AMBIENT.toFixed(3)};
+  const float LOOK_DIFFUSE = ${LOOK_DIFFUSE.toFixed(3)};
   uniform vec3 lightDir[3];
   uniform vec3 lightColor[3];
   uniform vec3 skyColor;
@@ -70,7 +80,7 @@ export function lookHairMaterial(atlas: AtlasInfo, rig: Rig, ap: Appearance, hea
         float rootShade = mix(0.5, 1.0, smoothstep(0.0, 0.45, tip));
         vec3 albedo = baseColor * rootShade * mix(1.0, 1.2, tip);
         float directAo = mix(0.55, 1.0, ao);
-        vec3 col = albedo * hemi(N) * ao;
+        vec3 col = albedo * hemi(N) * ao * LOOK_AMBIENT;
         for (int i = 0; i < 3; i++) {
           vec3 L = normalize(lightDir[i]);
           float shadow = clamp(vUv1.z + dot(vUv3.xyz, L), 0.0, 1.0);
@@ -78,8 +88,10 @@ export function lookHairMaterial(atlas: AtlasInfo, rig: Rig, ap: Appearance, hea
           vec3 H = normalize(L + V);
           float s1 = kajiya(normalize(T + Nd * 0.08), H, 90.0);
           float s2 = kajiya(normalize(T - Nd * 0.12), H, 18.0);
-          vec3 spec = highlightColor * s1 * (0.55 + ringWeight) + secondaryColor * s2 * 0.35;
-          col += lightColor[i] * shadow * directAo * (albedo * wrap + spec * rootShade * max(0.0, dot(Nd, L) + 0.2));
+          // Secondary (root-ward, broad) lobe tinted by the albedo, as Unity's AS_HairKKApprox does
+          // (spec2 * albedo * specColor2): on dark hair the broad lobe stays dark instead of lifting the whole card.
+          vec3 spec = highlightColor * s1 * (0.55 + ringWeight) + secondaryColor * albedo * s2;
+          col += lightColor[i] * shadow * directAo * (albedo * wrap * LOOK_DIFFUSE + spec * rootShade * max(0.0, dot(Nd, L) + 0.2));
         }
         gl_FragColor = vec4(col, 1.0);
       }`,
@@ -91,15 +103,18 @@ export function lookHairMaterial(atlas: AtlasInfo, rig: Rig, ap: Appearance, hea
 /**
  * Clay head and body under the same rig. With painted = true (the ScalpFade submeshes) the clay blends toward the
  * preset's base hair colour by the fade weight, lit the same way. Double-sided.
+ * PBR Fade Pack mode (packOn, painted only): the blend weight is the pack's alpha times AetherStrand's edge and on-scalp
+ * weights, the hair colour is multiplied by the pack AO, the normal is perturbed by the pack normal map, and a small
+ * roughness-driven specular (dielectric F0 0.04, normalised Blinn-Phong) is added under the fade.
  */
 export function lookHeadMaterial(rig: Rig, painted = false) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...lightUniforms(rig), albedo: { value: new THREE.Color('#b8a898') }, ...(painted ? { ...scalpUniforms, fadeOn: { value: 1 } } : {}) },
+    uniforms: { ...lightUniforms(rig), albedo: { value: new THREE.Color('#b8a898') }, ...(painted ? { ...scalpUniforms, ...fadePackUniforms, fadeOn: { value: 1 } } : {}) },
     vertexShader: `varying vec3 vN; varying vec3 vP; ${painted ? 'attribute vec3 scalp; varying vec3 vScalp;' : ''}
       void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vP = wp.xyz; vN = normalize(mat3(modelMatrix) * normal);
         ${painted ? 'vScalp = scalp;' : ''}
         gl_Position = projectionMatrix * viewMatrix * wp; }`,
-    fragmentShader: `varying vec3 vN; varying vec3 vP; uniform vec3 albedo; ${lightsGlsl} ${painted ? scalpFadeGlsl : ''}
+    fragmentShader: `varying vec3 vN; varying vec3 vP; uniform vec3 albedo; ${lightsGlsl} ${painted ? scalpFadeGlsl + fadePackGlsl : ''}
       void main() {
         // Side from the screen: the triangle's own normal, turned toward the eye, says whether we see the outside
         // (keep the smooth outward normal) or the inside (flip it). Grazing silhouette pixels no longer flip.
@@ -107,9 +122,23 @@ export function lookHeadMaterial(rig: Rig, painted = false) {
         vec3 Ng = normalize(cross(dFdx(vP), dFdy(vP))); if (dot(Ng, V) < 0.0) Ng = -Ng;
         vec3 N = normalize(vN); if (dot(N, Ng) < 0.0) N = -N;
         vec3 a = albedo;
-        ${painted ? 'a = mix(albedo, fadeColor, scalpFade());' : ''}
-        vec3 col = a * hemi(N) * 0.6;
-        for (int i = 0; i < 3; i++) col += a * lightColor[i] * max(0.0, dot(N, normalize(lightDir[i]))) * 0.55;
+        float specW = 0.0, rough = 1.0;
+        ${painted ? `
+        if (packOn > 0.5) {
+          FadePack f = fadePackSample(vP, N);
+          a = mix(albedo, fadeColor * f.ao, clamp(f.opacity, 0.0, 1.0));
+          N = f.normal; specW = clamp(f.opacity, 0.0, 1.0); rough = f.roughness;
+        } else {
+          a = mix(albedo, fadeColor, scalpFade());
+        }` : ''}
+        vec3 col = a * hemi(N) * LOOK_AMBIENT;
+        float e = 2.0 / max(rough * rough, 1e-3) - 2.0;
+        for (int i = 0; i < 3; i++) {
+          vec3 L = normalize(lightDir[i]);
+          float ndl = max(0.0, dot(N, L));
+          col += a * lightColor[i] * ndl * LOOK_DIFFUSE;
+          if (specW > 0.0) col += lightColor[i] * specW * 0.04 * (e + 2.0) / 8.0 * pow(max(0.0, dot(N, normalize(L + V))), e) * ndl;
+        }
         gl_FragColor = vec4(col, 1.0);
       }`,
     side: THREE.DoubleSide,

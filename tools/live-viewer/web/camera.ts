@@ -79,6 +79,12 @@ export function headTarget(headPos: V3, headUp: V3, up: number): V3 {
 export const SHEET = { radius: 0.68, up: 0.08, pitch: 8, fov: 33 } as const;
 export const PROOF = { radius: 0.408, up: 0.06, pitch: 8, fov: 33 } as const;
 export const NAMED_YAWS: Record<string, number> = { front: 0, '34': 35, side: 90, back: 180 };
+/**
+ * Plan §7.2: top = pitch +89.9 from the sheet target (crown whorl), under = pitch -89.9 with the target lowered toward
+ * the jaw line (nape and undersides). Both at the sheet radius and fov; yaw 0 keeps the face toward the image bottom/top.
+ * From straight below, Tobin's neck and jaw hide the hair, so review sheets draw under with Tobin hidden (cli/capture.ts).
+ */
+export const POLE_VIEWS: Record<string, { pitchDeg: number; up: number }> = { top: { pitchDeg: 89.9, up: SHEET.up }, under: { pitchDeg: -89.9, up: -0.04 } };
 
 /** Unity's V2OutlineCapture.Frame: back off along the same line until the bounds' corners fit the viewport with a 5% margin. */
 export function unityFrameRadius(p: ShotParams, bounds: { center: V3; size: V3 }): number {
@@ -118,11 +124,13 @@ export function cameraPositionFromWorldToClip(m: Mat4, fovDeg = 33, aspect = 1):
 }
 
 export type ViewSpec =
-  | { kind: 'look' | 'proof'; name: string; yawDeg: number }
+  | { kind: 'look' | 'proof'; name: string; yawDeg: number; pitchDeg?: number; up?: number }
   | { kind: 'orbit'; yawDeg: number; pitchDeg: number; radius: number };
 
-/** Parses view names: look:front|34|side|back, proof:front|34, orbit:yaw=..:pitch=..:dist=.. */
+/** Parses view names: look:front|34|side|back, top, under (also look:top, look:under), proof:front|34, orbit:yaw=..:pitch=..:dist=.. */
 export function parseView(s: string): ViewSpec {
+  const pole = POLE_VIEWS[s] ?? (s.startsWith('look:') ? POLE_VIEWS[s.slice(5)] : undefined);
+  if (pole) return { kind: 'look', name: s.replace(/^look:/, ''), yawDeg: 0, pitchDeg: pole.pitchDeg, up: pole.up };
   const [kind, rest = 'front'] = s.split(':', 2) as [string, string];
   if (kind === 'look' || kind === 'proof') {
     if (!(rest in NAMED_YAWS)) throw new Error(`Unknown view ${s}`);
@@ -139,5 +147,5 @@ export function parseView(s: string): ViewSpec {
 export function shotFor(view: ViewSpec, headPos: V3, headUp: V3, forward: V3 = [0, 0, 1]): ShotParams {
   if (view.kind === 'orbit') return { target: headTarget(headPos, headUp, SHEET.up), forward, yawDeg: view.yawDeg, pitchDeg: view.pitchDeg, radius: view.radius };
   const c = view.kind === 'look' ? SHEET : PROOF;
-  return { target: headTarget(headPos, headUp, c.up), forward, yawDeg: view.yawDeg, pitchDeg: c.pitch, radius: c.radius, fovDeg: c.fov };
+  return { target: headTarget(headPos, headUp, view.up ?? c.up), forward, yawDeg: view.yawDeg, pitchDeg: view.pitchDeg ?? c.pitch, radius: c.radius, fovDeg: c.fov };
 }

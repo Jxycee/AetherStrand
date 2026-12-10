@@ -9,6 +9,8 @@
 //   GET /api/atlas[?name=]      card atlas PNG (committed, or a named atlasOverrides entry)
 //   GET /api/rig                light rig + background + camera anchors
 //   POST /api/capture?name=     saves a PNG the page rendered into <viewer repo>/work/live-viewer/captures (gitignored)
+//   GET /api/fade-pack          {available, files}: is the optional PBR Fade Pack on disk (config.fadePackDir)
+//   GET /api/fade-pack/<file>   one of the four pack maps; any other name is 403 (fixed allowlist)
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -20,12 +22,14 @@ import { loadContract } from './contract';
 import { loadHeadAssets } from './headAssets';
 import { viewerRepoRoot } from './config';
 import { LiveSession, type LiveEvent } from './live';
+import { FADE_PACK_FILES } from './fadePack';
 import { createGuard, Forbidden, type PathGuard } from './security';
 import { WorkerPool } from './workerPool';
 
 export const captureDir = path.join(viewerRepoRoot, 'work', 'live-viewer', 'captures');
 const CAPTURE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.png$/;
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
 
 function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -136,6 +140,19 @@ export function createApi(config: ViewerConfig, emit: (e: LiveEvent) => void = (
         return json(res, { saved: file, bytes: body.length }), true;
       }
       if (req.method !== 'GET') return json(res, { error: 'GET only' }, 405), true;
+      if (url.pathname === '/api/fade-pack' || url.pathname.startsWith('/api/fade-pack/')) {
+        const present = FADE_PACK_FILES.filter(f => fs.existsSync(path.join(config.fadePackDir, f)));
+        if (url.pathname === '/api/fade-pack') return json(res, { available: present.length === FADE_PACK_FILES.length, files: present }), true;
+        let name = url.pathname.slice('/api/fade-pack/'.length);
+        try { name = decodeURIComponent(name); } catch { throw new Forbidden('Bad name'); }
+        // Allowlist first (no paths, no other files), then the private blocklist on top, whatever the name.
+        if (!(FADE_PACK_FILES as readonly string[]).includes(name) || guard.isBlocked(`work/fade-pack/${name}`)) throw new Forbidden('Not a fade pack map');
+        const file = path.join(config.fadePackDir, name);
+        if (!fs.existsSync(file)) return json(res, { error: 'Fade pack not installed' }, 404), true;
+        const bytes = fs.readFileSync(file);
+        if (!bytes.subarray(0, 8).equals(PNG_MAGIC)) throw new Forbidden('Not a PNG');
+        return send(res, 200, 'image/png', bytes), true;
+      }
       switch (url.pathname) {
         case '/api/presets':
           return json(res, { contentRoot: guard.root, presets: listPresets(guard, config.presetRoots) }), true;

@@ -11,5 +11,5 @@
     "allowImportingTsExtensions": false,
     "isolatedModules": true
   },
-  "include": ["server/**/*.ts", "web/**/*.ts", "test/**/*.ts", "vite.config.ts"]
+  "include": ["server/**/*.ts", "web/**/*.ts", "test/**/*.ts", "cli/**/*.ts", "context/**/*.ts", "vite.config.ts"]
 }

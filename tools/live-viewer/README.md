@@ -1,4 +1,4 @@
-# AetherStrand live hair viewer (M2: live reload, worker, quick draft)
+# AetherStrand live hair viewer (M3: headless captures, PBR Fade Pack prototype)
 
 Compiles a V2 preset with the live `src/v2` compiler and the frozen scorer's head fit (through `server/contract.ts`),
 and shows it on Tobin in a browser, with Unity's cameras.
@@ -19,7 +19,7 @@ Opens on `http://127.0.0.1:5180` (the next free port if 5180 is busy). Localhost
 | Param | Values |
 | -- | -- |
 | `preset` | contentRoot-relative preset path |
-| `view` | `look:front\|34\|side\|back` (sheet camera, r 0.68 m), `proof:front\|34` (r 0.408 m), `orbit:yaw=..:pitch=..:dist=..` |
+| `view` | `look:front\|34\|side\|back` (sheet camera, r 0.68 m), `top` / `under` (pitch ±89.9°; under aims from the jaw line), `proof:front\|34\|side\|back` (r 0.408 m), `orbit:yaw=..:pitch=..:dist=..` |
 | `pass` | `look`, `id`, `family`, `layer`, `silhouette` |
 | `atlas` | `default` or a key of `atlasOverrides` |
 | `head` | `0` hides Tobin |
@@ -27,6 +27,8 @@ Opens on `http://127.0.0.1:5180` (the next free port if 5180 is busy). Localhost
 | `frame` | `cx,cy,cz,sx,sy,sz`: look views back off like Unity's `V2OutlineCapture.Frame` for these pinned bounds |
 | `fade` | `0` turns ScalpFade off (look and silhouette passes; the id pass never paints it) |
 | `draft` | `1` quick draft first on every edit, `0` never; unset = auto (on when a full compile takes over 1.5 s) |
+| `fadeMode` | `procedural` (default) or `pbr`: the look pass paints the scalp with the optional PBR Fade Pack |
+| `fadeTile` | PBR Fade Pack U tiling, 1.5–4.0 (default 2.5) |
 
 ## Live reload (M2)
 
@@ -47,10 +49,54 @@ ScalpFade: `server/scalpFade.ts` mirrors the frozen scorer's `fieldPaint` (256x1
 half-float rounding, box mips, the smoothstep and wrapped-noise edge). `web/passes/scalp.ts` evaluates it per pixel on
 Tobin's painted submeshes.
 
+## Look calibration (M3)
+
+Hair cards and the clay head share one lighting scale (`LOOK_AMBIENT` 0.6, `LOOK_DIFFUSE` 0.55 in `web/passes/look.ts`).
+The cards' broad secondary highlight lobe is tinted by the albedo, as Unity's `AS_HairKKApprox` does
+(`spec2 * albedo * specColor2`). Together these bring mq17's cards from light taupe to the same dark brown as the
+ScalpFade paint (numbers in `M3_VERIFICATION.md`). The badge stays: it is an approximate look, not URP.
+
+## PBR Fade Pack (optional, look pass only)
+
+Put `hair_fade_alpha.png`, `hair_fade_normal.png`, `hair_fade_ao.png` and `hair_fade_roughness.png` (linear, seamless
+in U) into the viewer repo's gitignored `work/fade-pack/` (`fadePackDir` in `viewer.local.json` overrides the folder).
+They are never committed, bundled or synced. `/api/fade-pack/<file>` serves only those four names; anything else gets
+403. Without them, the "PBR Fade Pack" option is disabled.
+
+In PBR mode the painted scalp samples the maps at `(scalpU * tilingU, mix(0.14, 0.62, progress))`:
+
+- `progress` is the fade's length progress `sstep(start, full, lengthMm)`.
+- Opacity = pack alpha × AetherStrand's hairline edge weight × on-scalp weight. The ear arch, temple edge and nape taper
+  therefore still come from the scalp fields.
+- The pack AO multiplies the preset's hair colour, the normal map (OpenGL Y+) perturbs the head normal by opacity, and
+  roughness drives a small specular term.
+
+The silhouette and id passes never use the pack, so scorer and ID parity can't drift.
+
+## Headless captures (M3)
+
+```powershell
+node --import tsx tools/live-viewer/cli/capture.ts --preset unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutMessyQuiffMq17Wip.json --close
+```
+
+- Starts its own viewer on 127.0.0.1 (from port 5190), or uses `--url` for a running one.
+- Renders in headless Chromium (Playwright, SwiftShader; `--gpu` uses the GPU) and waits for the **full** compile.
+- Writes `44-lv-6view.png`, `45-lv-idsheet4.png` (`id_overlay.py sheet4`, unchanged), `46-lv-silhouette-light.png`
+  (`silhouette_sheet.py`, unchanged), `47-lv-ab-diff.png` (against `--ab <png>` or this tag's previous 44) and
+  `48-lv-manifest.json` into `work/live-viewer/captures/`.
+- Raw id, family and look PNGs plus a V2LookRender-format `<tag>_id_legend.json` go to `work/live-viewer/results/<tag>/`.
+- `--close` adds proof-camera close-ups for each fade mode.
+- A private preset path is refused with 403 before anything is written.
+
+playwright-core is not a dependency of this repo. `viewer.local.json` `"playwrightCore"` points at an installed copy
+(here: another checkout's 1.63.0, whose Chromium 1243 is already in the Playwright cache). Without it,
+`import('playwright-core')` is tried, and the capture test skips with a reason.
+
 ## API
 
 `GET /api/presets`, `/api/head`, `/api/mesh?preset=[&mode=draft]`, `/api/state?preset=[&mode=draft]`, `/api/atlas[?name=]`, `/api/rig`;
-`POST /api/capture?name=x.png` saves the page's PNG to `work/live-viewer/captures/` (gitignored).
+`POST /api/capture?name=x.png` saves the page's PNG to `work/live-viewer/captures/` (gitignored);
+`GET /api/fade-pack` (availability) and `/api/fade-pack/<one of the four maps>`.
 Every path is checked by `server/security.ts`: inside contentRoot only, and private references
 (`work/refs/**`, `work/scorer/private-held-out/**`, `**/*_ref_sheet.png`) are refused with 403.
 
