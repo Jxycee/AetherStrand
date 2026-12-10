@@ -71,7 +71,17 @@ export interface LayoutSpec{
   /** Lock-stage settings layered over the base preset's, one level deep, e.g. {body:{core:0}} keeps the base's other
    *  body fields. Omitted leaves the base preset's lockStage as it is. */
   lockStage?:Record<string,unknown>;
+  /** Opt-in scalp-field override (mq-18): replaces whole grids of the base preset's scalpFields, e.g. its own fade
+   *  contour instead of the base's length and follicleMask. Every array must hold width x height values (the patched
+   *  size, else the base's). Changing width or height requires all six grids, so no grid is left at the old size.
+   *  Omitted leaves the base preset's scalpFields as they are. */
+  scalpFieldsPatch?:Partial<Record<ScalpGridKey,number[]>>&{width?:number;height?:number};
+  /** Opt-in appearance fields merged over the base preset's (e.g. scalpFadeStart, scalpEdgeBreakup). Omitted leaves the
+   *  base preset's appearance as it is. */
+  appearancePatch?:Record<string,unknown>;
 }
+export const SCALP_GRID_KEYS=['flowX','flowY','length','lift','clumpDensity','follicleMask'] as const;
+export type ScalpGridKey=typeof SCALP_GRID_KEYS[number];
 
 const add=(a:Vec3,b:Vec3):Vec3=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
 const sub=(a:Vec3,b:Vec3):Vec3=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
@@ -258,11 +268,30 @@ export function authorPreset(spec:LayoutSpec,base:any){
   const counts=[...new Set(guides.map(g=>g.points.length))];
   const indexClump=(out.modifiers??[]).some((m:any)=>m.type==='clump'&&m.enabled!==false&&m.arcPairing!==true);
   if(counts.length>1&&indexClump)throw Error(`Mixed control counts (${counts.join(', ')}) across locks need arcPairing:true on every enabled clump modifier (AET-64); add it with modifierPatch`);
+  if(spec.scalpFieldsPatch)out.scalpFields=patchScalpFields(out.scalpFields,spec.scalpFieldsPatch);
+  if(spec.appearancePatch)out.appearance={...out.appearance,...spec.appearancePatch};
   for(const [k,v] of Object.entries(spec.lockStage??{})){
     out.lockStage??={};
     const cur=out.lockStage[k];
     out.lockStage[k]=v&&typeof v==='object'&&!Array.isArray(v)&&cur&&typeof cur==='object'?{...cur,...v}:v;
   }
+  return out;
+}
+
+/** Apply a scalpFieldsPatch (see LayoutSpec): whole grids replaced, sizes checked; the base object is not mutated. */
+export function patchScalpFields(base:any,patch:NonNullable<LayoutSpec['scalpFieldsPatch']>){
+  const out={...base};
+  const width=patch.width??base.width,height=patch.height??base.height;
+  if(!(Number.isInteger(width)&&width>0&&Number.isInteger(height)&&height>0))throw Error(`scalpFieldsPatch: bad grid size ${width} x ${height}`);
+  const resized=width!==base.width||height!==base.height;
+  for(const k of Object.keys(patch))if(k!=='width'&&k!=='height'&&!(SCALP_GRID_KEYS as readonly string[]).includes(k))throw Error(`scalpFieldsPatch: unknown field ${k}`);
+  for(const k of SCALP_GRID_KEYS){
+    const grid=patch[k];
+    if(grid===undefined){if(resized)throw Error(`scalpFieldsPatch: resizing to ${width} x ${height} needs every grid; ${k} is missing`);continue;}
+    if(!Array.isArray(grid)||grid.length!==width*height||!grid.every(Number.isFinite))throw Error(`scalpFieldsPatch: ${k} must be ${width * height} finite numbers`);
+    out[k]=grid.slice();
+  }
+  out.width=width;out.height=height;
   return out;
 }
 

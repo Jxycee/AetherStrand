@@ -54,3 +54,22 @@ test('a modifier patch merges into the base preset modifier of that type, and an
   assert.equal(base.modifiers.find((m:any)=>m.type==='clump').directionPower,undefined,'the base preset is not mutated');
   assert.throws(()=>authorPreset({...spec,modifierPatch:[{type:'nope'}]},base),/no nope modifier/);
 });
+
+test('scalpFieldsPatch and appearancePatch are opt-in, replace whole grids and check sizes', () => {
+  const spec:LayoutSpec={basePreset:'',out:'',presetId:'t',displayName:'t',defaults,
+    locks:[{id:'a',root:{u:0.5,v:0.85},dir:[0,0,1],length:0.1,height:[0.01,0.01,0.01]}]};
+  const plain=authorPreset(spec,base);
+  assert.deepEqual(plain.scalpFields,base.scalpFields,'omitted: the base scalp fields as they are');
+  assert.deepEqual(plain.appearance,base.appearance,'omitted: the base appearance as it is');
+  const n=base.scalpFields.width*base.scalpFields.height;
+  const length=Array.from({length:n},(_,i)=>i/n);
+  const patched=authorPreset({...spec,scalpFieldsPatch:{length},appearancePatch:{scalpEdgeBreakup:0,scalpFadeStart:0.004}},base);
+  assert.deepEqual(patched.scalpFields.length,length);
+  assert.deepEqual(patched.scalpFields.follicleMask,base.scalpFields.follicleMask,'grids not named stay');
+  assert.equal(patched.appearance.scalpEdgeBreakup,0);
+  assert.equal(patched.appearance.baseColor,base.appearance.baseColor,'appearance merges over the base');
+  assert.notDeepEqual(base.scalpFields.length,length,'the base preset is not mutated');
+  assert.throws(()=>authorPreset({...spec,scalpFieldsPatch:{length:length.slice(1)}},base),/length must be/);
+  assert.throws(()=>authorPreset({...spec,scalpFieldsPatch:{width:32,length:Array(32*base.scalpFields.height).fill(0)}},base),/needs every grid/);
+  assert.throws(()=>authorPreset({...spec,scalpFieldsPatch:{bogus:[1]} as any},base),/unknown field bogus/);
+});

@@ -83,8 +83,8 @@ for i in range(11):
 for i in range(10):
     t=i/9;u=0.34+0.32*t;j=J[i]
     locks.append({"id":f"under_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.71+stag(i,0.02)},
-      "dir":[round((u-0.5)*1.5+sx(A.get('ubias',bias)),3),0,1],"length":round(A.get('ulen',0.19)*Lj(i),3),
-      "height":[0.01,r3(A.get('umid',0.034)*dome(t)),r3(A.get('utip',0.03)*dome(t))],"release":A.get('urel',0.55),"tipPitch":round(A.get('up',0)+10*pj*j,1),
+      "dir":[round((u-0.5)*1.5+sx(A.get('ubias',bias)),3),0,1],"length":round(A.get('ulen',0.19)*Lj(i)*(A['uL'][i] if 'uL' in A else 1),3),
+      "height":[0.01,r3(A.get('umid',0.034)*dome(t)),r3(A.get('utip',0.03)*dome(t))],"release":A['urlL'][i] if 'urlL' in A else A.get('urel',0.55),"tipPitch":round(A.get('up',0)+10*pj*j,1),
       "turn":round(8+6*j,1),"layer":3,"width":W(0.05,0.08,0),**TS,"thickness":0.6,"strands":2})
 # crest: full forward dome, tips curl forward/down
 nq=A.get('nq',13)
@@ -118,12 +118,13 @@ for side in (-1,1):
 # first by that many degrees * (2t-1)^2, so the outer locks curl up less; "fprof" is a per-fringe-lock profile list
 # (by fringe index, null keeps tipPitch). "fth" sets fringe thickness; "cw" defaults.curvatureWeight; "bsl" sets
 # lockGuides.blendSameLayer. Omitted = mq-16.
-def prof(l,p,t,edge):
-    l.pop('tipPitch',None)
-    l['profile']=[[k[0],round(k[1]-(edge*(2*t-1)**2 if n else 0),1)] for n,k in enumerate(p)]
+# qprofa (mq-18, opt-in): [low-u side, high-u side] scales of the crest edge roll-off, so one side keeps its height.
+def prof(l,p,t,edge,side=(1,1)):
+    l.pop('tipPitch',None); e=edge*(side[0] if t<0.5 else side[1])
+    l['profile']=[[k[0],round(k[1]-(e*(2*t-1)**2 if n else 0),1)] for n,k in enumerate(p)]
 for l in locks:
     fam,i=l['id'].rsplit('_',1);i=int(i)
-    if fam=='crest' and 'qprof' in A: prof(l,A['qprof'],i/(nq-1),A.get('qprofe',0))
+    if fam=='crest' and 'qprof' in A: prof(l,A['qprof'],i/(nq-1),A.get('qprofe',0),A.get('qprofa',(1,1)))
     if fam=='under' and 'uprof' in A: prof(l,A['uprof'],i/9,A.get('uprofe',0))
     if fam=='fringe':
         if 'fprof' in A and A['fprof'][i]: prof(l,A['fprof'][i],0,0)
@@ -138,4 +139,31 @@ if 'bsl' in A: s['lockGuides']={**s.get('lockGuides',{}),'blendSameLayer':A['bsl
 for r in s['rows']:
     if r['idPrefix']=='top':
         r['length']=A.get('tlen',0.25); r['height']=[[0.012,0.03,0.036]]*2; r['tipPitch']=A.get('tp',12); r['release']=0.75
+# mq-18: "fade" authors the layout's own barber-fade contour as a scalpFieldsPatch (authorGuides), instead of inheriting
+# the base preset's length grid. Contours are periodic knot lists [[u, v], ...] over u in [0, 1] (u 0 = back centre,
+# 0.25 / 0.75 = ears, 0.5 = face), linear between knots. On every grid node (u = x / width, v = y / (height - 1)) below
+# "main" (where the base's long hair takes over) and outside the "keep" u-ranges (forehead), the length is:
+#   "skin" (below scalpFadeStart) up to the "zero" contour, then a smoothstep from "start" to "full" over "band" above it,
+#   then held at "hold" (under ribbonStyle.fadeCardKeepStart, so no fade caps root there) up to "main".
+# "mask" sets follicleMask nodes [[x, y, value], ...]. "ap" is an appearancePatch. Omitted = no patch (mq-02..mq-17).
+if 'fade' in A:
+    import math,os
+    F=A['fade']; base=json.load(open(os.path.join(os.path.dirname(dst),s['basePreset'])))['scalpFields']
+    Wd,Ht=base['width'],base['height']
+    def knot(k,u):
+        k=sorted(k); u%=1; ext=[[k[-1][0]-1,k[-1][1]]]+k+[[k[0][0]+1,k[0][1]]]
+        for (u0,v0),(u1,v1) in zip(ext,ext[1:]):
+            if u0<=u<=u1: return v0+(v1-v0)*((u-u0)/(u1-u0) if u1>u0 else 0)
+    sm=lambda t: (lambda c: c*c*(3-2*c))(max(0.0,min(1.0,t)))
+    length=list(base['length']); mask=list(base['follicleMask'])
+    for y in range(Ht):
+        for x in range(Wd):
+            u,v=x/Wd,y/(Ht-1)
+            if v>=knot(F['main'],u) or any(lo<=u<=hi for lo,hi in F.get('keep',[])): continue
+            z=knot(F['zero'],u)
+            L=F['skin'] if v<=z else min(F['hold'],F['start']+(F['full']-F['start'])*sm((v-z)/knot(F['band'],u)))
+            length[y*Wd+x]=round(L,4)
+    for x,y,m in F.get('mask',[]): mask[y*Wd+x]=m
+    s['scalpFieldsPatch']={'length':length,**({'follicleMask':mask} if 'mask' in F else {})}
+if 'ap' in A: s['appearancePatch']=A['ap']
 json.dump(s,open(dst,'w'),indent=2); open(dst,'a').write('\n')
