@@ -16,7 +16,9 @@
 // Usage (from the viewer worktree root):
 //   node --import tsx tools/live-viewer/cli/capture.ts [--preset <contentRoot-relative path>] [--tag mq17] [--atlas default|<name>]
 //     [--fade-mode procedural|pbr] [--fade-tile 6] [--close] [--ab <png>] [--frame cx,cy,cz,sx,sy,sz] [--url http://127.0.0.1:5180]
-//     [--out work/live-viewer/captures] [--gpu]
+//     [--out work/live-viewer/captures] [--gpu] [--card-shading m3|v3]
+//   --atlas atlas3 | atlas3-hd picks a Track 1a atlas3 bake (work/atlas3/, tools/card-atlas3/bake.py); --card-shading v3
+//   needs one of them.
 import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -26,6 +28,7 @@ import type { AddressInfo } from 'node:net';
 import { loadConfig, viewerDir, viewerRepoRoot, type ViewerConfig } from '../server/config';
 import { createGuard, Forbidden, globToRegExp } from '../server/security';
 import { FADE_PACK_TILING, type FadeMode } from '../server/fadePack';
+import { ATLAS3_MAPS, ATLAS3_VARIANTS, atlas3File, availableAtlas3, isAtlas3 } from '../server/atlas3';
 
 export const SHEET_NAMES = {
   sixView: '44-lv-6view.png', idSheet: '45-lv-idsheet4.png', silhouette: '46-lv-silhouette-light.png',
@@ -38,7 +41,7 @@ const DEFAULT_PRESET = 'unity-plugin/com.aetherstrand.sculptedhair/Presets/V2Gui
 const SIZE = 1024; // id_overlay.py hard-codes 1024 px id frames
 
 export interface CaptureOptions {
-  preset?: string; tag?: string; atlas?: string; fadeMode?: FadeMode; fadeTile?: number; close?: boolean;
+  preset?: string; tag?: string; atlas?: string; fadeMode?: FadeMode; fadeTile?: number; close?: boolean; cardShading?: 'm3' | 'v3';
   ab?: string; frame?: string; url?: string; out?: string; gpu?: boolean; timeoutMs?: number;
   config?: ViewerConfig; log?: (msg: string) => void;
 }
@@ -169,6 +172,9 @@ export async function runCapture(opts: CaptureOptions = {}): Promise<CaptureResu
     base = `http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}`;
   }
   base = base.replace(/\/$/, '');
+  if (opts.atlas && isAtlas3(opts.atlas) && !availableAtlas3(config.atlas3Dir).includes(opts.atlas))
+    throw new CaptureRefused(`${opts.atlas} is not baked (python tools/card-atlas3/bake.py)`, 404);
+  if (opts.cardShading === 'v3' && !(opts.atlas && isAtlas3(opts.atlas))) throw new CaptureRefused('--card-shading v3 needs --atlas atlas3 or atlas3-hd', 400);
   const backend = opts.gpu ? 'gpu' : 'swiftshader';
   const browser = await chromium.launch({ headless: true, args: opts.gpu ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const written: string[] = [];
@@ -179,6 +185,7 @@ export async function runCapture(opts: CaptureOptions = {}): Promise<CaptureResu
     const q = new URLSearchParams({ preset, view: 'look:front', pass: 'look', draft: '0', w: String(SIZE) });
     if (opts.atlas && opts.atlas !== 'default') q.set('atlas', opts.atlas);
     if (opts.frame) q.set('frame', opts.frame);
+    if (opts.cardShading === 'v3') q.set('cardShading', 'v3');
     await page.goto(`${base}/?${q}`);
     await page.waitForFunction(() => (window as any).__aetherReady && (window as any).__aetherState?.live?.mode === 'full' || document.querySelector('pre.fatal'),
       null, { timeout: opts.timeoutMs ?? 180_000, polling: 100 });
@@ -290,7 +297,11 @@ export async function runCapture(opts: CaptureOptions = {}): Promise<CaptureResu
       viewer: { commit: viewer.head, branch: viewer.branch, dirtyTracked: viewer.dirtyTracked },
       mode: 'full',
       counts: state.counts,
-      atlas: opts.atlas && opts.atlas !== 'default' ? { name: opts.atlas, path: config.atlasOverrides[opts.atlas] } : { name: 'default', path: config.atlas },
+      atlas: opts.atlas && isAtlas3(opts.atlas)
+        ? { name: opts.atlas, path: `work/atlas3/${ATLAS3_VARIANTS[opts.atlas]}`, candidate: true,
+            maps: Object.fromEntries(ATLAS3_MAPS.map(m => [m, sha256(fs.readFileSync(atlas3File(config.atlas3Dir, opts.atlas!, m)!))])) }
+        : opts.atlas && opts.atlas !== 'default' ? { name: opts.atlas, path: config.atlasOverrides[opts.atlas] } : { name: 'default', path: config.atlas },
+      cardShading: opts.cardShading ?? 'm3',
       fade: { scalpFade: true, mode: fadeMode, tilingU: fadeMode === 'pbr' ? fadeTile : null, fadePackInstalled: packOk },
       renderer: { backend, chromium: browser.version(), playwrightCore: pwVersion, size: SIZE, background: config.lookBg, toneMapping: 'ACESFilmic', exposure: 1.16,
         note: 'approx look, not URP; id/family passes unlit, no MSAA, alpha test 0.5' },
@@ -316,7 +327,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     preset: argv('--preset'), tag: argv('--tag'), atlas: argv('--atlas'),
     fadeMode: argv('--fade-mode') as FadeMode | undefined, fadeTile: argv('--fade-tile') ? Number(argv('--fade-tile')) : undefined,
     close: process.argv.includes('--close'), ab: argv('--ab'), frame: argv('--frame'), url: argv('--url'), out: argv('--out'),
-    gpu: process.argv.includes('--gpu'),
+    gpu: process.argv.includes('--gpu'), cardShading: argv('--card-shading') === 'v3' ? 'v3' : 'm3',
   }).then(() => process.exit(0), err => {
     console.error(String(err?.message ?? err));
     process.exit(err instanceof CaptureRefused ? (err.status === 403 ? 3 : 4) : 1);

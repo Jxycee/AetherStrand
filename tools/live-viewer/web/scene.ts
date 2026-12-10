@@ -10,7 +10,7 @@ import { unityLookAt, type Mat4, type ShotParams } from './camera';
 import { familyHairMaterial, familyHeadMaterial } from './passes/family';
 import { ID_BACKGROUND, idHairMaterial, idHeadMaterial } from './passes/id';
 import { layerHairMaterial, layerHeadMaterial } from './passes/layer';
-import { lookHairMaterial, lookHeadMaterial, type Appearance, type Rig } from './passes/look';
+import { lookHairMaterial, lookHeadMaterial, type Appearance, type CardShading, type Rig } from './passes/look';
 import type { AtlasInfo } from './passes/shared';
 import { fadePackUniforms, fitScalpVPerMetre, loadFadePack, setFadeMode, setScalpFade, type ScalpFadeInfo } from './passes/scalp';
 import type { FadeMode } from '../server/fadePack';
@@ -135,18 +135,28 @@ export class ViewerScene {
     this.composer.setSize(w, h);
   }
 
-  async loadAtlas(url: string, layout: AtlasInfo['layout']) {
-    const texture = await new THREE.TextureLoader().loadAsync(url);
-    texture.colorSpace = THREE.NoColorSpace; // alpha data, not colour
-    texture.flipY = true; // v = 0 at the image's bottom row, as Unity samples it
-    texture.generateMipmaps = true;
-    texture.minFilter = THREE.LinearMipmapLinearFilter;
-    texture.anisotropy = Math.min(9, this.renderer.capabilities.getMaxAnisotropy());
-    texture.needsUpdate = true;
-    this.atlas?.texture.dispose();
-    this.atlas = { texture, layout };
+  /** Card shading in the look pass: m3 (default) or the Track 1a/1b v3 model, which needs an atlas3 atlas. */
+  cardShading: CardShading = 'm3';
+
+  /** Loads the card atlas; with atlas3 maps (Track 1a), url is the colour map (coverage in A) plus normal and data. */
+  async loadAtlas(url: string, layout: AtlasInfo['layout'], atlas3?: { normal: string; data: string }) {
+    const load = async (u: string) => {
+      const t = await new THREE.TextureLoader().loadAsync(u);
+      t.colorSpace = THREE.NoColorSpace; // data (alpha, shade, normal, ids), decoded in the shader
+      t.flipY = true; // v = 0 at the image's bottom row, as Unity samples it
+      t.generateMipmaps = true;
+      t.minFilter = THREE.LinearMipmapLinearFilter;
+      t.anisotropy = Math.min(9, this.renderer.capabilities.getMaxAnisotropy());
+      t.needsUpdate = true;
+      return t;
+    };
+    const [texture, normal, data] = await Promise.all([load(url), ...(atlas3 ? [load(atlas3.normal), load(atlas3.data)] : [])]);
+    this.atlas?.texture.dispose(); this.atlas?.atlas3?.normal.dispose(); this.atlas?.atlas3?.data.dispose();
+    this.atlas = { texture, layout, ...(normal && data ? { atlas3: { normal, data } } : {}) };
     this.rebuildHairMaterials();
   }
+
+  setCardShading(s: CardShading) { this.cardShading = s; this.rebuildHairMaterials(); }
 
   setHead(buffer: ArrayBuffer) {
     const { header, blocks } = decodeMessage<{ paintedIndexStart: number }>(buffer);
@@ -247,7 +257,7 @@ export class ViewerScene {
     const headRot = new THREE.Matrix3().set(m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]);
     const cardFamily = s.cards.map(c => s.families[c.family] ?? [255, 0, 255] as RGB);
     this.hairMaterials = new Map<PassName, THREE.Material>([
-      ['look', lookHairMaterial(this.atlas, this.rig, s.appearance, headRot)],
+      ['look', lookHairMaterial(this.atlas, this.rig, s.appearance, headRot, this.cardShading)],
       ['id', idHairMaterial(this.atlas)],
       ['family', familyHairMaterial(this.atlas, cardFamily)],
       ['layer', layerHairMaterial(this.atlas)],

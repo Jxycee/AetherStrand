@@ -38,7 +38,7 @@ export const LOOK_DIFFUSE = 0.55;
  * the fade weight, and its paint colour is lifted by FADE_LIFT (bare clay untouched), so the card-to-scalp luminance
  * ratio lands in Unity's 1.0-1.6x band instead of the M3 3-4x step at the hair edge.
  */
-export const FADE_LIFT = 1.55;
+export const FADE_LIFT = 1.68;
 
 const lightsGlsl = /* glsl */ `
   const float LOOK_AMBIENT = ${LOOK_AMBIENT.toFixed(3)};
@@ -51,10 +51,70 @@ const lightsGlsl = /* glsl */ `
   vec3 hemi(vec3 n) { return mix(groundColor, skyColor, 0.5 + 0.5 * n.y); }
 `;
 
-export function lookHairMaterial(atlas: AtlasInfo, rig: Rig, ap: Appearance, headRotation: THREE.Matrix3) {
-  return new THREE.ShaderMaterial({
+export type CardShading = 'm3' | 'v3';
+
+/**
+ * Track 1a/1b card shading (cardShading=v3, needs an atlas3 atlas; OPEN_SOURCE_INTEGRATION_PLAN.md). Marschner-inspired,
+ * on the M3 Kajiya-Kay pair, now per strand from the atlas3 maps:
+ * - normal: atlas3_normal (x across, y root->tip, z out) in the card's frame (flow tangent, card normal);
+ * - R lobe: untinted, narrow, shifted like M3's primary (+0.08 along the normal) with a per-strand jitter from data.R;
+ * - TRT lobe: albedo-tinted, broad, M3's secondary shift (1.5x the R shift, opposite way) with a per-strand jitter and a
+ *   sparkle mask hashed from data.R;
+ * - TT: back-light transmission albedo^2 * smoothstep(-0.2, 0.6, -dot(L, V)) * (1 - depth), thin outer strands only;
+ * - shade, AO, depth: the colour map's strand shade and data.A AO, each normalised to its bake mean (0.52, 0.78) so the
+ *   card's mean brightness stays M3's (the card-to-fade ratio is re-measured); AO multiplies the diffuse and, squared,
+ *   the specular, so inner strands don't glitter; data.G is the painted root->tip gradient for the root shade.
+ * Three atlas fetches (colour, normal, data), two pow per light, no new passes.
+ */
+const cardV3Glsl = /* glsl */ `
+  uniform sampler2D atlasNormal; uniform sampler2D atlasData;
+  float srgbToLinear(float c) { return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }
+  float strandHash(float x) { return fract(sin(x * 91.7 + 13.1) * 43758.5453); }
+`;
+const cardV3Body = /* glsl */ `
+  void main() {
+    if (cardAlpha() < alphaCutoff) discard;
+    vec2 auv = atlasUv();
+    vec4 colorT = texture2D(atlas, auv), normalT = texture2D(atlasNormal, auv), dataT = texture2D(atlasData, auv);
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    vec3 Ng = normalize(vNormal); if (dot(Ng, V) < 0.0) Ng = -Ng;
+    vec3 Nd = normalize(headRot * decodeOct(vUv2.xy));
+    vec3 Nc = normalize(mix(Ng, Nd, 0.65));
+    vec3 T = normalize(vTangent);
+    vec3 Bx = normalize(cross(Nc, T));
+    vec3 nt = normalT.xyz * 2.0 - 1.0;
+    vec3 N = normalize(Bx * nt.x + T * nt.y + Nc * nt.z);
+    float id = dataT.r, tip = dataT.g, depth = dataT.b;
+    float strandAo = clamp(dataT.a / 0.78, 0.0, 1.25);
+    float shade = clamp(srgbToLinear(colorT.r) / 0.52, 0.4, 1.6);
+    float ao = clamp(vUv0.z, 0.0, 1.0);
+    float rootShade = mix(0.5, 1.0, smoothstep(0.0, 0.45, tip));
+    vec3 albedo = baseColor * rootShade * mix(1.0, 1.2, tip) * shade;
+    float directAo = mix(0.55, 1.0, ao) * strandAo;
+    float jR = (strandHash(id) - 0.5) * 0.05, jT = (strandHash(id + 0.37) - 0.5) * 0.08;
+    float sparkle = mix(0.7, 1.6, step(0.62, strandHash(id + 0.71)));
+    vec3 col = albedo * hemi(N) * ao * strandAo * LOOK_AMBIENT;
+    for (int i = 0; i < 3; i++) {
+      vec3 L = normalize(lightDir[i]);
+      float shadow = clamp(vUv1.z + dot(vUv3.xyz, L), 0.0, 1.0);
+      float wrap = max(0.0, (dot(N, L) + 0.35) / 1.35);
+      vec3 H = normalize(L + V);
+      float sR = kajiya(normalize(T + N * (0.08 + jR)), H, 90.0);
+      float sTRT = kajiya(normalize(T - N * (0.12 + jT)), H, 18.0);
+      vec3 spec = highlightColor * sR * (0.55 + ringWeight) + secondaryColor * albedo * sTRT * sparkle;
+      vec3 tt = albedo * albedo * smoothstep(-0.2, 0.6, -dot(L, V)) * (1.0 - depth) * 0.8;
+      col += lightColor[i] * shadow * (directAo * albedo * wrap * LOOK_DIFFUSE
+        + directAo * strandAo * spec * rootShade * max(0.0, dot(Nd, L) + 0.2) + tt);
+    }
+    gl_FragColor = vec4(col, 1.0);
+  }`;
+
+export function lookHairMaterial(atlas: AtlasInfo, rig: Rig, ap: Appearance, headRotation: THREE.Matrix3, shading: CardShading = 'm3') {
+  const v3 = shading === 'v3' && !!atlas.atlas3;
+  const material = new THREE.ShaderMaterial({
     uniforms: {
       ...atlasUniforms(atlas), ...lightUniforms(rig),
+      ...(v3 ? { atlasNormal: { value: atlas.atlas3!.normal }, atlasData: { value: atlas.atlas3!.data } } : {}),
       baseColor: { value: linear(ap.baseColor, '#28211d') },
       highlightColor: { value: linear(ap.highlightColor, '#55483f') },
       secondaryColor: { value: linear(ap.secondaryHighlightColor, '#382f29') },
@@ -105,6 +165,12 @@ export function lookHairMaterial(atlas: AtlasInfo, rig: Rig, ap: Appearance, hea
     side: THREE.DoubleSide,
     alphaToCoverage: true,
   });
+  if (v3) {
+    // Same declarations and helpers as M3 (everything before M3's main), then the v3 main.
+    const head = material.fragmentShader.slice(0, material.fragmentShader.indexOf('void main()'));
+    material.fragmentShader = head + cardV3Glsl + cardV3Body;
+  }
+  return material;
 }
 
 /**

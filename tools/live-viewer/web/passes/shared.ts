@@ -1,5 +1,6 @@
 // GLSL shared by every hair pass: the card atlas alpha test, mirrored from the scorer's alphaSampler (raster.ts) and
-// the shader's tile pick. The atlas alpha lives in the red channel; texture v = 0 is the image's bottom row (Unity).
+// the shader's tile pick. The canonical atlas keeps its alpha in the red channel; an atlas3 colour map (Track 1a) keeps
+// it in alpha (atlasAlphaA = 1). Texture v = 0 is the image's bottom row (Unity).
 import * as THREE from 'three';
 import { scalpFadeGlsl, scalpUniforms } from './scalp';
 
@@ -37,14 +38,21 @@ export const alphaTestGlsl = /* glsl */ `
   uniform vec2 atlasContent; // contentW, contentH
   uniform float atlasPad;
   uniform float alphaCutoff;
-  float cardAlpha() {
+  uniform float atlasAlphaA;
+  /** The card's atlas texel: its tile's content rect, u across the card, v root to tip. */
+  vec2 atlasUv() {
     float tile = floor(vTile + 0.5);
     float cols = atlasGrid.x, size = atlasGrid.y;
     float u0 = mod(tile, cols) * atlasGrid.z + atlasPad + 0.5;
     float v0 = floor(tile / cols) * atlasGrid.w + atlasPad + 0.5;
     float w = atlasContent.x - 1.0, h = atlasContent.y - 1.0;
     float u = clamp(vUv0.x, 0.0, 1.0), v = clamp(vUv0.y, 0.0, 1.0);
-    float a = texture2D(atlas, vec2((u0 + u * w) / size, (v0 + v * h) / size)).r;
+    return vec2((u0 + u * w) / size, (v0 + v * h) / size);
+  }
+  float cardAlpha() {
+    float u = clamp(vUv0.x, 0.0, 1.0), v = clamp(vUv0.y, 0.0, 1.0);
+    vec4 texel = texture2D(atlas, atlasUv());
+    float a = atlasAlphaA > 0.5 ? texel.a : texel.r;
     float coreSteps = floor(vUv0.w * 0.5);
     if (coreSteps > 0.0) {
       float hw = coreSteps * 0.025 * clamp((0.95 - v) / 0.35, 0.0, 1.0);
@@ -54,7 +62,12 @@ export const alphaTestGlsl = /* glsl */ `
   }
 `;
 
-export interface AtlasInfo { texture: THREE.Texture; layout: { cols: number; size: number; tileW: number; tileH: number; contentW: number; contentH: number; padPx: number } }
+export interface AtlasInfo {
+  texture: THREE.Texture;
+  layout: { cols: number; size: number; tileW: number; tileH: number; contentW: number; contentH: number; padPx: number };
+  /** Track 1a atlas3: the colour map (texture) holds the shade in RGB and the coverage in A, plus these two maps. */
+  atlas3?: { normal: THREE.Texture; data: THREE.Texture };
+}
 
 export function atlasUniforms(a: AtlasInfo, cutoff = 0.5) {
   const L = a.layout;
@@ -64,6 +77,7 @@ export function atlasUniforms(a: AtlasInfo, cutoff = 0.5) {
     atlasContent: { value: new THREE.Vector2(L.contentW, L.contentH) },
     atlasPad: { value: L.padPx },
     alphaCutoff: { value: cutoff },
+    atlasAlphaA: { value: a.atlas3 ? 1 : 0 },
   };
 }
 

@@ -1,12 +1,14 @@
 // Side panel (plain DOM): preset picker, views, pass, atlas, head toggle, and the compile numbers next to CompilerStats.
 import { FADE_PACK_TILING, type FadeMode } from '../../server/fadePack';
 import { PASSES, type MeshState, type PassName } from '../scene';
+import type { CardShading } from '../passes/look';
 
 export interface PanelHandlers {
   onPreset(path: string): void;
   onView(view: string): void;
   onPass(pass: PassName): void;
   onAtlas(name: string): void;
+  onCardShading(shading: CardShading): void;
   onHead(show: boolean): void;
   onScalpFade(on: boolean): void;
   onFadeMode(mode: FadeMode, tilingU: number): void;
@@ -28,6 +30,7 @@ export class Panel {
   private preset: HTMLSelectElement;
   private pass: HTMLSelectElement;
   private atlas: HTMLSelectElement;
+  private cardShading: HTMLSelectElement;
   private head: HTMLInputElement;
   private fade: HTMLInputElement;
   private draft: HTMLInputElement;
@@ -69,6 +72,13 @@ export class Panel {
     for (const a of atlases) this.atlas.append(el('option', { value: a }, a));
     this.atlas.onchange = () => h.onAtlas(this.atlas.value);
     this.root.append(this.atlas);
+
+    // Track 1a/1b: v3 card shading reads the atlas3 maps, so it only takes effect with an atlas3 atlas.
+    this.root.append(el('label', { for: 'cardShading' }, 'Card shading'));
+    this.cardShading = el('select', { id: 'cardShading' });
+    this.cardShading.append(el('option', { value: 'm3' }, 'M3 (default)'), el('option', { value: 'v3' }, 'v3 (atlas3 only)'));
+    this.cardShading.onchange = () => h.onCardShading(this.cardShading.value as CardShading);
+    this.root.append(this.cardShading);
 
     const headRow = el('label', { class: 'row' });
     this.head = el('input', { type: 'checkbox', id: 'head' });
@@ -120,7 +130,8 @@ export class Panel {
     opt.textContent = ok ? 'PBR Fade Pack' : 'PBR Fade Pack (not installed)';
   }
 
-  sync(s: { preset: string; view: string; pass: PassName; atlas: string; head: boolean; fade: boolean; draft: boolean; fadeMode: FadeMode; fadeTile: number }) {
+  sync(s: { preset: string; view: string; pass: PassName; atlas: string; cardShading: CardShading; head: boolean; fade: boolean; draft: boolean; fadeMode: FadeMode; fadeTile: number }) {
+    this.cardShading.value = s.cardShading;
     this.fadeMode.value = s.fadeMode;
     this.fadeTile.value = String(s.fadeTile);
     this.fadeTileOut.textContent = s.fadeTile.toFixed(1);

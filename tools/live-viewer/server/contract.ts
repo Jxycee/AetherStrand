@@ -56,6 +56,8 @@ export interface Contract {
   validateLockGuides(config: unknown, ...rest: unknown[]): string[];
   atlasTileForCard(layout: CardAtlasLayout, seed: number, layer: number): number;
   cardAtlasLayout(): CardAtlasLayout;
+  /** The canonical atlas bake settings (tile groups and clump styles), read by tools/card-atlas3 through cli/atlas-layout.ts. */
+  cardAtlasDefaults: Record<string, unknown>;
   loadHead(objPath: string, renderPath: string): Head;
   prepareHair(preset: unknown, head: Head): {
     compiled: HairCompileResult; push: unknown; cardByTriangle: Int32Array; lockIds: number[];
@@ -87,6 +89,7 @@ async function load(contentRoot: string): Promise<Contract> {
     validateLockGuides: lockGuides.validateLockGuides,
     atlasTileForCard: cardAtlas.atlasTileForCard,
     cardAtlasLayout: cardAtlas.cardAtlasLayout,
+    cardAtlasDefaults: cardAtlas.CARD_ATLAS_DEFAULTS,
     loadHead: raster.loadHead,
     prepareHair: raster.prepareHair,
     loadAtlas: raster.loadAtlas,

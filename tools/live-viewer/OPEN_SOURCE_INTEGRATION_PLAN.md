@@ -1,12 +1,12 @@
 # Open-source integration plan: AnyHair + HairDeck
 
-Status: plan only, nothing ported yet. Jaycee approved open-source components on 2026-12-10 (Apache-2.0, MIT and
+Status: Track 1a landed in the viewer (2026-12-10, see TRACK1A_VERIFICATION.md); the rest is plan. Jaycee approved open-source components on 2026-12-10 (Apache-2.0, MIT and
 similar), with attribution in a root `THIRD_PARTY_NOTICES.md`.
 
 Sources:
 - **AnyHair** (DSH Studio, Apache-2.0). A C++20 mesh-to-groom solver with a Blender add-on and a WASM/WebGPU web studio.
   Audited 2026-12-10: the key files read, and the web studio run on Tripo H3.5 exports.
-- **HairDeck** (MIT). The card generator behind Tobin's current SleepingCalamity hair. Its cards encode `uv0.y`
+- **HairDeck** (Apache-2.0; first listed here as MIT, corrected from its LICENSE file at `2f954d5`). The card generator behind Tobin's current SleepingCalamity hair. Its cards encode `uv0.y`
   root→tip, `uv0.x > 1.5` core ribbons, and `uv1.x` per-strand random.
 
 ## Guard rails (both tracks)
@@ -20,7 +20,7 @@ Sources:
 - **One commit, one notice.** Each port lands with its `THIRD_PARTY_NOTICES.md` entry in the same commit: source repo
   and commit SHA, licence, the files taken, and what changed. Ported Apache-2.0 files keep their header and get a
   "Modified by AetherStrand" line (Apache-2.0 §4b). The full Apache-2.0 text sits once in `LICENSES/Apache-2.0.txt`,
-  and the MIT text with HairDeck's copyright in `LICENSES/MIT-HairDeck.txt`.
+  and it covers HairDeck too (also Apache-2.0).
 - **Approvals.** Changes to `unity-plugin/**` and `src/v2/**` each go through Jaycee: they're frozen this pass, and
   pushes and merges are approved branch by branch. Installing a new package needs Jaycee too, per CLAUDE.md.
 
@@ -54,7 +54,7 @@ strands, root-to-tip value change, and depth inside a lock.
   3. Port the one that reads better per Jaycee, or take AnyHair's painter with HairDeck's per-strand random
      convention, which costs nothing. The criteria are on-screen strand separation at sheet distance, no new aliasing
      at MSAA 4, and an id IoU vs Unity that stays the same.
-- **Viewer toggle.** `atlas=atlas3` (an `atlasOverrides` key) plus the new shading model behind a `cardShading=v3`
+- **Viewer toggle.** `atlas=atlas3` / `atlas=atlas3-hd` (served from the gitignored `work/atlas3/` by a fixed allowlist, like the fade pack, rather than an `atlasOverrides` key) plus the new shading model behind a `cardShading=v3`
   param. The default stays the canonical atlas and the M3 shading.
 
 ### 1b. Shading upgrade (viewer, then Unity URP)
@@ -142,21 +142,10 @@ shape reading combined with AetherStrand's runtime.
 - `THIRD_PARTY_NOTICES.md` lists the AnyHair stages ported.
 - The output is a new preset file, so no existing preset is touched.
 
-## `THIRD_PARTY_NOTICES.md` (created with the first port)
+## `THIRD_PARTY_NOTICES.md`
 
-```markdown
-# Third-party notices
-
-## AnyHair — DSH Studio — Apache-2.0
-Source: <repo URL> @ <commit SHA>  ·  Licence: LICENSES/Apache-2.0.txt
-| AetherStrand file | Ported from | Changes |
-| -- | -- | -- |
-| tools/card-atlas3/paint.py | native/src/card_geometry.cpp L1381–1545 | C++ → Python/numpy; driven by AetherStrand tile params |
-
-## HairDeck — MIT
-Source: <repo URL> @ <commit SHA>  ·  Licence: LICENSES/MIT-HairDeck.txt (copyright line kept)
-| AetherStrand file | Used for | Changes |
-```
+Created with the Track 1a port: see the root [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) and
+[LICENSES/Apache-2.0.txt](../../LICENSES/Apache-2.0.txt). Later ports add their entry in the same commit.
 
 ## Order
 

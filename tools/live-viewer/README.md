@@ -21,7 +21,8 @@ Opens on `http://127.0.0.1:5180` (the next free port if 5180 is busy). Localhost
 | `preset` | contentRoot-relative preset path |
 | `view` | `look:front\|34\|side\|back` (sheet camera, r 0.68 m), `top` / `under` (pitch ±89.9°; under aims from the jaw line), `proof:front\|34\|side\|back` (r 0.408 m), `orbit:yaw=..:pitch=..:dist=..` |
 | `pass` | `look`, `id`, `family`, `layer`, `silhouette` |
-| `atlas` | `default` or a key of `atlasOverrides` |
+| `atlas` | `default`, a key of `atlasOverrides`, or a Track 1a bake: `atlas3` (AnyHair painter) / `atlas3-hd` (HairDeck convention) |
+| `cardShading` | `m3` (default) or `v3`: the Track 1a/1b card shading, which reads the atlas3 maps (no effect on the canonical atlas) |
 | `head` | `0` hides Tobin |
 | `w` | fixed square canvas size in px |
 | `frame` | `cx,cy,cz,sx,sy,sz`: look views back off like Unity's `V2OutlineCapture.Frame` for these pinned bounds |
@@ -72,9 +73,14 @@ A head without a usable fit falls back to `scalpV`.
 
 - `uv` depends on the scalp coordinates and head height only, never on the fade progress, so the tile can't stretch where progress is
   flat (below the nape line). Whole-number U repeats keep the seam at the back of the head exact.
-- `fadeEnv` = hairline edge × `progress^fadeA.z` × on-scalp, the procedural fade's own envelope. The stubble height
-  breaks it up only between 0 and 1: opacity = `fadeEnv + bell(fadeEnv) * 0.44 * micro(h) + tipPop(h)`, exactly 0 on
-  bare skin and exactly 1 under dense hair.
+- `fadeEnv` = hairline edge × `progress^fadeA.z` × on-scalp, the procedural fade's own envelope.
+- Follicle-first dither (V3 polish): in the low tail the paint is individual stubble dots where the tile height `h`
+  clears a threshold, with bare skin between them; the veil `fadeEnv * smoothstep(0.18, 0.62, fadeEnv)` takes over
+  towards the dense end, and V3's zero-mean height modulation (bell × 0.44) keeps the stubble texture there.
+  - The dot coverage is solved so mean opacity = `fadeEnv`, so the fade keeps the procedural envelope's tonal gradient.
+  - Mipmapping flattens `h` toward 0.5 (std 0.289 at level 0, 0.168 at level 2), so the shader restores each level's
+    contrast before thresholding, and past lod 3 it blends to the smooth mean.
+  - Opacity is exactly 0 at `fadeEnv` 0 and exactly 1 at 1, with no shelf.
 - AO (70%, normalised to the tile's mean 0.929 so it adds crevice contrast without darkening the whole fade) tints the paint, the normal map (OpenGL Y+) perturbs the head normal by opacity × 0.85, and the matte
   roughness drives a hair-tinted, AO-damped sheen.
 
@@ -82,6 +88,29 @@ In both modes the paint colour is lifted by `FADE_LIFT` and its diffuse blends t
 fade weight (`web/passes/look.ts`), so cards and fade sit in Unity's brightness ratio.
 
 The silhouette and id passes never use the pack, so scorer and ID parity can't drift.
+
+## Track 1a: atlas3 and v3 card shading (optional, look pass only)
+
+Bake the 3-map atlas on the canonical tile grid, check it against the canonical atlas pixel rules, then pick it:
+
+```powershell
+node --import tsx tools/live-viewer/cli/atlas-layout.ts
+```
+```powershell
+python tools/card-atlas3/bake.py
+```
+```powershell
+node --import tsx tools/card-atlas3/check.ts
+```
+
+- `atlas=atlas3` is AnyHair's procedural strand painter, ported, with coverage calibrated per tile to the canonical atlas.
+  `atlas=atlas3-hd` is AetherStrand's own clump painter with HairDeck's per-strand conventions; its alpha is the
+  canonical atlas alpha, byte for byte.
+- `cardShading=v3`: per-strand normal, R / TRT lobes with per-strand shift jitter and sparkle, TT back-light
+  transmission, strand AO and depth (see `web/passes/look.ts`).
+- The bakes live in the gitignored `work/atlas3/` as candidates: never committed or synced. The canonical atlas and M3
+  shading stay the default, and the id and silhouette passes with the default atlas are unchanged.
+- Attribution: root `THIRD_PARTY_NOTICES.md`.
 
 ## Headless captures (M3)
 
@@ -106,7 +135,8 @@ playwright-core is not a dependency of this repo. `viewer.local.json` `"playwrig
 
 `GET /api/presets`, `/api/head`, `/api/mesh?preset=[&mode=draft]`, `/api/state?preset=[&mode=draft]`, `/api/atlas[?name=]`, `/api/rig`;
 `POST /api/capture?name=x.png` saves the page's PNG to `work/live-viewer/captures/` (gitignored);
-`GET /api/fade-pack` (availability) and `/api/fade-pack/<one of the four maps>`.
+`GET /api/fade-pack` (availability) and `/api/fade-pack/<one of the four maps>`;
+`GET /api/atlas3/<atlas3|atlas3-hd>/<atlas3_color|atlas3_normal|atlas3_data>.png` (fixed allowlist, from `work/atlas3/`).
 Every path is checked by `server/security.ts`: inside contentRoot only, and private references
 (`work/refs/**`, `work/scorer/private-held-out/**`, `**/*_ref_sheet.png`) are refused with 403.
 

@@ -11,6 +11,7 @@
 //   POST /api/capture?name=     saves a PNG the page rendered into <viewer repo>/work/live-viewer/captures (gitignored)
 //   GET /api/fade-pack          {available, files}: is the optional PBR Fade Pack on disk (config.fadePackDir)
 //   GET /api/fade-pack/<file>   one of the four pack maps; any other name is 403 (fixed allowlist)
+//   GET /api/atlas3/<name>/<map> a Track 1a atlas3 map (atlas3 | atlas3-hd; color, normal or data); anything else is 403
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -23,6 +24,7 @@ import { loadHeadAssets } from './headAssets';
 import { viewerRepoRoot } from './config';
 import { LiveSession, type LiveEvent } from './live';
 import { FADE_PACK_FILES } from './fadePack';
+import { atlas3File, availableAtlas3 } from './atlas3';
 import { createGuard, Forbidden, type PathGuard } from './security';
 import { WorkerPool } from './workerPool';
 
@@ -153,6 +155,16 @@ export function createApi(config: ViewerConfig, emit: (e: LiveEvent) => void = (
         if (!bytes.subarray(0, 8).equals(PNG_MAGIC)) throw new Forbidden('Not a PNG');
         return send(res, 200, 'image/png', bytes), true;
       }
+      if (url.pathname.startsWith('/api/atlas3/')) {
+        let parts: string[];
+        try { parts = url.pathname.slice('/api/atlas3/'.length).split('/').map(decodeURIComponent); } catch { throw new Forbidden('Bad name'); }
+        const file = parts.length === 2 ? atlas3File(config.atlas3Dir, parts[0], parts[1]) : null; // allowlist: no paths
+        if (!file) throw new Forbidden('Not an atlas3 map');
+        if (!fs.existsSync(file)) return json(res, { error: 'atlas3 not baked (tools/card-atlas3/bake.py)' }, 404), true;
+        const bytes = fs.readFileSync(file);
+        if (!bytes.subarray(0, 8).equals(PNG_MAGIC)) throw new Forbidden('Not a PNG');
+        return send(res, 200, 'image/png', bytes), true;
+      }
       switch (url.pathname) {
         case '/api/presets':
           return json(res, { contentRoot: guard.root, presets: listPresets(guard, config.presetRoots) }), true;
@@ -188,7 +200,7 @@ export function createApi(config: ViewerConfig, emit: (e: LiveEvent) => void = (
           if (config.rig && fs.existsSync(config.rig)) { rig = JSON.parse(fs.readFileSync(config.rig, 'utf8')); source = path.basename(config.rig); }
           const { head } = await context();
           const { bg: _ignoredRigBg, ...lights } = rig as Record<string, unknown>;
-          return json(res, { source, lights, lookBg: config.lookBg, toneMapping: 'ACESFilmic', exposure: 1.16, anchors: head.anchors, atlases: ['default', ...Object.keys(config.atlasOverrides)] }), true;
+          return json(res, { source, lights, lookBg: config.lookBg, toneMapping: 'ACESFilmic', exposure: 1.16, anchors: head.anchors, atlases: ['default', ...Object.keys(config.atlasOverrides), ...availableAtlas3(config.atlas3Dir)] }), true;
         }
         default:
           return json(res, { error: 'Unknown route' }, 404), true;

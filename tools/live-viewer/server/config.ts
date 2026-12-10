@@ -25,6 +25,8 @@ export interface ViewerConfig {
   progressive: 'auto' | 'always' | 'off';
   /** Absolute folder of the optional PBR Fade Pack maps (gitignored, never committed or synced). */
   fadePackDir: string;
+  /** Absolute folder of the Track 1a atlas3 bakes (tools/card-atlas3/bake.py; gitignored candidates, never committed or synced). */
+  atlas3Dir: string;
   /** Optional absolute path of a playwright-core package folder (reused from another checkout; see README). */
   playwrightCore: string | null;
   /** Python with Pillow + numpy for the unchanged diagnostics scripts (id_overlay.py, silhouette_sheet.py). */
@@ -48,6 +50,7 @@ export function loadConfig(dir = viewerDir): ViewerConfig {
   if (!merged.atlas) merged.atlas = base.atlas;
   if (!['auto', 'always', 'off'].includes(merged.progressive)) merged.progressive = 'auto';
   merged.fadePackDir = path.resolve(merged.fadePackDir ?? path.join(viewerRepoRoot, 'work', 'fade-pack'));
+  merged.atlas3Dir = path.resolve(merged.atlas3Dir ?? path.join(viewerRepoRoot, 'work', 'atlas3'));
   merged.playwrightCore = merged.playwrightCore ?? null;
   merged.lan = false; // Bound to localhost only (plan §15 #5); there is no LAN switch.
   merged.host = '127.0.0.1';

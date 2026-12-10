@@ -202,11 +202,36 @@ export const fadePackGlsl = /* glsl */ `
     vec2 gx = vec2(dux * packTilingU, dFdx(vCoord) * tileV);
     vec2 gy = vec2(duy * packTilingU, dFdy(vCoord) * tileV);
 
+    // Follicle-first dither (Neon V3 polish): in the low tail the veil is gone and only individual stubble dots show, where
+    // the tile height clears a threshold, so skin between follicles stays bare. The spec's veil takes over towards the
+    // dense end. The dot coverage is solved so that mean opacity = fadeEnv (the tile height is uniform on 0-1, Neon QA
+    // mean 0.500): the fade keeps the procedural envelope's tonal gradient instead of collapsing into a solid band, which
+    // is what the spec's fixed 1 - smoothstep(0, 0.72, fadeEnv) threshold did on mq17 (70% coverage at fadeEnv 0.45).
+    // Above fadeEnv 0.62 the veil equals fadeEnv, so coverage is 0 and the dense zone is the smooth weight (texture there
+    // comes from the normal, AO and sheen maps). This matters for brightness: the look shader is not linear in the fade
+    // weight (it mixes albedo and the ndl/wrap diffuse by the same weight), so binary dots in the dense zone render darker
+    // than the same mean weight applied smoothly.
+    // Opacity is exactly 0 at fadeEnv = 0 and exactly 1 at fadeEnv = 1, continuous between, with no shelf.
     float h = textureGrad(packAlpha, uv, gx, gy).r;
-    float bell = 4.0 * fadeEnv * (1.0 - fadeEnv);
-    float micro = (h - 0.5) * 2.0;
-    float tipPop = smoothstep(0.58, 0.92, h) * smoothstep(0.02, 0.25, fadeEnv) * (1.0 - fadeEnv) * 0.34;
-    f.opacity = clamp(fadeEnv + bell * 0.44 * micro + tipPop, 0.0, 1.0);
+    // Mipmapping averages neighbouring follicles, so the filtered height clusters around 0.5 (std per level below,
+    // measured on the V3 tile) and a coverage threshold would no longer mean that coverage: everything passes above 0.5
+    // and nothing below, which renders as a solid band ending in a hard line. Restore the level's contrast to level 0's
+    // before thresholding. Past lod ~3 a pixel spans many follicles, so the result blends to the smooth mean opacity.
+    float lod = log2(max(max(length(gx), length(gy)) * float(textureSize(packAlpha, 0).x), 1.0));
+    const float SIG[8] = float[8](0.2887, 0.2442, 0.1677, 0.0935, 0.0456, 0.0225, 0.0101, 0.0045);
+    int li = int(clamp(floor(lod), 0.0, 6.0));
+    float sig = mix(SIG[li], SIG[li + 1], clamp(lod - float(li), 0.0, 1.0));
+    h = clamp(0.5 + (h - 0.5) * (SIG[0] / sig), 0.0, 1.0);
+    float baseVeil = fadeEnv * smoothstep(0.18, 0.62, fadeEnv);
+    float coverage = clamp(1.0 - (1.0 - fadeEnv) / max(1.0 - baseVeil, 1e-4), 0.0, 1.0);
+    float w = clamp(fwidth(h), 0.035, 0.5); // narrow window, widened only as far as needed to stay anti-aliased under minification
+    float thresh = (1.0 - coverage) * (1.0 + 2.0 * w) - w; // window sits fully above 1 at coverage 0, fully below 0 at 1
+    float dots = smoothstep(thresh - w, thresh + w, h);
+    // The dense band keeps V3's stubble texture as the original zero-mean height modulation (bell x 0.44), faded in only
+    // where the dots have handed over to the veil, so the low tail stays clean dots and fadeEnv = 1 is still exactly 1.
+    float grain = 4.0 * fadeEnv * (1.0 - fadeEnv) * 0.44 * (h - 0.5) * 2.0 * smoothstep(0.40, 0.62, fadeEnv);
+    float dithered = clamp(1.0 - (1.0 - baseVeil) * (1.0 - dots) + grain, 0.0, 1.0);
+    f.opacity = mix(dithered, fadeEnv, smoothstep(3.0, 4.5, lod));
 
     // AO keeps its crevice contrast but is normalised to the V3 tile's mean (0.929, Neon QA), so it no longer darkens the
     // whole fade by ~5% (that pushed the back view's card-to-fade ratio past Unity's band).

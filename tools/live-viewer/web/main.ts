@@ -8,7 +8,8 @@
 import { parseView, shotFor, SHEET, unityFrameRadius, unityLookAt, type V3, type ViewSpec } from './camera';
 import { PASSES, ViewerScene, type MeshState, type PassName } from './scene';
 import { Panel } from './ui/panel';
-import type { Rig } from './passes/look';
+import type { CardShading, Rig } from './passes/look';
+import { isAtlas3 } from '../server/atlas3Names';
 import { FADE_PACK_TILING, type FadeMode } from '../server/fadePack';
 
 declare global { interface Window { __aetherReady?: string; __aetherState?: MeshState } }
@@ -42,6 +43,7 @@ async function main() {
     fade: params.get('fade') !== '0',
     draft: params.get('draft') === '1',
     fadeMode: (params.get('fadeMode') === 'pbr' ? 'pbr' : 'procedural') as FadeMode,
+    cardShading: (params.get('cardShading') === 'v3' ? 'v3' : 'm3') as CardShading,
     fadeTile: Math.min(FADE_PACK_TILING.max, Math.max(FADE_PACK_TILING.min, Number(params.get('fadeTile') ?? FADE_PACK_TILING.default) || FADE_PACK_TILING.default)),
   };
   const draftPinned = params.has('draft'); // the URL decided; auto mode won't flip it
@@ -66,6 +68,7 @@ async function main() {
   const fadePack = await getJson<{ available: boolean }>('/api/fade-pack').catch(() => ({ available: false }));
   if (fadePack.available) await scene.loadFadePack();
   scene.setFadeMode(state.fadeMode, state.fadeTile);
+  scene.cardShading = state.cardShading; // applied when the atlas loads
   state.fadeMode = scene.fadeMode; // pbr without the pack falls back to procedural
   const badgeDraft = document.getElementById('badge-draft')!;
   const toast = document.getElementById('toast')!;
@@ -84,6 +87,7 @@ async function main() {
     if (!state.fade) p.set('fade', '0');
     if (draftPinned || state.draft) p.set('draft', state.draft ? '1' : '0');
     if (state.fadeMode === 'pbr') { p.set('fadeMode', 'pbr'); p.set('fadeTile', String(state.fadeTile)); }
+    if (state.cardShading === 'v3') p.set('cardShading', 'v3');
     if (size) p.set('w', String(size));
     if (frameParam) p.set('frame', frameParam);
     history.replaceState(null, '', '?' + p.toString());
@@ -111,6 +115,7 @@ async function main() {
     onView: v => { state.view = v; spec = parseView(v); sync(); },
     onPass: p => { state.pass = p; scene.setPass(p); sync(); },
     onAtlas: a => { state.atlas = a; loadAtlas().then(sync); },
+    onCardShading: c => { state.cardShading = c; scene.setCardShading(c); sync(); },
     onHead: v => { state.head = v; scene.setShowHead(v); sync(); },
     onScalpFade: v => { state.fade = v; scene.setScalpFadeOn(v); sync(); },
     onFadeMode: (m, t) => { scene.setFadeMode(m, t); state.fadeMode = scene.fadeMode; state.fadeTile = t; sync(); },
@@ -122,6 +127,11 @@ async function main() {
 
   async function loadAtlas() {
     if (!meshState) return;
+    if (isAtlas3(state.atlas)) {
+      const map = (m: string) => `/api/atlas3/${encodeURIComponent(state.atlas)}/${m}`;
+      await scene.loadAtlas(map('atlas3_color.png'), meshState.atlasLayout as any, { normal: map('atlas3_normal.png'), data: map('atlas3_data.png') });
+      return;
+    }
     const url = state.atlas === 'default' ? '/api/atlas' : `/api/atlas?name=${encodeURIComponent(state.atlas)}`;
     await scene.loadAtlas(url, meshState.atlasLayout as any);
   }
