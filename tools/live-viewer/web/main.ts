@@ -123,9 +123,23 @@ async function main() {
       else panel.setStatus(String(body.error ?? r.status), true);
       return false;
     }
-    const st = body as MeshState & { live: { version: number; mode: 'full' | 'draft'; error: any } };
-    const buf = await getBin(`/api/mesh?${q}`);
-    if (v !== version) return false;
+    let st = body as MeshState & { live: { version: number; mode: 'full' | 'draft'; error: any } };
+    // State and mesh come from two requests: if a newer version landed in between, fetch the state again so the card
+    // list (__aetherState) always matches the mesh on screen.
+    let buf: ArrayBuffer | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const r2 = await fetch(`/api/mesh?${q}`);
+      if (!r2.ok) throw new Error(`/api/mesh: ${(await r2.json().catch(() => ({}))).error ?? r2.status}`);
+      const meshVersion = Number(r2.headers.get('X-Aether-Version'));
+      buf = await r2.arrayBuffer();
+      if (v !== version) return false;
+      if (meshVersion === st.live.version) break;
+      const again = await fetch(`/api/state?${q}`);
+      if (!again.ok || v !== version) return false;
+      st = await again.json();
+      buf = null;
+    }
+    if (!buf) return false;
     meshState = st;
     window.__aetherState = st;
     scene.setHair(buf, st);

@@ -23,6 +23,7 @@ The look pass is still an approximation, not URP (badge on screen). The only Uni
 | Stale job | a newer save for the same preset kills the busy worker; the old request is rejected as superseded |
 | Narrow window 500 px and 375 px | `scrollWidth == innerWidth`, no element past the right edge; panel stacks under the canvas |
 | Wide 1100 px | canvas + 300 px side panel, no horizontal scroll |
+| ID pass vs Unity mq16b (M1 protocol: same URL, `frame=`, `clumped-sparse`, 1024 px) | **pixel-identical to the M1 captures** (0 differing pixels in all 4 views), so IoU stays 0.974 / 0.966 / 0.959 / 0.962 (front/34/side/back) and same-card agreement 88.2 / 86.2 / 86.9 / 89.1 % |
 | White body edge pixels (look pass, 4 views, outside the eye band) | **0** (before: hundreds per view); background exactly `#e8e2d8` |
 
 ### Compile times (warm worker, ms)
@@ -103,8 +104,17 @@ Pixel check against the committed Unity `mq17_4view.png`:
   - **Events.** Custom `aether:live` events go to every tab over Vite's WebSocket.
   - **Subscriptions.** Tabs subscribe with `aether:subscribe`; disconnects unsubscribe.
   - **HTTP.** Meshes travel over HTTP (`/api/mesh?mode=`); the socket carries only small JSON.
+- **Deviation from the brief, for Neon to accept or reject.** The brief says to push the AESV mesh over the WebSocket.
+  The socket carries only small JSON events (`compiling`, `mesh` with version/mode/counts, `error` with line/column),
+  and each tab then fetches the mesh over HTTP. Reasons:
+  - the mq17 mesh is about 11 MB;
+  - Vite's HMR channel is JSON-only;
+  - one HTTP route (`/api/mesh`) keeps serving agents, captures and tabs the same bytes.
+  The extra latency is inside the 194 ms measured above.
 - Page:
   - refetches on events and keeps camera/orbit, pass and toggles;
+  - the state and the mesh come from two requests; the page checks the mesh's `X-Aether-Version` header against the
+    state's version and refetches on a mismatch, so the card list always matches the mesh on screen;
   - DRAFT badge;
   - "Quick draft first" toggle (URL `draft=`; auto-on when a full compile takes over 1.5 s);
   - red toast for parse/compile errors with line and column;
