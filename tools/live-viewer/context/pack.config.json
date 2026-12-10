@@ -1,10 +1,10 @@
 {
   "comment": "Neon context pack: what goes to the Drive folder Gemini (Neon web) reads. One fixed name per file, no version suffixes. Edit this list to change what Gemini sees; buildPack.ts does the rest.",
   "preset": {
-    "path": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutMessyQuiffMq17Wip.json",
-    "tag": "mq17",
-    "layout": "tools/guide-authoring/layouts/undercut-messy-quiff-mq17.json",
-    "params": "tools/guide-authoring/layouts/gen/messy-quiff-mq17-params.json"
+    "path": "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutMessyQuiffMq18Wip.json",
+    "tag": "mq18",
+    "layout": "tools/guide-authoring/layouts/undercut-messy-quiff-mq18.json",
+    "params": "tools/guide-authoring/layouts/gen/messy-quiff-mq18-params.json"
   },
   "renders": [
     {
