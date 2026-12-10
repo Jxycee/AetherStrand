@@ -39,6 +39,8 @@ clampx=lambda x: max(-A['qxc'],min(A['qxc'],x)) if 'qxc' in A else x
 # mq-12: "qturn"/"mturn" set the crest/mid base turn (mirrored by sx, like the fringe), "qtj"/"mtj" their turn jitter
 # (default 10+8j / 8+6j); "qeL" scales length and height of the outer 2 crest locks on each side so they round over
 # the temples. Omitted = mq-11.
+# uasy (mq-19, opt-in): under length/height scale like AS(u); true uses asy, a number is its own strength.
+AU=lambda u: (1+(A['asy'] if A['uasy'] is True else A['uasy'])*max(-1,min(1,(0.5-u)/0.2))) if A.get('uasy') else 1
 QE=lambda i: A['qeL'] if 'qeL' in A and (i<2 or i>=A.get('nq',13)-2) else 1
 # mq-13: "qL" is a per-crest-lock length scale (list by crest index, e.g. to rein in single locks that spill past a
 # temple); "bst" staggers each hairline base lock's length and height by +-bst/2 (VS pattern) so the base row stops
@@ -55,7 +57,11 @@ s['description']='Hand-authored guide layout against the messy-quiff 4-view refe
 J=[-1,.8,-.6,1,-.8,.6,-.4,.9,-1,.7,-.5,.8,-.9]   # deterministic messy jitter
 L=[1,.92,1.06,.95,1.08,.94,1.03,.9,1.05,.96,1.02,.93,1]
 bias=A.get('bias',0.25)
-dome=lambda t,lo=A.get('dlo',1.0): lo+(1-lo)*(1-(2*t-1)**2)
+# dpeak (mq-19, opt-in): moves the dome's peak from t = 0.5 to t = dpeak (t = 0 is the +X / viewer-left end).
+DP=lambda t: (t*0.5/A['dpeak'] if t<A['dpeak'] else 0.5+0.5*(t-A['dpeak'])/(1-A['dpeak'])) if 'dpeak' in A else t
+# dlo2 (mq-19, opt-in): [low at t = 0 (+X), low at t = 1 (-X)] instead of one dlo, so one end of the dome stays high.
+DLO=lambda t,lo: (A['dlo2'][0] if DP(t)<0.5 else A['dlo2'][1]) if 'dlo2' in A else lo
+dome=lambda t,lo=A.get('dlo',1.0): DLO(t,lo)+(1-DLO(t,lo))*(1-(2*DP(t)-1)**2)
 r3=lambda x:round(x,4)
 locks=[]
 # fringe: few chunky clumps sweeping diagonally across the brow toward +x; the sweep side lifts and opens
@@ -72,19 +78,19 @@ for i in range(nf):
       "length":round(A.get('flen',0.2)*(1-A.get('fshort',0.25)*t)*(1+0.06*A.get('lj',1)*j)*(A['fl'][i] if 'fl' in A else 1),3),
       "height":[A.get('froot',0.008),A.get('fmid',0.034),round(A.get('ftip',0.02)+A.get('flift',0.02)*t,4)],"release":A['frl'][i] if 'frl' in A else A.get('frel',0.65),
       "tipPitch":round((A['fpi'][i] if 'fpi' in A else A.get('fp',-10)+A.get('fpl',28)*t)+(A['fpj'] if 'fpj' in A else 6*pj)*j,1),"turn":round(sx(A.get('fturn',16)+(A['fts']*(2*t-1) if 'fts' in A else 0)+A.get('ftj',6)*j),1),"layer":A['flay'][i] if 'flay' in A else 3 if i%2 else 2,
-      "width":W(0.06,A.get("fw",0.12),A.get("fwt",0.012),A.get("fwhi")),**({'taperStart':A['ftaper']} if 'ftaper' in A else TS),"tip":A.get("ftipk","blunt"),"thickness":0.6,"strands":A.get("fstr",2)})
+      "width":W(0.06,A.get("fw",0.12),A.get("fwt",0.012),A.get("fwhi")),**({'taperStart':A['ftaper']} if 'ftaper' in A else TS),"tip":A.get("ftipk","blunt"),"thickness":0.6,"strands":A['fstrL'][i] if 'fstrL' in A else A.get("fstr",2)})
 # hairline base: short, under the fringe, hides the roots
 for i in range(11):
     t=i/10;u=0.36+0.28*t
     locks.append({"id":f"base_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.48 if i%2==0 else 0.5},
       "dir":[round(sx(A['bdir'][0])+(t-0.5)*A['bdir'][3],3),A['bdir'][1],A['bdir'][2]] if 'bdir' in A else [round((t-0.5)*0.9+0.5,3),1,0.25],"length":r3(A.get('blen',0.1)*BS(i,0)) if 'bst' in A else A.get('blen',0.1),"height":[0.005,r3(0.01*BS(i,3)),r3(0.012*BS(i,3))] if 'bst' in A else [0.005,0.01,0.012],"release":1,
-      "layer":1,"width":W(0.055,0.09,0),**TS,"thickness":0.3})
+      "layer":1,"width":[A['bw'][0],A['bw'][1],0] if 'bw' in A else W(0.055,0.09,0),**({'taperStart':A['btaper']} if 'btaper' in A else TS),"thickness":0.3})
 # under-layer between fringe and crest
 for i in range(10):
     t=i/9;u=0.34+0.32*t;j=J[i]
-    locks.append({"id":f"under_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.71+stag(i,0.02)},
-      "dir":[round((u-0.5)*1.5+sx(A.get('ubias',bias)),3),0,1],"length":round(A.get('ulen',0.19)*Lj(i)*(A['uL'][i] if 'uL' in A else 1),3),
-      "height":[0.01,r3(A.get('umid',0.034)*dome(t)),r3(A.get('utip',0.03)*dome(t))],"release":A['urlL'][i] if 'urlL' in A else A.get('urel',0.55),"tipPitch":round(A.get('up',0)+10*pj*j,1),
+    locks.append({"id":f"under_{i}","zone":"fringe","root":{"u":round(u,4),"v":A.get('uv',0.71)+stag(i,0.02)},
+      "dir":[round((u-0.5)*1.5+sx(A.get('ubias',bias)),3),0,1],"length":round(A.get('ulen',0.19)*Lj(i)*(A['uL'][i] if 'uL' in A else 1)*AU(u),3),
+      "height":[0.01,r3(A.get('umid',0.034)*dome(t)*AU(u)),r3(A.get('utip',0.03)*dome(t)*AU(u))],"release":A['urlL'][i] if 'urlL' in A else A.get('urel',0.55),"tipPitch":round(A.get('up',0)+10*pj*j,1),
       "turn":round(8+6*j,1),"layer":3,"width":W(0.05,0.08,0),**TS,"thickness":0.6,"strands":2})
 # crest: full forward dome, tips curl forward/down
 nq=A.get('nq',13)
@@ -124,6 +130,7 @@ def prof(l,p,t,edge,side=(1,1)):
     l['profile']=[[k[0],round(k[1]-(e*(2*t-1)**2 if n else 0),1)] for n,k in enumerate(p)]
 for l in locks:
     fam,i=l['id'].rsplit('_',1);i=int(i)
+    if fam=='crest' and 'qedgeTip' in A and (i<2 or i>=nq-2): l['tip']=A['qedgeTip'][0]; l['width'][2]=A['qedgeTip'][1]
     if fam=='crest' and 'qprof' in A: prof(l,A['qprof'],i/(nq-1),A.get('qprofe',0),A.get('qprofa',(1,1)))
     if fam=='under' and 'uprof' in A: prof(l,A['uprof'],i/9,A.get('uprofe',0))
     if fam=='fringe':
