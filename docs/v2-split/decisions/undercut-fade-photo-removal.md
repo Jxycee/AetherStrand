@@ -21,9 +21,11 @@ no force-push, the other branches are untouched.
 `tools/hair-blocks/refs` and `tools/preview/outline.ts` are in the protection inventory, so the hash changes:
 
 - before: `2aa5b2ab79f57f6bfdde98099f6e6be6127566be46752f2b34390015826e557b`
-- after: `9637f9a925ef803f4d462f1ee32d21e26cb2269e732fafdf38110cb6e4b9c509`
+- after: `5d6a8367f237dc461901d07bf832f4c3c863221af3b0f86fe5cf710413a0f0dd`
 
 Pin the new value for `--expected-hash`.
+
+The hash covers working-copy bytes, so text files must be checked out normally (CRLF on this Windows setup, as `core.autocrlf` gives). A first attempt hashed a JSON rewritten with LF endings and gave `9637f9a9...`; that value is wrong, do not pin it.
 
 ## Verification (portable Node 22.23.5, `tools/scorer/run.mjs`)
 
