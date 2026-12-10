@@ -21,6 +21,8 @@ export interface ViewerConfig {
   head: { obj: string; render: string };
   cameras: string;
   blockedPaths: string[];
+  /** Quick draft before each full compile (plan §6.3): auto = when the last full compile took over 1.5 s. */
+  progressive: 'auto' | 'always' | 'off';
 }
 
 function readJson(file: string): Record<string, unknown> {
@@ -38,6 +40,7 @@ export function loadConfig(dir = viewerDir): ViewerConfig {
   merged.contentRoot = path.resolve(merged.contentRoot ?? viewerRepoRoot);
   // An explicit "atlas": null in the local file means "use the committed default".
   if (!merged.atlas) merged.atlas = base.atlas;
+  if (!['auto', 'always', 'off'].includes(merged.progressive)) merged.progressive = 'auto';
   merged.lan = false; // Bound to localhost only (plan §15 #5); there is no LAN switch.
   merged.host = '127.0.0.1';
   return merged as ViewerConfig;

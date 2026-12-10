@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import type { CardAtlasLayout, CompiledGuideCurve, Contract, Head, HairCompileResult, RibbonFrame } from './contract';
 import { encodeMessage, MESH_BLOCK_ORDER } from './meshCodec';
 import { familyColors, idFamily, type RGB } from './palette';
+import { bakeScalpFade, webToMmFor } from './scalpFade';
 
 export type CardKind = 'guide' | 'child' | 'inner';
 /** One card, in the fields and order of Unity's <tag>_id_legend.json cards[]. */
@@ -128,13 +129,47 @@ export interface CompileInputs {
   presetPath: string;        // contentRoot-relative, for display
   presetAbs: string;         // already checked by security.ts
   source: Record<string, unknown>; // contentRoot git info for the header
+  /** 'draft' compiles an in-memory copy with useCustomRealHead: false (plan §6.3); the file is never touched. */
+  mode?: CompileMode;
+  /** Preset bytes already read (the watcher passes them so a mid-save file is read once). */
+  bytes?: Uint8Array;
+}
+
+export type CompileMode = 'full' | 'draft';
+
+/** A preset file that isn't valid JSON (often a save in progress), with its line and column. */
+export class PresetParseError extends Error {
+  constructor(message: string, readonly line: number | null, readonly column: number | null) { super(message); }
+}
+
+export function parsePreset(bytes: Uint8Array): any {
+  const text = new TextDecoder().decode(bytes);
+  try {
+    return JSON.parse(text);
+  } catch (err) {
+    const msg = String((err as Error).message);
+    let line: number | null = null, column: number | null = null;
+    const lc = /line (\d+) column (\d+)/.exec(msg);
+    const pos = /position (\d+)/.exec(msg);
+    if (lc) { line = Number(lc[1]); column = Number(lc[2]); }
+    else if (pos) {
+      const before = text.slice(0, Number(pos[1])).split('\n');
+      line = before.length; column = before[before.length - 1].length + 1;
+    } else if (text.trim() === '' || /end of JSON/i.test(msg)) {
+      const lines = text.split('\n');
+      line = lines.length; column = lines[lines.length - 1].length + 1;
+    }
+    throw new PresetParseError(msg, line, column);
+  }
 }
 
 /** Compiles one preset and packs the AESV mesh message (world space) with its JSON summary. */
 export function compilePreset(inp: CompileInputs): CompileOutput {
   const { contract: c, head } = inp;
-  const bytes = fs.readFileSync(inp.presetAbs); // raw bytes: presets are stored byte-exact (L4)
-  const preset = JSON.parse(new TextDecoder().decode(bytes));
+  const bytes = inp.bytes ?? fs.readFileSync(inp.presetAbs); // raw bytes: presets are stored byte-exact (L4)
+  const preset = parsePreset(bytes);
+  const mode: CompileMode = inp.mode ?? 'full';
+  if (mode === 'draft') preset.useCustomRealHead = false;
   const t0 = performance.now();
   const prepared = prepareWithFrames(c, preset, head);
   const compileMs = Math.round(performance.now() - t0);
@@ -174,6 +209,9 @@ export function compilePreset(inp: CompileInputs): CompileOutput {
     for (const p of g.points) flat.push(...mulPoint(M, ...c.webToHead(head.fit, [p.x, p.y, p.z])));
   });
 
+  // ScalpFade textures and parameters (fieldPaint mirror), painted on Tobin's scalp in the browser.
+  const fade = bakeScalpFade(preset, webToMmFor(head.fit.scale, M), c.sampleScalpFields);
+
   const stats = compiled.stats;
   const appearance = (preset.appearance ?? {}) as Record<string, unknown>;
   const summary = {
@@ -181,7 +219,8 @@ export function compilePreset(inp: CompileInputs): CompileOutput {
     presetSha256: sha256(bytes),
     presetId: preset.presetId ?? null,
     displayName: preset.displayName ?? null,
-    mode: 'full',
+    mode,
+    ...(mode === 'draft' ? { draftNote: "Draft: collision uses the analytic head, not Tobin's real head. Card count and ID/family numbering differ from the full compile and from Unity (plan C7)." } : {}),
     compileMs,
     stats,
     counts: { vertices: n, triangles: mesh.indices.length / 3, guides: compiled.guides.length, children: compiled.children.length, innerMass: compiled.innerMass.length, cards: cardCount },
@@ -197,12 +236,14 @@ export function compilePreset(inp: CompileInputs): CompileOutput {
     })),
     source: inp.source,
     warnings: stats.validationErrors,
+    scalpFade: { width: fade.width, height: fade.height, params: fade.params, color: appearance.baseColor ?? '#28211d' },
   };
   const message = encodeMessage(summary, {
     positions, normals, tangents, uv0: mesh.uv0, uv1: mesh.uv1, uv2: mesh.uv2, uv3: mesh.uv3, colors: mesh.colors, indices: mesh.indices,
     cardTriangleStart: triStart.subarray(0, cardCount), cardVertexStart: vertStart.subarray(0, cardCount),
     cardLockId: Int32Array.from(prepared.lockIds), cardLayer, cardKind, cardBishopMaxDeg: prepared.cardBishopMaxDeg, cardTile,
     guidePointCount, guidePoints: Float32Array.from(flat),
+    scalpMask: fade.mask, scalpLength: fade.lengths,
   }, MESH_BLOCK_ORDER);
   return { prepared, cards, families, message, summary };
 }

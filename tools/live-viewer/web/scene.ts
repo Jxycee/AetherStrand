@@ -2,7 +2,7 @@
 // and the passes. The same module serves the page and (from M3) headless renders.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { decodeMessage, type TypedBlock } from '../server/meshCodec';
 import type { RGB } from '../server/palette';
@@ -12,7 +12,8 @@ import { ID_BACKGROUND, idHairMaterial, idHeadMaterial } from './passes/id';
 import { layerHairMaterial, layerHeadMaterial } from './passes/layer';
 import { lookHairMaterial, lookHeadMaterial, type Appearance, type Rig } from './passes/look';
 import type { AtlasInfo } from './passes/shared';
-import { silhouetteHairMaterial, silhouetteHeadMaterial } from './passes/silhouette';
+import { setScalpFade, type ScalpFadeInfo } from './passes/scalp';
+import { silhouetteHairMaterial, silhouetteHeadMaterial, silhouettePaintedMaterial } from './passes/silhouette';
 
 export const PASSES = ['look', 'id', 'family', 'layer', 'silhouette'] as const;
 export type PassName = (typeof PASSES)[number];
@@ -22,7 +23,70 @@ export interface MeshState {
   counts: { vertices: number; triangles: number; guides: number; children: number; innerMass: number; cards: number };
   appearance: Appearance; headToWorld: number[]; families: Record<string, RGB>;
   cards: { card: number; family: string; guideId: string; kind: string; layer: number }[];
+  compileMs: number;
+  live?: { version: number; currentVersion: number; mode: 'full' | 'draft'; error: unknown; progressive: 'auto' | 'always' | 'off' };
   [k: string]: unknown;
+}
+
+/**
+ * Smooth vertex normals averaged over every vertex at the same position (Unity's draws duplicate vertices at the scalp
+ * UV wrap and between submeshes; per-vertex normals would show a seam there), turned outward as a whole: one sign for
+ * the mesh, from the centroid, never per triangle. The look shader picks the side per pixel from the screen.
+ */
+function weldedNormals(pos: Float32Array, idx: Uint32Array): Float32Array {
+  const n = pos.length / 3;
+  const key = new Map<string, number>();
+  const group = new Int32Array(n);
+  const q = (v: number) => Math.round(v * 1e5);
+  for (let i = 0; i < n; i++) {
+    const k = `${q(pos[i * 3])},${q(pos[i * 3 + 1])},${q(pos[i * 3 + 2])}`;
+    let gi = key.get(k);
+    if (gi === undefined) key.set(k, (gi = key.size));
+    group[i] = gi;
+  }
+  const acc = new Float64Array(key.size * 3);
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
+    const vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; // area-weighted
+    for (const v of [idx[t], idx[t + 1], idx[t + 2]]) { const g = group[v] * 3; acc[g] += nx; acc[g + 1] += ny; acc[g + 2] += nz; }
+  }
+  let cx = 0, cy = 0, cz = 0;
+  for (let i = 0; i < n; i++) { cx += pos[i * 3]; cy += pos[i * 3 + 1]; cz += pos[i * 3 + 2]; }
+  cx /= n; cy /= n; cz /= n;
+  const out = new Float32Array(n * 3);
+  let outward = 0;
+  for (let i = 0; i < n; i++) {
+    const g = group[i] * 3;
+    const l = Math.hypot(acc[g], acc[g + 1], acc[g + 2]) || 1;
+    out[i * 3] = acc[g] / l; out[i * 3 + 1] = acc[g + 1] / l; out[i * 3 + 2] = acc[g + 2] / l;
+    outward += out[i * 3] * (pos[i * 3] - cx) + out[i * 3 + 1] * (pos[i * 3 + 1] - cy) + out[i * 3 + 2] * (pos[i * 3 + 2] - cz);
+  }
+  if (outward < 0) for (let i = 0; i < out.length; i++) out[i] = -out[i];
+  return out;
+}
+
+/**
+ * The look pass's final step (instead of OutputPass): the MSAA-resolved colour is premultiplied by coverage, so it is
+ * divided by alpha, tone mapped (ACES, exposure), and only then mixed over lookBg in display-linear space. lookBg stays
+ * byte-exact, and partly covered edge pixels no longer turn white when the page composited a transparent canvas.
+ */
+function lookOutputPass(exposure: number) {
+  const pass = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, bg: { value: new THREE.Color('#e8e2d8') }, toneMappingExposure: { value: exposure } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      #include <tonemapping_pars_fragment>
+      uniform sampler2D tDiffuse; uniform vec3 bg; varying vec2 vUv;
+      void main() {
+        vec4 c = texture2D(tDiffuse, vUv);
+        vec3 hair = c.a > 1e-4 ? ACESFilmicToneMapping(c.rgb / c.a) : vec3(0.0);
+        gl_FragColor = vec4(sRGBTransferOETF(vec4(mix(bg, hair, clamp(c.a, 0.0, 1.0)), 1.0)).rgb, 1.0);
+      }`,
+  });
+  (pass.material as THREE.ShaderMaterial).toneMapped = false;
+  return pass;
 }
 
 const rowMajor = (m: Mat4) => new THREE.Matrix4().set(...(m as [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]));
@@ -32,14 +96,18 @@ export class ViewerScene {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera();
   private composer: EffectComposer;
+  private output: ShaderPass;
   private headMesh: THREE.Mesh | null = null;
   private hairMesh: THREE.Mesh | null = null;
   private hairMaterials = new Map<PassName, THREE.Material>();
-  private headMaterials = new Map<PassName, THREE.Material>();
+  /** Per pass: [unpainted submeshes, painted (ScalpFade) submeshes]. */
+  private headMaterials = new Map<PassName, [THREE.Material, THREE.Material]>();
   private atlas: AtlasInfo | null = null;
   private state: MeshState | null = null;
   pass: PassName = 'look';
   showHead = true;
+  /** ScalpFade on Tobin's scalp (look and silhouette passes; the id pass keeps a black occluder). */
+  scalpFade = true;
   lookBg = '#e8e2d8';
 
   constructor(readonly canvas: HTMLCanvasElement, private rig: Rig) {
@@ -51,7 +119,8 @@ export class ViewerScene {
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(this.renderer, target);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.composer.addPass(new OutputPass());
+    this.output = lookOutputPass(this.renderer.toneMappingExposure);
+    this.composer.addPass(this.output);
     this.camera.matrixAutoUpdate = false;
     this.camera.matrixWorldAutoUpdate = false;
   }
@@ -75,20 +144,38 @@ export class ViewerScene {
   }
 
   setHead(buffer: ArrayBuffer) {
-    const { blocks } = decodeMessage(buffer);
+    const { header, blocks } = decodeMessage<{ paintedIndexStart: number }>(buffer);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(blocks.positions as Float32Array, 3));
-    g.setIndex(new THREE.BufferAttribute(blocks.indices as Uint32Array, 1));
-    g.computeVertexNormals();
+    g.setAttribute('scalp', new THREE.BufferAttribute(blocks.scalp as Float32Array, 3));
+    const indices = blocks.indices as Uint32Array;
+    g.setIndex(new THREE.BufferAttribute(indices, 1));
+    g.setAttribute('normal', new THREE.BufferAttribute(weldedNormals(blocks.positions as Float32Array, indices), 3));
+    // Unpainted submeshes use material 0; the painted (ScalpFade) submeshes, stored last, use material 1.
+    g.addGroup(0, header.paintedIndexStart, 0);
+    g.addGroup(header.paintedIndexStart, indices.length - header.paintedIndexStart, 1);
     if (this.headMesh) { this.scene.remove(this.headMesh); this.headMesh.geometry.dispose(); }
-    for (const p of PASSES) this.headMaterials.get(p)?.dispose();
-    this.headMaterials = new Map<PassName, THREE.Material>([
-      ['look', lookHeadMaterial(this.rig)], ['id', idHeadMaterial()], ['family', familyHeadMaterial()],
-      ['layer', layerHeadMaterial()], ['silhouette', silhouetteHeadMaterial()],
+    for (const pair of this.headMaterials.values()) pair.forEach(m => m.dispose());
+    const same = (m: THREE.Material): [THREE.Material, THREE.Material] => [m, m];
+    this.headMaterials = new Map<PassName, [THREE.Material, THREE.Material]>([
+      ['look', [lookHeadMaterial(this.rig), lookHeadMaterial(this.rig, true)]],
+      ['id', same(idHeadMaterial())],
+      ['family', same(familyHeadMaterial())],
+      ['layer', same(layerHeadMaterial())],
+      ['silhouette', [silhouetteHeadMaterial(), silhouettePaintedMaterial()]],
     ]);
     this.headMesh = new THREE.Mesh(g, this.headMaterials.get(this.pass));
     this.headMesh.frustumCulled = false;
     this.scene.add(this.headMesh);
+    this.setScalpFadeOn(this.scalpFade);
+  }
+
+  setScalpFadeOn(on: boolean) {
+    this.scalpFade = on;
+    for (const [, painted] of this.headMaterials.values()) {
+      const u = (painted as THREE.ShaderMaterial).uniforms;
+      if (u?.fadeOn) u.fadeOn.value = on ? 1 : 0;
+    }
   }
 
   /** Builds the hair geometry from an AESV mesh message; returns the decoded header. */
@@ -112,6 +199,8 @@ export class ViewerScene {
     }
     attr('cardIndex', cardIndex, 1);
     attr('cardTileV', cardTile, 1);
+    const fade = (header as { scalpFade?: ScalpFadeInfo }).scalpFade;
+    if (fade && blocks.scalpMask) setScalpFade(fade, blocks.scalpMask as Float32Array, blocks.scalpLength as Float32Array);
     if (this.hairMesh) { this.scene.remove(this.hairMesh); this.hairMesh.geometry.dispose(); }
     this.state = state;
     this.hairMesh = new THREE.Mesh(g);
@@ -162,8 +251,8 @@ export class ViewerScene {
 
   render() {
     if (this.pass === 'look') {
-      // The look background must stay exactly lookBg, so it is not tone mapped: the canvas is transparent there and the
-      // page (and capture) put lookBg behind it.
+      // Rendered over a transparent clear, then lookOutputPass composites over the exact lookBg (not tone mapped).
+      (this.output.uniforms.bg.value as THREE.Color).set(this.lookBg);
       const bg = this.scene.background;
       this.scene.background = null;
       this.renderer.setClearColor(0x000000, 0);

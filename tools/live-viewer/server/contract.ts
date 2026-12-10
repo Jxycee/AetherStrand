@@ -13,6 +13,7 @@ export const contractFiles = {
   meshSchema: 'src/v2/meshSchema.ts',
   lockGuides: 'src/v2/lockGuides.ts',
   cardAtlas: 'src/v2/cardAtlas.ts',
+  scalpFields: 'src/v2/scalpFields.ts',
   raster: 'tools/scorer/raster.ts',
   head: 'tools/scorer/head.ts',
 } as const;
@@ -57,13 +58,16 @@ export interface Contract {
   cardAtlasLayout(): CardAtlasLayout;
   loadHead(objPath: string, renderPath: string): Head;
   prepareHair(preset: unknown, head: Head): {
-    compiled: HairCompileResult; push: unknown; cardByTriangle: Int32Array; lockIds: number[]; paint: unknown;
+    compiled: HairCompileResult; push: unknown; cardByTriangle: Int32Array; lockIds: number[];
+    /** fieldPaint's sampler: (p, dx, dy) with p = {u, v, w} scalp varyings; returns the fade weight. */
+    paint: (p: any, dx: any, dy: any) => number;
   };
   loadAtlas(file: string): unknown;
   HeadSurface: new (...args: any[]) => unknown;
   webToHead(fit: HeadFit, p: ArrayLike<number>): [number, number, number];
   fitMeshToHead(mesh: CompiledHairMesh, fit: HeadFit): void;
   pushOutOfHead(surface: unknown, positions: Float32Array, margin: number): unknown;
+  sampleScalpFields(grid: unknown, u: number, v: number): { follicleMask: number; length: number };
 }
 
 const cache = new Map<string, Promise<Contract>>();
@@ -71,9 +75,9 @@ const cache = new Map<string, Promise<Contract>>();
 async function load(contentRoot: string): Promise<Contract> {
   const url = (rel: string) => pathToFileURL(path.join(contentRoot, rel)).href;
   const imp = (rel: string) => tsImport(url(rel), import.meta.url) as Promise<any>;
-  const [compiler, meshSchema, lockGuides, cardAtlas, raster, head] = await Promise.all([
+  const [compiler, meshSchema, lockGuides, cardAtlas, raster, head, scalpFields] = await Promise.all([
     imp(contractFiles.compiler), imp(contractFiles.meshSchema), imp(contractFiles.lockGuides),
-    imp(contractFiles.cardAtlas), imp(contractFiles.raster), imp(contractFiles.head),
+    imp(contractFiles.cardAtlas), imp(contractFiles.raster), imp(contractFiles.head), imp(contractFiles.scalpFields),
   ]);
   return {
     contentRoot,
@@ -90,6 +94,7 @@ async function load(contentRoot: string): Promise<Contract> {
     webToHead: head.webToHead,
     fitMeshToHead: head.fitMeshToHead,
     pushOutOfHead: head.pushOutOfHead,
+    sampleScalpFields: scalpFields.sampleScalpFields,
   };
 }
 

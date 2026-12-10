@@ -6,31 +6,52 @@
   <title>AetherStrand live viewer</title>
   <style>
     :root { color-scheme: light; font: 13px/1.4 system-ui, sans-serif; color: #2a2622; }
-    body { margin: 0; display: flex; height: 100vh; background: #d9d3c9; }
-    #stage { flex: 1; display: flex; align-items: center; justify-content: center; min-width: 0; }
-    #view { display: block; touch-action: none; cursor: grab; }
-    #panel { width: 300px; overflow-y: auto; padding: 12px 14px; background: #f4f0ea; border-left: 1px solid #c9c1b5; box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; max-width: 100%; overflow-x: hidden; }
+    body { display: flex; height: 100vh; background: #d9d3c9; }
+    #stage { position: relative; flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
+    #view { display: block; max-width: 100%; max-height: 100%; touch-action: none; cursor: grab; }
+    #panel { flex: 0 0 300px; width: 300px; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 12px 14px; background: #f4f0ea; border-left: 1px solid #c9c1b5; }
     #panel h1 { font-size: 15px; margin: 0 0 10px; }
     #panel h2 { font-size: 13px; margin: 12px 0 4px; }
     #panel label { display: block; margin: 10px 0 3px; font-weight: 600; }
-    #panel label.row { font-weight: 400; }
-    #panel select { width: 100%; }
-    .buttons { display: flex; flex-wrap: wrap; gap: 4px; }
-    .buttons button { flex: 1 0 30%; padding: 3px 4px; }
+    #panel label.row { font-weight: 400; margin: 6px 0; }
+    #panel select { width: 100%; max-width: 100%; min-width: 0; }
+    .buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 4px; }
+    .buttons button { min-width: 0; padding: 3px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     button.active { background: #2a2622; color: #fff; }
     #capture { margin-top: 10px; width: 100%; }
     .hint { margin: 4px 0 0; color: #6b635a; font-size: 12px; }
-    #status { margin: 12px 0 6px; } #status.error { color: #b3261e; white-space: pre-wrap; }
-    #stats-table { border-collapse: collapse; width: 100%; } #stats-table th { text-align: left; font-weight: 500; padding: 2px 6px 2px 0; } #stats-table td { padding: 2px 0; }
+    #status { margin: 12px 0 6px; overflow-wrap: anywhere; } #status.error { color: #b3261e; white-space: pre-wrap; }
+    #stats-table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+    #stats-table th { width: 42%; text-align: left; font-weight: 500; padding: 2px 6px 2px 0; vertical-align: top; }
+    #stats-table td { padding: 2px 0; overflow-wrap: anywhere; }
     .families { display: flex; flex-wrap: wrap; gap: 3px; }
     .chip { font-size: 11px; padding: 1px 5px; border-radius: 3px; border-left: 10px solid var(--c); background: #fff; }
-    .warnings { padding-left: 16px; color: #8a5a00; }
+    .warnings { padding-left: 16px; color: #8a5a00; overflow-wrap: anywhere; }
+    .badges { position: absolute; top: 8px; left: 8px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; max-width: calc(100% - 16px); }
+    .badge { font: 600 11px/1 system-ui, sans-serif; padding: 4px 7px; border-radius: 3px; background: rgba(42, 38, 34, 0.72); color: #fff; }
+    .badge.draft { background: #d9730d; }
+    .badge[hidden] { display: none; }
+    #toast { position: absolute; left: 8px; right: 8px; bottom: 8px; padding: 8px 10px; border-radius: 4px; background: #b3261e; color: #fff; font: 12px/1.35 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    #toast[hidden] { display: none; }
     .fatal { position: fixed; inset: 0; margin: 0; padding: 16px; background: #fff; color: #b3261e; white-space: pre-wrap; }
-    @media (max-width: 760px) { body { flex-direction: column; height: auto; } #stage { min-height: 100vw; } #panel { width: auto; border-left: 0; } }
+    @media (max-width: 760px) {
+      body { flex-direction: column; height: auto; min-height: 100vh; }
+      #stage { flex: 0 0 auto; width: 100%; aspect-ratio: 1; }
+      #panel { flex: 0 0 auto; width: 100%; border-left: 0; border-top: 1px solid #c9c1b5; overflow-y: visible; }
+    }
   </style>
 </head>
 <body>
-  <main id="stage"><canvas id="view"></canvas></main>
+  <main id="stage">
+    <canvas id="view"></canvas>
+    <div class="badges">
+      <span class="badge" id="badge-look">approx look, not URP</span>
+      <span class="badge draft" id="badge-draft" hidden>DRAFT: analytic head; card IDs don't match Unity</span>
+    </div>
+    <div id="toast" role="alert" hidden></div>
+  </main>
   <script type="module" src="./main.ts"></script>
 </body>
 </html>

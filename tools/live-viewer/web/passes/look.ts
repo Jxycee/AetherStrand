@@ -2,6 +2,7 @@
 // form. It is NOT Unity's V2 hair shader; style approval stays with Unity renders. Output is linear HDR; the renderer's
 // output pass applies ACES filmic (exposure 1.16) and sRGB, as the web rig does.
 import * as THREE from 'three';
+import { scalpFadeGlsl, scalpUniforms } from './scalp';
 import { alphaTestGlsl, atlasUniforms, hairVertexBody, hairVertexHead, type AtlasInfo } from './shared';
 
 export interface Rig {
@@ -65,7 +66,10 @@ export function lookHairMaterial(atlas: AtlasInfo, rig: Rig, ap: Appearance, hea
         vec3 T = normalize(vTangent);
         float ao = clamp(vUv0.z, 0.0, 1.0);
         float tip = clamp(vUv0.y, 0.0, 1.0);
-        vec3 albedo = baseColor * mix(1.0, 1.25, tip);
+        // Root-to-tip darkening (coordU) and bakedAO (uv0.z) separate the layered cards; AO also dims direct light a little.
+        float rootShade = mix(0.5, 1.0, smoothstep(0.0, 0.45, tip));
+        vec3 albedo = baseColor * rootShade * mix(1.0, 1.2, tip);
+        float directAo = mix(0.55, 1.0, ao);
         vec3 col = albedo * hemi(N) * ao;
         for (int i = 0; i < 3; i++) {
           vec3 L = normalize(lightDir[i]);
@@ -75,7 +79,7 @@ export function lookHairMaterial(atlas: AtlasInfo, rig: Rig, ap: Appearance, hea
           float s1 = kajiya(normalize(T + Nd * 0.08), H, 90.0);
           float s2 = kajiya(normalize(T - Nd * 0.12), H, 18.0);
           vec3 spec = highlightColor * s1 * (0.55 + ringWeight) + secondaryColor * s2 * 0.35;
-          col += lightColor[i] * shadow * (albedo * wrap + spec * max(0.0, dot(Nd, L) + 0.2));
+          col += lightColor[i] * shadow * directAo * (albedo * wrap + spec * rootShade * max(0.0, dot(Nd, L) + 0.2));
         }
         gl_FragColor = vec4(col, 1.0);
       }`,
@@ -84,20 +88,30 @@ export function lookHairMaterial(atlas: AtlasInfo, rig: Rig, ap: Appearance, hea
   });
 }
 
-/** Clay head and body under the same rig. */
-export function lookHeadMaterial(rig: Rig) {
+/**
+ * Clay head and body under the same rig. With painted = true (the ScalpFade submeshes) the clay blends toward the
+ * preset's base hair colour by the fade weight, lit the same way. Double-sided.
+ */
+export function lookHeadMaterial(rig: Rig, painted = false) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...lightUniforms(rig), albedo: { value: new THREE.Color('#b8a898') } },
-    vertexShader: `varying vec3 vN; varying vec3 vP;
+    uniforms: { ...lightUniforms(rig), albedo: { value: new THREE.Color('#b8a898') }, ...(painted ? { ...scalpUniforms, fadeOn: { value: 1 } } : {}) },
+    vertexShader: `varying vec3 vN; varying vec3 vP; ${painted ? 'attribute vec3 scalp; varying vec3 vScalp;' : ''}
       void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vP = wp.xyz; vN = normalize(mat3(modelMatrix) * normal);
+        ${painted ? 'vScalp = scalp;' : ''}
         gl_Position = projectionMatrix * viewMatrix * wp; }`,
-    fragmentShader: `varying vec3 vN; varying vec3 vP; uniform vec3 albedo; ${lightsGlsl}
+    fragmentShader: `varying vec3 vN; varying vec3 vP; uniform vec3 albedo; ${lightsGlsl} ${painted ? scalpFadeGlsl : ''}
       void main() {
-        vec3 N = normalize(vN); vec3 V = normalize(cameraPosition - vP); if (dot(N, V) < 0.0) N = -N;
-        vec3 col = albedo * hemi(N) * 0.6;
-        for (int i = 0; i < 3; i++) col += albedo * lightColor[i] * max(0.0, dot(N, normalize(lightDir[i]))) * 0.55;
+        // Side from the screen: the triangle's own normal, turned toward the eye, says whether we see the outside
+        // (keep the smooth outward normal) or the inside (flip it). Grazing silhouette pixels no longer flip.
+        vec3 V = normalize(cameraPosition - vP);
+        vec3 Ng = normalize(cross(dFdx(vP), dFdy(vP))); if (dot(Ng, V) < 0.0) Ng = -Ng;
+        vec3 N = normalize(vN); if (dot(N, Ng) < 0.0) N = -N;
+        vec3 a = albedo;
+        ${painted ? 'a = mix(albedo, fadeColor, scalpFade());' : ''}
+        vec3 col = a * hemi(N) * 0.6;
+        for (int i = 0; i < 3; i++) col += a * lightColor[i] * max(0.0, dot(N, normalize(lightDir[i]))) * 0.55;
         gl_FragColor = vec4(col, 1.0);
       }`,
-    side: THREE.BackSide,
+    side: THREE.DoubleSide,
   });
 }

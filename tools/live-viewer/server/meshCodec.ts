@@ -19,7 +19,7 @@ const align4 = (n: number) => (n + 3) & ~3;
 export const MESH_BLOCK_ORDER = [
   'positions', 'normals', 'tangents', 'uv0', 'uv1', 'uv2', 'uv3', 'colors', 'indices',
   'cardTriangleStart', 'cardVertexStart', 'cardLockId', 'cardLayer', 'cardKind', 'cardBishopMaxDeg', 'cardTile',
-  'guidePointCount', 'guidePoints',
+  'guidePointCount', 'guidePoints', 'scalpMask', 'scalpLength',
 ] as const;
 
 /** Card kinds in cardKind: 0 guide, 1 child, 2 innerMass, 3 shortLock. */

@@ -7,6 +7,8 @@ export interface PanelHandlers {
   onPass(pass: PassName): void;
   onAtlas(name: string): void;
   onHead(show: boolean): void;
+  onScalpFade(on: boolean): void;
+  onDraft(on: boolean): void;
   onCapture(): void;
 }
 
@@ -25,6 +27,8 @@ export class Panel {
   private pass: HTMLSelectElement;
   private atlas: HTMLSelectElement;
   private head: HTMLInputElement;
+  private fade: HTMLInputElement;
+  private draft: HTMLInputElement;
   private stats: HTMLElement;
   private status: HTMLElement;
   private viewButtons = new Map<string, HTMLButtonElement>();
@@ -68,6 +72,19 @@ export class Panel {
     headRow.append(this.head, document.createTextNode(' Show Tobin'));
     this.root.append(headRow);
 
+    const fadeRow = el('label', { class: 'row' });
+    this.fade = el('input', { type: 'checkbox', id: 'scalpfade' });
+    this.fade.checked = true;
+    this.fade.onchange = () => h.onScalpFade(this.fade.checked);
+    fadeRow.append(this.fade, document.createTextNode(' ScalpFade (look, silhouette)'));
+    this.root.append(fadeRow);
+
+    const draftRow = el('label', { class: 'row' });
+    this.draft = el('input', { type: 'checkbox', id: 'draft' });
+    this.draft.onchange = () => h.onDraft(this.draft.checked);
+    draftRow.append(this.draft, document.createTextNode(' Quick draft first (analytic head)'));
+    this.root.append(draftRow);
+
     const capture = el('button', { type: 'button', id: 'capture' }, 'Save PNG');
     capture.onclick = () => h.onCapture();
     this.root.append(capture);
@@ -78,11 +95,13 @@ export class Panel {
     parent.append(this.root);
   }
 
-  sync(s: { preset: string; view: string; pass: PassName; atlas: string; head: boolean }) {
+  sync(s: { preset: string; view: string; pass: PassName; atlas: string; head: boolean; fade: boolean; draft: boolean }) {
     this.preset.value = s.preset;
     this.pass.value = s.pass;
     this.atlas.value = s.atlas;
     this.head.checked = s.head;
+    this.fade.checked = s.fade;
+    this.draft.checked = s.draft;
     for (const [v, b] of this.viewButtons) b.classList.toggle('active', v === s.view);
   }
 

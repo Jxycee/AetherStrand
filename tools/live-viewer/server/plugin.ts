@@ -1,9 +1,11 @@
-// Vite plugin: the viewer's HTTP API (M1). Every path goes through security.ts; production code only through contract.ts.
+// Vite plugin: the viewer's HTTP API and live reload (M1, M2). Every path goes through security.ts; production code only
+// through contract.ts. Compiles run in a worker (workerPool.ts); live.ts keeps versions and pushes events to every tab
+// over Vite's WebSocket as custom 'aether:live' events (small JSON; tabs then fetch the mesh over HTTP).
 //
 //   GET /api/presets            preset list (contentRoot-relative paths)
-//   GET /api/head               Tobin head + body, AESV binary
-//   GET /api/mesh?preset=       compiled hair, AESV binary (world space, per-card blocks, guide polylines)
-//   GET /api/state?preset=      JSON: preset sha, stats, counts, guides, Unity-format card list, families
+//   GET /api/head               Tobin head + body, AESV binary (positions, scalp uv+weight, indices, painted range)
+//   GET /api/mesh?preset=[&mode=draft]  compiled hair, AESV binary; full unless mode=draft (captures always use full)
+//   GET /api/state?preset=[&mode=draft] JSON: preset sha, stats, counts, guides, Unity card list, families, scalpFade, live
 //   GET /api/atlas[?name=]      card atlas PNG (committed, or a named atlasOverrides entry)
 //   GET /api/rig                light rig + background + camera anchors
 //   POST /api/capture?name=     saves a PNG the page rendered into <viewer repo>/work/live-viewer/captures (gitignored)
@@ -12,12 +14,14 @@ import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import type { Plugin } from 'vite';
-import { compilePreset, type CompileOutput } from './compile';
+import type { CompileMode } from './compile';
 import type { ViewerConfig } from './config';
 import { loadContract } from './contract';
 import { loadHeadAssets } from './headAssets';
 import { viewerRepoRoot } from './config';
+import { LiveSession, type LiveEvent } from './live';
 import { createGuard, Forbidden, type PathGuard } from './security';
+import { WorkerPool } from './workerPool';
 
 export const captureDir = path.join(viewerRepoRoot, 'work', 'live-viewer', 'captures');
 const CAPTURE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.png$/;
@@ -66,33 +70,45 @@ const DEFAULT_RIG = {
   keyI: 2.55, fillI: 1.38, rimI: 1.78, hemiI: 1.12,
 };
 
-export function createApi(config: ViewerConfig) {
+export function createApi(config: ViewerConfig, emit: (e: LiveEvent) => void = () => {}) {
   const guard = createGuard(config.contentRoot, config.blockedPaths);
   const contractP = loadContract(guard.root);
-  const compiled = new Map<string, { mtimeMs: number; size: number; out: CompileOutput }>();
+  guard.resolve(config.head.obj); guard.resolve(config.head.render);
+  const pool = new WorkerPool({ contentRoot: guard.root, headObj: config.head.obj, headRender: config.head.render });
+  let source = { contentRoot: guard.root, ...gitInfo(guard.root) };
+  const live = new LiveSession({
+    progressive: config.progressive,
+    emit,
+    compile: async req => {
+      const r = await pool.compile({ ...req, source });
+      return { message: r.message, summary: r.summary, cards: r.cards };
+    },
+  });
 
+  /** Head and anchors only (the hair compile never runs on this thread). */
   async function context() {
     const contract = await contractP;
-    guard.resolve(config.head.obj); guard.resolve(config.head.render);
     const head = loadHeadAssets(contract, config.head.obj, config.head.render);
     return { contract, head };
   }
 
-  async function compileFor(presetParam: string | null) {
+  function presetFile(presetParam: string | null) {
     if (!presetParam) throw new Forbidden('preset= is required');
     const abs = guard.resolve(presetParam);
     if (!abs.endsWith('.json') || !fs.existsSync(abs)) throw Object.assign(new Error('Preset not found'), { status: 404 });
-    const st = fs.statSync(abs);
-    const key = abs.toLowerCase();
-    const hit = compiled.get(key);
-    if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.out;
-    const { contract, head } = await context();
-    const out = compilePreset({
-      contract, head: head.head, atlasLayout: contract.cardAtlasLayout(), presetPath: guard.relative(abs), presetAbs: abs,
-      source: { contentRoot: guard.root, ...gitInfo(guard.root) },
-    });
-    compiled.set(key, { mtimeMs: st.mtimeMs, size: st.size, out });
-    return out;
+    return { abs, rel: guard.relative(abs) };
+  }
+
+  async function compileFor(presetParam: string | null, mode: CompileMode = 'full') {
+    const { abs, rel } = presetFile(presetParam);
+    return live.get(abs, rel, mode);
+  }
+
+  /** A src/v2 file changed: fresh worker (fresh module cache), fresh git info, recompile what tabs watch. */
+  function sourceChanged() {
+    source = { contentRoot: guard.root, ...gitInfo(guard.root) };
+    pool.respawn();
+    live.sourceChanged();
   }
 
   const send = (res: ServerResponse, status: number, type: string, body: string | Buffer | ArrayBuffer) => {
@@ -128,12 +144,20 @@ export function createApi(config: ViewerConfig) {
           return send(res, 200, 'application/octet-stream', head.message), true;
         }
         case '/api/mesh': {
-          const out = await compileFor(url.searchParams.get('preset'));
+          const out = await compileFor(url.searchParams.get('preset'), modeParam(url));
+          res.setHeader('X-Aether-Version', String(out.version));
+          res.setHeader('X-Aether-Mode', out.mode);
           return send(res, 200, 'application/octet-stream', out.message), true;
         }
         case '/api/state': {
-          const out = await compileFor(url.searchParams.get('preset'));
-          return json(res, { ...out.summary, cards: out.cards }), true;
+          const preset = url.searchParams.get('preset');
+          const out = await compileFor(preset, modeParam(url));
+          const { abs } = presetFile(preset);
+          const error = live.errorFor(abs);
+          return json(res, {
+            ...out.summary, cards: out.cards,
+            live: { version: out.version, currentVersion: live.versionFor(abs), mode: out.mode, error, progressive: live.progressive },
+          }), true;
         }
         case '/api/atlas': {
           const name = url.searchParams.get('name');
@@ -154,20 +178,55 @@ export function createApi(config: ViewerConfig) {
       }
     } catch (err: any) {
       const status = err instanceof Forbidden ? 403 : err?.status ?? 500;
-      return json(res, { error: String(err?.message ?? err) }, status), true;
+      return json(res, { error: String(err?.message ?? err), ...(err?.detail ? { detail: err.detail } : {}) }, status), true;
     }
   }
 
-  return { handle, guard, compileFor };
+  return { handle, guard, compileFor, live, pool, presetFile, sourceChanged };
 }
 
-export function viewerApi(config: ViewerConfig): Plugin {
+const modeParam = (url: URL): CompileMode => (url.searchParams.get('mode') === 'draft' ? 'draft' : 'full');
+
+export type ViewerApiPlugin = Plugin & { api(): ReturnType<typeof createApi> | null };
+
+export function viewerApi(config: ViewerConfig): ViewerApiPlugin {
   let api: ReturnType<typeof createApi> | null = null;
   return {
     name: 'aetherstrand-live-viewer-api',
+    api: () => api,
     configureServer(server) {
-      api = createApi(config);
-      server.middlewares.use((req, res, next) => { api!.handle(req, res).then(done => { if (!done) next(); }, next); });
+      api = createApi(config, event => server.ws.send({ type: 'custom', event: 'aether:live', data: event }));
+      const a = api;
+      server.middlewares.use((req, res, next) => { a.handle(req, res).then(done => { if (!done) next(); }, next); });
+
+      // Watch the compiler sources (plan §6.2); presets are added when a tab subscribes.
+      const srcDir = path.join(a.guard.root, 'src', 'v2');
+      server.watcher.add(srcDir);
+      const inSrc = (file: string) => path.resolve(file).toLowerCase().startsWith(srcDir.toLowerCase() + path.sep);
+      let srcTimer: ReturnType<typeof setTimeout> | null = null;
+      const onFile = (file: string) => {
+        const abs = path.resolve(file);
+        if (inSrc(abs) && /\.(ts|tsx|js|mjs|json)$/.test(abs)) {
+          if (srcTimer) clearTimeout(srcTimer);
+          srcTimer = setTimeout(() => { srcTimer = null; a.sourceChanged(); }, 150);
+        } else if (a.live.isWatched(abs)) a.live.fileChanged(abs); // 'add' covers editors that save by rename
+      };
+      server.watcher.on('change', onFile);
+      server.watcher.on('add', onFile);
+
+      // Tabs say which preset they show; Vite's client object identifies the tab until it disconnects.
+      const ids = new WeakMap<object, string>();
+      let nextClient = 1;
+      const idFor = (client: object) => { let id = ids.get(client); if (!id) ids.set(client, (id = `tab${nextClient++}`)); return id; };
+      server.ws.on('aether:subscribe', (data: { preset?: string; draft?: boolean }, client) => {
+        try {
+          const { abs, rel } = a.presetFile(data?.preset ?? null);
+          a.live.subscribe(idFor(client), abs, rel, !!data.draft);
+          server.watcher.add(abs);
+        } catch { /* blocked or missing preset: nothing to watch */ }
+      });
+      server.ws.on('vite:client:disconnect', (_data, client) => a.live.unsubscribe(idFor(client)));
+      server.httpServer?.once('close', () => { void a.pool.close(); });
     },
   };
 }

@@ -1,6 +1,9 @@
 // Page entry: loads the rig, head, preset list and mesh, and keeps the view in the URL so every view is a link.
 //   ?preset=<contentRoot-relative path>&view=look:front|orbit:yaw=..:pitch=..:dist=..&pass=look&atlas=default&head=1
 //   &frame=cx,cy,cz,sx,sy,sz  look views back off as Unity's V2OutlineCapture.Frame does for these pinned bounds (C5c)
+//   &fade=0  ScalpFade off (look, silhouette)   &draft=1|0  quick draft first (default: on when a full compile is slow)
+// Live reload (M2): the server pushes 'aether:live' events over Vite's WebSocket; the tab refetches the mesh and keeps
+// its camera, pass and toggles. A broken preset file shows a toast and the last good mesh stays on screen.
 import { parseView, shotFor, SHEET, unityFrameRadius, type V3, type ViewSpec } from './camera';
 import { PASSES, ViewerScene, type MeshState, type PassName } from './scene';
 import { Panel } from './ui/panel';
@@ -31,7 +34,10 @@ async function main() {
     pass: (PASSES as readonly string[]).includes(params.get('pass') ?? '') ? (params.get('pass') as PassName) : 'look',
     atlas: params.get('atlas') ?? 'default',
     head: params.get('head') !== '0',
+    fade: params.get('fade') !== '0',
+    draft: params.get('draft') === '1',
   };
+  const draftPinned = params.has('draft'); // the URL decided; auto mode won't flip it
   const size = Number(params.get('w') ?? 0);
   const frameParam = params.get('frame');
   const frame = frameParam ? frameParam.split(',').map(Number) : null;
@@ -48,15 +54,23 @@ async function main() {
   scene.setHead(headBuf);
   scene.setPass(state.pass);
   scene.setShowHead(state.head);
+  scene.setScalpFadeOn(state.fade);
+  const badgeDraft = document.getElementById('badge-draft')!;
+  const toast = document.getElementById('toast')!;
+  const showToast = (text: string | null) => { toast.hidden = !text; toast.textContent = text ?? ''; };
 
   let spec: ViewSpec = parseView(state.view);
   let meshState: MeshState | null = null;
   let version = 0;
+  /** Mode and server version of the mesh on screen. */
+  let shown: { mode: 'full' | 'draft'; version: number } | null = null;
 
   const writeUrl = () => {
     const p = new URLSearchParams({ preset: state.preset, view: state.view, pass: state.pass });
     if (state.atlas !== 'default') p.set('atlas', state.atlas);
     if (!state.head) p.set('head', '0');
+    if (!state.fade) p.set('fade', '0');
+    if (draftPinned || state.draft) p.set('draft', state.draft ? '1' : '0');
     if (size) p.set('w', String(size));
     if (frameParam) p.set('frame', frameParam);
     history.replaceState(null, '', '?' + p.toString());
@@ -82,7 +96,9 @@ async function main() {
     onPass: p => { state.pass = p; scene.setPass(p); sync(); },
     onAtlas: a => { state.atlas = a; loadAtlas().then(sync); },
     onHead: v => { state.head = v; scene.setShowHead(v); sync(); },
-    onCapture: () => capture(),
+    onScalpFade: v => { state.fade = v; scene.setScalpFadeOn(v); sync(); },
+    onDraft: v => { state.draft = v; subscribe(); sync(); },
+    onCapture: () => { capture().catch(err => showToast(String(err?.message ?? err))); },
   });
   const sync = () => { panel.sync(state); writeUrl(); draw(); };
 
@@ -92,25 +108,90 @@ async function main() {
     await scene.loadAtlas(url, meshState.atlasLayout as any);
   }
 
-  async function loadPreset() {
+  const errorText = (e: { kind: string; message: string; line: number | null; column: number | null }) =>
+    `${e.kind === 'parse' ? 'Preset JSON is invalid' : e.kind === 'read' ? 'Preset could not be read' : 'Compile failed'}` +
+    `${e.line ? ` at line ${e.line}, column ${e.column}` : ''}: ${e.message}\nShowing the last good mesh.`;
+
+  /** Fetches and shows one mode of the current preset; returns false if a newer request won or it failed. */
+  async function fetchMesh(mode: 'full' | 'draft', v: number): Promise<boolean> {
+    const q = `preset=${encodeURIComponent(state.preset)}${mode === 'draft' ? '&mode=draft' : ''}`;
+    const r = await fetch(`/api/state?${q}`);
+    const body = await r.json();
+    if (v !== version) return false;
+    if (!r.ok) {
+      if (body.detail) showToast(errorText(body.detail));
+      else panel.setStatus(String(body.error ?? r.status), true);
+      return false;
+    }
+    const st = body as MeshState & { live: { version: number; mode: 'full' | 'draft'; error: any } };
+    const buf = await getBin(`/api/mesh?${q}`);
+    if (v !== version) return false;
+    meshState = st;
+    window.__aetherState = st;
+    scene.setHair(buf, st);
+    await loadAtlas();
+    shown = { mode: st.live.mode, version: st.live.version };
+    badgeDraft.hidden = st.live.mode !== 'draft';
+    panel.showStats(st);
+    panel.setStatus(`${st.live.mode === 'draft' ? 'DRAFT: ' : ''}${st.counts.cards} cards, compiled in ${st.compileMs} ms (v${st.live.version})`);
+    showToast(st.live.error ? errorText(st.live.error) : null);
+    // auto: a slow full compile turns quick drafts on for this tab (unless the URL pinned draft=)
+    if (st.live.mode === 'full' && !draftPinned && !state.draft && st.compileMs > 1500 && st.live.progressive !== 'off') {
+      state.draft = true; subscribe();
+    }
+    sync();
+    return true;
+  }
+
+  /** While loadPreset runs, mesh events wait here; the newest is handled once the load is done. */
+  let loading = false;
+  let parked: any = null;
+
+  async function loadPreset(onlyFull = false) {
     const v = ++version;
+    loading = true;
+    parked = null;
     window.__aetherReady = undefined;
+    subscribe();
     panel.setStatus(`Compiling ${state.preset.split('/').pop()}…`);
     try {
-      const q = encodeURIComponent(state.preset);
-      const [st, buf] = await Promise.all([getJson<MeshState>(`/api/state?preset=${q}`), getBin(`/api/mesh?preset=${q}`)]);
-      if (v !== version) return; // a newer request won
-      meshState = st;
-      window.__aetherState = st;
-      scene.setHair(buf, st);
-      await loadAtlas();
-      panel.showStats(st);
-      panel.setStatus(`${st.counts.cards} cards, compiled in ${st.compileMs} ms`);
-      sync();
+      if (state.draft && !onlyFull) await fetchMesh('draft', v);
+      if (v !== version) return;
+      if (!(await fetchMesh('full', v))) return;
       window.__aetherReady = `${state.preset}#${v}`;
     } catch (err) {
-      panel.setStatus(String((err as Error).message ?? err), true);
+      if (v === version) panel.setStatus(String((err as Error).message ?? err), true);
+    } finally {
+      if (v === version) { loading = false; const e = parked; parked = null; if (e) onMesh(e); }
     }
+  }
+
+  function onMesh(e: any) {
+    if (shown && (e.version < shown.version || (e.version === shown.version && e.mode === shown.mode))) return;
+    if (e.mode === 'draft' && !state.draft) return;
+    if (e.mode === 'draft' && shown?.mode === 'full' && shown.version === e.version) return;
+    if (loading) { if (!parked || e.version > parked.version || e.mode === 'full') parked = e; return; }
+    const v = ++version;
+    window.__aetherReady = undefined;
+    fetchMesh(e.mode, v).then(ok => { if (ok && e.mode === 'full') window.__aetherReady = `${state.preset}#${v}`; }, err => panel.setStatus(String(err?.message ?? err), true));
+  }
+
+  // Live events from the server (watcher + worker), over Vite's HMR WebSocket.
+  function subscribe() { import.meta.hot?.send('aether:subscribe', { preset: state.preset, draft: state.draft }); }
+  const samePreset = (p: string) => p.replace(/\\/g, '/').toLowerCase() === state.preset.replace(/\\/g, '/').toLowerCase();
+  import.meta.hot?.on('aether:live', (e: any) => {
+    if (!samePreset(e.preset)) return;
+    if (e.type === 'compiling') panel.setStatus(`Recompiling (${e.mode}, v${e.version})…`);
+    else if (e.type === 'error') { showToast(errorText(e.error)); panel.setStatus('Kept the last good mesh', true); }
+    else if (e.type === 'mesh') onMesh(e);
+  });
+  import.meta.hot?.on('vite:ws:connect', () => subscribe());
+
+  /** Captures and agent renders always use the full compile (plan §6.3): wait for it when a draft is on screen. */
+  async function ensureFull() {
+    if (shown?.mode === 'full') return;
+    const v = ++version;
+    if (!(await fetchMesh('full', v))) throw new Error('Full compile not available; capture refused');
   }
 
   /** PNG of the current view with the page background composited in (the look canvas is transparent there). */
@@ -127,11 +208,13 @@ async function main() {
   (window as any).__aetherCapture = snapshot;
   /** Saves the current view through POST /api/capture (gitignored captures folder); returns the server's answer. */
   (window as any).__aetherSave = async (name: string) => {
+    await ensureFull();
     const blob = await (await fetch(snapshot())).blob();
     const r = await fetch(`/api/capture?name=${encodeURIComponent(name)}`, { method: 'POST', body: blob, headers: { 'Content-Type': 'image/png' } });
     return r.json();
   };
-  function capture() {
+  async function capture() {
+    await ensureFull();
     const a = document.createElement('a');
     a.download = `${state.preset.split('/').pop()!.replace(/\.json$/, '')}_${state.pass}_${state.view.replace(/[:=]/g, '-')}.png`;
     a.href = snapshot();

@@ -1,6 +1,7 @@
 // GLSL shared by every hair pass: the card atlas alpha test, mirrored from the scorer's alphaSampler (raster.ts) and
 // the shader's tile pick. The atlas alpha lives in the red channel; texture v = 0 is the image's bottom row (Unity).
 import * as THREE from 'three';
+import { scalpFadeGlsl, scalpUniforms } from './scalp';
 
 export const hairVertexHead = /* glsl */ `
   attribute vec4 uv0v;      // cardU, coordU, bakedAO, lockStyle
@@ -84,12 +85,25 @@ export function flatHairMaterial(atlas: AtlasInfo, colorDecl: string, colorExpr:
   });
 }
 
-/** Flat colour for the head and body (raw bytes, no lighting). */
-export function flatHeadMaterial(rgb: [number, number, number]) {
+/**
+ * Flat colour for the head and body (raw bytes, no lighting). With paintRgb, this is the material of the painted
+ * (ScalpFade) submeshes: pixels whose fade weight reaches 0.5 take paintRgb, the scorer's paint-mask threshold.
+ * Double-sided: the browser keeps Unity's winding and doesn't guess which side faces out.
+ */
+export function flatHeadMaterial(rgb: [number, number, number], paintRgb?: [number, number, number]) {
+  const v3 = (c: [number, number, number]) => new THREE.Vector3(c[0] / 255, c[1] / 255, c[2] / 255);
+  if (!paintRgb) {
+    return new THREE.ShaderMaterial({
+      uniforms: { color: { value: v3(rgb) } },
+      vertexShader: 'void main() { gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 color; void main() { gl_FragColor = vec4(color, 1.0); }',
+      side: THREE.DoubleSide,
+    });
+  }
   return new THREE.ShaderMaterial({
-    uniforms: { color: { value: new THREE.Vector3(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255) } },
-    vertexShader: 'void main() { gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 color; void main() { gl_FragColor = vec4(color, 1.0); }',
-    side: THREE.BackSide, // the view matrix mirrors (det -1, as Unity's), so outward faces wind clockwise on screen
+    uniforms: { ...scalpUniforms, fadeOn: { value: 1 }, color: { value: v3(rgb) }, paintColor: { value: v3(paintRgb) } },
+    vertexShader: 'attribute vec3 scalp; varying vec3 vScalp; void main() { vScalp = scalp; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }',
+    fragmentShader: scalpFadeGlsl + 'uniform vec3 color; uniform vec3 paintColor; void main() { gl_FragColor = vec4(scalpFade() >= 0.5 ? paintColor : color, 1.0); }',
+    side: THREE.DoubleSide,
   });
 }
