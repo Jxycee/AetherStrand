@@ -5,7 +5,7 @@
 // Usage (repo root), with the same render flags as cpu_preview (a --ref sheet and --head are required):
 //   npx tsx tools/preview/shell_fit.ts --recipe tools/hair-blocks/recipes/ref_undercut-fade.json \
 //     --head heads/Tobin_Head.obj --chin-y 1.5855 --views front,3q,left,back --zoom 1.9 --cy 0.9 \
-//     --ref tools/hair-blocks/refs/undercut-fade_views.json --iters 6 --save fitted_shell.json --out fit.png
+//     --ref tools/hair-blocks/refs/undercut-fade_game_views.json --iters 6 --save fitted_shell.json --out fit.png
 // Optional: --shell start.json (start from this grid instead of the recipe's shell or a capture of the style as built),
 // --damp 0.7 (share of each measured gap moved per round), --step 12 (largest move per round, mm),
 // --rows 15,30,45 (only these phi rows may change; others stay as they start).

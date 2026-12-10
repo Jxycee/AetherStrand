@@ -6,7 +6,7 @@
 // character head, then compared with the rendered hair mask. Humans and AI read the same numbers and the same overlay.
 //
 // Reference sidecar (JSON, given with --ref or found next to the image as <image>.json):
-//   { "image": "undercut-fade_views.png",           // relative to the JSON file
+//   { "image": "undercut-fade_game_views.png",      // relative to the JSON file
 //     "views": { "front": { "crop": [x, y, w, h],     // the panel for this view, in image pixels
 //                           "landmarks": { "chin": [x, y], "earTopL": [x, y], "earTopR": [x, y] },  // crop pixels
 //                           "mirror": false,          // flip the panel left-right first (a profile facing the other way)

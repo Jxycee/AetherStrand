@@ -537,7 +537,7 @@ How it works (tools/preview/outline.ts):
 - A JSON sidecar next to the reference image gives, per view (`front`, `3q`, `left`, `back`), the panel's `crop` and a
   few landmarks in panel pixels: `chin`, `earTop`/`earLobe` (the ear nearer the camera) or `earTopL`/`earTopR`/
   `earLobeL`/`earLobeR` (the ear on the image's left/right). Optional per view: `mirror`, `hairLumMax` (default 95),
-  `hairRowsBelowLobe` (default 0.3 ear heights), `ownScale`. Example: tools/hair-blocks/refs/undercut-fade_views.json.
+  `hairRowsBelowLobe` (default 0.3 ear heights), `ownScale`. Example: tools/hair-blocks/refs/undercut-fade_game_views.json.
 - The same landmarks are measured on the character head (chin front; each ear's top and lobe from the head's ear
   landmarks) and projected into each view. One head size is shared by every view, taken from the views that show both
   ears (front, back); each view then gets only its own offset. (Fitting each view's own size let a profile's different
@@ -578,9 +578,10 @@ AO, it is missing the highlight, which is most of a dark lock's brightness: chec
 
 ## Matching the game reference (Undercut Fade, Nov 25)
 
-The reference sheets show a photo column and a game (stylised) column. The target is the game column: Jaycee's rule is
-that the game version decides the build, not the life-like one. `tools/hair-blocks/refs/undercut-fade_game_views.json`
-crops the game column (the 3q and side panels are mirrored to face the same way as the render) and is the `--ref` for
+The reference sheets showed a photo column and a game (stylised) column. The target is the game column: Jaycee's rule is
+that the game version decides the build, not the life-like one. Since Dec 9 only the game column is kept
+(`undercut-fade_game_views.png`; the photo column and its sidecar were removed). `tools/hair-blocks/refs/undercut-fade_game_views.json`
+crops it (the 3q and side panels are mirrored to face the same way as the render) and is the `--ref` for
 undercut renders. The photo-fitted volume shell (`builder.shell`) came out of `ref_undercut-fade.json`: fitted to the
 photo outline, it pushed the chunks into curls. Undercut cut values for the game look: `templeRecede` 0, `sideburnTaper`
 0.55, `napePhi` lerp(2.2, 2.55) by backLength with `napeCurve` 0.45 (the nape sits below the ear lobes), the top's own

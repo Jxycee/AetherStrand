@@ -67,7 +67,7 @@ Stops 1–3 were approved. Calibration, terms/guards, CLI, integrity checking an
 
 Capture contract: atlas 1, MSAA 1, anisotropic filtering ForceEnable, logged at capture time. Wrong captures are rejected. Self-tests and Check D compare unclamped normalized terms, including negative results. Flow is axial `cos(2Δθ)`, coherence-weighted, fade/nape excluded. Accepted D gates outline, tips, lock size and overall style at 0.25; flow is reported by zone, not gated because genuine side/back directions are shared across styles. Do not change thresholds, references, anchors or self-tests to obtain a pass.
 
-Current Windows evaluator inventory: `2aa5b2ab79f57f6bfdde98099f6e6be6127566be46752f2b34390015826e557b`. Preserve historical platform inventories as separate provenance. The initial Qualia Linux/Windows inventory discrepancy was later reconciled through per-file records; do not replace the current byte inventory with an older reported digest.
+Current Windows evaluator inventory (since Dec 9, after the approved undercut-fade photo removal; see [decisions/undercut-fade-photo-removal.md](decisions/undercut-fade-photo-removal.md)): `9637f9a925ef803f4d462f1ee32d21e26cb2269e732fafdf38110cb6e4b9c509`. Before that: `2aa5b2ab79f57f6bfdde98099f6e6be6127566be46752f2b34390015826e557b`. Preserve historical platform inventories as separate provenance. The initial Qualia Linux/Windows inventory discrepancy was later reconciled through per-file records; do not replace the current byte inventory with an older reported digest.
 
 ### Shape prototype: historical, not the active shaper
 
