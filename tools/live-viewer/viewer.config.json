@@ -1,0 +1,21 @@
+{
+  "comment": "Committed defaults for the live hair viewer. Local overrides go in viewer.local.json (gitignored), whose keys win.",
+  "host": "127.0.0.1",
+  "port": 5180,
+  "lan": false,
+  "contentRoot": null,
+  "presetRoots": [
+    "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2",
+    "unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies"
+  ],
+  "atlas": "unity-plugin/com.aetherstrand.sculptedhair/Textures/AetherStrand_V2CardAtlas.png",
+  "atlasOverrides": {},
+  "rig": null,
+  "lookBg": "#e8e2d8",
+  "head": {
+    "obj": "tools/scorer/heads/tobin_rest.obj",
+    "render": "tools/scorer/heads/tobin_render.bin"
+  },
+  "cameras": "tools/scorer/cameras/tobin.json",
+  "blockedPaths": ["work/refs/**", "work/scorer/private-held-out/**", "**/*_ref_sheet.png"]
+}
