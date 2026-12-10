@@ -11,12 +11,15 @@
 # specific language governing permissions and limitations under the License.
 """Track 1a: bake the 3-map PBR card atlas (atlas3) on the canonical CardAtlasLayout grid.
 
-Two variants, written to <out>/<variant>/:
+Three variants, written to <out>/<variant>/:
   anyhair  AnyHair's procedural strand painter (ported). Its alpha is new: per tile, the strand count is calibrated so
            the tile's coverage (alpha >= 0.5) matches the canonical tile's.
   hairdeck HairDeck's card convention (u across, v root->tip, one random per strand, as in its uv0/uv1) applied to
            AetherStrand's own clump painter (a mirror of src/v2/cardAtlas.ts). Its alpha IS the canonical atlas alpha,
            byte for byte; the mirror only supplies which strand covers each pixel. No HairDeck code is used.
+  hybrid   AET-68 option 3: AnyHair's rasterizer (normals, depth, AO, id unchanged) with strands placed by AetherStrand's
+           clump structure (subClumps, rootSigma, converge, tipStagger, edgeShorten, shared sub-clump wave with
+           per-strand jitter; make_hybrid_strands). Coverage calibrated per tile like anyhair.
 
 Maps (row 0 of every buffer = v 0 = the image's BOTTOM row, as Unity samples; rows are flipped when writing PNGs):
   atlas3_color.png   RGB strand shade (greyscale, sRGB; the shader tints it with the preset hair colour), A coverage
@@ -25,7 +28,7 @@ Maps (row 0 of every buffer = v 0 = the image's BOTTOM row, as Unity samples; ro
                      back), A ambient occlusion
   atlas3_alpha.bin   the colour map's alpha as raw bytes (bottom-up), for tools/card-atlas3/check.ts
 
-  python tools/card-atlas3/bake.py [--layout work/atlas3/layout.json] [--out work/atlas3] [--variant anyhair|hairdeck|both]
+  python tools/card-atlas3/bake.py [--layout work/atlas3/layout.json] [--out work/atlas3] [--variant anyhair|hairdeck|hybrid|both|all]
 """
 import argparse
 import json
@@ -91,6 +94,76 @@ def make_strands(style, tile, seed, count_scale):
     return out
 
 
+# Hybrid only: linear shade gain, chosen from the measured mq17 card-to-fade ratios under cardShading=v3 (ungained the
+# hybrid rendered 1.23-1.78x, lighter than AnyHair; target 1.05-1.50x). Its body strands leave fewer dark gaps between
+# strands than AnyHair's even comb, so the same per-strand shade reads lighter; the bake mean alone (~0.50) can't show it.
+# The v3 shader's /0.52 gain is untouched, so the anyhair and hairdeck numbers stay as signed off.
+HYBRID_SHADE_GAIN = 0.85
+BODY_SHARE = 0.5  # hybrid: share of strands that form the clump body (the rest are the canonical loose strands)
+
+
+def make_hybrid_strands(style, gstyle, tile, seed, count_scale):
+    """Hybrid (AET-68 option 3): AnyHair strands placed by AetherStrand's clump structure (cardAtlas.ts drawClumpTile).
+    Same dict shape as make_strands, so rasterize_anyhair, its normals, depth, AO and id are unchanged. What differs:
+    - roots are Gaussian on the canonical rootSigma, not AnyHair's evenly stratified offsets (the even spacing plus
+      parallel paths is what striped wide curls like corduroy);
+    - each strand belongs to its nearest sub-clump (subClumps) and gathers to that sub-clump's tip, pulled in by converge;
+    - lengths are the canonical tipStagger / edgeShorten, so locks end in staggered points;
+    - a sub-clump's strands share its wave (the lock moves together) with a small per-strand phase/amplitude/length
+      jitter so they never run exactly parallel;
+    - half the strands (BODY_SHARE) form the canonical clump body: spread across bodyWidth, length from the body's
+      (1 - t)^bodyPower taper, so centre strands run longest and each lock ends in a point;
+    - the tip fade is shorter (tipFade 0.07 vs AnyHair's 0.18), so ends read as points, not a soft comb.
+    Widths, shades, depths and ids are AnyHair's per-style terms."""
+    r = mulberry((seed ^ (((tile + 1) * 0x85EBCA6B) & U32)) & U32)
+    lerpI = lambda rng: round(rng[0] + (rng[1] - rng[0]) * r())
+    nsub = lerpI(gstyle['subClumps'])
+    subs = []
+    for k in range(nsub):
+        axis = 0.5 + (r() - 0.5) * 0.08 if nsub == 1 else 0.3 + 0.4 * (k + 0.5) / nsub + (r() - 0.5) * 0.08
+        subs.append(dict(axis=axis, tip=0.5 + (axis - 0.5) * (1.1 + r() * 0.4) + (r() - 0.5) * 0.06,
+                         amp=gstyle['wave'] * (0.5 + r()) * 1.6, freq=1 + r() * 1.5, phase=r() * 6.283))
+    body_half = 0.5 * gstyle['bodyWidth'] / nsub
+    count = max(8, int(round(AH_COUNTS[style] * count_scale)))
+    out = []
+    for i in range(count):
+        key = ah_hash(seed ^ (((tile + 1) * 0x9E3779B9) & U32) ^ (i * 0x27D4EB2F & U32))
+        q = lambda k: ah_random((key + k * 0xC2B2AE35) & U32)
+        if q(13) < BODY_SHARE:
+            # Body strand: the canonical clump body (a solid lock tapering as (1 - t)^bodyPower) as strands. A strand d
+            # from the sub-clump axis ends where the body's half-width reaches d, so centre strands run longest and the
+            # lock ends in a point (the length taper makes the point: the strands stay near-parallel, gathering 15%
+            # toward the sub-clump's path, so short edge strands never cross the body).
+            sc = subs[int(q(14) * nsub) % nsub]
+            d = (2 * q(15) - 1) * body_half
+            u0 = min(0.98, max(0.02, sc['axis'] + d))
+            body_len = gstyle['bodyLen'] * (0.85 + 0.15 * q(16))
+            ln = max(0.15, body_len * (1 - (abs(d) / body_half) ** (1 / gstyle['bodyPower'])) * (0.9 + 0.1 * q(17)))
+            path = sc['axis'] + (sc['tip'] - sc['axis']) * smooth(min(1.0, ln)) ** 1.15
+            end = path + 0.85 * d
+            tip_u = min(0.96, max(0.04, u0 + (end - u0) / ramp(0.8)))
+        else:
+            u0 = 0.5
+            for t in range(8):
+                g = math.sqrt(-2 * math.log(max(q(20 + 2 * t), 1e-12))) * math.cos(2 * math.pi * q(21 + 2 * t))
+                u0 = 0.5 + g * gstyle['rootSigma']
+                if 0.02 < u0 < 0.98:
+                    break
+            u0 = min(0.98, max(0.02, u0))
+            sc = min(subs, key=lambda c: abs(c['axis'] - u0))
+            edge = min(1.0, abs(u0 - 0.5) / 0.5)
+            ln = max(0.2, 1 - gstyle['tipStagger'] * q(4) ** 1.4 - gstyle['edgeShorten'] * edge * edge * (0.5 + 0.5 * q(11)))
+            tip_u = min(0.96, max(0.04, sc['tip'] + (u0 - sc['axis']) * (1 - gstyle['converge'])))
+        width = (0.53 + 1.16 * q(2)) * (0.0039 if style < 2 else 0.0035 if style < 4 else 0.0030)
+        out.append(dict(
+            offset=u0, target=tip_u, width=width, root=0.03 * q(3) * q(3), tip=min(0.995, ln * (0.97 + 0.03 * q(12))),
+            amplitude=sc['amp'] * (0.8 + 0.4 * q(5)), phase=sc['phase'] + 0.35 * (q(6) - 0.5),
+            wave=2 * math.pi * sc['freq'] * (0.92 + 0.16 * q(7)), shade=0.28 + 0.59 * q(8), depth=q(9),
+            id=1 + ah_hash(key ^ 0x95A713D9) % 255, tipFade=0.07))
+    out.sort(key=lambda s: s['depth'])
+    return out
+
+
 def rasterize_anyhair(W, H, strands, min_radius_px):
     """AnyHair rasterize_tile on a W x H content rect: 3 x 2 subsamples per pixel; each subsample keeps the foremost
     strand's attributes. Vectorised per strand (a strand covers each subsample row at most once, so the painter's
@@ -113,7 +186,7 @@ def rasterize_anyhair(W, H, strands, min_radius_px):
         center = s['offset'] + (s['target'] - s['offset']) * gather + s['amplitude'] * np.sin(phase) * np.sin(v * math.pi)
         taper = (0.64 + 0.36 * ramp(along / 0.16)) * (1.0 + (0.09 - 1.0) * ramp((along - 0.61) / 0.39))
         radius = np.maximum(s['width'] * taper, rmin)  # AetherStrand: strands at least 2 px wide at alpha 0.5
-        opacity = ramp(along / 0.064) * ramp((1.0 - along) / 0.18)
+        opacity = ramp(along / 0.064) * ramp((1.0 - along) / s.get('tipFade', 0.18))  # tipFade: hybrid only
         first = np.clip(np.ceil((center - radius) * SW - 0.5), 0, SW).astype(int)
         end = np.clip(np.floor((center + radius) * SW - 0.5) + 1, 0, SW).astype(int)
         K = int(max(1, (end - first).max()))
@@ -315,11 +388,13 @@ def bake(variant, L, settings, canon_alpha, seed):
             ox, oy = (t % L['cols']) * TW, (t // L['cols']) * TH
             canon = canon_alpha[oy + P:oy + P + CH, ox + P:ox + P + CW]
             target = float((canon >= 128).mean())
-            if variant == 'anyhair':
+            if variant in ('anyhair', 'hybrid'):
                 style = GROUP_STYLE[g['name']]
-                lo, hi, scale = 0.05, 4.0, 1.0
-                for _ in range(11):  # bisection on the strand count so coverage matches the canonical tile
-                    px = rasterize_anyhair(CW, CH, make_strands(style, t, seed, scale), 1.3)
+                gen = (lambda sc: make_strands(style, t, seed, sc)) if variant == 'anyhair' else \
+                    (lambda sc: make_hybrid_strands(style, g['style'], t, seed, sc))
+                lo, hi, scale = 0.05, (4.0 if variant == 'anyhair' else 8.0), 1.0
+                for _ in range(11 if variant == 'anyhair' else 14):  # bisection on the strand count so coverage matches the canonical tile
+                    px = rasterize_anyhair(CW, CH, gen(scale), 1.3)
                     band_alpha(px['alpha'], g['style'], CW, CH)
                     a8 = resolve_slivers(np.round(np.clip(px['alpha'], 0, 1) * 255).astype(np.uint8))
                     cov = float((a8 >= 128).mean())
@@ -346,7 +421,8 @@ def bake(variant, L, settings, canon_alpha, seed):
             m = np.zeros((TH, TW, 3)); m[..., 2] = 1; m[P:P + CH, P:P + CW] = px['normal']; maps['normal'] = m
             maps = dilate(maps, src)
             blk = (slice(oy, oy + TH), slice(ox, ox + TW))
-            color[blk + (slice(0, 3),)] = np.round(np.clip(srgb(maps['shade']), 0, 1) * 255).astype(np.uint8)[..., None]
+            gain = HYBRID_SHADE_GAIN if variant == 'hybrid' else 1.0
+            color[blk + (slice(0, 3),)] = np.round(np.clip(srgb(maps['shade'] * gain), 0, 1) * 255).astype(np.uint8)[..., None]
             color[oy + P:oy + P + CH, ox + P:ox + P + CW, 3] = a8
             normal[blk + (slice(0, 3),)] = np.round(np.clip(0.5 + 0.5 * maps['normal'], 0, 1) * 255).astype(np.uint8)
             vv = (np.arange(TH) - P) / (CH - 1)
@@ -408,14 +484,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--layout', default='work/atlas3/layout.json')
     ap.add_argument('--out', default='work/atlas3')
-    ap.add_argument('--variant', default='both', choices=['anyhair', 'hairdeck', 'both'])
+    ap.add_argument('--variant', default='all', choices=['anyhair', 'hairdeck', 'hybrid', 'both', 'all'])
     a = ap.parse_args()
     meta = json.load(open(a.layout, encoding='utf-8'))
     L, settings = meta['layout'], meta['settings']
     canon_img = np.asarray(Image.open(meta['canonicalAtlas']).convert('RGBA'))
     canon_alpha = canon_img[::-1, :, 0].copy()  # alpha lives in the red channel; flip to bottom-up
     seed = int(settings['seed'])
-    for v in (['anyhair', 'hairdeck'] if a.variant == 'both' else [a.variant]):
+    for v in {'both': ['anyhair', 'hairdeck'], 'all': ['anyhair', 'hairdeck', 'hybrid']}.get(a.variant, [a.variant]):
         d = os.path.join(a.out, v)
         os.makedirs(d, exist_ok=True)
         color, normal, data, report = bake(v, L, settings, canon_alpha, seed)

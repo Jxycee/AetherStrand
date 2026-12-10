@@ -17,7 +17,7 @@
 //   node --import tsx tools/live-viewer/cli/capture.ts [--preset <contentRoot-relative path>] [--tag mq17] [--atlas default|<name>]
 //     [--fade-mode procedural|pbr] [--fade-tile 6] [--close] [--ab <png>] [--frame cx,cy,cz,sx,sy,sz] [--url http://127.0.0.1:5180]
 //     [--out work/live-viewer/captures] [--gpu] [--card-shading m3|v3]
-//   --atlas atlas3 | atlas3-hd picks a Track 1a atlas3 bake (work/atlas3/, tools/card-atlas3/bake.py); --card-shading v3
+//   --atlas atlas3 | atlas3-hd | atlas3-hybrid picks a Track 1a atlas3 bake (work/atlas3/, tools/card-atlas3/bake.py); --card-shading v3
 //   needs one of them.
 import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -174,7 +174,7 @@ export async function runCapture(opts: CaptureOptions = {}): Promise<CaptureResu
   base = base.replace(/\/$/, '');
   if (opts.atlas && isAtlas3(opts.atlas) && !availableAtlas3(config.atlas3Dir).includes(opts.atlas))
     throw new CaptureRefused(`${opts.atlas} is not baked (python tools/card-atlas3/bake.py)`, 404);
-  if (opts.cardShading === 'v3' && !(opts.atlas && isAtlas3(opts.atlas))) throw new CaptureRefused('--card-shading v3 needs --atlas atlas3 or atlas3-hd', 400);
+  if (opts.cardShading === 'v3' && !(opts.atlas && isAtlas3(opts.atlas))) throw new CaptureRefused('--card-shading v3 needs --atlas atlas3, atlas3-hd or atlas3-hybrid', 400);
   const backend = opts.gpu ? 'gpu' : 'swiftshader';
   const browser = await chromium.launch({ headless: true, args: opts.gpu ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const written: string[] = [];

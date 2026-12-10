@@ -150,3 +150,83 @@ Jaycee and Neon decide.
   - `cli/capture.ts`;
   - `README.md`, `OPEN_SOURCE_INTEGRATION_PLAN.md` (licence correction, status).
 - The bakes (`work/atlas3/`) are gitignored candidates. Promoting an atlas needs Jaycee's approval.
+
+## 3. AET-68 option 3: `atlas3-hybrid`
+
+Built after Neon's sign-off of `d0698e2` (pushed). Not ported to Unity: Track 1b waits for Jaycee's visual sign-off.
+
+### What it is
+
+`tools/card-atlas3/bake.py --variant hybrid` writes `work/atlas3/hybrid/`, served as `atlas=atlas3-hybrid`.
+- **Rasterizer:** AnyHair's, unchanged: cylinder normals, depth, AO, id, subsamples, the sliver resolve and per-tile
+  count calibration. Its only new input is an optional per-strand `tipFade` (default 0.18, AnyHair's value).
+- **Strand generator** (`make_hybrid_strands`), driven by each group's canonical style:
+  - sub-clumps (`subClumps`) with a shared wave and a small per-strand phase, amplitude, frequency and length jitter;
+  - half the strands (`BODY_SHARE`) form the canonical clump body: spread across `bodyWidth`, with length set by the
+    body's `(1 − t)^bodyPower` taper, so centre strands run longest and each lock ends in a point;
+  - the rest are the canonical loose strands: Gaussian roots on `rootSigma`, gathering to their sub-clump's tip by
+    `converge`, with lengths from `tipStagger` and `edgeShorten`;
+  - tip fade 0.07 instead of 0.18.
+- **Shade:** a hybrid-only bake gain `HYBRID_SHADE_GAIN = 0.85`. The v3 shader's `/0.52` gain is untouched, so the
+  signed-off AnyHair and HairDeck numbers are unchanged.
+- **Two attempts rejected at the tile sheet:**
+  - loose strands only still read as a staggered comb with no lock point;
+  - body strands pulled 85% toward the axis crossed over each other near the roots ("teepees"). Now they gather 15%
+    and the length taper makes the point.
+
+### Checks
+
+| Check | Result |
+| -- | -- |
+| `check_atlas.ts` (unchanged) on all three variants | PASS. Hybrid: gap x 32 / y 35 px, narrowest run 2 px |
+| Hybrid coverage per tile vs canonical | worst delta 0.0098 (all 32 tiles) |
+| `anyhair` and `hairdeck` re-baked after the change | byte-identical: all six map hashes match `d0698e2`'s bakes |
+| `tsc`, test suite | clean; 43/43 (the allowlist test now covers `atlas3-hybrid`) |
+| Silhouette and id passes vs M2, default atlas, 4 views × 2 passes × both fade modes | 0 differing pixels in all 16 images |
+
+### Numbers on mq17 (PBR V3 fade; same method as section 2)
+
+Card-to-fade ratio:
+
+| View | default M3 | AnyHair v3 | HairDeck-conv v3 | Hybrid v3 (gain 0.85) | Unity |
+| -- | -- | -- | -- | -- | -- |
+| front | 1.01 | 1.18 | 1.05 | 0.98 | 1.25 |
+| 3/4 | 1.23 | 1.30 | 1.18 | 1.13 | 0.90 |
+| side | 1.22 | 1.34 | 1.24 | 1.20 | 1.12 |
+| back | 1.53 | 1.57 | 1.44 | 1.56 | 1.57 |
+
+- Ungained, the hybrid rendered 1.23 / 1.36 / 1.41 / 1.78, lighter than AnyHair, although its bake shade mean is the
+  same (about 0.50). Its body strands leave fewer dark gaps between strands.
+- **The 1.05–1.50 target can't be met at both ends with one gain.** Gain 0.85 moved front by −0.25 but back by only
+  −0.22 (ACES compresses the back-lit end). Reaching front 1.05 needs a gain of about 0.89, which puts back at about
+  1.62. Default M3 is outside the band at both ends as well (1.01 / 1.53), so the spread comes from the rig's
+  lighting, not the atlas.
+- 0.85 was kept because it gives M3 parity: within 0.10 of default M3 on every view, so no drift lighter than the
+  dark brown.
+
+Hair-mask IoU, front / 3/4 / side / back:
+
+| | vs default atlas | vs Unity mq17b |
+| -- | -- | -- |
+| Hybrid | 0.918 / 0.936 / 0.931 / 0.948 | 0.910 / 0.472 / 0.509 / 0.937 |
+| AnyHair | 0.907 / 0.927 / 0.921 / 0.937 | 0.894 / 0.477 / 0.512 / 0.930 |
+| Default | 1 | 0.904 / 0.473 / 0.506 / 0.937 |
+
+The hybrid is closer to the default silhouette than AnyHair, and the best of the three vs Unity at the front.
+
+### Pixel critique
+
+Sources: `t1a-hybrid-close-3way.png` (proof cameras: default M3 | AnyHair v3 | Hybrid v3), `t1a-hybrid-zoom.png` (2×)
+and `tiles_anyhair_hybrid.png`.
+
+- **Front fringe curls (the corduroy test):** the hybrid breaks AnyHair's dense, evenly spaced stripes into fewer,
+  irregularly spaced strands with staggered ends. *Flaws:*
+  - inside each curl the strands still run parallel, because the curl's path is the card mesh;
+  - the right-hand curl reads thin and wispy: a few isolated dark lines with wide skin gaps.
+- **Back lock ends (the tips test):** hybrid locks gather into narrower, more pointed and staggered ends. There are
+  fewer of AnyHair's 1 px dark vertical "barcode" lines. *Flaws:*
+  - a few tips end in a soft, smeared light patch (back centre) rather than a crisp point;
+  - some loose strands cross the lock bodies diagonally (back upper right).
+- **Side and 3/4:** strand separation is as good as AnyHair's, at M3's tone. *Flaw:* the blocky dark card ends at ear
+  level are unchanged in all three (card mesh, not atlas).
+- **Tone:** the hybrid now sits at M3's dark brown. Highlights stay broken up per strand.

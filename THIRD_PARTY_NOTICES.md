@@ -30,6 +30,9 @@ The full Apache-2.0 text is in [LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt
     - a resolve step that widens any 1 px run at the 0.5 cutoff into its stronger neighbour.
   - Dilation runs over 4-neighbour rings (breadth-first by layers) instead of a single queue.
   - Dilation sources are pixels with strand shading, not alpha ≥ 12, so root-band pixels don't donate black.
+  - Variant `hybrid` (AET-68 option 3) keeps the ported rasterizer unchanged and replaces the strand generator
+    (`make_hybrid_strands`): strands are placed by AetherStrand's canonical clump structure (sub-clumps, Gaussian
+    roots, a tapering clump body, staggered lengths) with a shorter tip fade and a hybrid-only shade gain.
 
 ## HairDeck — hyz317 — Apache-2.0
 
