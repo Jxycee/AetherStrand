@@ -80,8 +80,10 @@ for i in range(nf):
       "tipPitch":round((A['fpi'][i] if 'fpi' in A else A.get('fp',-10)+A.get('fpl',28)*t)+(A['fpj'] if 'fpj' in A else 6*pj)*j,1),"turn":round(sx(A.get('fturn',16)+(A['fts']*(2*t-1) if 'fts' in A else 0)+A.get('ftj',6)*j),1),"layer":A['flay'][i] if 'flay' in A else 3 if i%2 else 2,
       "width":W(0.06,A.get("fw",0.12),A.get("fwt",0.012),A.get("fwhi")),**({'taperStart':A['ftaper']} if 'ftaper' in A else TS),"tip":A.get("ftipk","blunt"),"thickness":0.6,"strands":A['fstrL'][i] if 'fstrL' in A else A.get("fstr",2)})
 # hairline base: short, under the fringe, hides the roots
-for i in range(11):
-    t=i/10;u=0.36+0.28*t
+# nb (mq-20, opt-in): base-row lock count (0 drops the row). Omitted = 11.
+nb=A.get('nb',11)
+for i in range(nb):
+    t=i/10 if nb==11 else (i/(nb-1) if nb>1 else 0.5);u=0.36+0.28*t
     locks.append({"id":f"base_{i}","zone":"fringe","root":{"u":round(u,4),"v":0.48 if i%2==0 else 0.5},
       "dir":[round(sx(A['bdir'][0])+(t-0.5)*A['bdir'][3],3),A['bdir'][1],A['bdir'][2]] if 'bdir' in A else [round((t-0.5)*0.9+0.5,3),1,0.25],"length":r3(A.get('blen',0.1)*BS(i,0)) if 'bst' in A else A.get('blen',0.1),"height":[0.005,r3(0.01*BS(i,3)),r3(0.012*BS(i,3))] if 'bst' in A else [0.005,0.01,0.012],"release":1,
       "layer":1,"width":[A['bw'][0],A['bw'][1],0] if 'bw' in A else W(0.055,0.09,0),**({'taperStart':A['btaper']} if 'btaper' in A else TS),"thickness":0.3})
@@ -111,12 +113,13 @@ for i in range(7):
 nfl=A.get('nfl',4)
 # mq-15: "flRs" is a per-lock length scale for the right flares (list by flare index) to tuck a single stray wing
 # without thinning the rest of the corner tuft. Omitted = mq-14.
-FR=lambda side,i: A['flRs'][i] if side>0 and 'flRs' in A else 1
+FR=lambda side,i: A['flRs'][i] if side>0 and 'flRs' in A else 1  # flLs (mq-20, opt-in): the same for the left flares
+FL=lambda side,i: A['flLs'][i] if side<0 and 'flLs' in A else 1
 for side in (-1,1):
     for i in range(nfl):
         t=i/max(1,nfl-1);u=0.5+side*(0.19+0.03*t);j=J[(i+(side>0)*5)%13]
         locks.append({"id":f"flare{'L' if side<0 else 'R'}_{i}","zone":"side","root":{"u":round(u,4),"v":round(0.72+0.08*t,4)},
-          "dir":[side*1.0,-0.15,round(0.7-0.5*t,3)],"length":round(A.get('fllen',0.15)*(A.get('flrs',1.15) if side>0 else 1)*(1+0.08*j)*FR(side,i),3),
+          "dir":[side*1.0,-0.15,round(0.7-0.5*t,3)],"length":round(A.get('fllen',0.15)*(A.get('flrs',1.15) if side>0 else 1)*(1+0.08*j)*FR(side,i)*FL(side,i),3),
           "height":[0.01,A.get('flmid',0.03),A.get('fltip',0.04)],"release":0.55,"tipPitch":round(A.get('flp',14)+8*j,1),
           "turn":round(side*8*j,1),"layer":4,"width":[0.04,A.get('flw',0.05),0],"thickness":0.5,"strands":2})
 # mq-17: head-frame flick profiles (authorGuides LockSpec.profile: [s, elevation deg] over the free arc) replace
@@ -143,7 +146,12 @@ s['locks']=locks+keep
 if 'ctl' in A: s['defaults']['controls']=A['ctl']
 if 'cw' in A: s['defaults']['curvatureWeight']=A['cw']
 if 'bsl' in A: s['lockGuides']={**s.get('lockGuides',{}),'blendSameLayer':A['bsl']}
+# blj (mq-20, opt-in): deterministic +-blj length jitter on the back and backLow rows, so the back hem is not one line.
+BJ=[.35,-1,.7,-.45,1,-.2,-.85,.55,-.6,.9]
 for r in s['rows']:
+    if 'blj' in A and r['idPrefix'] in ('back','backLow'):
+        k=0 if r['idPrefix']=='back' else 4
+        r['lengthScale']=[round(1+A['blj']*BJ[(n+k)%10],4) for n in range(r['count'])]
     if r['idPrefix']=='top':
         r['length']=A.get('tlen',0.25); r['height']=[[0.012,0.03,0.036]]*2; r['tipPitch']=A.get('tp',12); r['release']=0.75
 # mq-18: "fade" authors the layout's own barber-fade contour as a scalpFieldsPatch (authorGuides), instead of inheriting
@@ -157,6 +165,22 @@ if 'fade' in A:
     import math,os
     F=A['fade']; base=json.load(open(os.path.join(os.path.dirname(dst),s['basePreset'])))['scalpFields']
     Wd,Ht=base['width'],base['height']
+    # fade.grid (mq-20, opt-in): [W, H] resamples every base grid first. W must be a multiple of the base width and
+    # H - 1 of the base height - 1, so the bilinear fields are reproduced exactly and only the new fade contour differs.
+    GR=None
+    if 'grid' in F:
+        W2,H2=F['grid']; assert W2%Wd==0 and (H2-1)%(Ht-1)==0,'fade.grid must refine the base grid'
+        def up(g):
+            o=[]
+            for y in range(H2):
+                fy=y*(Ht-1)/(H2-1);y0=min(Ht-1,int(fy));y1=min(Ht-1,y0+1);ty=fy-y0
+                for x in range(W2):
+                    fx=x*Wd/W2;x0=int(fx)%Wd;x1=(x0+1)%Wd;tx=fx-int(fx)
+                    a,b,c,d=g[y0*Wd+x0],g[y0*Wd+x1],g[y1*Wd+x0],g[y1*Wd+x1]
+                    o.append((a+(b-a)*tx)+((c+(d-c)*tx)-(a+(b-a)*tx))*ty)
+            return o
+        GR={k:up(base[k]) for k in ('flowX','flowY','length','lift','clumpDensity','follicleMask')}
+        base={**base,**GR}; Wd,Ht=W2,H2
     def knot(k,u):
         k=sorted(k); u%=1; ext=[[k[-1][0]-1,k[-1][1]]]+k+[[k[0][0]+1,k[0][1]]]
         for (u0,v0),(u1,v1) in zip(ext,ext[1:]):
@@ -170,7 +194,14 @@ if 'fade' in A:
             z=knot(F['zero'],u)
             L=F['skin'] if v<=z else min(F['hold'],F['start']+(F['full']-F['start'])*sm((v-z)/knot(F['band'],u)))
             length[y*Wd+x]=round(L,4)
+    # fade.edge (mq-20, opt-in): the scalp hairline outside |u - 0.5| < "edgeSpan" (default 0.14, the forehead) as a knot
+    # contour: follicleMask ramps 0 to 1 over "edgeSoft" in v, centred on it. Draws the ear arch, sideburn and temple.
+    if 'edge' in F:
+        for y in range(Ht):
+            for x in range(Wd):
+                u,v=x/Wd,y/(Ht-1)
+                if abs(u-0.5)>F.get('edgeSpan',0.14): mask[y*Wd+x]=round(sm((v-knot(F['edge'],u))/F.get('edgeSoft',0.06)+0.5),4)
     for x,y,m in F.get('mask',[]): mask[y*Wd+x]=m
-    s['scalpFieldsPatch']={'length':length,**({'follicleMask':mask} if 'mask' in F else {})}
+    s['scalpFieldsPatch']={**({'width':Wd,'height':Ht,**GR,'follicleMask':mask} if GR else {}),'length':length,**({'follicleMask':mask} if 'mask' in F or 'edge' in F else {})}
 if 'ap' in A: s['appearancePatch']=A['ap']
 json.dump(s,open(dst,'w'),indent=2); open(dst,'a').write('\n')
