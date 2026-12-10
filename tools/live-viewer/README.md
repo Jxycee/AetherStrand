@@ -64,14 +64,18 @@ They are never committed, bundled or synced. `/api/fade-pack/<file>` serves only
 403. Without them, the "PBR Fade Pack" option is disabled.
 
 In PBR mode (V3 stubble tile, Neon's `CLAUDE_FADE_V3_SHADER_SPEC`) the painted scalp samples the maps at
-`(scalpU * tilingU, scalpV * tilingU * 0.5)`, repeating in both U and V:
+`(scalpU * tilingU, height * vPerM * tilingU * 0.5)`, repeating in both U and V. `height` is the position along the
+head's up axis and `vPerM` is the least-squares slope of scalp V per metre over the painted vertices (`fitScalpVPerMetre`,
+about 4.4/m on Tobin). This deviates from the spec's `scalpV`: Tobin's scalp V is clamped to 0 below the scalp region
+(3,888 of 7,349 painted vertices), which streaked the tile at the nape. Where scalp V is valid the density is the same.
+A head without a usable fit falls back to `scalpV`.
 
-- `uv` depends on the scalp coordinates only, never on the fade progress, so the tile can't stretch where progress is
+- `uv` depends on the scalp coordinates and head height only, never on the fade progress, so the tile can't stretch where progress is
   flat (below the nape line). Whole-number U repeats keep the seam at the back of the head exact.
 - `fadeEnv` = hairline edge × `progress^fadeA.z` × on-scalp, the procedural fade's own envelope. The stubble height
   breaks it up only between 0 and 1: opacity = `fadeEnv + bell(fadeEnv) * 0.44 * micro(h) + tipPop(h)`, exactly 0 on
   bare skin and exactly 1 under dense hair.
-- AO (70%) tints the paint, the normal map (OpenGL Y+) perturbs the head normal by opacity × 0.85, and the matte
+- AO (70%, normalised to the tile's mean 0.929 so it adds crevice contrast without darkening the whole fade) tints the paint, the normal map (OpenGL Y+) perturbs the head normal by opacity × 0.85, and the matte
   roughness drives a hair-tinted, AO-damped sheen.
 
 In both modes the paint colour is lifted by `FADE_LIFT` and its diffuse blends toward the cards' wrapped diffuse by the
