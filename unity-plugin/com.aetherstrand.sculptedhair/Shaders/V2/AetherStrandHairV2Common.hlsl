@@ -73,12 +73,27 @@ CBUFFER_START(UnityPerMaterial)
     float _HighlightMaskWeight;
     float _HairDebugView;
     float _RingMaskScale;
+
+    // Track 1b: V3 3-map PBR card atlas & Marschner-style shading (_AS_HAIR_V3, opt-in)
+    float4 _V3ColorMap_TexelSize;
+    float  _V3NormalBlend;
+    float  _V3CuticleAngleDeg;
+    float  _V3PrimaryExp;
+    float  _V3SecondaryExp;
+    float  _V3TTStrength;
+    float  _V3RootDarken;
+    float  _V3DepthOcclusion;
+    float  _V3ShadeStrength;
+    float  _V3SparkleStrength;
 CBUFFER_END
 
 TEXTURE2D(_BaseMap);          SAMPLER(sampler_BaseMap);
 TEXTURE2D(_AlphaMap);         SAMPLER(sampler_AlphaMap);
 TEXTURE2D(_ShiftMap);         SAMPLER(sampler_ShiftMap);
 TEXTURE2D(_AngelRingMaskTex); SAMPLER(sampler_AngelRingMaskTex);
+TEXTURE2D(_V3ColorMap);       SAMPLER(sampler_V3ColorMap);
+TEXTURE2D(_V3NormalMap);      SAMPLER(sampler_V3NormalMap);
+TEXTURE2D(_V3DataMap);        SAMPLER(sampler_V3DataMap);
 
 // Canonical AetherStrand V2 Vertex Schema (AET-24)
 struct AttributesV2
@@ -184,17 +199,27 @@ float2 HairAlphaUV(float2 uv0, float2 cardKey)
     float2 grid = max(_AtlasGrid.xy, 1.0);
     float2 tileSize = 1.0 / grid;
     float2 origin = float2(tile - grid.x * floor(tile / grid.x), floor(tile / grid.x)) * tileSize;
-    float2 margin = _AlphaMap_TexelSize.xy * (_AtlasGrid.z + _AtlasGrid.w);
+    #if defined(_AS_HAIR_V3)
+        float2 texelSize = _V3ColorMap_TexelSize.xy;
+    #else
+        float2 texelSize = _AlphaMap_TexelSize.xy;
+    #endif
+    float2 margin = texelSize * (_AtlasGrid.z + _AtlasGrid.w);
     return origin + margin + saturate(uv0) * (tileSize - 2.0 * margin);
 }
 
 float SampleHairAlphaWithMipBoost(float2 uv0, float2 cardKey)
 {
     float2 alphaUV = HairAlphaUV(uv0, cardKey);
-    float rawAlpha = SAMPLE_TEXTURE2D(_AlphaMap, sampler_AlphaMap, alphaUV).r;
+    #if defined(_AS_HAIR_V3)
+        float rawAlpha = SAMPLE_TEXTURE2D(_V3ColorMap, sampler_V3ColorMap, alphaUV).a;
+        float2 texelCoord = alphaUV * _V3ColorMap_TexelSize.zw;
+    #else
+        float rawAlpha = SAMPLE_TEXTURE2D(_AlphaMap, sampler_AlphaMap, alphaUV).r;
+        float2 texelCoord = alphaUV * _AlphaMap_TexelSize.zw;
+    #endif
 
     // Approximate mip level from UV screen-space derivatives
-    float2 texelCoord = alphaUV * _AlphaMap_TexelSize.zw;
     float2 dx = ddx(texelCoord);
     float2 dy = ddy(texelCoord);
     float deltaMaxSq = max(dot(dx, dx), dot(dy, dy));
@@ -445,6 +470,64 @@ float HairShVisibility(VaryingsV2 IN, float3 lightDir)
 }
 
 // ---------------------------------------------------------------------
+// Track 1b: V3 Marschner-Inspired Per-Strand Card Shading (_AS_HAIR_V3)
+// Ported from AnyHair / HairDeck Track 1b spec (Apache-2.0, modified by AetherStrand).
+// Budget: 3 atlas fetches (color, normal, data), 2 pow per light, zero new passes.
+// ---------------------------------------------------------------------
+float AS_V3StrandHash(float x)
+{
+    return frac(sin(x * 91.7 + 13.1) * 43758.5453);
+}
+
+float3 EvaluateHairLightV3(
+    Light light,
+    float3 N,
+    float3 N_smooth,
+    float3 T_flow,
+    float3 V,
+    float3 albedo,
+    float directAo,
+    float strandOcc,
+    float depth,
+    float rootShade,
+    float jR,
+    float jT,
+    float sparkle,
+    float shOcclusion)
+{
+    float3 L = AS_SafeNormalize(light.direction, N_smooth);
+    float atten = light.distanceAttenuation * light.shadowAttenuation * shOcclusion;
+
+    // Wrapped diffuse blended with optional 7:3 anime toon ramp on N_smooth via _StyleDial.
+    float wrap = saturate((dot(N, L) + 0.35) / 1.35);
+    float3 realisticDiffuse = albedo * wrap;
+    AS_HairDiffuseStyle diffStyle = HairDiffuseStyle();
+    float halfLambert = dot(N_smooth, L) * 0.5 + 0.5;
+    float toonMask = smoothstep(diffStyle.toonThreshold - diffStyle.toonFeather, diffStyle.toonThreshold + diffStyle.toonFeather, halfLambert);
+    float3 animeDiffuse = lerp(AS_HairAutoShadowColor(albedo, diffStyle), albedo, toonMask);
+    float3 finalDiffuse = lerp(realisticDiffuse, animeDiffuse, diffStyle.styleDial) * directAo;
+
+    // Marschner-inspired R (narrow, untinted, shifted -alpha toward root) and TRT (broad, albedo-tinted,
+    // shifted +1.5*alpha toward tip with per-strand sparkle). Exactly 2 pow per light.
+    float alphaRad = radians(_V3CuticleAngleDeg);
+    float3 T_R = AS_ShiftTangent(T_flow, N, -alphaRad + jR);
+    float3 T_TRT = AS_ShiftTangent(T_flow, N, 1.5 * alphaRad + jT);
+    float sR = StrandSpecularKK(T_R, V, L, _V3PrimaryExp);
+    float sTRT = StrandSpecularKK(T_TRT, V, L, _V3SecondaryExp);
+    float3 spec = (_SpecColor1.rgb * sR * (0.55 + _HighlightRingWeight)
+                 + _SpecColor2.rgb * albedo * sTRT * sparkle) * _HighlightKKWeight;
+
+    // Specular occluded by directAo * strandOcc (AO & depth squared) so inner strands do not glitter (AET-44).
+    float specFacing = saturate(dot(N_smooth, L) + 0.2);
+    float3 specTerm = directAo * strandOcc * spec * rootShade * specFacing;
+
+    // TT back-light transmission (0 pow): thin outer strands only (1 - depth).
+    float3 tt = albedo * albedo * smoothstep(-0.2, 0.6, -dot(L, V)) * (1.0 - depth) * _V3TTStrength;
+
+    return (finalDiffuse + specTerm + tt) * light.color * atten;
+}
+
+// ---------------------------------------------------------------------
 // Full Forward+ Shading Core (shared by the core pass and HairV2Tips_URP)
 // ---------------------------------------------------------------------
 float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
@@ -455,6 +538,83 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
     float3 N_smooth = normalize(IN.normalSmoWS);
     float3 T_flow = normalize(IN.tangentWS);
     float3 V = GetWorldSpaceNormalizeViewDir(IN.positionWS);
+    float bakedAO = saturate(IN.uv0.z);   // ambient-only AO (UV0.z)
+
+    #if defined(_AS_HAIR_V3)
+        // Exactly 3 atlas fetches: color (sRGB->linear + alpha), normal (linear OpenGL Y+), data (linear R=id G=tip B=depth A=ao).
+        float2 auv = HairAlphaUV(IN.uv0.xy, float2(IN.uv1.w, IN.uv3.w));
+        float4 colorT = SAMPLE_TEXTURE2D(_V3ColorMap, sampler_V3ColorMap, auv);
+        float4 normalT = SAMPLE_TEXTURE2D(_V3NormalMap, sampler_V3NormalMap, auv);
+        float4 dataT = SAMPLE_TEXTURE2D(_V3DataMap, sampler_V3DataMap, auv);
+
+        float3 Nc = AS_SafeNormalize(lerp(N_geo, N_smooth, _V3NormalBlend), N_smooth);
+        float3 Bx = AS_SafeNormalize(cross(Nc, T_flow), float3(1.0, 0.0, 0.0));
+        float3 nt = normalT.xyz * 2.0 - 1.0; // OpenGL Y+
+        float3 N = AS_SafeNormalize(Bx * nt.x + T_flow * nt.y + Nc * nt.z, Nc);
+
+        float id = dataT.r;
+        float tip = dataT.g;
+        float depth = dataT.b;
+        float strandAo = clamp(dataT.a / 0.78, 0.0, 1.25);
+        float strandOcc = strandAo * lerp(1.0, 1.0 - depth * 0.35, _V3DepthOcclusion);
+        float shade = lerp(1.0, clamp(colorT.r / 0.52, 0.4, 1.6), _V3ShadeStrength);
+        float rootShade = lerp(1.0 - _V3RootDarken, 1.0, smoothstep(0.0, 0.45, tip));
+        float3 albedo = _BaseColor.rgb * rootShade * lerp(1.0, 1.2, tip) * shade;
+        float directAo = lerp(1.0, bakedAO, _BakedAOStrength) * strandOcc;
+
+        float jR = (AS_V3StrandHash(id) - 0.5) * 0.05;
+        float jT = (AS_V3StrandHash(id + 0.37) - 0.5) * 0.08;
+        float sparkle = lerp(1.0, lerp(0.7, 1.6, step(0.62, AS_V3StrandHash(id + 0.71))), _V3SparkleStrength);
+
+        float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
+        Light mainLight = GetMainLight(shadowCoord, IN.positionWS, half4(1, 1, 1, 1));
+
+        if (_HairDebugView > 10.5)
+        {
+            if (_HairDebugView < 11.5) return albedo;
+            if (_HairDebugView < 14.5) return SampleSH(N) * albedo * directAo;
+            if (_HairDebugView < 16.5) return N * 0.5 + 0.5;
+            if (_HairDebugView < 17.5) return N_geo * 0.5 + 0.5;
+            if (_HairDebugView < 20.5) return T_flow * 0.5 + 0.5;
+            return strandOcc.xxx;
+        }
+
+        float3 color = EvaluateHairLightV3(
+            mainLight, N, N_smooth, T_flow, V, albedo, directAo, strandOcc, depth, rootShade,
+            jR, jT, sparkle, HairShVisibility(IN, mainLight.direction));
+
+        // Indirect SH ambient
+        color += SampleSH(N) * albedo * directAo;
+
+        // Forward+ additional lights (extra directional lights + cluster loop, fixes AET-53 on cards).
+        #if defined(_ADDITIONAL_LIGHTS) || defined(_CLUSTER_LIGHT_LOOP)
+            InputData inputData = (InputData)0;
+            inputData.positionWS = IN.positionWS;
+            inputData.normalWS = N_smooth;
+            inputData.viewDirectionWS = V;
+            inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(IN.positionCS);
+
+            #if USE_CLUSTER_LIGHT_LOOP
+                UNITY_LOOP for (uint dirIndex = 0; dirIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); dirIndex++)
+                {
+                    Light dirLight = GetAdditionalLight(dirIndex, IN.positionWS, half4(1, 1, 1, 1));
+                    color += EvaluateHairLightV3(
+                        dirLight, N, N_smooth, T_flow, V, albedo, directAo, strandOcc, depth, rootShade,
+                        jR, jT, sparkle, HairShVisibility(IN, dirLight.direction));
+                }
+            #endif
+
+            uint pixelLightCount = GetAdditionalLightsCount();
+            LIGHT_LOOP_BEGIN(pixelLightCount)
+                Light addLight = GetAdditionalLight(lightIndex, IN.positionWS, half4(1, 1, 1, 1));
+                color += EvaluateHairLightV3(
+                    addLight, N, N_smooth, T_flow, V, albedo, directAo, strandOcc, depth, rootShade,
+                    jR, jT, sparkle, HairShVisibility(IN, addLight.direction));
+            LIGHT_LOOP_END
+        #endif
+
+        return color;
+    #else
 
     float4 baseSample = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, TRANSFORM_TEX(IN.uv0.xy, _BaseMap));
     #if defined(_HAIR_PHYSICAL_MODE)
@@ -463,7 +623,6 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
         float3 albedo = _BaseColor.rgb * baseSample.rgb;
     #endif
 
-    float bakedAO = saturate(IN.uv0.z);   // ambient-only AO (UV0.z)
     float perStrandSeed = IN.uv1.w;
     float4 shiftSample = SAMPLE_TEXTURE2D(_ShiftMap, sampler_ShiftMap, TRANSFORM_TEX(IN.uv0.xy, _ShiftMap));
     float shiftTex = shiftSample.r - 0.5;
@@ -572,6 +731,7 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
     #endif
 
     return color;
+    #endif
 }
 
 #endif

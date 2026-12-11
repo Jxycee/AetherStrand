@@ -21,7 +21,7 @@ function reply(decision, reason) {
 const FROZEN_FILE_PATTERNS = [
   { re: /(^|\/)tools\/scorer\//i, label: 'frozen scorer (tools/scorer/**)' },
   { re: /(^|\/)src\/v2\//i, label: 'frozen V2 compiler (src/v2/**)' },
-  { re: /(^|\/)unity-plugin\//i, label: 'frozen Unity plugin (unity-plugin/**)' },
+  // unity-plugin/** unlocked for Track 1b (AET-68 — Unity 6 URP V3 Shaders) with Jaycee's approval.
   { re: /(^|\/)undercut-messy-quiff-mq(0[2-9]|1[0-9]|20)\b/i, label: 'frozen mq02..mq20 layout' },
   { re: /(^|\/)UndercutMessyQuiffMq(0[2-9]|1[0-9]|20)Wip\.json$/i, label: 'frozen mq02..mq20 preset' },
   { re: /(^|\/)TracedMessyQuiffP1(\.layout)?\.json$/i, label: 'frozen TracedMessyQuiffP1 preset/layout' },

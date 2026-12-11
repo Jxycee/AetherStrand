@@ -79,6 +79,21 @@ Shader "AetherStrand/HairV2_URP"
         _HairDebugView ("Debug View", Float) = 0
         _AngelRingMaskTex ("Painted Angel Ring Mask (R)", 2D) = "black" {}
         _RingMaskScale ("Painted Ring Centroid Scale", Range(0.25, 4.0)) = 1.0
+
+        [Header(Track 1b V3 Glossy 3 Map Card Atlas)]
+        [Toggle(_AS_HAIR_V3)] _UseHairV3 ("Enable V3 3-Map PBR Card Shading", Float) = 0.0
+        _V3ColorMap ("V3 Atlas Color (RGB Shade, A Coverage)", 2D) = "white" {}
+        [NoScaleOffset] _V3NormalMap ("V3 Atlas Normal (Linear OpenGL Y+)", 2D) = "bump" {}
+        [NoScaleOffset] _V3DataMap ("V3 Atlas Data (R=ID G=Tip B=Depth A=AO)", 2D) = "white" {}
+        _V3NormalBlend ("V3 Dome Normal Blend", Range(0.0, 1.0)) = 0.65
+        _V3CuticleAngleDeg ("V3 Cuticle Shift Angle (Deg)", Range(0.5, 8.0)) = 3.5
+        _V3PrimaryExp ("V3 R Lobe Exponent", Range(8.0, 256.0)) = 90.0
+        _V3SecondaryExp ("V3 TRT Lobe Exponent", Range(4.0, 128.0)) = 18.0
+        _V3TTStrength ("V3 TT Back-Light Transmission", Range(0.0, 2.0)) = 0.8
+        _V3RootDarken ("V3 Root Darkening (data.G)", Range(0.0, 0.8)) = 0.5
+        _V3DepthOcclusion ("V3 Depth Occlusion (data.B)", Range(0.0, 1.0)) = 0.35
+        _V3ShadeStrength ("V3 Strand Shade Strength (color.R)", Range(0.0, 1.0)) = 1.0
+        _V3SparkleStrength ("V3 TRT Sparkle Strength (data.R)", Range(0.0, 1.0)) = 1.0
     }
 
     SubShader
@@ -123,6 +138,7 @@ Shader "AetherStrand/HairV2_URP"
             #pragma vertex HairVertForward
             #pragma fragment HairFragDepthCoverage
             #pragma shader_feature_local_fragment _ _USE_WYMAN_HASHED_A2C _USE_HASHED_TAA
+            #pragma shader_feature_local_fragment _AS_HAIR_V3
             ENDHLSL
         }
 
@@ -149,6 +165,7 @@ Shader "AetherStrand/HairV2_URP"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma shader_feature_local _HAIR_PHYSICAL_MODE
             #pragma shader_feature_local _USE_SH_SELF_SHADOW
+            #pragma shader_feature_local _AS_HAIR_V3
 
             float4 HairFragCore(VaryingsV2 IN, bool isFrontFace : SV_IsFrontFace) : SV_Target
             {
@@ -175,6 +192,7 @@ Shader "AetherStrand/HairV2_URP"
             #pragma vertex ShadowVert
             #pragma fragment ShadowFrag
             #pragma shader_feature_local_fragment _ _USE_WYMAN_HASHED_A2C _USE_HASHED_TAA
+            #pragma shader_feature_local_fragment _AS_HAIR_V3
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
@@ -252,6 +270,7 @@ Shader "AetherStrand/HairV2_URP"
             #pragma vertex HairVertForward
             #pragma fragment HairFragDepthCoverage
             #pragma shader_feature_local_fragment _ _USE_WYMAN_HASHED_A2C _USE_HASHED_TAA
+            #pragma shader_feature_local_fragment _AS_HAIR_V3
             ENDHLSL
         }
 
@@ -273,6 +292,7 @@ Shader "AetherStrand/HairV2_URP"
             #pragma vertex HairVertForward
             #pragma fragment DepthNormalsFrag
             #pragma shader_feature_local_fragment _ _USE_WYMAN_HASHED_A2C _USE_HASHED_TAA
+            #pragma shader_feature_local_fragment _AS_HAIR_V3
 
             float4 DepthNormalsFrag(VaryingsV2 IN) : SV_Target
             {
@@ -303,6 +323,7 @@ Shader "AetherStrand/HairV2_URP"
             #pragma vertex MotionVert
             #pragma fragment MotionFrag
             #pragma shader_feature_local_fragment _ _USE_WYMAN_HASHED_A2C _USE_HASHED_TAA
+            #pragma shader_feature_local_fragment _AS_HAIR_V3
 
             struct MotionAttributes
             {

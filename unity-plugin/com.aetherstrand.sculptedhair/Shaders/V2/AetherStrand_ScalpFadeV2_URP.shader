@@ -113,6 +113,19 @@ Shader "AetherStrand/ScalpFadeV2_URP"
         _ShellOpacityFalloff ("Shell Opacity Falloff", Range(0.2, 3.0)) = 1.15
         _ShellInvertedAO ("Shell Inverted-AO Strength (Base Darker)", Range(0.0, 0.85)) = 0.45
         _ShellAlphaCutoff ("Shell Alpha Clip Cutoff", Range(0.01, 0.95)) = 0.18
+
+        [Header(Track 1b V3 Seamless PBR Fade Pack)]
+        [Toggle(_AS_SCALPFADE_V3)] _UseScalpFadeV3 ("Enable V3 Seamless PBR Fade Pack", Float) = 0.0
+        [NoScaleOffset] _FadePackAlpha ("V3 Fade Pack Alpha (Linear, Repeat UV)", 2D) = "gray" {}
+        [NoScaleOffset] _FadePackNormal ("V3 Fade Pack Normal (Linear OpenGL Y+, Repeat UV)", 2D) = "bump" {}
+        [NoScaleOffset] _FadePackAo ("V3 Fade Pack AO (Linear, Repeat UV)", 2D) = "white" {}
+        [NoScaleOffset] _FadePackRough ("V3 Fade Pack Roughness (Linear, Repeat UV)", 2D) = "gray" {}
+        _FadePackTilingU ("V3 Fade Pack Tiling U (integer; V = 0.5 * U)", Range(1.0, 16.0)) = 6.0
+        _FadePackVPerM ("V3 Fitted Scalp V Per Metre (0 = use scalpUv.y)", Float) = 0.0
+        _FadePackHeadUp ("V3 Head Up Vector (World Space)", Vector) = (0.0, 1.0, 0.0, 0.0)
+        _FadePackLift ("V3 Fade Albedo Lift", Range(0.5, 2.5)) = 1.0
+        _FadePackShadeAmp ("V3 Dense Clipper Shade Modulation", Range(0.0, 0.5)) = 0.22
+        _FadePackNormalStrength ("V3 Fade Normal Strength", Range(0.0, 1.0)) = 0.85
     }
 
     SubShader
@@ -151,6 +164,10 @@ Shader "AetherStrand/ScalpFadeV2_URP"
         TEXTURE2D(_FollicleDetailTexB);     SAMPLER(sampler_FollicleDetailTexB);
         TEXTURE2D(_NoiseBlendTex);          SAMPLER(sampler_NoiseBlendTex);
         TEXTURE2D(_BakedScalpFallbackTex);  SAMPLER(sampler_BakedScalpFallbackTex);
+        TEXTURE2D(_FadePackAlpha);          SAMPLER(sampler_FadePackAlpha);
+        TEXTURE2D(_FadePackNormal);         SAMPLER(sampler_FadePackNormal);
+        TEXTURE2D(_FadePackAo);             SAMPLER(sampler_FadePackAo);
+        TEXTURE2D(_FadePackRough);          SAMPLER(sampler_FadePackRough);
 
         // 100% SRP-Batcher compatible UnityPerMaterial CBUFFER — identical across every pass.
         CBUFFER_START(UnityPerMaterial)
@@ -215,6 +232,15 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             float _ShellOpacityFalloff;
             float _ShellInvertedAO;
             float _ShellAlphaCutoff;
+
+            // Track 1b: V3 Seamless PBR Fade Pack (_AS_SCALPFADE_V3, opt-in)
+            float4 _FadePackAlpha_TexelSize;
+            float  _FadePackTilingU;
+            float  _FadePackVPerM;
+            float4 _FadePackHeadUp;
+            float  _FadePackLift;
+            float  _FadePackShadeAmp;
+            float  _FadePackNormalStrength;
         CBUFFER_END
 
         // Rotates 2D UV coordinates around origin by angleRad
@@ -343,6 +369,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             #pragma fragment FragForward
 
             #pragma shader_feature_local _AETHER_SHELL_LAYER
+            #pragma shader_feature_local _AS_SCALPFADE_V3
             // multi_compile (AET-52): the fitter picks the free channel (UV1-UV7) at runtime, and a player cannot enable a
             // stripped shader_feature variant, so a paint material made in a player needs all seven kept. Only this colour
             // pass: in overlay mode (the A2 path) the skin owns shadows and depth, and the paint's other passes are off.
@@ -475,6 +502,64 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 half rootAO = half(1.0) - half(_RootDarkening) * lengthNorm * effectiveDensity * lerp(half(0.6), half(1.0), microAO);
                 half3 shadedHair = hairAlbedo * rootAO;
 
+                // Track 1b: V3 Seamless U+V 4-map PBR stubble fade (ported from Live Viewer b5ed302).
+                // Derivatives are evaluated before branching/clipping so quad gradients stay artifact-free at FADE_DEAD.
+                #if defined(_AS_SCALPFADE_V3)
+                    float v3HeadUpLen = max(length(_FadePackHeadUp.xyz), 1e-5);
+                    float3 v3HeadUp = _FadePackHeadUp.xyz / v3HeadUpLen;
+                    float v3TileU = max(round(_FadePackTilingU), 1.0);
+                    float v3TileV = v3TileU * 0.5;
+                    float v3VCoord = _FadePackVPerM > 0.0 ? dot(IN.positionWS, v3HeadUp) * _FadePackVPerM : IN.scalpUv.y;
+                    float2 v3Uv = float2(IN.scalpUv.x * v3TileU, v3VCoord * v3TileV);
+                    float v3Dux = ddx(IN.scalpUv.x); v3Dux -= floor(v3Dux + 0.5);
+                    float v3Duy = ddy(IN.scalpUv.x); v3Duy -= floor(v3Duy + 0.5);
+                    float2 v3Gx = float2(v3Dux * v3TileU, ddx(v3VCoord) * v3TileV);
+                    float2 v3Gy = float2(v3Duy * v3TileU, ddy(v3VCoord) * v3TileV);
+                    float3 v3Dpx = ddx(IN.positionWS);
+                    float3 v3Dpy = ddy(IN.positionWS);
+
+                    float v3FadeEnv = float(hairlineEdge) * float(fadeRamp) * smoothstep(0.55, 0.88, float(scalpWeight));
+                    const float V3_FADE_DEAD = 0.015;
+                    float v3Dense = 0.0;
+                    float3 v3PackNt = float3(0.0, 0.0, 1.0);
+                    float v3PackRough = 0.85;
+                    if (v3FadeEnv <= V3_FADE_DEAD)
+                    {
+                        coverage = half(0.0);
+                    }
+                    else
+                    {
+                        float h = SAMPLE_TEXTURE2D_GRAD(_FadePackAlpha, sampler_FadePackAlpha, v3Uv, v3Gx, v3Gy).r;
+                        float texW = max(_FadePackAlpha_TexelSize.z, 1.0);
+                        float lod = log2(max(max(length(v3Gx), length(v3Gy)) * texW, 1.0));
+                        static const float SIG[8] = { 0.2887, 0.2442, 0.1677, 0.0935, 0.0456, 0.0225, 0.0101, 0.0045 };
+                        int li = (int)clamp(floor(lod), 0.0, 6.0);
+                        float sig = lerp(SIG[li], SIG[li + 1], saturate(lod - (float)li));
+                        h = saturate(0.5 + (h - 0.5) * (SIG[0] / sig));
+
+                        float baseVeil = v3FadeEnv * smoothstep(0.18, 0.62, v3FadeEnv);
+                        float cov = saturate(1.0 - (1.0 - v3FadeEnv) / max(1.0 - baseVeil, 1e-4));
+                        float w = clamp(0.06 + 0.12 * lod, 0.06, 0.45);
+                        float thresh = (1.0 - cov) * (1.0 + 2.0 * w) - w;
+                        float dotStrength = smoothstep(V3_FADE_DEAD, 0.25, v3FadeEnv);
+                        float dots = smoothstep(thresh - w, thresh + w, h) * dotStrength;
+                        float grain = 4.0 * v3FadeEnv * (1.0 - v3FadeEnv) * 0.44 * (h - 0.5) * 2.0 * smoothstep(0.40, 0.62, v3FadeEnv);
+                        float dithered = saturate(1.0 - (1.0 - baseVeil) * (1.0 - dots) + grain);
+                        float meanOpacity = 1.0 - (1.0 - baseVeil) * (1.0 - cov * dotStrength);
+                        float far = smoothstep(3.0, 4.5, lod);
+                        coverage = half(lerp(dithered, meanOpacity, far));
+
+                        v3Dense = smoothstep(0.35, 0.60, v3FadeEnv) * (1.0 - far);
+                        float fadeShade = 1.0 + _FadePackShadeAmp * (h - 0.5) * 2.0 * v3Dense;
+                        float fadeAo = lerp(1.0, SAMPLE_TEXTURE2D_GRAD(_FadePackAo, sampler_FadePackAo, v3Uv, v3Gx, v3Gy).r, 0.70)
+                                     / lerp(1.0, 0.929, 0.70);
+                        v3PackRough = SAMPLE_TEXTURE2D_GRAD(_FadePackRough, sampler_FadePackRough, v3Uv, v3Gx, v3Gy).r;
+                        v3PackNt = SAMPLE_TEXTURE2D_GRAD(_FadePackNormal, sampler_FadePackNormal, v3Uv, v3Gx, v3Gy).xyz * 2.0 - 1.0;
+                        v3PackNt.xy *= 1.0 + 0.6 * v3Dense;
+                        shadedHair = half3(_HairBaseColor.rgb * _FadePackLift * fadeAo * fadeShade);
+                    }
+                #endif
+
                 #if defined(_AETHER_SHELL_LAYER)
                     // Inverted-AO gradient across 1-10 mm buzz shells: darker at base (0), brighter at tips (1)
                     half invertedAO = lerp(half(1.0) - half(_ShellInvertedAO), half(1.0), half(_ShellIndexNorm));
@@ -498,6 +583,23 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 InputData inputData = (InputData)0;
                 inputData.positionWS = IN.positionWS;
                 inputData.normalWS = normalize(IN.normalWS);
+                #if defined(_AS_SCALPFADE_V3)
+                    if (coverage > half(1e-4) && _FadePackNormalStrength > 1e-4)
+                    {
+                        float3 v3N = inputData.normalWS;
+                        float v3Den = v3Dux * v3Dux + v3Duy * v3Duy;
+                        float3 v3T = v3Den > 1e-12 ? (v3Dpx * v3Dux + v3Dpy * v3Duy) / v3Den : cross(v3HeadUp, v3N);
+                        v3T = v3T - v3N * dot(v3N, v3T);
+                        if (dot(v3T, v3T) > 1e-12)
+                        {
+                            v3T = normalize(v3T);
+                            float3 v3B = cross(v3N, v3T);
+                            if (dot(v3B, v3HeadUp) < 0.0) v3B = -v3B;
+                            float3 v3Perturbed = normalize(v3T * v3PackNt.x + v3B * v3PackNt.y + v3N * v3PackNt.z);
+                            inputData.normalWS = normalize(lerp(v3N, v3Perturbed, float(coverage) * _FadePackNormalStrength));
+                        }
+                    }
+                #endif
                 inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(IN.positionWS);
                 inputData.shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
                 inputData.fogCoord = InitializeInputDataFog(float4(IN.positionWS, 1.0), IN.fogFactor);
@@ -548,6 +650,9 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 hairHighlight.ringColor = _HairRingColor.rgb;
                 hairHighlight.ringPower = _HairRingPower;
                 hairHighlight.ringOffset = _HairRingOffset;
+                #if defined(_AS_SCALPFADE_V3)
+                    hairHighlight.kkWeight *= lerp(1.0, 0.35, saturate(v3PackRough));
+                #endif
                 half  hairWeight = coverage * (half(1.0) - lodBlend);
                 half3 lambertAlbedo = finalAlbedo - shadedHair * hairWeight;
 
@@ -588,7 +693,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
                 {
                     float3 Nd = inputData.normalWS, Ld = AS_SafeNormalize(mainLight.direction, Nd), Vd = inputData.viewDirectionWS;
                     float3 lightScale = mainLight.color * mainAtten;
-                    float3 dbg;
+                    float3 dbg = float3(0.0, 0.0, 0.0);
                     if (_PaintDebugView < 1.5) dbg = float3(strandFlowWS) * 0.5 + 0.5;
                     else if (_PaintDebugView < 2.5) dbg = Nd * 0.5 + 0.5;
                     else if (_PaintDebugView < 11.5) dbg = shadedHair;
@@ -639,6 +744,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             #pragma vertex VertShadow
             #pragma fragment FragShadow
             #pragma shader_feature_local _AETHER_SHELL_LAYER
+            #pragma shader_feature_local _AS_SCALPFADE_V3
             // shader_feature: the paint material is made at editor fit time and saved as an asset, so a build keeps the
             // channel variant it uses. A material made at runtime in a player needs its variant in a ShaderVariantCollection.
             #pragma shader_feature_local _SCALPUV_UV1 _SCALPUV_UV2 _SCALPUV_UV3 _SCALPUV_UV4 _SCALPUV_UV5 _SCALPUV_UV6 _SCALPUV_UV7
@@ -728,6 +834,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             #pragma vertex VertDepth
             #pragma fragment FragDepth
             #pragma shader_feature_local _AETHER_SHELL_LAYER
+            #pragma shader_feature_local _AS_SCALPFADE_V3
             // shader_feature: the paint material is made at editor fit time and saved as an asset, so a build keeps the
             // channel variant it uses. A material made at runtime in a player needs its variant in a ShaderVariantCollection.
             #pragma shader_feature_local _SCALPUV_UV1 _SCALPUV_UV2 _SCALPUV_UV3 _SCALPUV_UV4 _SCALPUV_UV5 _SCALPUV_UV6 _SCALPUV_UV7
@@ -794,6 +901,7 @@ Shader "AetherStrand/ScalpFadeV2_URP"
             #pragma vertex VertDepthNormals
             #pragma fragment FragDepthNormals
             #pragma shader_feature_local _AETHER_SHELL_LAYER
+            #pragma shader_feature_local _AS_SCALPFADE_V3
             // shader_feature: the paint material is made at editor fit time and saved as an asset, so a build keeps the
             // channel variant it uses. A material made at runtime in a player needs its variant in a ShaderVariantCollection.
             #pragma shader_feature_local _SCALPUV_UV1 _SCALPUV_UV2 _SCALPUV_UV3 _SCALPUV_UV4 _SCALPUV_UV5 _SCALPUV_UV6 _SCALPUV_UV7
