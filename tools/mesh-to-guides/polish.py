@@ -251,7 +251,7 @@ def temple_rows(head, rng, point_at, per_side=9):
                 u0 = float(u + rng.normal(0, 0.005))
                 column = np.interp(u0 * len(head.hairline) - 0.5, np.arange(len(head.hairline)), head.hairline)
                 burn = 0.262 < u0 < 0.312  # in front of the ear the hair runs down into a sideburn
-                end = 0.10 + rng.uniform(-0.02, 0.06) if burn else 0.15 + rng.uniform(-0.02, 0.03)  # over the ear: its tip rests on it
+                end = 0.10 + rng.uniform(-0.02, 0.06) if burn else 0.17 + rng.uniform(-0.02, 0.03)  # over the ear: its tip rests on it
                 start = max(top, column + 0.05) + rng.uniform(-0.04, 0.04)
                 if start - end < 0.08:
                     continue
