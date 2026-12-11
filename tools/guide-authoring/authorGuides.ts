@@ -55,6 +55,13 @@ export interface RowSpec{
   /** Opt-in per-lock length scale by row index (e.g. an uneven hem); missing entries are 1. Omitted = no scaling. */
   lengthScale?:number[];
 }
+/** A lock whose path is already known (e.g. traced from a hair mesh by tools/mesh-to-guides): its points are used as
+ *  given, in head-frame preset units, root first, and only resampled to the layout's control count. Nothing is marched,
+ *  so no heading, length or height is needed. The compiler still translates the path so points[0] meets the root. */
+export interface TracedLockSpec{
+  id:string;zone?:string;root:{u:number;v:number};points:V3[];
+  width?:V3;layer?:number;thickness?:number;tip?:'point'|'blunt';strands?:number;taperStart?:number;
+}
 export interface LayoutSpec{
   basePreset:string;out:string;presetId:string;displayName:string;description?:string;
   defaults:{width:V3;layer:number;thickness:number;tip:'point'|'blunt';strands:number;controls?:number;steps?:number;
@@ -66,6 +73,8 @@ export interface LayoutSpec{
      *  Heights stay along the ellipsoid normal. Omitted = legacy ellipsoid ride. */
     realHeadRide?:boolean};
   rows?:RowSpec[];locks?:LockSpec[];
+  /** Opt-in locks with explicit paths, emitted after rows and locks. Omitted = none. */
+  tracedLocks?:TracedLockSpec[];
   /** Lock-guide settings layered over the base preset's (never the guides themselves), e.g. hairlineTuck. */
   lockGuides?:Record<string,unknown>;
   /** Fields merged into the base preset's modifiers of the same type, e.g. {type:'clump',directionPower:1}. */
@@ -81,6 +90,20 @@ export interface LayoutSpec{
   /** Opt-in appearance fields merged over the base preset's (e.g. scalpFadeStart, scalpEdgeBreakup). Omitted leaves the
    *  base preset's appearance as it is. */
   appearancePatch?:Record<string,unknown>;
+  /** Opt-in head-collision parts merged over the base preset's headSdf, e.g. smaller ear capsules: the base presets add
+   *  stand-in ears to the real head, which has its own, and push locks off them. Omitted leaves headSdf as it is. */
+  headSdfPatch?:Record<string,Record<string,unknown>|number>;
+  /** Opt-in guideGeneration fields merged over the base preset's (e.g. sdfMargin). Omitted leaves them as they are. */
+  guideGenerationPatch?:Record<string,unknown>;
+}
+/** Merge a patch over an object of the base preset, refusing fields the base does not have (a typo would do nothing). */
+function patchKnown(name:string,base:any,patch:Record<string,any>):any{
+  const out={...base};
+  for(const [k,v] of Object.entries(patch)){
+    if(!base||!(k in base))throw Error(`${name}: the base preset has no ${k}`);
+    out[k]=v&&typeof v==='object'?patchKnown(`${name}.${k}`,base[k],v):v;
+  }
+  return out;
 }
 export const SCALP_GRID_KEYS=['flowX','flowY','length','lift','clumpDensity','follicleMask'] as const;
 export type ScalpGridKey=typeof SCALP_GRID_KEYS[number];
@@ -246,15 +269,21 @@ export function authorPreset(spec:LayoutSpec,base:any){
   const d=spec.defaults,steps=d.steps??24,controls=d.controls??6;
   const locks=expandLayout(spec);
   const ids=new Set<string>();
-  const guides:LockGuide[]=locks.map(l=>{
+  const toGuide=(l:LockSpec|TracedLockSpec,path:Vec3[]):LockGuide=>{
     if(ids.has(l.id))throw Error(`Duplicate lock id ${l.id}`);ids.add(l.id);
-    const pts=resample(marchLock(l,surface,head,steps,{realHeadRide:d.realHeadRide===true}),controls,d.curvatureWeight??0);
+    const pts=resample(path,controls,d.curvatureWeight??0);
     const r=(x:number)=>Math.round(x*1e6)/1e6;
     return {id:l.id,...(l.zone?{zone:l.zone}:{}),root:{u:r(((l.root.u%1)+1)%1),v:r(l.root.v)},
       points:pts.map(p=>({x:r(p.x),y:r(p.y),z:r(p.z)})),layer:l.layer??d.layer,
       width:l.width??d.width,...(l.taperStart!==undefined?{taperStart:l.taperStart}:{}),thickness:l.thickness??d.thickness,
       tip:{shape:l.tip??d.tip},strands:l.strands??d.strands};
-  });
+  };
+  const guides:LockGuide[]=locks.map(l=>toGuide(l,marchLock(l,surface,head,steps,{realHeadRide:d.realHeadRide===true})));
+  for(const l of spec.tracedLocks??[]){
+    if(!Array.isArray(l.points)||l.points.length<2||!l.points.every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)))
+      throw Error(`${l.id}: a traced lock needs at least two finite [x, y, z] points`);
+    guides.push(toGuide(l,l.points.map(v3)));
+  }
   const out=JSON.parse(JSON.stringify(base));
   out.presetId=spec.presetId;out.displayName=spec.displayName;
   if(spec.description)out.description=spec.description;
@@ -272,6 +301,8 @@ export function authorPreset(spec:LayoutSpec,base:any){
   if(counts.length>1&&indexClump)throw Error(`Mixed control counts (${counts.join(', ')}) across locks need arcPairing:true on every enabled clump modifier (AET-64); add it with modifierPatch`);
   if(spec.scalpFieldsPatch)out.scalpFields=patchScalpFields(out.scalpFields,spec.scalpFieldsPatch);
   if(spec.appearancePatch)out.appearance={...out.appearance,...spec.appearancePatch};
+  if(spec.headSdfPatch)out.headSdf=patchKnown('headSdfPatch',out.headSdf,spec.headSdfPatch);
+  if(spec.guideGenerationPatch)out.guideGeneration=patchKnown('guideGenerationPatch',out.guideGeneration,spec.guideGenerationPatch);
   for(const [k,v] of Object.entries(spec.lockStage??{})){
     out.lockStage??={};
     const cur=out.lockStage[k];

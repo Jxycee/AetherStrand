@@ -80,3 +80,30 @@ test('row lengthScale is opt-in and scales each lock by its index',()=>{
   assert.deepEqual(lengths({}),[.2,.2,.2]);
   assert.deepEqual(lengths({lengthScale:[.5,2]}),[.1,.4,.2]);
 });
+
+test('tracedLocks are opt-in, keep their given path and are only resampled', () => {
+  const root={u:0.5,v:0.85},points=Array.from({length:21},(_,i):[number,number,number]=>[0.01*i,0.75+0.02*Math.sin(i/20*Math.PI),0.1]);
+  const traced=[{id:'t_0',zone:'top',root,points,taperStart:0.6}];
+  const spec:LayoutSpec={basePreset:'',out:'',presetId:'t',displayName:'t',defaults:{...defaults,controls:10},
+    locks:[{id:'m_0',root,dir:[0,0,1],length:0.2,height:[0.01,0.03,0.02]}]};
+  const without=authorPreset(spec,base).lockGuides.guides;
+  const guides=authorPreset({...spec,tracedLocks:traced},base).lockGuides.guides;
+  assert.deepEqual(guides[0],without[0],'marched locks are untouched');
+  const g=guides[1];
+  assert.equal(g.id,'t_0');assert.equal(g.points.length,10);assert.equal(g.taperStart,0.6);assert.deepEqual(g.width,defaults.width);
+  assert.deepEqual([g.points[0],g.points[9]].map((p:any)=>[p.x,p.y,p.z]),[points[0],points[20]].map(p=>p.map(x=>Math.round(x*1e6)/1e6)));
+  for(const p of g.points)assert.ok(Math.abs(p.y-(0.75+0.02*Math.sin(p.x/0.2*Math.PI)))<1e-3,'stays on the traced curve');
+  assert.throws(()=>authorPreset({...spec,tracedLocks:[{...traced[0],id:'m_0'}]},base),/Duplicate lock id m_0/);
+  assert.throws(()=>authorPreset({...spec,tracedLocks:[{...traced[0],points:[points[0]]}]},base),/at least two finite/);
+});
+
+test('headSdfPatch and guideGenerationPatch are opt-in, merge deeply and refuse unknown fields', () => {
+  const spec:LayoutSpec={basePreset:'',out:'',presetId:'t',displayName:'t',defaults,
+    locks:[{id:'m_0',root:{u:0.5,v:0.85},dir:[0,0,1],length:0.2,height:[0.01,0.03,0.02]}]};
+  const plain=authorPreset(spec,base);
+  assert.deepEqual(plain.headSdf,base.headSdf);assert.deepEqual(plain.guideGeneration,base.guideGeneration);
+  const out=authorPreset({...spec,headSdfPatch:{earLeft:{radius:0.001}},guideGenerationPatch:{sdfMargin:0.007}},base);
+  assert.deepEqual(out.headSdf,{...base.headSdf,earLeft:{...base.headSdf.earLeft,radius:0.001}});
+  assert.deepEqual(out.guideGeneration,{...base.guideGeneration,sdfMargin:0.007});
+  assert.throws(()=>authorPreset({...spec,headSdfPatch:{earLeft:{radiuz:1}}},base),/headSdfPatch\.earLeft: the base preset has no radiuz/);
+});

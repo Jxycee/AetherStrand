@@ -1,0 +1,347 @@
+"""Hair mesh (.glb / .obj) -> AetherStrand V2 lock-guide layout for tools/guide-authoring/authorGuides.ts.
+
+  1. read and weld the mesh                          mesh_io.py
+  2. register it to Tobin                            shell_register.py (hair only, primary) or head_align.py (bust, fallback)
+  3. keep hair, drop lining / face / skin / fade     here + trace_guides.outer_visible
+  4. groove + curvature flow, root-to-tip sign       anyhair_flow.py (Apache-2.0 port) + trace_guides.build_shell
+  5. trace, pick a covering set, apply the size chosen by eye  trace_guides.py, head_size.py
+  6. root each lock on the scalp and write the layout here
+
+Usage: python tools/mesh-to-guides/mesh_to_guides.py <mesh> --head head.json --fade-from <layout.json> --out <layout.json>
+       --preset-id ID [--mode auto|hair|bust] [--guides 110] [--fade-cut] [--fit 1] [--fill-every N] [--smooth N] [--lay-sides] [--flip-hairline] [--volume T F S B] [--report report.json]
+head.json comes from headFit.ts.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+
+import numpy as np
+
+import anyhair_flow as ah
+import head_align
+import head_size
+import shell_register
+import trace_guides as tg
+from mesh_io import read_mesh, sample_base_color
+from mesh_topology import (components, face_data, relief, smooth_vertices, unique_edges, unit)
+
+FILL_HEIGHT = 0.5  # of the shell lock above it
+SKIN_GAP = 0.012  # lowest a traced guide may run above the skin, preset units (about 4 mm)
+ROOT_WIDTH = 0.55  # of the lock: a full-width root shows as a square chip where it meets the fade
+LUMA = np.array([0.2126, 0.7152, 0.0722])
+
+
+# --- registration ----------------------------------------------------------------------------------------------------
+
+def register_hair(mesh, head):
+    _, n, area = face_data(mesh.vertices, mesh.triangles)
+    al, lining = shell_register.register(mesh.vertices, mesh.triangles, n, area, head)
+    return al, np.ones(len(mesh.triangles), bool), lining
+
+
+def register_bust(mesh, head, min_height=0.018):
+    """Fallback for meshes that include a head: align by skin, then mask everything that is not raised hair."""
+    v, t, count = mesh.vertices, mesh.triangles, len(mesh.vertices)
+    c, n, area = face_data(v, t)
+    a, b = unique_edges(t, count)
+    luma = sample_base_color(mesh) @ LUMA
+    cut = head_align.hair_threshold(luma, area)
+    rough = relief(t, n, area, a, b, count)[t].mean(axis=1)
+    rng = np.random.default_rng(1)
+
+    def pick(mask, k):
+        ids = np.flatnonzero(mask & (area > 0))
+        return rng.choice(ids, k, p=area[ids] / area[ids].sum())
+
+    skin, every, smooth = pick(luma > cut, 4000), pick(area > 0, 20000), pick(rough < 0.03, 8000)
+    al = head_align.align(c[skin], n[skin], c[every], n[every], c[smooth], n[smooth], head)
+    al.report["mode"] = "bust"
+    w = al.apply(v)
+    wc = w[t].mean(axis=1)
+    # The face is bare skin on any head, so its colour after alignment is the skin sample.
+    face = (wc[:, 2] > 0.18) & (wc[:, 1] > 0.1) & (wc[:, 1] < 0.4) & (np.abs(wc[:, 0]) < 0.15)
+    skin_luma = np.median(luma[face]) if face.any() else cut / 0.45
+    per_vertex = lambda f: (sum(np.bincount(t[:, k], f * area, count) for k in range(3))
+                            / np.maximum(sum(np.bincount(t[:, k], area, count) for k in range(3)), 1e-30))
+    dark = smooth_vertices(per_vertex(luma)[:, None], a, b, 4)[:, 0] < 0.45 * skin_luma
+    height, _ = head_align.head_height(w, head)
+    wide = relief(t, n, area, a, b, count, 40)
+    # Buzzed or painted fade is dark but flat and skin-hugging: ScalpFade draws that, so it is not hair here.
+    raised = dark & ((height > min_height) | ((wide > 0.06) & (height > 0.4 * min_height))) & (w[:, 1] > 0.42)
+    raised = smooth_vertices(raised.astype(float)[:, None], a, b, 6)[:, 0] > 0.5
+    hair = raised[t].all(axis=1)
+    inside = raised[a] & raised[b]
+    label = components(t, a[inside], b[inside], count)[t[:, 0]]
+    ids, total = np.unique(label[hair], return_inverse=True)
+    size = np.bincount(total, area[hair])
+    keep = ids[size > 0.02 * size.max()]  # brows, lashes and crumbs are separate small pieces
+    hair &= np.isin(label, keep)
+    al.report["hairAreaShare"] = float(area[hair].sum() / area.sum())
+    return al, hair
+
+
+def register(mesh, head, mode):
+    if mode != "bust":
+        try:
+            al, hair, lining = register_hair(mesh, head)
+            hollow = lining > 0.55 and al.report["openingConfidence"] > 0.15
+            if mode == "hair" or hollow:
+                return al, hair
+        except ValueError:
+            if mode == "hair":
+                raise
+    return register_bust(mesh, head)
+
+
+# --- guides ----------------------------------------------------------------------------------------------------------
+
+class Scalp:
+    """The template's scalp-field grids (length = fade contour, follicleMask = hairline)."""
+
+    def __init__(self, fields, head, fade_cut, threshold=0.085):
+        self.head, self.fade_cut, self.threshold = head, fade_cut, threshold
+        self.w, self.h = fields["width"], fields["height"]
+        self.length = np.asarray(fields["length"]).reshape(self.h, self.w)
+        self.mask = np.asarray(fields["follicleMask"]).reshape(self.h, self.w)
+
+    def sample(self, grid, u, v):
+        x, y = np.mod(u, 1.0) * self.w, np.clip(v, 0, 1) * (self.h - 1)
+        x0, y0 = np.floor(x).astype(int), np.minimum(np.floor(y).astype(int), self.h - 2)
+        fx, fy = x - x0, y - y0
+        at = lambda i, j: grid[j, np.mod(i, self.w)]
+        return ((at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy)
+                + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy)
+
+    def grows(self, u, v):
+        """Where lock guides may root: inside the hairline, and above the fade when the sides are barber cut."""
+        inside = self.sample(self.mask, u, v) > 0.25
+        return inside & (self.sample(self.length, u, v) >= self.threshold) if self.fade_cut else inside
+
+    def faded(self, points):
+        """Points over the faded sides and back (never the forehead, where a fringe hangs past the hairline)."""
+        u, v = head_align.scalp_uv(points, self.head.scalp)
+        azimuth = np.abs(np.mod(u, 1.0) - 0.5)
+        return (self.sample(self.length, u, v) < self.threshold) & (azimuth > 0.13)
+
+
+def resample(p, n):
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+    x = np.linspace(0, s[-1], n)
+    return np.stack([np.interp(x, s, p[:, k]) for k in range(3)], axis=1)
+
+
+def relax(p, passes):
+    """Plain end-fixed smoothing: a guide should follow a lock's sweep, not every bump of its sculpted surface."""
+    p = p.copy()
+    for _ in range(passes):
+        p[1:-1] += 0.5 * (0.5 * (p[:-2] + p[2:]) - p[1:-1])
+    return p
+
+
+def cut_at(p, length):
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+    if length >= s[-1]:
+        return p
+    keep = p[s < length]
+    tip = np.array([np.interp(length, s, p[:, k]) for k in range(3)])
+    return np.vstack([keep, tip])
+
+
+def shingle(chosen, traces, *, width, longest, overlap, shortest):
+    """Turn the covering traces into locks: start each where earlier locks stop covering it, and split long runs, so
+    roots spread over the scalp in overlapping tiers instead of all sprouting from the whorl."""
+    out, placed = [], np.zeros((0, 3))
+    for i in chosen:
+        p = resample(traces[i].points, max(8, int(ah.arc_length(traces[i].points) / 0.008)))
+        step = ah.arc_length(p) / (len(p) - 1)
+        if len(placed):
+            _, d = head_align.nearest(p, placed)
+            under = d < 0.4 * width
+            free = int(np.argmax(~under)) if (~under).any() else len(p)
+            start = max(0, free - int(overlap / step))
+            p = p[start:]
+        total = ah.arc_length(p)
+        if len(p) < 4 or total < shortest:
+            continue
+        pieces = max(1, int(np.ceil((total - overlap) / (longest - overlap))))
+        span = (total + (pieces - 1) * overlap) / pieces
+        for k in range(pieces):
+            a = int(round(k * (span - overlap) / step))
+            b = min(len(p), int(round((k * (span - overlap) + span) / step)) + 1)
+            if b - a >= 4:
+                out.append(p[a:b])
+        placed = np.vstack([placed, p])
+    return out
+
+
+def grows_from_hairline(p, head):
+    """True for a front run traced tip-first: it ends low on the forehead hairline but starts up in the quiff.
+
+    The root-to-tip sign comes from distance to the whorl, which is wrong on the underside of hair combed up off the
+    forehead: that hair is rooted at the hairline."""
+    h, _ = head_align.head_height(p[[0, -1]], head)
+    u, v = head_align.scalp_uv(p[-1], head.scalp)
+    return abs((float(u) % 1.0) - 0.5) < 0.16 and 0.3 < float(v) < 0.68 and h[1] < 0.035 and h[0] > h[1] + 0.01
+
+
+def root_path(p, head, scalp, sink):
+    """Scalp root for a shell path, and the path from that root up onto it. None where the template grows no locks."""
+    h, _ = head_align.head_height(p[:1], head)
+    lift = float(max(h[0], 0.0))
+    d = unit(p[min(3, len(p) - 1)] - p[0])
+    back = float(np.clip(0.7 * lift + 0.012, 0.012, 0.07))
+    origin = np.array([head.scalp["center"][c] for c in "xyz"])
+    for tries in range(8):
+        foot = p[0] - d * back * (1 - tries / 8)
+        i, _ = head_align.nearest(foot[None], head.samples)
+        skin, normal = head.samples[i[0]], head.normals[i[0]]
+        u, v = head_align.scalp_uv(skin, head.scalp)
+        if v > 0.02 and bool(scalp.grows(u, v)):
+            break
+    else:
+        return None
+    root = skin + normal * sink
+    chord = p[0] - root
+    reach = float(np.linalg.norm(chord))
+    if reach < 0.01:
+        return (float(u), float(v)), np.vstack([root, p[1:]])
+    t0 = unit(0.55 * normal + 0.45 * unit(chord) + 0.35 * d)
+    s = np.linspace(0, 1, max(4, int(reach / 0.008)))[:, None]
+    h00, h10, h01, h11 = 2 * s**3 - 3 * s**2 + 1, s**3 - 2 * s**2 + s, -2 * s**3 + 3 * s**2, s**3 - s**2
+    rise = h00 * root + h10 * reach * 0.9 * t0 + h01 * p[0] + h11 * reach * 0.9 * d
+    return (float(u), float(v)), np.vstack([rise[:-1], p])
+
+
+def zone_name(u, v):
+    azimuth = abs((u % 1.0) - 0.5)
+    if v > 0.80:
+        return "top"
+    return "fringe" if azimuth < 0.13 else "back" if azimuth > 0.36 else "side"
+
+
+def build(mesh_file, head, fields, *, mode="auto", guides=110, width=0.062, fade_cut=False, longest=0.40, shortest=0.09,
+          overlap=0.07, overhang=0.045, fit=1.0, fill_every=0, smooth=0, lay_sides=False, flip_hairline=False, volume=(1, 1, 1, 1), seed=3, log=print):
+    mesh = read_mesh(mesh_file)
+    al, hair = register(mesh, head, mode)
+    log("registered", json.dumps(al.report))
+    origin = np.array([head.scalp["center"][c] for c in "xyz"])
+    v = origin + fit * (al.apply(mesh.vertices) - origin)
+    shell = tg.build_shell(mesh, v, hair, head, rng=np.random.default_rng(seed))
+    log("shell", json.dumps(shell.report))
+    traces = tg.trace_all(shell, shell.visible, rng=np.random.default_rng(seed + 1))
+    if not traces:
+        raise ValueError("No streamlines traced: the mesh has no usable hair surface")
+    scalp = Scalp(fields, head, fade_cut)
+
+    target = shell.visible & ~scalp.faded(shell.center) if fade_cut else shell.visible
+    chosen, share = tg.cover(traces, shell, target, width=width, count=guides)
+    paths = shingle(chosen, traces, width=width, longest=longest, overlap=overlap, shortest=shortest)
+    # Volume after covering: the cover compares traces with the source shell.
+    if any(f != 1 for f in volume):
+        paths = [head_size.scale_volume(p, head, volume) for p in paths]
+    if flip_hairline:
+        paths = [p[::-1].copy() if grows_from_hairline(p, head) else p for p in paths]
+    if fit < 1:  # the shrunk mesh may sink into the head; its guides must not, or the compiler shoves them about
+        paths = [head_size.set_height(p, head, lambda h: np.maximum(h, SKIN_GAP)) for p in paths]
+    # A hair mesh is a hollow shell, so its cards alone show the scalp and daylight between them. Opt-in fill: the same
+    # flow again nearer the head, like the hair that would be under there.
+    inner = [head_size.set_height(p, head, lambda h: np.maximum(FILL_HEIGHT * h, SKIN_GAP))
+             for p in paths[::fill_every]] if fill_every else []
+    locks, dropped = [], {"fade": 0, "root": 0, "short": 0}
+    for p, is_fill in [(p, False) for p in paths] + [(p, True) for p in inner]:
+        if fade_cut:
+            bare = scalp.faded(p)
+            if bare[: max(2, len(bare) // 5)].all():
+                dropped["fade"] += 1
+                continue
+            if bare.any():
+                at = int(np.argmax(bare))
+                p = head_size.lay_into_fade(cut_at(p, ah.arc_length(p[: at + 1]) + overhang), head)
+        if ah.arc_length(p) < shortest:
+            dropped["short"] += 1
+            continue
+        rooted = root_path(p, head, scalp, sink=0.012)
+        if rooted is None:
+            dropped["root"] += 1
+            continue
+        (u, vv), full = rooted
+        full = resample(relax(ah.taubin_fair_curve(resample(full, 40), iterations=10), smooth), 40)
+        if lay_sides:
+            full = head_size.trim_inside(head_size.lay_sides(full, head), head)
+            if ah.arc_length(full) < shortest:
+                dropped["short"] += 1
+                continue
+            full = resample(full, 40)
+        h, _ = head_align.head_height(full, head)
+        locks.append({"zone": zone_name(u, vv), "root": {"u": round(u, 6), "v": round(vv, 6)}, "points": full,
+                      "height": float(np.median(h)), "fill": is_fill, "low": bool(lay_sides and h[-1] < 0.010)})
+    log(f"{len(traces)} traces, {len(chosen)} cover {share:.2f} of the shell, {len(locks)} locks, dropped {dropped}")
+    return mesh, al, shell, locks, {"registration": al.report, "shell": shell.report, "fit": fit, "fillLocks": sum(l["fill"] for l in locks), "volume": list(volume), "traces": len(traces),
+                                    "cover": share, "chosen": len(chosen), "locks": len(locks), "dropped": dropped}
+
+
+def to_layout(locks, template, *, base, out, preset_id, name, width, strands):
+    """The template layout's defaults, modifiers and fade patches with its hand-authored locks swapped for traced ones."""
+    keep = ("defaults", "lockGuides", "modifierPatch", "lockStage", "scalpFieldsPatch", "appearancePatch")
+    layout = {"basePreset": base, "out": out, "presetId": preset_id, "displayName": name,
+              "description": "Lock guides traced from a hair mesh by tools/mesh-to-guides over the mq20 low fade."}
+    layout |= {k: template[k] for k in keep if k in template}
+    count, rows = {}, []
+    for lock in locks:
+        z = "under" if lock["fill"] else lock["zone"]
+        count[z] = count.get(z, 0) + 1
+        rows.append({"id": f"{z}_{count[z] - 1}", "zone": z, "root": lock["root"],
+                     "points": np.round(lock["points"], 5).tolist(),
+                     "width": [round(width * ROOT_WIDTH, 4), round(width, 4), 0], "taperStart": 0.6, "thickness": 0.25,
+                     "layer": 0 if lock["fill"] or lock["low"] else int(np.clip(round(lock["height"] / 0.022), 1, 4)), "strands": strands})
+    # The base preset wraps Tobin's real head, ears included, in stand-in ear capsules that push locks up to 2 cm off it:
+    # shrink them to nothing inside the skull so hair rests on the real ear. The lower margin lets it rest on the skin.
+    ear = lambda x: {"a": {"x": x}, "b": {"x": x}, "radius": 0.001}
+    layout["headSdfPatch"] = {"earLeft": ear(-0.2), "earRight": ear(0.2)}
+    layout["guideGenerationPatch"] = {"sdfMargin": 0.006}
+    layout["tracedLocks"] = rows
+    return layout
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("mesh")
+    ap.add_argument("--head", required=True)
+    ap.add_argument("--fade-from", required=True, help="template layout whose defaults and fade patches are reused")
+    ap.add_argument("--fit", type=float, default=1.0, help="size of the whole hair about the skull, chosen by eye (0.95 = 5 %% smaller)")
+    ap.add_argument("--fill-every", type=int, default=0, metavar="N", help="inner fill under every Nth lock (0 = none)")
+    ap.add_argument("--smooth", type=int, default=0, metavar="PASSES", help="extra smoothing of every guide (0 = follow the mesh closely)")
+    ap.add_argument("--lay-sides", action="store_true", help="lay sideburn, over-ear and nape hair onto the skin")
+    ap.add_argument("--flip-hairline", action="store_true", help="root front locks at the hairline (hair combed up off the forehead)")
+    ap.add_argument("--volume", type=float, nargs=4, default=(1, 1, 1, 1), metavar=("TOP", "FRONT", "SIDE", "BACK"),
+                    help="hair height above the head per zone, chosen by eye from renders (1 = as generated)")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--preset-id", required=True)
+    ap.add_argument("--name", default="Traced hair mesh")
+    ap.add_argument("--mode", choices=("auto", "hair", "bust"), default="auto")
+    ap.add_argument("--guides", type=int, default=110)
+    ap.add_argument("--width", type=float, default=0.062)
+    ap.add_argument("--strands", type=float, default=2)
+    ap.add_argument("--fade-cut", action="store_true", help="barber cut: end side and back locks at the template's fade line")
+    ap.add_argument("--report")
+    args = ap.parse_args()
+    head = head_align.load_head(args.head)
+    template_file, out = Path(args.fade_from), Path(args.out)
+    template = json.loads(template_file.read_text(encoding="utf8"))
+    base = Path(os.path.relpath((template_file.parent / template["basePreset"]).resolve(), out.resolve().parent)).as_posix()
+    _, _, _, locks, report = build(args.mesh, head, template["scalpFieldsPatch"], mode=args.mode, guides=args.guides,
+                                   width=args.width, fade_cut=args.fade_cut, fit=args.fit, fill_every=args.fill_every, smooth=args.smooth, lay_sides=args.lay_sides, flip_hairline=args.flip_hairline, volume=tuple(args.volume))
+    layout = to_layout(locks, template, base=base, out=f"{args.preset_id}.json", preset_id=args.preset_id, name=args.name,
+                       width=args.width, strands=args.strands)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(layout, indent=1) + "\n", encoding="utf8", newline="\n")
+    if args.report:
+        Path(args.report).write_text(json.dumps(report, indent=2) + "\n", encoding="utf8", newline="\n")
+    print(f"{len(locks)} traced locks -> {out}")
+
+
+if __name__ == "__main__":
+    main()
