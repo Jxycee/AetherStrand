@@ -380,56 +380,44 @@ def feather_nape(locks, head, rng, shortest=0.1):
     return out
 
 
-def _interp_periodic(knots, u):
-    k = sorted(knots)
-    u = u % 1.0
-    ext = [[k[-1][0] - 1.0, k[-1][1]]] + k + [[k[0][0] + 1.0, k[0][1]]]
-    for (u0, v0), (u1, v1) in zip(ext, ext[1:]):
-        if u0 <= u <= u1:
-            return v0 + (v1 - v0) * ((u - u0) / (u1 - u0) if u1 > u0 else 0.0)
-    return k[0][1]
+def _inv_smoothstep(y):
+    y = float(np.clip(y, 0.0, 1.0))
+    return 0.5 - float(np.sin(np.arcsin(1.0 - 2.0 * y) / 3.0))
 
 
-def skin_fade_fields(fields, appearance=None, *, threshold=0.085, skin=0.003, start=0.006, full=0.095, curve=1.55):
+def skin_fade_fields(fields, appearance=None, *, threshold=0.085, skin=0.003, start=0.006, full=0.115, power=1.15):
     """Reshape the template's low-buzz scalpFields into a gradual skin-tight taper fade (opt-in --skin-fade).
 
-    Replaces the flat dark buzz plateau below the hair boundary with a continuous skin-to-hair gradient that glides
-    past v_top into the covered hair zone (v_top + 0.06) so there is zero horizontal Mach-band seam at the lock edge,
-    while strictly preserving L < 0.080 below v_top and L >= 0.085 above v_top so lock placement stays identical.
+    Anchors bare skin to the template's own zero contour (matching the original V3 ear arch, sideburn and nape
+    fade-to-skin position) and inverts the shader's smoothstep so fade density rises evenly as t**power from bare skin
+    at v_zero through airy stubble across the sides/back up to full density hidden under the overhanging hair
+    (v_top + 0.08), eliminating both the dark mid-head plateau and any horizontal Mach-band seam at v_top.
     """
     w, h = int(fields["width"]), int(fields["height"])
     orig = np.asarray(fields["length"], dtype=float).reshape(h, w)
     L = orig.copy()
-    # Clean mid-high drop skin-fade zero contour (periodic in u: 0 = back, 0.25/0.75 = ears, 0.5 = face).
-    zero_knots = [
-        [0.00, 0.10], [0.14, 0.10], [0.18, 0.15], [0.21, 0.20],
-        [0.235, 0.22], [0.26, 0.22], [0.285, 0.20], [0.305, 0.24],
-        [0.325, 0.31], [0.345, 0.37], [0.37, 0.42],
-        [0.63, 0.42], [0.655, 0.37], [0.675, 0.31], [0.695, 0.24],
-        [0.715, 0.20], [0.74, 0.22], [0.765, 0.22],
-        [0.79, 0.20], [0.82, 0.15], [0.86, 0.10],
-    ]
+    top_L = threshold - 0.001
     for x in range(w):
         u = x / w
         if 0.38 <= u <= 0.62:
             continue
         hi = np.flatnonzero(orig[:, x] >= threshold)
         v_top = float(hi[0]) / (h - 1) if len(hi) else 1.0
-        v_zero = _interp_periodic(zero_knots, u)
-        v_full = min(1.0, v_top + 0.06)
+        above = np.flatnonzero(orig[:, x] > 0.005)
+        v_zero = float(max(0, int(above[0]) - 1)) / (h - 1) if len(above) else 0.0
+        v_full = min(1.0, v_top + 0.08)
         span = max(v_full - v_zero, 0.06)
         for y in range(h):
             v = y / (h - 1)
+            if v <= v_zero and orig[y, x] < threshold:
+                L[y, x] = skin
+                continue
+            t = max(0.0, min(1.0, (v - v_zero) / span))
+            ramp = start + (full - start) * _inv_smoothstep(t ** power)
             if orig[y, x] < threshold:
-                if v <= v_zero:
-                    L[y, x] = skin
-                else:
-                    t = min(1.0, (v - v_zero) / span)
-                    L[y, x] = round(min(threshold - 0.0055, start + (full - start) * t), 4)
+                L[y, x] = round(min(top_L, max(skin, ramp)), 4)
             elif v < v_full:
-                t = max(0.0, min(1.0, (v - v_zero) / span))
-                ramp = start + (full - start) * t
                 L[y, x] = round(min(float(orig[y, x]), max(threshold + 0.0005, ramp)), 4)
     new_fields = {**fields, "length": [round(float(val), 4) for val in L.ravel()]}
-    new_ap = {**(appearance or {}), "scalpFadeStart": start, "scalpFadeFull": full, "scalpFadeCurve": curve}
+    new_ap = {**(appearance or {}), "scalpFadeStart": start, "scalpFadeFull": full, "scalpFadeCurve": 1.0}
     return new_fields, new_ap
