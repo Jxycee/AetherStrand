@@ -1,0 +1,26 @@
+{
+  "aetherstrand-safety-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/guard.mjs file",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/guard.mjs cmd",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
