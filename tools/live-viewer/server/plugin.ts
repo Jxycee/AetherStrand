@@ -2,7 +2,7 @@
 // through contract.ts. Compiles run in a worker (workerPool.ts); live.ts keeps versions and pushes events to every tab
 // over Vite's WebSocket as custom 'aether:live' events (small JSON; tabs then fetch the mesh over HTTP).
 //
-//   GET /api/presets            preset list (contentRoot-relative paths)
+//   GET /api/presets            preset list (contentRoot-relative paths); changes are pushed as 'aether:presets-changed'
 //   GET /api/head               Tobin head + body, AESV binary (positions, scalp uv+weight, indices, painted range)
 //   GET /api/mesh?preset=[&mode=draft]  compiled hair, AESV binary; full unless mode=draft (captures always use full)
 //   GET /api/state?preset=[&mode=draft] JSON: preset sha, stats, counts, guides, Unity card list, families, scalpFade, live
@@ -243,6 +243,27 @@ export function viewerApi(config: ViewerConfig): ViewerApiPlugin {
       server.watcher.on('change', onFile);
       server.watcher.on('add', onFile);
 
+      // Watch the preset folders: a .json added or removed pushes the new list, so every tab's dropdown follows.
+      // listPresets applies the blocklist and the .control.json rule; nothing is sent unless the list really changed.
+      const rootDirs = config.presetRoots.flatMap(r => { try { return [a.guard.resolve(r)]; } catch { return []; } });
+      for (const dir of rootDirs) server.watcher.add(dir);
+      const inRoots = (file: string) => rootDirs.some(d => path.resolve(file).toLowerCase().startsWith(d.toLowerCase() + path.sep));
+      let listed = listPresets(a.guard, config.presetRoots).join('\n');
+      let listTimer: ReturnType<typeof setTimeout> | null = null;
+      const onListChange = (file: string) => {
+        if (!inRoots(file) || !file.toLowerCase().endsWith('.json')) return;
+        if (listTimer) clearTimeout(listTimer);
+        listTimer = setTimeout(() => {
+          listTimer = null;
+          const presets = listPresets(a.guard, config.presetRoots);
+          if (presets.join('\n') === listed) return; // e.g. an editor that saves by delete + rename
+          listed = presets.join('\n');
+          server.ws.send({ type: 'custom', event: 'aether:presets-changed', data: { presets } });
+        }, 200);
+      };
+      server.watcher.on('add', onListChange);
+      server.watcher.on('unlink', onListChange);
+
       // Tabs say which preset they show; Vite's client object identifies the tab until it disconnects.
       const ids = new WeakMap<object, string>();
       let nextClient = 1;
@@ -255,7 +276,7 @@ export function viewerApi(config: ViewerConfig): ViewerApiPlugin {
         } catch { /* blocked or missing preset: nothing to watch */ }
       });
       server.ws.on('vite:client:disconnect', (_data, client) => a.live.unsubscribe(idFor(client)));
-      server.httpServer?.once('close', () => { void a.pool.close(); });
+      server.httpServer?.once('close', () => { if (listTimer) clearTimeout(listTimer); void a.pool.close(); });
     },
   };
 }

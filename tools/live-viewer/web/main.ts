@@ -227,7 +227,12 @@ async function main() {
     else if (e.type === 'error') { showToast(errorText(e.error)); panel.setStatus('Kept the last good mesh', true); }
     else if (e.type === 'mesh') onMesh(e);
   });
-  import.meta.hot?.on('vite:ws:connect', () => subscribe());
+  import.meta.hot?.on('aether:presets-changed', (e: { presets: string[] }) => panel.setPresets(e.presets, state.preset));
+  import.meta.hot?.on('vite:ws:connect', () => {
+    subscribe();
+    // Files may have come and gone while the socket was down.
+    getJson<{ presets: string[] }>('/api/presets').then(r => panel.setPresets(r.presets, state.preset), () => {});
+  });
 
   /** Captures and agent renders always use the full compile (plan §6.3): wait for it when a draft is on screen. */
   async function ensureFull() {

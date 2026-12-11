@@ -144,11 +144,13 @@ test('end to end: preset edit, mid-save JSON, src/v2 edit, draft, all pushed ove
     assert.equal(first.live.mode, 'full');
 
     const events: any[] = [];
+    const lists: string[][] = [];
     let waiter: { test: (e: any) => boolean; resolve: (e: any) => void } | null = null;
     ws = new WebSocket(`ws://127.0.0.1:${port}/`, 'vite-hmr');
     await new Promise<void>((res, rej) => { ws!.onopen = () => res(); ws!.onerror = () => rej(new Error('ws failed')); });
     ws.onmessage = m => {
       const msg = JSON.parse(String(m.data));
+      if (msg.type === 'custom' && msg.event === 'aether:presets-changed') lists.push(msg.data.presets);
       if (msg.type !== 'custom' || msg.event !== 'aether:live') return;
       events.push({ ...msg.data, at: performance.now() });
       if (waiter?.test(msg.data)) { waiter.resolve({ ...msg.data, at: performance.now() }); waiter = null; }
@@ -214,6 +216,18 @@ test('end to end: preset edit, mid-save JSON, src/v2 edit, draft, all pushed ove
     assert.equal(draft.live.mode, 'draft');
     assert.match(draft.draftNote, /analytic head/);
     assert.equal((await getState()).live.mode, 'full');
+
+    // 6. preset list: a file added or removed is pushed; edits and .control.json files are not list changes
+    assert.deepEqual(lists, [], 'saves so far never changed the list');
+    const listAfter = async (n: number) => { for (let i = 0; i < 100 && lists.length < n; i++) await new Promise(r => setTimeout(r, 50)); return lists[n - 1]; };
+    const extra = path.join(tmpRoot, 'presets/extra.json');
+    fs.copyFileSync(presetAbs, path.join(tmpRoot, 'presets/extra.control.json'));
+    await new Promise(r => setTimeout(r, 600));
+    assert.equal(lists.length, 0, 'control files are not listed');
+    fs.copyFileSync(presetAbs, extra);
+    assert.deepEqual(await listAfter(1), ['presets/extra.json', preset]);
+    fs.rmSync(extra);
+    assert.deepEqual(await listAfter(2), [preset]);
   } finally {
     ws?.close();
     await server?.close();

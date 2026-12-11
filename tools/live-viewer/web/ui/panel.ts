@@ -47,7 +47,7 @@ export class Panel {
 
     this.root.append(el('label', { for: 'preset' }, 'Preset'));
     this.preset = el('select', { id: 'preset' });
-    for (const p of presets) this.preset.append(el('option', { value: p }, p.replace(/^unity-plugin\/com\.aetherstrand\.sculptedhair\/Presets\//, '')));
+    this.setPresets(presets);
     this.preset.onchange = () => h.onPreset(this.preset.value);
     this.root.append(this.preset);
 
@@ -128,6 +128,15 @@ export class Panel {
     const opt = this.fadeMode.querySelector('option[value="pbr"]') as HTMLOptionElement;
     opt.disabled = !ok;
     opt.textContent = ok ? 'PBR Fade Pack' : 'PBR Fade Pack (not installed)';
+  }
+
+  /** Fills the preset dropdown, keeping the selection (a selected preset whose file is gone stays, marked as removed). */
+  setPresets(presets: string[], selected?: string) {
+    const label = (p: string) => p.replace(/^unity-plugin\/com\.aetherstrand\.sculptedhair\/Presets\//, '');
+    const options = presets.map(p => el('option', { value: p }, label(p)));
+    if (selected && !presets.includes(selected)) options.push(el('option', { value: selected }, `${label(selected)} (removed)`));
+    this.preset.replaceChildren(...options);
+    if (selected) this.preset.value = selected;
   }
 
   sync(s: { preset: string; view: string; pass: PassName; atlas: string; cardShading: CardShading; head: boolean; fade: boolean; draft: boolean; fadeMode: FadeMode; fadeTile: number }) {

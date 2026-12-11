@@ -41,6 +41,7 @@ Edit the open preset, or any file under contentRoot's `src/v2/`, and every open 
   cache.
 - Tabs get small `aether:live` events over Vite's WebSocket and fetch the mesh over HTTP. Each tab keeps its camera,
   pass and toggles.
+- A preset file added to or removed from the preset folders updates every tab's dropdown (no refresh needed).
 - Quick draft compiles the same preset with `useCustomRealHead: false`, in memory only, then the full compile follows.
   The orange DRAFT badge warns that card IDs differ from Unity (plan C7). `/api/*` defaults to full. Save PNG and
   `__aetherSave` always wait for the full mesh.

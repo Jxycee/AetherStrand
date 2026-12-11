@@ -195,19 +195,19 @@ export function lookHeadMaterial(rig: Rig, painted = false) {
         vec3 Ng = normalize(cross(dFdx(vP), dFdy(vP))); if (dot(Ng, V) < 0.0) Ng = -Ng;
         vec3 N = normalize(vN); if (dot(N, Ng) < 0.0) N = -N;
         vec3 a = albedo;
-        float specW = 0.0, rough = 1.0, fadeW = 0.0, fadeAo = 1.0;
+        float specW = 0.0, rough = 1.0, fadeW = 0.0, fadeAo = 1.0, fadeShade = 1.0;
         vec3 sheen = vec3(0.0);
         ${painted ? `
         if (packOn > 0.5) {
           FadePack f = fadePackSample(vP, N);
-          fadeW = clamp(f.opacity, 0.0, 1.0); fadeAo = f.ao;
+          fadeW = clamp(f.opacity, 0.0, 1.0); fadeAo = f.ao; fadeShade = f.shade;
           N = f.normal; specW = fadeW; rough = f.roughness;
           // Hair-tinted, AO-damped matte sheen instead of an untinted 0.04 (no grey-blue cast on dark paint).
-          sheen = mix(vec3(0.02), fadeColor * 0.30, 0.75) * fadeAo * 0.45;
+          sheen = mix(vec3(0.02), fadeColor * 0.30, 0.75) * fadeAo * 0.45 * mix(1.0, fadeShade * 1.3, fadeW);
         } else {
           fadeW = scalpFade();
         }
-        a = mix(albedo, fadeColor * FADE_LIFT * fadeAo, fadeW);` : ''}
+        a = mix(albedo, fadeColor * FADE_LIFT * fadeAo * fadeShade, fadeW);` : ''}
         vec3 col = a * hemi(N) * LOOK_AMBIENT;
         float e = 2.0 / max(rough * rough, 1e-3) - 2.0;
         for (int i = 0; i < 3; i++) {

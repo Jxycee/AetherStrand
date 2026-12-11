@@ -178,7 +178,9 @@ export const fadePackGlsl = /* glsl */ `
   uniform float packTilingU;
   uniform vec3 headUp;
   uniform float packVPerM;
-  struct FadePack { float opacity; float ao; float roughness; vec3 normal; };
+  struct FadePack { float opacity; float ao; float roughness; float shade; vec3 normal; };
+  const float FADE_DEAD = 0.015;
+  const float FADE_SHADE = 0.22;
   float unwrapDu(float du) { return du - floor(du + 0.5); }
   // V3 seamless U+V stubble tile (Neon CLAUDE_FADE_V3_SHADER_SPEC 2B). uv never depends on the fade progress. V tiles at
   // half the U rate (Tobin's scalp is about 2:1 around:up), keeping the stubble square.
@@ -189,11 +191,12 @@ export const fadePackGlsl = /* glsl */ `
   // to vScalp.y. The opacity follows AetherStrand's own fade
   // envelope exactly at 0 and 1; between them the stubble height breaks it up with a shelf-free bell and tip pop.
   FadePack fadePackSample(vec3 P, vec3 N) {
-    FadePack f; f.opacity = 0.0; f.ao = 1.0; f.roughness = 0.85; f.normal = N;
+    FadePack f; f.opacity = 0.0; f.ao = 1.0; f.roughness = 0.85; f.shade = 1.0; f.normal = N;
     float edge, progress, onScalp;
     if (!scalpFadeTerms(edge, progress, onScalp)) return f;
-    float fadeEnv = edge * pow(progress, fadeA.z) * onScalp;
-    if (fadeEnv <= 1e-4) return f;
+    // The painted submesh's rim (ears, temples) carries partial scalp weight, so the pack uses a tighter edge on it.
+    float fadeEnv = edge * pow(progress, fadeA.z) * smoothstep(0.55, 0.88, onScalp);
+    if (fadeEnv <= FADE_DEAD) return f; // bare skin: strictly no follicles in the lowest tail
 
     float tileV = packTilingU * 0.5;
     float vCoord = packVPerM > 0.0 ? dot(P, headUp) * packVPerM : vScalp.y;
@@ -211,7 +214,8 @@ export const fadePackGlsl = /* glsl */ `
     // comes from the normal, AO and sheen maps). This matters for brightness: the look shader is not linear in the fade
     // weight (it mixes albedo and the ndl/wrap diffuse by the same weight), so binary dots in the dense zone render darker
     // than the same mean weight applied smoothly.
-    // Opacity is exactly 0 at fadeEnv = 0 and exactly 1 at fadeEnv = 1, continuous between, with no shelf.
+    // Opacity is exactly 0 up to FADE_DEAD and exactly 1 at fadeEnv = 1, continuous between, with no shelf. The dots' own
+    // strength ramps in over the low tail, so the first follicles on skin are faint instead of full-black specks.
     float h = textureGrad(packAlpha, uv, gx, gy).r;
     // Mipmapping averages neighbouring follicles, so the filtered height clusters around 0.5 (std per level below,
     // measured on the V3 tile) and a coverage threshold would no longer mean that coverage: everything passes above 0.5
@@ -224,14 +228,25 @@ export const fadePackGlsl = /* glsl */ `
     h = clamp(0.5 + (h - 0.5) * (SIG[0] / sig), 0.0, 1.0);
     float baseVeil = fadeEnv * smoothstep(0.18, 0.62, fadeEnv);
     float coverage = clamp(1.0 - (1.0 - fadeEnv) / max(1.0 - baseVeil, 1e-4), 0.0, 1.0);
-    float w = clamp(fwidth(h), 0.035, 0.5); // narrow window, widened only as far as needed to stay anti-aliased under minification
+    // Window width from the mip level, not fwidth(h): fwidth drops to 0 on 2x2 pixel quads where the restored height
+    // saturates, and those quads then thresholded to solid black specks among soft neighbours.
+    float w = clamp(0.06 + 0.12 * lod, 0.06, 0.45);
     float thresh = (1.0 - coverage) * (1.0 + 2.0 * w) - w; // window sits fully above 1 at coverage 0, fully below 0 at 1
-    float dots = smoothstep(thresh - w, thresh + w, h);
+    float dotStrength = smoothstep(FADE_DEAD, 0.25, fadeEnv);
+    float dots = smoothstep(thresh - w, thresh + w, h) * dotStrength;
     // The dense band keeps V3's stubble texture as the original zero-mean height modulation (bell x 0.44), faded in only
     // where the dots have handed over to the veil, so the low tail stays clean dots and fadeEnv = 1 is still exactly 1.
     float grain = 4.0 * fadeEnv * (1.0 - fadeEnv) * 0.44 * (h - 0.5) * 2.0 * smoothstep(0.40, 0.62, fadeEnv);
     float dithered = clamp(1.0 - (1.0 - baseVeil) * (1.0 - dots) + grain, 0.0, 1.0);
-    f.opacity = mix(dithered, fadeEnv, smoothstep(3.0, 4.5, lod));
+    float meanOpacity = 1.0 - (1.0 - baseVeil) * (1.0 - coverage * dotStrength); // what the dots average to
+    float far = smoothstep(3.0, 4.5, lod);
+    f.opacity = mix(dithered, meanOpacity, far);
+
+    // Clipper-hair texture for the dense band, where the opacity is a solid 1: a zero-mean brightness modulation by the
+    // stubble height (mean 0.5), +/- FADE_SHADE, so short hair reads as strands up to the cards. Off past lod 4.5.
+    float dense = smoothstep(0.35, 0.60, fadeEnv) * (1.0 - far);
+    f.shade = 1.0 + FADE_SHADE * (h - 0.5) * 2.0 * dense;
+
 
     // AO keeps its crevice contrast but is normalised to the V3 tile's mean (0.929, Neon QA), so it no longer darkens the
     // whole fade by ~5% (that pushed the back view's card-to-fade ratio past Unity's band).
@@ -248,6 +263,7 @@ export const fadePackGlsl = /* glsl */ `
     vec3 B = cross(N, T);
     if (dot(B, headUp) < 0.0) B = -B;
     vec3 nt = textureGrad(packNormal, uv, gx, gy).xyz * 2.0 - 1.0; // OpenGL Y+
+    nt.xy *= 1.0 + 0.6 * dense; // deeper relief on the clipper hair
     f.normal = normalize(mix(N, normalize(T * nt.x + B * nt.y + N * nt.z), f.opacity * 0.85));
     return f;
   }
