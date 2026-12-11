@@ -97,13 +97,15 @@ test('tracedLocks are opt-in, keep their given path and are only resampled', () 
   assert.throws(()=>authorPreset({...spec,tracedLocks:[{...traced[0],points:[points[0]]}]},base),/at least two finite/);
 });
 
-test('headSdfPatch and guideGenerationPatch are opt-in, merge deeply and refuse unknown fields', () => {
+test('headSdfPatch, guideGenerationPatch and ribbonStylePatch are opt-in, merge deeply and refuse unknown fields', () => {
   const spec:LayoutSpec={basePreset:'',out:'',presetId:'t',displayName:'t',defaults,
     locks:[{id:'m_0',root:{u:0.5,v:0.85},dir:[0,0,1],length:0.2,height:[0.01,0.03,0.02]}]};
   const plain=authorPreset(spec,base);
-  assert.deepEqual(plain.headSdf,base.headSdf);assert.deepEqual(plain.guideGeneration,base.guideGeneration);
-  const out=authorPreset({...spec,headSdfPatch:{earLeft:{radius:0.001}},guideGenerationPatch:{sdfMargin:0.007}},base);
+  assert.deepEqual(plain.headSdf,base.headSdf);assert.deepEqual(plain.guideGeneration,base.guideGeneration);assert.deepEqual(plain.ribbonStyle,base.ribbonStyle);
+  const out=authorPreset({...spec,headSdfPatch:{earLeft:{radius:0.001}},guideGenerationPatch:{sdfMargin:0.007},ribbonStylePatch:{baseWidth:0.031}},base);
   assert.deepEqual(out.headSdf,{...base.headSdf,earLeft:{...base.headSdf.earLeft,radius:0.001}});
   assert.deepEqual(out.guideGeneration,{...base.guideGeneration,sdfMargin:0.007});
+  assert.deepEqual(out.ribbonStyle,{...base.ribbonStyle,baseWidth:0.031});
+  assert.throws(()=>authorPreset({...spec,ribbonStylePatch:{baseWidht:1}},base),/ribbonStylePatch: the base preset has no baseWidht/);
   assert.throws(()=>authorPreset({...spec,headSdfPatch:{earLeft:{radiuz:1}}},base),/headSdfPatch\.earLeft: the base preset has no radiuz/);
 });

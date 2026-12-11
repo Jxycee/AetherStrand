@@ -23,6 +23,7 @@ import numpy as np
 import anyhair_flow as ah
 import head_align
 import head_size
+import polish
 import shell_register
 import trace_guides as tg
 from mesh_io import read_mesh, sample_base_color
@@ -151,13 +152,16 @@ def cut_at(p, length):
     return np.vstack([keep, tip])
 
 
-def shingle(chosen, traces, *, width, longest, overlap, shortest):
+def shingle(chosen, traces, *, width, longest, overlap, shortest, lead=0.0):
     """Turn the covering traces into locks: start each where earlier locks stop covering it, and split long runs, so
-    roots spread over the scalp in overlapping tiers instead of all sprouting from the whorl."""
+    roots spread over the scalp in overlapping tiers instead of all sprouting from the whorl.
+
+    Returns (run, n): run[:n] is up to `lead` of the same trace upstream of the lock, for its root to hide under."""
     out, placed = [], np.zeros((0, 3))
     for i in chosen:
         p = resample(traces[i].points, max(8, int(ah.arc_length(traces[i].points) / 0.008)))
         step = ah.arc_length(p) / (len(p) - 1)
+        whole, start = p, 0
         if len(placed):
             _, d = head_align.nearest(p, placed)
             under = d < 0.4 * width
@@ -173,7 +177,8 @@ def shingle(chosen, traces, *, width, longest, overlap, shortest):
             a = int(round(k * (span - overlap) / step))
             b = min(len(p), int(round((k * (span - overlap) + span) / step)) + 1)
             if b - a >= 4:
-                out.append(p[a:b])
+                n = min(start + a, int(lead / step))
+                out.append((whole[start + a - n:start + b], n))
         placed = np.vstack([placed, p])
     return out
 
@@ -232,7 +237,7 @@ def scalp_point(u, v, head):
     return head.samples[i[0]], head.normals[i[0]]
 
 
-def hairline_row(locks, head, count, rng, inset=(-0.008, 0.025)):
+def hairline_row(locks, head, count, rng, inset=(-0.008, 0.025), seat=0.012, most=None):
     """Two staggered rows of locks along the front hairline, each borrowing the sweep of the nearest traced front lock.
 
     A hair mesh seldom starts exactly on Tobin's hairline, so its own locks leave a bare strip there."""
@@ -240,14 +245,17 @@ def hairline_row(locks, head, count, rng, inset=(-0.008, 0.025)):
         return abs(l["root"]["u"] - 0.5)
     fronts = [l for l in locks if not l["fill"] and off_front(l) < 0.17 and 0.4 < l["root"]["v"] < 0.8
               and head_align.head_height(l["points"][-1:], head)[0][0] > 0.03]
-    rows = []
+    rows, used = [], {}
     for row in range(2):
         for u in np.linspace(0.355, 0.645, count - row):
             column = np.interp(u * len(head.hairline) - 0.5, np.arange(len(head.hairline)), head.hairline)
             uj, v = float(u + rng.normal(0, 0.003)), float(column + inset[row] + rng.uniform(0, 0.012))
             if not fronts:
                 return []
-            source = min(fronts, key=lambda l: abs(l["root"]["u"] - u))
+            # With `most`, no lock lends its sweep more often than that: a row of copies reads as one thick rope.
+            free = [l for l in fronts if most is None or (used.get(id(l), 0) < most and abs(l["root"]["u"] - u) < 0.05)] or fronts
+            source = min(free, key=lambda l: abs(l["root"]["u"] - u))
+            used[id(source)] = used.get(id(source), 0) + 1
             # Tobin's forehead stands off the scalp ellipsoid, so aim for the skin point that is painted as this v.
             want = v
             for _ in range(6):
@@ -257,7 +265,7 @@ def hairline_row(locks, head, count, rng, inset=(-0.008, 0.025)):
             p = source["points"]
             s = np.linspace(0, 1, len(p))[:, None]
             # The root moves to the hairline; the tip stays with the lock it copies, spread sideways a little.
-            shift = (skin + 0.012 * normal - p[0]) * (1 - s) ** 1.5
+            shift = (skin + seat * normal - p[0]) * (1 - s) ** 1.5
             q = p + shift + s * np.array([1.2 * (u - source["root"]["u"]), 0, 0])
             q = q[: int(len(q) * rng.uniform(0.72, 1.0))]
             q = head_size.set_height(resample(relax(resample(q, 40), 20), 40), head, lambda h: np.maximum(h, SKIN_GAP))
@@ -268,47 +276,55 @@ def hairline_row(locks, head, count, rng, inset=(-0.008, 0.025)):
 
 
 def build(mesh_file, head, fields, *, mode="auto", guides=110, width=0.062, fade_cut=False, longest=0.40, shortest=0.09,
-          overlap=0.07, overhang=0.045, fit=1.0, fill_every=0, smooth=0, lay_sides=False, flip_hairline=False, hairline=0, volume=(1, 1, 1, 1), seed=3, log=print):
+          overlap=0.07, overhang=0.045, fit=1.0, fill_every=0, smooth=0, lay_sides=False, flip_hairline=False, hairline=0, volume=(1, 1, 1, 1),
+          tuck=False, prune=False, gaps=False, feather=False, coherent=False, seed=3, log=print):
     mesh = read_mesh(mesh_file)
     al, hair = register(mesh, head, mode)
     log("registered", json.dumps(al.report))
     origin = np.array([head.scalp["center"][c] for c in "xyz"])
     v = origin + fit * (al.apply(mesh.vertices) - origin)
-    shell = tg.build_shell(mesh, v, hair, head, rng=np.random.default_rng(seed))
+    flow = {"smooth_passes": 18, "directed_passes": 18} if coherent else {}
+    shell = tg.build_shell(mesh, v, hair, head, rng=np.random.default_rng(seed), **flow)
     log("shell", json.dumps(shell.report))
-    traces = tg.trace_all(shell, shell.visible, rng=np.random.default_rng(seed + 1))
+    traces = tg.trace_all(shell, shell.visible, rng=np.random.default_rng(seed + 1), **({"inertia": 0.8} if coherent else {}))
     if not traces:
         raise ValueError("No streamlines traced: the mesh has no usable hair surface")
     scalp = Scalp(fields, head, fade_cut)
 
     target = shell.visible & ~scalp.faded(shell.center) if fade_cut else shell.visible
-    chosen, share = tg.cover(traces, shell, target, width=width, count=guides)
-    paths = shingle(chosen, traces, width=width, longest=longest, overlap=overlap, shortest=shortest)
+    chosen, share = tg.cover(traces, shell, target, width=width, count=guides, **({"agree": 0.55} if coherent else {}))
+    paths = shingle(chosen, traces, width=width, longest=longest, overlap=overlap, shortest=shortest,
+                    lead=0.16 if tuck else 0.0)
     # Volume after covering: the cover compares traces with the source shell.
     if any(f != 1 for f in volume):
-        paths = [head_size.scale_volume(p, head, volume) for p in paths]
+        paths = [(head_size.scale_volume(p, head, volume), n) for p, n in paths]
     if flip_hairline:
-        paths = [p[::-1].copy() if grows_from_hairline(p, head) else p for p in paths]
+        paths = [(p[n:][::-1].copy(), 0) if grows_from_hairline(p[n:], head) else (p, n) for p, n in paths]
+    if prune:
+        paths = polish.orient(paths, head, log=log)
     if fit < 1:  # the shrunk mesh may sink into the head; its guides must not, or the compiler shoves them about
-        paths = [head_size.set_height(p, head, lambda h: np.maximum(h, SKIN_GAP)) for p in paths]
+        paths = [(head_size.set_height(p, head, lambda h: np.maximum(h, SKIN_GAP)), n) for p, n in paths]
     # A hair mesh is a hollow shell, so its cards alone show the scalp and daylight between them. Opt-in fill: the same
     # flow again nearer the head, like the hair that would be under there.
-    inner = [head_size.set_height(p, head, lambda h: np.maximum(FILL_HEIGHT * h, SKIN_GAP))
-             for p in paths[::fill_every]] if fill_every else []
+    inner = [(head_size.set_height(p, head, lambda h: np.maximum(FILL_HEIGHT * h, SKIN_GAP)), n)
+             for p, n in paths[::fill_every]] if fill_every else []
     locks, dropped = [], {"fade": 0, "root": 0, "short": 0}
-    for p, is_fill in [(p, False) for p in paths] + [(p, True) for p in inner]:
+    for p, lead, is_fill in [(*q, False) for q in paths] + [(*q, True) for q in inner]:
         if fade_cut:
-            bare = scalp.faded(p)
+            bare = scalp.faded(p[lead:])
             if bare[: max(2, len(bare) // 5)].all():
                 dropped["fade"] += 1
                 continue
             if bare.any():
                 at = int(np.argmax(bare))
-                p = head_size.lay_into_fade(cut_at(p, ah.arc_length(p[: at + 1]) + overhang), head)
-        if ah.arc_length(p) < shortest:
+                p = head_size.lay_into_fade(cut_at(p, ah.arc_length(p[: lead + at + 1]) + overhang), head)
+        if ah.arc_length(p[lead:]) < shortest:
             dropped["short"] += 1
             continue
-        rooted = root_path(p, head, scalp, sink=0.012)
+        if tuck:
+            rooted = polish.tucked_root(p, lead, head, scalp, polish.SEAT[0 if is_fill else polish.SHELL_LAYER])
+        else:
+            rooted = root_path(p, head, scalp, sink=0.012)
         if rooted is None:
             dropped["root"] += 1
             continue
@@ -319,18 +335,34 @@ def build(mesh_file, head, fields, *, mode="auto", guides=110, width=0.062, fade
             if ah.arc_length(full) < shortest:
                 dropped["short"] += 1
                 continue
-            full = resample(full, 40)
+            full = resample(relax(resample(full, 40), 12), 40) if tuck else resample(full, 40)
         h, _ = head_align.head_height(full, head)
         locks.append({"zone": zone_name(u, vv), "root": {"u": round(u, 6), "v": round(vv, 6)}, "points": full,
                       "height": float(np.median(h)), "fill": is_fill, "low": bool(lay_sides and h[-1] < 0.010)})
+    if prune:
+        fills = [l for l in locks if l["fill"]]
+        locks = polish.unroll(polish.prune([l for l in locks if not l["fill"]], log=log) + fills, head, log=log)
     if hairline:
-        locks += hairline_row(locks, head, hairline, np.random.default_rng(seed + 2))
+        row = hairline_row(locks, head, hairline, np.random.default_rng(seed + 2), **({"seat": polish.SEAT[polish.SHELL_LAYER], "most": 2} if tuck else {}))
+        if prune and row:
+            # Judged against the traced locks around them, but only the row itself is trimmed.
+            around = [l for l in locks if not l["fill"]]
+            row = [l for l in polish.prune(around + row, log=log) if l["zone"] == "hairline"]
+        locks += row
+    if gaps:
+        locks += polish.fill_gaps(locks, head, scalp, width, np.random.default_rng(seed + 4), SKIN_GAP, log=log)
+        if not fade_cut:
+            # Traced locks rooted right on top of the ear ride up over it in a roll.
+            locks = [l for l in locks if not (0.19 < abs(l["root"]["u"] - 0.5) < 0.30 and l["root"]["v"] < 0.32)]
+            locks += polish.temple_rows(head, np.random.default_rng(seed + 6), lambda u, v: scalp_point(u, v, head))
+    if feather:
+        locks = polish.feather_nape(locks, head, np.random.default_rng(seed + 5))
     log(f"{len(traces)} traces, {len(chosen)} cover {share:.2f} of the shell, {len(locks)} locks, dropped {dropped}")
     return mesh, al, shell, locks, {"registration": al.report, "shell": shell.report, "fit": fit, "fillLocks": sum(l["fill"] for l in locks), "volume": list(volume), "traces": len(traces),
                                     "cover": share, "chosen": len(chosen), "locks": len(locks), "dropped": dropped}
 
 
-def to_layout(locks, template, *, base, out, preset_id, name, width, strands):
+def to_layout(locks, template, *, base, out, preset_id, name, width, strands, tuck=False, lay_sides=True, fade_cut=False):
     """The template layout's defaults, modifiers and fade patches with its hand-authored locks swapped for traced ones."""
     keep = ("defaults", "lockGuides", "modifierPatch", "lockStage", "scalpFieldsPatch", "appearancePatch")
     layout = {"basePreset": base, "out": out, "presetId": preset_id, "displayName": name,
@@ -338,19 +370,27 @@ def to_layout(locks, template, *, base, out, preset_id, name, width, strands):
     layout |= {k: template[k] for k in keep if k in template}
     count, rows = {}, []
     for lock in locks:
-        z = "under" if lock["fill"] else lock["zone"]
-        w = width * (HAIRLINE_WIDTH if z == "hairline" else 1)
+        z = "under" if lock["fill"] and lock["zone"] not in ("gap", "temple") else lock["zone"]
+        w = width * (HAIRLINE_WIDTH if z == "hairline" else 1) * lock.get("widthScale", 1)
+        root_width = polish.ROOT_WIDTH * lock.get("rootScale", 0.5 if z == "hairline" else 1) if tuck else ROOT_WIDTH
+        layer = 0 if lock["fill"] or lock["low"] else polish.SHELL_LAYER if tuck else int(np.clip(round(lock["height"] / 0.022), 1, 4))
         count[z] = count.get(z, 0) + 1
         rows.append({"id": f"{z}_{count[z] - 1}", "zone": z, "root": lock["root"],
                      "points": np.round(lock["points"], 5).tolist(),
-                     "width": [round(w * ROOT_WIDTH, 4), round(w, 4), 0], "taperStart": 0.6, "thickness": 0.25,
-                     "layer": 0 if lock["fill"] or lock["low"] else int(np.clip(round(lock["height"] / 0.022), 1, 4)), "strands": strands})
+                     "width": [round(w * root_width, 4), round(w, 4), 0], "taperStart": round(lock.get("taperStart", polish.TAPER_START if tuck else 0.6), 3), "thickness": 0.25,
+                     "layer": layer, "strands": strands})
     # The base preset wraps Tobin's real head, ears included, in stand-in ear capsules that push locks up to 2 cm off it:
     # shrink them to nothing inside the skull so hair rests on the real ear. The lower margin lets it rest on the skin.
-    ear = lambda x: {"a": {"x": x}, "b": {"x": x}, "radius": 0.001}
-    layout["headSdfPatch"] = {"earLeft": ear(-0.2), "earRight": ear(0.2)}
+    # Only for hair laid over the ears: a high fade keeps the template's own collision.
+    over_ears = lay_sides and not fade_cut
+    if over_ears:
+        ear = lambda x: {"a": {"x": x}, "b": {"x": x}, "radius": 0.001}
+        layout["headSdfPatch"] = {"earLeft": ear(-0.2), "earRight": ear(0.2)}
     # The template's automatic hairline row ignores the traced style and shows as a comb of stubs under it.
-    layout["guideGenerationPatch"] = {"sdfMargin": 0.006, "hairlineRow": {"enabled": False}}
+    layout["guideGenerationPatch"] = ({"sdfMargin": 0.006} if over_ears else {}) | {"hairlineRow": {"enabled": False}}
+    if fade_cut:
+        # The template's own fade-cap cards, made for its hair, float as stubs below this cut: the painted fade covers it.
+        layout["ribbonStylePatch"] = {"fadeCardKeepStart": 0.085, "fadeCardKeepFull": 0.0851}
     layout["tracedLocks"] = rows
     return layout
 
@@ -366,6 +406,11 @@ def main():
     ap.add_argument("--lay-sides", action="store_true", help="lay sideburn, over-ear and nape hair onto the skin")
     ap.add_argument("--flip-hairline", action="store_true", help="root front locks at the hairline (hair combed up off the forehead)")
     ap.add_argument("--hairline", type=int, default=0, metavar="N", help="two rows of about N locks along the front hairline (0 = none)")
+    ap.add_argument("--tuck", action="store_true", help="root locks flat on the scalp under the hair above, with narrow roots")
+    ap.add_argument("--coherent", action="store_true", help="smoother flow: locks follow the mesh's sweep instead of crossing")
+    ap.add_argument("--prune", action="store_true", help="trim tips and drop locks that leave the flow around them")
+    ap.add_argument("--gaps", action="store_true", help="add locks over scalp that nothing covers")
+    ap.add_argument("--feather", action="store_true", help="uneven, finer nape hem")
     ap.add_argument("--volume", type=float, nargs=4, default=(1, 1, 1, 1), metavar=("TOP", "FRONT", "SIDE", "BACK"),
                     help="hair height above the head per zone, chosen by eye from renders (1 = as generated)")
     ap.add_argument("--out", required=True)
@@ -383,9 +428,10 @@ def main():
     template = json.loads(template_file.read_text(encoding="utf8"))
     base = Path(os.path.relpath((template_file.parent / template["basePreset"]).resolve(), out.resolve().parent)).as_posix()
     _, _, _, locks, report = build(args.mesh, head, template["scalpFieldsPatch"], mode=args.mode, guides=args.guides,
-                                   width=args.width, fade_cut=args.fade_cut, fit=args.fit, fill_every=args.fill_every, smooth=args.smooth, lay_sides=args.lay_sides, flip_hairline=args.flip_hairline, hairline=args.hairline, volume=tuple(args.volume))
+                                   width=args.width, fade_cut=args.fade_cut, fit=args.fit, fill_every=args.fill_every, smooth=args.smooth, lay_sides=args.lay_sides, flip_hairline=args.flip_hairline, hairline=args.hairline, volume=tuple(args.volume),
+                                   tuck=args.tuck, coherent=args.coherent, prune=args.prune, gaps=args.gaps, feather=args.feather)
     layout = to_layout(locks, template, base=base, out=f"{args.preset_id}.json", preset_id=args.preset_id, name=args.name,
-                       width=args.width, strands=args.strands)
+                       width=args.width, strands=args.strands, tuck=args.tuck, lay_sides=args.lay_sides, fade_cut=args.fade_cut)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(layout, indent=1) + "\n", encoding="utf8", newline="\n")
     if args.report:

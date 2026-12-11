@@ -208,7 +208,7 @@ class Trace:
     seed: int
 
 
-def trace_all(shell: Shell, faces, *, spacing=0.02, cell=0.02, step=0.008, max_length=0.75, min_length=0.09, rng=None):
+def trace_all(shell: Shell, faces, *, spacing=0.02, cell=0.02, step=0.008, max_length=0.75, min_length=0.09, inertia=0.55, rng=None):
     rng = rng or np.random.default_rng(5)
     ids = np.flatnonzero(faces)
     cloud = SurfaceCloud(shell.center[ids], shell.normal[ids], shell.direction[ids], shell.area[ids], cell)
@@ -217,8 +217,8 @@ def trace_all(shell: Shell, faces, *, spacing=0.02, cell=0.02, step=0.008, max_l
     traces = []
     for f in seeds:
         p, n, d = shell.center[f], shell.normal[f], shell.direction[f]
-        fwd, fn = walk(cloud, p, n, d, 1.0, step, max_length)
-        back, bn = walk(cloud, p, n, d, -1.0, step, max_length)
+        fwd, fn = walk(cloud, p, n, d, 1.0, step, max_length, inertia)
+        back, bn = walk(cloud, p, n, d, -1.0, step, max_length, inertia)
         pts = np.array(back[::-1] + [p] + fwd)
         nrm = np.array(bn[::-1] + [n] + fn)
         if len(pts) >= 5 and ah.arc_length(pts) >= min_length:
@@ -226,7 +226,7 @@ def trace_all(shell: Shell, faces, *, spacing=0.02, cell=0.02, step=0.008, max_l
     return traces
 
 
-def cover(traces, shell: Shell, faces, *, width, count, min_gain=0.0012, rng=None, samples=14000):
+def cover(traces, shell: Shell, faces, *, width, count, min_gain=0.0012, agree=0.3, rng=None, samples=14000):
     """Greedy maximum cover of the shell's area by locks of the given width; returns chosen indices and the share."""
     rng = rng or np.random.default_rng(9)
     ids = np.flatnonzero(faces)
@@ -241,7 +241,7 @@ def cover(traces, shell: Shell, faces, *, width, count, min_gain=0.0012, rng=Non
         arc = j / max(len(pts) - 1, 1)
         # A point tip narrows over its last half, so it covers less there.
         half = 0.5 * width * np.where(arc < 0.5, 1.0, 1.0 - 0.75 * ((arc - 0.5) / 0.5) ** 2)
-        hits[i] = (dist < half) & (np.einsum("ij,ij->i", tr.normals[j], n) > 0.2) & (np.einsum("ij,ij->i", tangent[j], d) > 0.3)
+        hits[i] = (dist < half) & (np.einsum("ij,ij->i", tr.normals[j], n) > 0.2) & (np.einsum("ij,ij->i", tangent[j], d) > agree)
     open_, chosen = np.ones(len(ids), bool), []
     while len(chosen) < count:
         gain = (hits & open_).sum(axis=1)

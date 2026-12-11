@@ -95,6 +95,9 @@ export interface LayoutSpec{
   headSdfPatch?:Record<string,Record<string,unknown>|number>;
   /** Opt-in guideGeneration fields merged over the base preset's (e.g. sdfMargin). Omitted leaves them as they are. */
   guideGenerationPatch?:Record<string,unknown>;
+  /** Opt-in ribbonStyle fields merged over the base preset's (e.g. fadeCardKeepStart/Full, which thin its fade-cap
+   *  cards where the scalp paint carries the fade). Omitted leaves them as they are. */
+  ribbonStylePatch?:Record<string,unknown>;
 }
 /** Merge a patch over an object of the base preset, refusing fields the base does not have (a typo would do nothing). */
 function patchKnown(name:string,base:any,patch:Record<string,any>):any{
@@ -303,6 +306,7 @@ export function authorPreset(spec:LayoutSpec,base:any){
   if(spec.appearancePatch)out.appearance={...out.appearance,...spec.appearancePatch};
   if(spec.headSdfPatch)out.headSdf=patchKnown('headSdfPatch',out.headSdf,spec.headSdfPatch);
   if(spec.guideGenerationPatch)out.guideGeneration=patchKnown('guideGenerationPatch',out.guideGeneration,spec.guideGenerationPatch);
+  if(spec.ribbonStylePatch)out.ribbonStyle=patchKnown('ribbonStylePatch',out.ribbonStyle,spec.ribbonStylePatch);
   for(const [k,v] of Object.entries(spec.lockStage??{})){
     out.lockStage??={};
     const cur=out.lockStage[k];
