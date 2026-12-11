@@ -8,7 +8,7 @@ node --import tsx tools/mesh-to-guides/headFit.ts unity-plugin/com.aetherstrand.
 python tools/mesh-to-guides/mesh_to_guides.py work/tripo-inputs/pack2/models/tobin_hair_01_messy_quiff.glb --head work/mesh-to-guides/head.json --fade-from tools/guide-authoring/layouts/undercut-messy-quiff-mq20.json --out tools/mesh-to-guides/out/TracedMessyQuiffP1.layout.json --preset-id TracedMessyQuiffP1 --name "Traced messy quiff P1" --guides 130 --fit 0.9 --fill-every 2 --smooth 30 --lay-sides --flip-hairline --hairline 18 --volume 1 1 .75 .9
 node --import tsx tools/guide-authoring/authorGuides.ts tools/mesh-to-guides/out/TracedMessyQuiffP1.layout.json
 # P2 (full sides) uses these flags in place of P1's, and P2 fade swaps "--lay-sides --gaps --feather" for "--fade-cut":
-#   --guides 150 --fit .9 --fill-every 2 --smooth 140 --flip-hairline --hairline 18 --volume 1 1 .75 .9 --tuck --coherent --prune --lay-sides --gaps --feather
+#   --guides 150 --fit .9 --fill-every 2 --smooth 140 --flip-hairline --hairline 18 --volume 1 1 .75 .9 --tuck --coherent --prune --strands 1 --under-strands 0 --samples-per-span 3 --lay-sides --gaps --feather
 node --import tsx tools/mesh-to-guides/capture.ts <live viewer checkout> tools/mesh-to-guides/out/TracedMessyQuiffP1.json <tag> --close --gpu
 ```
 

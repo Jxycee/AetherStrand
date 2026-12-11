@@ -201,7 +201,9 @@ def prune(locks, shortest=0.09, log=print):
             dropped.append(f"{tag} straight {straight:.2f} agree {np.median(known) if len(known) else 1:.2f}")
             continue
         half = len(p) // 2
-        bad = (np.nan_to_num(agree, nan=0.0) < 0.35) | (mass < 0.6)
+        # Also trim lone stray upper-back wisps standing well outside their radial neighbourhood (never front quiff).
+        back_standoff = (p[:, 2] < -0.10) & (above > 0.032)
+        bad = (np.nan_to_num(agree, nan=0.0) < 0.35) | (mass < 0.6) | back_standoff
         run = np.flatnonzero(~bad[half:])
         end = half + (run[-1] if len(run) else 0) + 1
         if end < len(p) - 2:
@@ -314,8 +316,8 @@ def temple_rows(head, rng, point_at, per_side=9, sdf_margin=0.006):
     seat0 = seat_height(0, sdf_margin)
     out = []
     for mirror in (False, True):
-        for row, (top, n) in enumerate(((0.47, per_side), (0.40, per_side - 2))):
-            for u in np.linspace(0.222, 0.31, n):
+        for row, (top, n, u_hi) in enumerate(((0.47, per_side, 0.305), (0.43, per_side - 2, 0.292))):
+            for u in np.linspace(0.222, u_hi, n):
                 u0 = float(u + rng.normal(0, 0.005))
                 column = np.interp(u0 * len(head.hairline) - 0.5, np.arange(len(head.hairline)), head.hairline)
                 burn = 0.262 < u0 < 0.312  # in front of the ear the hair runs down into a sideburn
@@ -336,7 +338,8 @@ def temple_rows(head, rng, point_at, per_side=9, sdf_margin=0.006):
                     q[1:-1] += 0.5 * (0.5 * (q[:-2] + q[2:]) - q[1:-1])
                 q = head_size.set_height(resample(q, 40), head, lambda h: np.maximum(h, seat0))
                 out.append({"zone": "temple", "root": {"u": round(1 - u0 if mirror else u0, 6), "v": round(start, 6)}, "points": q,
-                            "height": 0.015, "fill": row == 1, "low": True, "widthScale": float(rng.uniform(0.4, 0.65))})
+                            "height": 0.015, "fill": row == 1, "low": True, "widthScale": float(rng.uniform(0.4, 0.65)),
+                            "rootScale": 0.35})
     return out
 
 

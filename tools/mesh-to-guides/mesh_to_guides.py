@@ -396,23 +396,27 @@ def build(mesh_file, head, fields, *, mode="auto", guides=110, width=0.062, fade
                                     "cover": share, "chosen": len(chosen), "locks": len(locks), "dropped": dropped}
 
 
-def to_layout(locks, template, *, base, out, preset_id, name, width, strands, tuck=False, lay_sides=True, fade_cut=False):
+def to_layout(locks, template, *, base, out, preset_id, name, width, strands, under_strands=None, samples_per_span=None,
+              tuck=False, lay_sides=True, fade_cut=False):
     """The template layout's defaults, modifiers and fade patches with its hand-authored locks swapped for traced ones."""
     keep = ("defaults", "lockGuides", "modifierPatch", "lockStage", "scalpFieldsPatch", "appearancePatch")
     layout = {"basePreset": base, "out": out, "presetId": preset_id, "displayName": name,
               "description": "Lock guides traced from a hair mesh by tools/mesh-to-guides over the mq20 low fade."}
     layout |= {k: template[k] for k in keep if k in template}
+    if samples_per_span is not None:
+        layout["lockGuides"] = {**layout.get("lockGuides", {}), "samplesPerSpan": int(samples_per_span)}
     count, rows = {}, []
     for lock in locks:
         z = "under" if lock["fill"] and lock["zone"] not in ("gap", "temple") else lock["zone"]
         w = width * (HAIRLINE_WIDTH if z == "hairline" else 1) * lock.get("widthScale", 1)
         root_width = polish.ROOT_WIDTH * lock.get("rootScale", 0.5 if z == "hairline" else 1) if tuck else ROOT_WIDTH
         layer = 0 if lock["fill"] or lock["low"] else polish.SHELL_LAYER if tuck else int(np.clip(round(lock["height"] / 0.022), 1, 4))
+        lock_strands = under_strands if (z == "under" and under_strands is not None) else strands
         count[z] = count.get(z, 0) + 1
         rows.append({"id": f"{z}_{count[z] - 1}", "zone": z, "root": lock["root"],
                      "points": np.round(lock["points"], 5).tolist(),
                      "width": [round(w * root_width, 4), round(w, 4), 0], "taperStart": round(lock.get("taperStart", polish.TAPER_START if tuck else 0.6), 3), "thickness": 0.25,
-                     "layer": layer, "strands": strands})
+                     "layer": layer, "strands": lock_strands})
     # The base preset wraps Tobin's real head, ears included, in stand-in ear capsules that push locks up to 2 cm off it:
     # shrink them to nothing inside the skull so hair rests on the real ear. The lower margin lets it rest on the skin.
     # Only for hair laid over the ears: a high fade keeps the template's own collision.
@@ -457,6 +461,8 @@ def main():
     ap.add_argument("--guides", type=int, default=110)
     ap.add_argument("--width", type=float, default=0.062)
     ap.add_argument("--strands", type=float, default=2)
+    ap.add_argument("--under-strands", type=float, default=None, help="override child strands on inner fill ('under') locks (default: same as --strands)")
+    ap.add_argument("--samples-per-span", type=int, default=None, help="opt-in lockGuides.samplesPerSpan override (default: template value)")
     ap.add_argument("--fade-cut", action="store_true", help="barber cut: end side and back locks at the template's fade line")
     ap.add_argument("--report")
     args = ap.parse_args()
@@ -474,7 +480,8 @@ def main():
                                    tuck=args.tuck, coherent=args.coherent, prune=args.prune, gaps=args.gaps, feather=args.feather,
                                    sdf_margin=sdf_margin, layer_thickness=layer_thickness)
     layout = to_layout(locks, template, base=base, out=f"{args.preset_id}.json", preset_id=args.preset_id, name=args.name,
-                       width=args.width, strands=args.strands, tuck=args.tuck, lay_sides=args.lay_sides, fade_cut=args.fade_cut)
+                       width=args.width, strands=args.strands, under_strands=args.under_strands,
+                       samples_per_span=args.samples_per_span, tuck=args.tuck, lay_sides=args.lay_sides, fade_cut=args.fade_cut)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(layout, indent=1) + "\n", encoding="utf8", newline="\n")
     if args.report:

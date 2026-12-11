@@ -17756,7 +17756,7 @@
     "version": 1,
     "space": "headFrame",
     "layerThickness": 0.004,
-    "samplesPerSpan": 4,
+    "samplesPerSpan": 3,
     "interpolationGuides": 3,
     "interpolateHairline": true,
     "guides": [
@@ -17830,7 +17830,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "fringe_0",
@@ -17902,7 +17902,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_1",
@@ -17974,7 +17974,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "side_0",
@@ -18046,7 +18046,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "fringe_1",
@@ -18118,7 +18118,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_2",
@@ -18190,7 +18190,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_3",
@@ -18206,49 +18206,49 @@
             "z": 0.034121
           },
           {
-            "x": -0.017049,
-            "y": 0.771988,
-            "z": 0.007294
+            "x": -0.018786,
+            "y": 0.770531,
+            "z": 0.009116
           },
           {
-            "x": 0.006617,
-            "y": 0.787268,
-            "z": -0.018153
+            "x": 0.003508,
+            "y": 0.785717,
+            "z": -0.014754
           },
           {
-            "x": 0.029651,
-            "y": 0.792946,
-            "z": -0.044236
+            "x": 0.025051,
+            "y": 0.792521,
+            "z": -0.038888
           },
           {
-            "x": 0.052628,
-            "y": 0.789143,
-            "z": -0.072378
+            "x": 0.046392,
+            "y": 0.791037,
+            "z": -0.064504
           },
           {
-            "x": 0.075507,
-            "y": 0.776968,
-            "z": -0.102967
+            "x": 0.067835,
+            "y": 0.781881,
+            "z": -0.092423
           },
           {
-            "x": 0.09817,
-            "y": 0.758264,
-            "z": -0.135601
+            "x": 0.089022,
+            "y": 0.766428,
+            "z": -0.122203
           },
           {
-            "x": 0.121449,
-            "y": 0.735581,
-            "z": -0.170228
+            "x": 0.110362,
+            "y": 0.746554,
+            "z": -0.153699
           },
           {
-            "x": 0.145076,
-            "y": 0.712722,
-            "z": -0.205041
+            "x": 0.132282,
+            "y": 0.724938,
+            "z": -0.186289
           },
           {
-            "x": 0.16935,
-            "y": 0.69058,
-            "z": -0.24011
+            "x": 0.15449,
+            "y": 0.70402,
+            "z": -0.2187
           }
         ],
         "layer": 1,
@@ -18262,7 +18262,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "back_0",
@@ -18334,7 +18334,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_4",
@@ -18406,7 +18406,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_5",
@@ -18478,7 +18478,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "fringe_2",
@@ -18550,7 +18550,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_6",
@@ -18622,7 +18622,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_7",
@@ -18694,7 +18694,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_8",
@@ -18766,7 +18766,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_9",
@@ -18838,7 +18838,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "fringe_3",
@@ -18910,7 +18910,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_10",
@@ -18982,7 +18982,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "side_1",
@@ -19054,7 +19054,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_11",
@@ -19126,7 +19126,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_12",
@@ -19198,7 +19198,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_13",
@@ -19270,7 +19270,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "fringe_4",
@@ -19342,7 +19342,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "side_2",
@@ -19414,7 +19414,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "side_3",
@@ -19486,7 +19486,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_14",
@@ -19558,7 +19558,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_15",
@@ -19630,7 +19630,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "fringe_5",
@@ -19702,7 +19702,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "side_4",
@@ -19774,7 +19774,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_16",
@@ -19846,7 +19846,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_17",
@@ -19918,7 +19918,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_18",
@@ -19990,7 +19990,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "side_5",
@@ -20062,7 +20062,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "fringe_6",
@@ -20134,7 +20134,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_19",
@@ -20206,7 +20206,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "back_1",
@@ -20278,7 +20278,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_20",
@@ -20350,7 +20350,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "fringe_7",
@@ -20422,7 +20422,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_21",
@@ -20494,7 +20494,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_22",
@@ -20566,7 +20566,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_23",
@@ -20638,7 +20638,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_24",
@@ -20710,7 +20710,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_25",
@@ -20782,7 +20782,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_26",
@@ -20854,7 +20854,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "side_6",
@@ -20926,7 +20926,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "side_7",
@@ -20998,7 +20998,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_27",
@@ -21070,7 +21070,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_28",
@@ -21142,7 +21142,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_29",
@@ -21214,7 +21214,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_30",
@@ -21286,7 +21286,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_31",
@@ -21358,7 +21358,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_32",
@@ -21430,7 +21430,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "back_2",
@@ -21502,7 +21502,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_33",
@@ -21574,7 +21574,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_34",
@@ -21646,7 +21646,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "fringe_8",
@@ -21718,7 +21718,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "fringe_9",
@@ -21790,7 +21790,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_35",
@@ -21862,7 +21862,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "side_8",
@@ -21934,7 +21934,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "side_9",
@@ -22006,7 +22006,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "fringe_10",
@@ -22078,7 +22078,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_36",
@@ -22150,7 +22150,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "side_10",
@@ -22222,7 +22222,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_37",
@@ -22294,7 +22294,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "side_11",
@@ -22366,7 +22366,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "back_3",
@@ -22438,7 +22438,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "fringe_11",
@@ -22510,7 +22510,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_38",
@@ -22582,7 +22582,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_39",
@@ -22654,7 +22654,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_40",
@@ -22726,7 +22726,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_41",
@@ -22798,7 +22798,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "top_42",
@@ -22814,49 +22814,49 @@
             "z": -0.107001
           },
           {
-            "x": 0.083167,
-            "y": 0.736025,
-            "z": -0.126324
+            "x": 0.084551,
+            "y": 0.735439,
+            "z": -0.122552
           },
           {
-            "x": 0.075866,
-            "y": 0.738571,
-            "z": -0.145237
+            "x": 0.078825,
+            "y": 0.737644,
+            "z": -0.137773
           },
           {
-            "x": 0.068105,
-            "y": 0.740442,
-            "z": -0.163384
+            "x": 0.072726,
+            "y": 0.739416,
+            "z": -0.152841
           },
           {
-            "x": 0.059525,
-            "y": 0.741686,
-            "z": -0.18048
+            "x": 0.066422,
+            "y": 0.740728,
+            "z": -0.166946
           },
           {
-            "x": 0.049752,
-            "y": 0.742636,
-            "z": -0.197094
+            "x": 0.059471,
+            "y": 0.741687,
+            "z": -0.180575
           },
           {
-            "x": 0.03873,
-            "y": 0.743397,
-            "z": -0.213463
+            "x": 0.051696,
+            "y": 0.742473,
+            "z": -0.193975
           },
           {
-            "x": 0.026796,
-            "y": 0.74367,
-            "z": -0.229432
+            "x": 0.043134,
+            "y": 0.743133,
+            "z": -0.207155
           },
           {
-            "x": 0.014159,
-            "y": 0.74313,
-            "z": -0.245214
+            "x": 0.033856,
+            "y": 0.743584,
+            "z": -0.220155
           },
           {
-            "x": 0.00045,
-            "y": 0.74184,
-            "z": -0.2617
+            "x": 0.02394,
+            "y": 0.74362,
+            "z": -0.23309
           }
         ],
         "layer": 1,
@@ -22870,7 +22870,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "under_0",
@@ -22942,7 +22942,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_1",
@@ -23014,7 +23014,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_2",
@@ -23086,7 +23086,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_3",
@@ -23158,7 +23158,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_4",
@@ -23230,7 +23230,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_5",
@@ -23302,7 +23302,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_6",
@@ -23374,7 +23374,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_7",
@@ -23446,7 +23446,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_8",
@@ -23518,7 +23518,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_9",
@@ -23590,7 +23590,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_10",
@@ -23662,7 +23662,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_11",
@@ -23734,7 +23734,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_12",
@@ -23806,7 +23806,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_13",
@@ -23878,7 +23878,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_14",
@@ -23950,7 +23950,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_15",
@@ -24022,7 +24022,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_16",
@@ -24094,7 +24094,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_17",
@@ -24166,7 +24166,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_18",
@@ -24238,7 +24238,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_19",
@@ -24310,7 +24310,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_20",
@@ -24382,7 +24382,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_21",
@@ -24454,7 +24454,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_22",
@@ -24526,7 +24526,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_23",
@@ -24598,7 +24598,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_24",
@@ -24670,7 +24670,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_25",
@@ -24742,7 +24742,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_26",
@@ -24814,7 +24814,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_27",
@@ -24886,7 +24886,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_28",
@@ -24958,7 +24958,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_29",
@@ -25030,7 +25030,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_30",
@@ -25102,7 +25102,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_31",
@@ -25174,7 +25174,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_32",
@@ -25246,7 +25246,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_33",
@@ -25318,7 +25318,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_34",
@@ -25390,7 +25390,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_35",
@@ -25462,7 +25462,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_36",
@@ -25534,7 +25534,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_37",
@@ -25606,7 +25606,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_38",
@@ -25678,7 +25678,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_39",
@@ -25750,7 +25750,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_40",
@@ -25822,7 +25822,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "under_41",
@@ -25894,7 +25894,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 0
       },
       {
         "id": "hairline_0",
@@ -25966,7 +25966,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_1",
@@ -26038,7 +26038,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_2",
@@ -26110,7 +26110,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_3",
@@ -26182,7 +26182,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_4",
@@ -26254,7 +26254,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_5",
@@ -26326,7 +26326,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_6",
@@ -26398,7 +26398,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_7",
@@ -26470,7 +26470,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_8",
@@ -26542,7 +26542,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_9",
@@ -26614,7 +26614,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_10",
@@ -26686,7 +26686,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_11",
@@ -26758,7 +26758,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_12",
@@ -26830,7 +26830,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_13",
@@ -26902,7 +26902,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_14",
@@ -26974,7 +26974,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_15",
@@ -27046,7 +27046,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_16",
@@ -27118,7 +27118,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_17",
@@ -27190,7 +27190,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_18",
@@ -27262,7 +27262,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_19",
@@ -27334,7 +27334,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_20",
@@ -27406,7 +27406,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_21",
@@ -27478,7 +27478,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_22",
@@ -27550,7 +27550,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_23",
@@ -27622,7 +27622,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_24",
@@ -27694,7 +27694,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_25",
@@ -27766,7 +27766,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_26",
@@ -27838,7 +27838,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_27",
@@ -27910,7 +27910,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_28",
@@ -27982,7 +27982,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_29",
@@ -28054,7 +28054,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_30",
@@ -28126,7 +28126,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_31",
@@ -28198,7 +28198,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_32",
@@ -28270,7 +28270,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       },
       {
         "id": "hairline_33",
@@ -28342,7 +28342,7 @@
         "tip": {
           "shape": "point"
         },
-        "strands": 2
+        "strands": 1
       }
     ],
     "blendSameLayer": true

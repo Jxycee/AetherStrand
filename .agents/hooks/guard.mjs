@@ -31,12 +31,18 @@ const FROZEN_FILE_PATTERNS = [
   { re: /(^|\/)rig_studio\.json$/i, label: 'parity camera rig (rig_studio.json)' },
 ];
 
+const PRIVATE_ASSET_RE = /(work\/(refs|fade-pack|atlas3|tripo-inputs|scorer\/private-held-out)|_ref_sheet\.png|\.glb\b|(^|[\s"'/])CLAUDE\.md\b)/i;
+
 const BLOCKED_CMD_PATTERNS = [
   { re: /\bgit\s+push\b[^\r\n]*(\s--all\b|\s--mirror\b)/i, label: 'forbidden git push --all / --mirror' },
   { re: /\bgit\s+push\b[^\r\n]*codex\/mullet-training-reference\b/i, label: 'forbidden push of codex/mullet-training-reference (contains reference images)' },
   { re: /\bgit\s+stash\s+pop\b(?!\s+stash@\{)/i, label: 'forbidden bare git stash pop (shared across 12 worktrees)' },
-  { re: /\bgit\s+(add|stage|commit)\b[^\r\n]*(work\/(refs|fade-pack|atlas3|tripo-inputs|scorer\/private-held-out)|_ref_sheet\.png|\.glb\b|(^|[\s"'/])CLAUDE\.md\b)/i, label: 'staging/committing private or binary asset (work/refs, fade-pack, atlas3, tripo-inputs, .glb, CLAUDE.md)' },
 ];
+
+/** Strip -m/--message "..."/'...' commit message bodies before checking staged/committed file paths. */
+function stripCommitMessages(cmd) {
+  return cmd.replace(/\s(-m|--message)(?:=|\s+)("([^"\\]|\\.)*"|'[^']*'|\S+)/gi, '');
+}
 
 if (mode === 'file') {
   const p = norm(args.Path ?? args.path ?? '');
@@ -54,6 +60,10 @@ if (mode === 'cmd') {
     if (rule.re.test(cmd)) {
       reply('deny', `Blocked command (${rule.label}).`);
     }
+  }
+  const cmdNoMsg = stripCommitMessages(cmd);
+  if (/\bgit\s+(add|stage|commit)\b/i.test(cmdNoMsg) && PRIVATE_ASSET_RE.test(cmdNoMsg)) {
+    reply('deny', 'Blocked command (staging/committing private or binary asset: work/refs, fade-pack, atlas3, tripo-inputs, .glb, CLAUDE.md).');
   }
   reply('allow');
 }

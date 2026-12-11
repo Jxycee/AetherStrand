@@ -19,7 +19,8 @@
   "curvatureWeight": 0.05
  },
  "lockGuides": {
-  "blendSameLayer": true
+  "blendSameLayer": true,
+  "samplesPerSpan": 3
  },
  "modifierPatch": [
   {
@@ -17560,7 +17561,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "fringe_0",
@@ -17779,7 +17780,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_1",
@@ -17998,7 +17999,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "side_0",
@@ -18217,7 +18218,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "fringe_1",
@@ -18436,7 +18437,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_2",
@@ -18655,7 +18656,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_3",
@@ -18671,199 +18672,199 @@
      0.03364
     ],
     [
-     -0.03662,
-     0.75364,
-     0.02786
+     -0.03705,
+     0.75321,
+     0.0283
     ],
     [
-     -0.03106,
-     0.75918,
-     0.02204
+     -0.03192,
+     0.75833,
+     0.02293
     ],
     [
-     -0.02543,
-     0.76457,
-     0.01614
+     -0.02673,
+     0.76333,
+     0.0175
     ],
     [
-     -0.01971,
-     0.76972,
-     0.01012
+     -0.02148,
+     0.76814,
+     0.01197
     ],
     [
-     -0.01388,
-     0.77456,
-     0.00394
+     -0.01613,
+     0.7727,
+     0.00632
     ],
     [
-     -0.00792,
-     0.77899,
-     -0.0024
+     -0.01067,
+     0.77695,
+     0.00053
     ],
     [
-     -0.00183,
-     0.78293,
-     -0.00895
+     -0.00511,
+     0.78081,
+     -0.00542
     ],
     [
-     0.00438,
-     0.7863,
-     -0.01569
+     0.00056,
+     0.78423,
+     -0.01154
     ],
     [
-     0.01069,
-     0.78903,
-     -0.02264
+     0.00633,
+     0.78714,
+     -0.01783
     ],
     [
-     0.01706,
-     0.79106,
-     -0.02976
+     0.01217,
+     0.7895,
+     -0.02429
     ],
     [
-     0.02345,
-     0.79238,
-     -0.03703
+     0.01805,
+     0.79127,
+     -0.03089
     ],
     [
-     0.02981,
+     0.02395,
+     0.79242,
+     -0.03761
+    ],
+    [
+     0.02983,
      0.79296,
-     -0.04442
+     -0.04444
     ],
     [
-     0.03611,
-     0.79283,
-     -0.05189
+     0.03564,
+     0.79284,
+     -0.05133
     ],
     [
-     0.0423,
-     0.79202,
-     -0.05941
+     0.04136,
+     0.79214,
+     -0.05827
     ],
     [
-     0.04836,
-     0.79058,
-     -0.06694
+     0.04697,
+     0.79091,
+     -0.06522
     ],
     [
-     0.05427,
-     0.78859,
-     -0.07447
+     0.05246,
+     0.7892,
+     -0.07217
     ],
     [
-     0.06003,
-     0.78611,
-     -0.08196
+     0.05783,
+     0.78706,
+     -0.07909
     ],
     [
-     0.06563,
-     0.78321,
-     -0.08943
+     0.06306,
+     0.78455,
+     -0.086
     ],
     [
-     0.07109,
-     0.77994,
-     -0.09684
+     0.06816,
+     0.7817,
+     -0.09286
     ],
     [
-     0.07641,
-     0.77636,
-     -0.10422
+     0.07315,
+     0.77856,
+     -0.09969
     ],
     [
-     0.08161,
-     0.7725,
-     -0.11154
+     0.07802,
+     0.77517,
+     -0.10648
     ],
     [
-     0.08669,
-     0.76842,
-     -0.11882
+     0.08279,
+     0.77155,
+     -0.11324
     ],
     [
-     0.09168,
-     0.76416,
-     -0.12606
+     0.08747,
+     0.76776,
+     -0.11995
     ],
     [
-     0.09659,
-     0.75974,
-     -0.13327
+     0.09207,
+     0.76381,
+     -0.12663
     ],
     [
-     0.10145,
-     0.7552,
-     -0.14044
+     0.0966,
+     0.75973,
+     -0.13328
     ],
     [
-     0.10625,
-     0.75057,
-     -0.14758
+     0.10108,
+     0.75554,
+     -0.13989
     ],
     [
-     0.11103,
-     0.74589,
-     -0.1547
+     0.10552,
+     0.75128,
+     -0.14649
     ],
     [
-     0.1158,
-     0.74118,
-     -0.16182
+     0.10994,
+     0.74697,
+     -0.15307
     ],
     [
-     0.12057,
-     0.73645,
-     -0.16892
+     0.11434,
+     0.74263,
+     -0.15964
     ],
     [
-     0.12534,
-     0.73173,
-     -0.17602
+     0.11874,
+     0.73827,
+     -0.16619
     ],
     [
-     0.13014,
-     0.72702,
-     -0.18312
+     0.12314,
+     0.73391,
+     -0.17275
     ],
     [
-     0.13495,
-     0.72235,
-     -0.19022
+     0.12756,
+     0.72955,
+     -0.1793
     ],
     [
-     0.1398,
-     0.71771,
-     -0.19733
+     0.13199,
+     0.72522,
+     -0.18586
     ],
     [
-     0.14467,
-     0.7131,
-     -0.20445
+     0.13645,
+     0.72092,
+     -0.19241
     ],
     [
-     0.14956,
-     0.70854,
-     -0.21157
+     0.14092,
+     0.71664,
+     -0.19898
+    ],
+    [
+     0.14542,
+     0.7124,
+     -0.20554
+    ],
+    [
+     0.14994,
+     0.70819,
+     -0.21212
     ],
     [
      0.15449,
      0.70402,
      -0.2187
-    ],
-    [
-     0.15943,
-     0.69952,
-     -0.22583
-    ],
-    [
-     0.16438,
-     0.69504,
-     -0.23297
-    ],
-    [
-     0.16935,
-     0.69058,
-     -0.24011
     ]
    ],
    "width": [
@@ -18874,7 +18875,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "back_0",
@@ -19093,7 +19094,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_4",
@@ -19312,7 +19313,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_5",
@@ -19531,7 +19532,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "fringe_2",
@@ -19750,7 +19751,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_6",
@@ -19969,7 +19970,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_7",
@@ -20188,7 +20189,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_8",
@@ -20407,7 +20408,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_9",
@@ -20626,7 +20627,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "fringe_3",
@@ -20845,7 +20846,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_10",
@@ -21064,7 +21065,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "side_1",
@@ -21283,7 +21284,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_11",
@@ -21502,7 +21503,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_12",
@@ -21721,7 +21722,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_13",
@@ -21940,7 +21941,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "fringe_4",
@@ -22159,7 +22160,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "side_2",
@@ -22378,7 +22379,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "side_3",
@@ -22597,7 +22598,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_14",
@@ -22816,7 +22817,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_15",
@@ -23035,7 +23036,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "fringe_5",
@@ -23254,7 +23255,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "side_4",
@@ -23473,7 +23474,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_16",
@@ -23692,7 +23693,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_17",
@@ -23911,7 +23912,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_18",
@@ -24130,7 +24131,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "side_5",
@@ -24349,7 +24350,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "fringe_6",
@@ -24568,7 +24569,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_19",
@@ -24787,7 +24788,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "back_1",
@@ -25006,7 +25007,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_20",
@@ -25225,7 +25226,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "fringe_7",
@@ -25444,7 +25445,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_21",
@@ -25663,7 +25664,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_22",
@@ -25882,7 +25883,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_23",
@@ -26101,7 +26102,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_24",
@@ -26320,7 +26321,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_25",
@@ -26539,7 +26540,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_26",
@@ -26758,7 +26759,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "side_6",
@@ -26977,7 +26978,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "side_7",
@@ -27196,7 +27197,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_27",
@@ -27415,7 +27416,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_28",
@@ -27634,7 +27635,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_29",
@@ -27853,7 +27854,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_30",
@@ -28072,7 +28073,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_31",
@@ -28291,7 +28292,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_32",
@@ -28510,7 +28511,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "back_2",
@@ -28729,7 +28730,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_33",
@@ -28948,7 +28949,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_34",
@@ -29167,7 +29168,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "fringe_8",
@@ -29386,7 +29387,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "fringe_9",
@@ -29605,7 +29606,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_35",
@@ -29824,7 +29825,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "side_8",
@@ -30043,7 +30044,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "side_9",
@@ -30262,7 +30263,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "fringe_10",
@@ -30481,7 +30482,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_36",
@@ -30700,7 +30701,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "side_10",
@@ -30919,7 +30920,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_37",
@@ -31138,7 +31139,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "side_11",
@@ -31357,7 +31358,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "back_3",
@@ -31576,7 +31577,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "fringe_11",
@@ -31795,7 +31796,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_38",
@@ -32014,7 +32015,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_39",
@@ -32233,7 +32234,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_40",
@@ -32452,7 +32453,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_41",
@@ -32671,7 +32672,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "top_42",
@@ -32687,199 +32688,199 @@
      -0.10705
     ],
     [
-     0.08789,
-     0.73317,
-     -0.11137
+     0.08819,
+     0.733,
+     -0.11049
     ],
     [
-     0.08643,
-     0.73394,
-     -0.1157
+     0.08703,
+     0.73362,
+     -0.11393
     ],
     [
-     0.08496,
-     0.7347,
-     -0.12003
+     0.08587,
+     0.73423,
+     -0.11737
     ],
     [
-     0.08347,
-     0.73544,
-     -0.12435
+     0.0847,
+     0.73483,
+     -0.12081
     ],
     [
-     0.08196,
-     0.73615,
-     -0.12868
+     0.08351,
+     0.73542,
+     -0.12424
     ],
     [
-     0.08042,
-     0.73682,
-     -0.13299
+     0.08231,
+     0.73598,
+     -0.12768
     ],
     [
-     0.07884,
-     0.73746,
-     -0.1373
+     0.08109,
+     0.73653,
+     -0.13111
     ],
     [
-     0.07722,
-     0.73806,
-     -0.1416
+     0.07985,
+     0.73705,
+     -0.13454
     ],
     [
-     0.07556,
-     0.73862,
-     -0.14589
+     0.07859,
+     0.73756,
+     -0.13796
     ],
     [
-     0.07384,
-     0.73912,
-     -0.15016
+     0.07731,
+     0.73803,
+     -0.14138
     ],
     [
-     0.07207,
-     0.73959,
-     -0.15442
+     0.07599,
+     0.73847,
+     -0.14479
     ],
     [
-     0.07024,
-     0.74001,
-     -0.15865
+     0.07463,
+     0.73889,
+     -0.14819
     ],
     [
-     0.06835,
-     0.7404,
-     -0.16286
+     0.07325,
+     0.73928,
+     -0.15158
     ],
     [
-     0.06639,
-     0.74074,
-     -0.16705
+     0.07184,
+     0.73964,
+     -0.15496
     ],
     [
-     0.06437,
-     0.74106,
-     -0.1712
+     0.07038,
+     0.73998,
+     -0.15832
     ],
     [
-     0.06227,
-     0.74135,
-     -0.17532
+     0.06888,
+     0.74029,
+     -0.16167
     ],
     [
-     0.06011,
-     0.74162,
-     -0.17941
+     0.06734,
+     0.74057,
+     -0.16501
     ],
     [
-     0.05789,
-     0.74187,
-     -0.18347
+     0.06577,
+     0.74084,
+     -0.16832
     ],
     [
-     0.05559,
-     0.7421,
-     -0.18749
+     0.06415,
+     0.74109,
+     -0.17162
     ],
     [
-     0.05324,
-     0.74233,
-     -0.19147
+     0.06249,
+     0.74132,
+     -0.1749
     ],
     [
-     0.05082,
-     0.74255,
-     -0.19541
+     0.06078,
+     0.74153,
+     -0.17816
     ],
     [
-     0.04834,
-     0.74275,
-     -0.19932
+     0.05903,
+     0.74174,
+     -0.18139
     ],
     [
-     0.04581,
-     0.74295,
-     -0.2032
+     0.05724,
+     0.74193,
+     -0.1846
     ],
     [
-     0.04322,
-     0.74313,
-     -0.20704
+     0.05541,
+     0.74212,
+     -0.18779
     ],
     [
-     0.04059,
-     0.7433,
-     -0.21084
+     0.05354,
+     0.7423,
+     -0.19096
     ],
     [
-     0.03791,
-     0.74344,
-     -0.21462
+     0.05162,
+     0.74248,
+     -0.1941
     ],
     [
-     0.03518,
+     0.04968,
+     0.74264,
+     -0.19722
+    ],
+    [
+     0.04769,
+     0.7428,
+     -0.20032
+    ],
+    [
+     0.04567,
+     0.74296,
+     -0.20339
+    ],
+    [
+     0.04362,
+     0.7431,
+     -0.20645
+    ],
+    [
+     0.04153,
+     0.74324,
+     -0.20948
+    ],
+    [
+     0.03942,
+     0.74336,
+     -0.21249
+    ],
+    [
+     0.03728,
+     0.74346,
+     -0.21548
+    ],
+    [
+     0.03511,
      0.74355,
-     -0.21837
+     -0.21846
     ],
     [
-     0.03242,
-     0.74363,
-     -0.22208
+     0.03292,
+     0.74361,
+     -0.22142
     ],
     [
-     0.02962,
+     0.0307,
+     0.74365,
+     -0.22436
+    ],
+    [
+     0.02846,
      0.74367,
-     -0.22578
+     -0.22728
     ],
     [
-     0.02679,
-     0.74367,
-     -0.22944
+     0.02621,
+     0.74366,
+     -0.23019
     ],
     [
      0.02394,
      0.74362,
      -0.23309
-    ],
-    [
-     0.02105,
-     0.74353,
-     -0.23672
-    ],
-    [
-     0.01815,
-     0.74339,
-     -0.24032
-    ],
-    [
-     0.01523,
-     0.74321,
-     -0.24391
-    ],
-    [
-     0.01229,
-     0.74299,
-     -0.24749
-    ],
-    [
-     0.00934,
-     0.74274,
-     -0.25105
-    ],
-    [
-     0.00638,
-     0.74245,
-     -0.25461
-    ],
-    [
-     0.00342,
-     0.74215,
-     -0.25815
-    ],
-    [
-     0.00045,
-     0.74184,
-     -0.2617
     ]
    ],
    "width": [
@@ -32890,7 +32891,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "under_0",
@@ -33109,7 +33110,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_1",
@@ -33328,7 +33329,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_2",
@@ -33547,7 +33548,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_3",
@@ -33766,7 +33767,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_4",
@@ -33985,7 +33986,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_5",
@@ -34204,7 +34205,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_6",
@@ -34423,7 +34424,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_7",
@@ -34642,7 +34643,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_8",
@@ -34861,7 +34862,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_9",
@@ -35080,7 +35081,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_10",
@@ -35299,7 +35300,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_11",
@@ -35518,7 +35519,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_12",
@@ -35737,7 +35738,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_13",
@@ -35956,7 +35957,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_14",
@@ -36175,7 +36176,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_15",
@@ -36394,7 +36395,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_16",
@@ -36613,7 +36614,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_17",
@@ -36832,7 +36833,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_18",
@@ -37051,7 +37052,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_19",
@@ -37270,7 +37271,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_20",
@@ -37489,7 +37490,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_21",
@@ -37708,7 +37709,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_22",
@@ -37927,7 +37928,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_23",
@@ -38146,7 +38147,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_24",
@@ -38365,7 +38366,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_25",
@@ -38584,7 +38585,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_26",
@@ -38803,7 +38804,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_27",
@@ -39022,7 +39023,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_28",
@@ -39241,7 +39242,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_29",
@@ -39460,7 +39461,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_30",
@@ -39679,7 +39680,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_31",
@@ -39898,7 +39899,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_32",
@@ -40117,7 +40118,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_33",
@@ -40336,7 +40337,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_34",
@@ -40555,7 +40556,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_35",
@@ -40774,7 +40775,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_36",
@@ -40993,7 +40994,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_37",
@@ -41212,7 +41213,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_38",
@@ -41431,7 +41432,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_39",
@@ -41650,7 +41651,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_40",
@@ -41869,7 +41870,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "under_41",
@@ -42088,7 +42089,7 @@
    "taperStart": 0.45,
    "thickness": 0.25,
    "layer": 0,
-   "strands": 2
+   "strands": 0.0
   },
   {
    "id": "hairline_0",
@@ -42307,7 +42308,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_1",
@@ -42526,7 +42527,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_2",
@@ -42745,7 +42746,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_3",
@@ -42964,7 +42965,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_4",
@@ -43183,7 +43184,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_5",
@@ -43402,7 +43403,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_6",
@@ -43621,7 +43622,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_7",
@@ -43840,7 +43841,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_8",
@@ -44059,7 +44060,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_9",
@@ -44278,7 +44279,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_10",
@@ -44497,7 +44498,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_11",
@@ -44716,7 +44717,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_12",
@@ -44935,7 +44936,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_13",
@@ -45154,7 +45155,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_14",
@@ -45373,7 +45374,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_15",
@@ -45592,7 +45593,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_16",
@@ -45811,7 +45812,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_17",
@@ -46030,7 +46031,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_18",
@@ -46249,7 +46250,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_19",
@@ -46468,7 +46469,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_20",
@@ -46687,7 +46688,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_21",
@@ -46906,7 +46907,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_22",
@@ -47125,7 +47126,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_23",
@@ -47344,7 +47345,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_24",
@@ -47563,7 +47564,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_25",
@@ -47782,7 +47783,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_26",
@@ -48001,7 +48002,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_27",
@@ -48220,7 +48221,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_28",
@@ -48439,7 +48440,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_29",
@@ -48658,7 +48659,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_30",
@@ -48877,7 +48878,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_31",
@@ -49096,7 +49097,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_32",
@@ -49315,7 +49316,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   },
   {
    "id": "hairline_33",
@@ -49534,7 +49535,7 @@
    "taperStart": 0.38,
    "thickness": 0.25,
    "layer": 1,
-   "strands": 2
+   "strands": 1.0
   }
  ]
 }
