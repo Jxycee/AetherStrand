@@ -397,12 +397,15 @@ def build(mesh_file, head, fields, *, mode="auto", guides=110, width=0.062, fade
 
 
 def to_layout(locks, template, *, base, out, preset_id, name, width, strands, under_strands=None, samples_per_span=None,
-              tuck=False, lay_sides=True, fade_cut=False):
+              tuck=False, lay_sides=True, fade_cut=False, skin_fade=False):
     """The template layout's defaults, modifiers and fade patches with its hand-authored locks swapped for traced ones."""
     keep = ("defaults", "lockGuides", "modifierPatch", "lockStage", "scalpFieldsPatch", "appearancePatch")
     layout = {"basePreset": base, "out": out, "presetId": preset_id, "displayName": name,
               "description": "Lock guides traced from a hair mesh by tools/mesh-to-guides over the mq20 low fade."}
     layout |= {k: template[k] for k in keep if k in template}
+    if skin_fade and "scalpFieldsPatch" in layout:
+        layout["scalpFieldsPatch"], layout["appearancePatch"] = polish.skin_fade_fields(
+            layout["scalpFieldsPatch"], layout.get("appearancePatch"))
     if samples_per_span is not None:
         layout["lockGuides"] = {**layout.get("lockGuides", {}), "samplesPerSpan": int(samples_per_span)}
     count, rows = {}, []
@@ -427,9 +430,13 @@ def to_layout(locks, template, *, base, out, preset_id, name, width, strands, un
     # The template's automatic hairline row ignores the traced style and shows as a comb of stubs under it.
     layout["guideGenerationPatch"] = ({"sdfMargin": 0.006} if over_ears else {}) | {"hairlineRow": {"enabled": False}}
     if fade_cut:
-        # Trim the template's fade-cap cards tightly to the traced fade boundary (0.080..0.085) so they soften the cut
-        # edge without spawning floating stubs down in the shaved lower fade.
-        layout["ribbonStylePatch"] = {"fadeCardKeepStart": 0.080, "fadeCardKeepFull": 0.085} if tuck else {"fadeCardKeepStart": 0.085, "fadeCardKeepFull": 0.0851}
+        # Trim the template's fade-cap cards tightly to the traced fade boundary so they never spawn floating stubs
+        # down in the shaved lower fade; --skin-fade hard-cuts at lengthLayerThreshold (0.085) since the gradual
+        # length ramp approaches 0.080 right below v_top.
+        if skin_fade:
+            layout["ribbonStylePatch"] = {"fadeCardKeepStart": 0.085, "fadeCardKeepFull": 0.085}
+        else:
+            layout["ribbonStylePatch"] = {"fadeCardKeepStart": 0.080, "fadeCardKeepFull": 0.085} if tuck else {"fadeCardKeepStart": 0.085, "fadeCardKeepFull": 0.0851}
     if tuck:
         layout["seatTracedLocks"] = True
     layout["tracedLocks"] = rows
@@ -464,6 +471,7 @@ def main():
     ap.add_argument("--under-strands", type=float, default=None, help="override child strands on inner fill ('under') locks (default: same as --strands)")
     ap.add_argument("--samples-per-span", type=int, default=None, help="opt-in lockGuides.samplesPerSpan override (default: template value)")
     ap.add_argument("--fade-cut", action="store_true", help="barber cut: end side and back locks at the template's fade line")
+    ap.add_argument("--skin-fade", action="store_true", help="opt-in: taper the fade scalp field smoothly down to a skin-tight fade")
     ap.add_argument("--report")
     args = ap.parse_args()
     head = head_align.load_head(args.head)
@@ -481,7 +489,8 @@ def main():
                                    sdf_margin=sdf_margin, layer_thickness=layer_thickness)
     layout = to_layout(locks, template, base=base, out=f"{args.preset_id}.json", preset_id=args.preset_id, name=args.name,
                        width=args.width, strands=args.strands, under_strands=args.under_strands,
-                       samples_per_span=args.samples_per_span, tuck=args.tuck, lay_sides=args.lay_sides, fade_cut=args.fade_cut)
+                       samples_per_span=args.samples_per_span, tuck=args.tuck, lay_sides=args.lay_sides,
+                       fade_cut=args.fade_cut, skin_fade=args.skin_fade)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(layout, indent=1) + "\n", encoding="utf8", newline="\n")
     if args.report:

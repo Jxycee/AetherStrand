@@ -7,7 +7,7 @@ Needs Python with numpy and Pillow, and the repo's `node_modules`.
 node --import tsx tools/mesh-to-guides/headFit.ts unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutMessyQuiffMq20Wip.json work/mesh-to-guides/head.json
 python tools/mesh-to-guides/mesh_to_guides.py work/tripo-inputs/pack2/models/tobin_hair_01_messy_quiff.glb --head work/mesh-to-guides/head.json --fade-from tools/guide-authoring/layouts/undercut-messy-quiff-mq20.json --out tools/mesh-to-guides/out/TracedMessyQuiffP1.layout.json --preset-id TracedMessyQuiffP1 --name "Traced messy quiff P1" --guides 130 --fit 0.9 --fill-every 2 --smooth 30 --lay-sides --flip-hairline --hairline 18 --volume 1 1 .75 .9
 node --import tsx tools/guide-authoring/authorGuides.ts tools/mesh-to-guides/out/TracedMessyQuiffP1.layout.json
-# P2 (full sides) uses these flags in place of P1's, and P2 fade swaps "--lay-sides --gaps --feather" for "--fade-cut":
+# P2 (full sides) uses these flags in place of P1's, and P2 fade swaps "--lay-sides --gaps --feather" for "--fade-cut --skin-fade":
 #   --guides 150 --fit .9 --fill-every 2 --smooth 140 --flip-hairline --hairline 18 --volume 1 1 .75 .9 --tuck --coherent --prune --strands 1 --under-strands 0 --samples-per-span 3 --lay-sides --gaps --feather
 node --import tsx tools/mesh-to-guides/capture.ts <live viewer checkout> tools/mesh-to-guides/out/TracedMessyQuiffP1.json <tag> --close --gpu
 ```
@@ -32,6 +32,7 @@ All are chosen by eye from renders; none is computed.
 | `--flip-hairline` | front locks grow from the hairline (hair combed up off the forehead) |
 | `--hairline 18` | two rows along the front hairline that borrow the sweep of the front locks |
 | `--fade-cut` | barber cut: ends side and back locks at the template's fade line |
+| `--skin-fade` | reshapes the fade scalp field into a continuous skin-tight drop taper (hard-cuts fade-cap cards at 0.085) |
 | `--tuck` | roots lie along the scalp under the hair above, narrow, seated low (no dark square root ends) |
 | `--coherent` | smoother flow, so locks follow the mesh's sweep instead of crossing |
 | `--prune` | trims tips and drops locks that leave the flow around them; ends the quiff at the crest of its roll |
