@@ -277,7 +277,9 @@ def hairline_row(locks, head, count, rng, inset=(-0.008, 0.025), seat=0.012, mos
 
 def build(mesh_file, head, fields, *, mode="auto", guides=110, width=0.062, fade_cut=False, longest=0.40, shortest=0.09,
           overlap=0.07, overhang=0.045, fit=1.0, fill_every=0, smooth=0, lay_sides=False, flip_hairline=False, hairline=0, volume=(1, 1, 1, 1),
-          tuck=False, prune=False, gaps=False, feather=False, coherent=False, seed=3, log=print):
+          tuck=False, prune=False, gaps=False, feather=False, coherent=False, sdf_margin=None, layer_thickness=polish.LAYER_THICKNESS, seed=3, log=print):
+    if sdf_margin is None:
+        sdf_margin = 0.006 if (lay_sides and not fade_cut) else 0.010
     mesh = read_mesh(mesh_file)
     al, hair = register(mesh, head, mode)
     log("registered", json.dumps(al.report))
@@ -322,7 +324,8 @@ def build(mesh_file, head, fields, *, mode="auto", guides=110, width=0.062, fade
             dropped["short"] += 1
             continue
         if tuck:
-            rooted = polish.tucked_root(p, lead, head, scalp, polish.SEAT[0 if is_fill else polish.SHELL_LAYER])
+            seat = polish.seat_height(0 if is_fill else polish.SHELL_LAYER, sdf_margin, layer_thickness)
+            rooted = polish.tucked_root(p, lead, head, scalp, seat)
         else:
             rooted = root_path(p, head, scalp, sink=0.012)
         if rooted is None:
@@ -343,18 +346,19 @@ def build(mesh_file, head, fields, *, mode="auto", guides=110, width=0.062, fade
         fills = [l for l in locks if l["fill"]]
         locks = polish.unroll(polish.prune([l for l in locks if not l["fill"]], log=log) + fills, head, log=log)
     if hairline:
-        row = hairline_row(locks, head, hairline, np.random.default_rng(seed + 2), **({"seat": polish.SEAT[polish.SHELL_LAYER], "most": 2} if tuck else {}))
+        seat_l1 = polish.seat_height(polish.SHELL_LAYER, sdf_margin, layer_thickness)
+        row = hairline_row(locks, head, hairline, np.random.default_rng(seed + 2), **({"seat": seat_l1, "most": 2} if tuck else {}))
         if prune and row:
             # Judged against the traced locks around them, but only the row itself is trimmed.
             around = [l for l in locks if not l["fill"]]
             row = [l for l in polish.prune(around + row, log=log) if l["zone"] == "hairline"]
         locks += row
     if gaps:
-        locks += polish.fill_gaps(locks, head, scalp, width, np.random.default_rng(seed + 4), SKIN_GAP, log=log)
+        locks += polish.fill_gaps(locks, head, scalp, width, np.random.default_rng(seed + 4), SKIN_GAP, sdf_margin=sdf_margin, log=log)
         if not fade_cut:
             # Traced locks rooted right on top of the ear ride up over it in a roll.
             locks = [l for l in locks if not (0.19 < abs(l["root"]["u"] - 0.5) < 0.30 and l["root"]["v"] < 0.32)]
-            locks += polish.temple_rows(head, np.random.default_rng(seed + 6), lambda u, v: scalp_point(u, v, head))
+            locks += polish.temple_rows(head, np.random.default_rng(seed + 6), lambda u, v: scalp_point(u, v, head), sdf_margin=sdf_margin)
     if feather:
         locks = polish.feather_nape(locks, head, np.random.default_rng(seed + 5))
     log(f"{len(traces)} traces, {len(chosen)} cover {share:.2f} of the shell, {len(locks)} locks, dropped {dropped}")
@@ -391,6 +395,8 @@ def to_layout(locks, template, *, base, out, preset_id, name, width, strands, tu
     if fade_cut:
         # The template's own fade-cap cards, made for its hair, float as stubs below this cut: the painted fade covers it.
         layout["ribbonStylePatch"] = {"fadeCardKeepStart": 0.085, "fadeCardKeepFull": 0.0851}
+    if tuck:
+        layout["seatTracedLocks"] = True
     layout["tracedLocks"] = rows
     return layout
 
@@ -426,10 +432,16 @@ def main():
     head = head_align.load_head(args.head)
     template_file, out = Path(args.fade_from), Path(args.out)
     template = json.loads(template_file.read_text(encoding="utf8"))
-    base = Path(os.path.relpath((template_file.parent / template["basePreset"]).resolve(), out.resolve().parent)).as_posix()
+    base_file = (template_file.parent / template["basePreset"]).resolve()
+    base = Path(os.path.relpath(base_file, out.resolve().parent)).as_posix()
+    base_preset = json.loads(base_file.read_text(encoding="utf8"))
+    over_ears = args.lay_sides and not args.fade_cut
+    sdf_margin = 0.006 if over_ears else float(base_preset["guideGeneration"]["sdfMargin"])
+    layer_thickness = float(base_preset["lockGuides"]["layerThickness"])
     _, _, _, locks, report = build(args.mesh, head, template["scalpFieldsPatch"], mode=args.mode, guides=args.guides,
                                    width=args.width, fade_cut=args.fade_cut, fit=args.fit, fill_every=args.fill_every, smooth=args.smooth, lay_sides=args.lay_sides, flip_hairline=args.flip_hairline, hairline=args.hairline, volume=tuple(args.volume),
-                                   tuck=args.tuck, coherent=args.coherent, prune=args.prune, gaps=args.gaps, feather=args.feather)
+                                   tuck=args.tuck, coherent=args.coherent, prune=args.prune, gaps=args.gaps, feather=args.feather,
+                                   sdf_margin=sdf_margin, layer_thickness=layer_thickness)
     layout = to_layout(locks, template, base=base, out=f"{args.preset_id}.json", preset_id=args.preset_id, name=args.name,
                        width=args.width, strands=args.strands, tuck=args.tuck, lay_sides=args.lay_sides, fade_cut=args.fade_cut)
     out.parent.mkdir(parents=True, exist_ok=True)

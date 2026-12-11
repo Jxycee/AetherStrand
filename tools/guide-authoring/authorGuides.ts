@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {evalScalpSurface,worldToScalpUv,type ScalpSurfaceConfig} from '../../src/v2/scalpFields';
+import {evalHeadSdfDistance,projectOutsideRealHead,type HeadSdfConfig} from '../../src/v2/headSdf';
 import {realHeadDistance} from '../../src/v2/realHead';
 import type {LockGuide} from '../../src/v2/lockGuides';
 import type {Vec3} from '../../src/v2/meshSchema';
@@ -98,6 +99,10 @@ export interface LayoutSpec{
   /** Opt-in ribbonStyle fields merged over the base preset's (e.g. fadeCardKeepStart/Full, which thin its fade-cap
    *  cards where the scalp paint carries the fade). Omitted leaves them as they are. */
   ribbonStylePatch?:Record<string,unknown>;
+  /** Opt-in: seat each traced lock's root point onto the compiler's exact root anchor (evalScalpSurface + rootOffset,
+   *  projected outside realHead by sdfMargin + layer * layerThickness) and smoothly ease back onto the authored path
+   *  over the root run-in, eliminating whole-lock shift in createLockGuides. Omitted or false leaves paths untouched. */
+  seatTracedLocks?:boolean;
 }
 /** Merge a patch over an object of the base preset, refusing fields the base does not have (a typo would do nothing). */
 function patchKnown(name:string,base:any,patch:Record<string,any>):any{
@@ -266,16 +271,50 @@ export function resample(pts:Vec3[],n:number,curvatureWeight=0):Vec3[]{
   return out;
 }
 
+/** Seat a traced lock onto the compiler's exact root anchor and ease the offset smoothly back to the authored path
+ *  over the root run-in, so createLockGuides applies zero whole-lock shift without floating the body or tip. */
+function seatPathToAnchor(path:Vec3[],root:{u:number;v:number},layer:number,surface:ScalpSurfaceConfig,head:HeadSdfConfig,
+  sdfMargin:number,rootOffset:number,layerThickness:number):Vec3[]{
+  const sp=evalScalpSurface(root.u,root.v,surface);
+  const margin=sdfMargin+layer*layerThickness;
+  const anchor=projectOutsideRealHead(add(sp.position,mul(sp.normal,rootOffset)),head,margin);
+  const shift=sub(anchor,path[0]),shiftLen=len(shift);
+  if(shiftLen<1e-7)return path;
+  const arc=[0];for(let i=1;i<path.length;i++)arc.push(arc[i-1]+len(sub(path[i],path[i-1])));
+  const total=arc[arc.length-1];
+  if(total<1e-7)return path;
+  const blendLen=Math.min(0.45*total,Math.max(0.05,4*shiftLen));
+  return path.map((p,i)=>{
+    if(i===0)return anchor;
+    const t=Math.min(1,arc[i]/blendLen);
+    if(t>=1)return p;
+    const w=1-t*t*(3-2*t);
+    const q=add(p,mul(shift,w));
+    return evalHeadSdfDistance(q,head)<sdfMargin?projectOutsideRealHead(q,head,sdfMargin):q;
+  });
+}
+
 export function authorPreset(spec:LayoutSpec,base:any){
   const surface:ScalpSurfaceConfig=base.scalpSurface,head=base.realHead;
   if(!head)throw Error('Base preset has no realHead: heights are measured above the real head');
   const d=spec.defaults,steps=d.steps??24,controls=d.controls??6;
+  const out=JSON.parse(JSON.stringify(base));
+  out.presetId=spec.presetId;out.displayName=spec.displayName;
+  if(spec.description)out.description=spec.description;
+  out.useLockGuides=true;
+  if(spec.scalpFieldsPatch)out.scalpFields=patchScalpFields(out.scalpFields,spec.scalpFieldsPatch);
+  if(spec.appearancePatch)out.appearance={...out.appearance,...spec.appearancePatch};
+  if(spec.headSdfPatch)out.headSdf=patchKnown('headSdfPatch',out.headSdf,spec.headSdfPatch);
+  if(spec.guideGenerationPatch)out.guideGeneration=patchKnown('guideGenerationPatch',out.guideGeneration,spec.guideGenerationPatch);
+  if(spec.ribbonStylePatch)out.ribbonStyle=patchKnown('ribbonStylePatch',out.ribbonStyle,spec.ribbonStylePatch);
+  const lockGuidesMeta={...base.lockGuides,...spec.lockGuides};
+  const anchorHead:HeadSdfConfig={...out.headSdf,realHead:out.realHead};
   const locks=expandLayout(spec);
   const ids=new Set<string>();
+  const r=(x:number)=>Math.round(x*1e6)/1e6;
   const toGuide=(l:LockSpec|TracedLockSpec,path:Vec3[]):LockGuide=>{
     if(ids.has(l.id))throw Error(`Duplicate lock id ${l.id}`);ids.add(l.id);
     const pts=resample(path,controls,d.curvatureWeight??0);
-    const r=(x:number)=>Math.round(x*1e6)/1e6;
     return {id:l.id,...(l.zone?{zone:l.zone}:{}),root:{u:r(((l.root.u%1)+1)%1),v:r(l.root.v)},
       points:pts.map(p=>({x:r(p.x),y:r(p.y),z:r(p.z)})),layer:l.layer??d.layer,
       width:l.width??d.width,...(l.taperStart!==undefined?{taperStart:l.taperStart}:{}),thickness:l.thickness??d.thickness,
@@ -285,13 +324,15 @@ export function authorPreset(spec:LayoutSpec,base:any){
   for(const l of spec.tracedLocks??[]){
     if(!Array.isArray(l.points)||l.points.length<2||!l.points.every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)))
       throw Error(`${l.id}: a traced lock needs at least two finite [x, y, z] points`);
-    guides.push(toGuide(l,l.points.map(v3)));
+    let path=l.points.map(v3);
+    if(spec.seatTracedLocks===true){
+      const root={u:r(((l.root.u%1)+1)%1),v:r(l.root.v)};
+      path=seatPathToAnchor(path,root,l.layer??d.layer,surface,anchorHead,
+        out.guideGeneration.sdfMargin,out.guideGeneration.rootOffset,lockGuidesMeta.layerThickness);
+    }
+    guides.push(toGuide(l,path));
   }
-  const out=JSON.parse(JSON.stringify(base));
-  out.presetId=spec.presetId;out.displayName=spec.displayName;
-  if(spec.description)out.description=spec.description;
-  out.useLockGuides=true;
-  out.lockGuides={...base.lockGuides,...spec.lockGuides,guides};
+  out.lockGuides={...lockGuidesMeta,guides};
   for(const patch of spec.modifierPatch??[]){
     const hits=(out.modifiers??[]).filter((m:any)=>m.type===patch.type);
     if(!hits.length)throw Error(`modifierPatch: base preset has no ${patch.type} modifier`);
@@ -302,11 +343,6 @@ export function authorPreset(spec:LayoutSpec,base:any){
   const counts=[...new Set(guides.map(g=>g.points.length))];
   const indexClump=(out.modifiers??[]).some((m:any)=>m.type==='clump'&&m.enabled!==false&&m.arcPairing!==true);
   if(counts.length>1&&indexClump)throw Error(`Mixed control counts (${counts.join(', ')}) across locks need arcPairing:true on every enabled clump modifier (AET-64); add it with modifierPatch`);
-  if(spec.scalpFieldsPatch)out.scalpFields=patchScalpFields(out.scalpFields,spec.scalpFieldsPatch);
-  if(spec.appearancePatch)out.appearance={...out.appearance,...spec.appearancePatch};
-  if(spec.headSdfPatch)out.headSdf=patchKnown('headSdfPatch',out.headSdf,spec.headSdfPatch);
-  if(spec.guideGenerationPatch)out.guideGeneration=patchKnown('guideGenerationPatch',out.guideGeneration,spec.guideGenerationPatch);
-  if(spec.ribbonStylePatch)out.ribbonStyle=patchKnown('ribbonStylePatch',out.ribbonStyle,spec.ribbonStylePatch);
   for(const [k,v] of Object.entries(spec.lockStage??{})){
     out.lockStage??={};
     const cur=out.lockStage[k];

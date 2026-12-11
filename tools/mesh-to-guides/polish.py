@@ -14,7 +14,11 @@ ROOT_WIDTH = 0.2      # of the lock: a narrow wedge, so a root that does show is
 TAPER_START = 0.45    # full width early: with a narrow root, a late knot would leave scalp between locks
 SHELL_LAYER = 1       # the compiler seats a root sdfMargin + layer * layerThickness off the skin and shifts the WHOLE lock
 LAYER_THICKNESS = 0.004  # by the difference, so tall layers float every root: the traced heights already stack the locks
-SEAT = {0: 0.006, 1: 0.006 + LAYER_THICKNESS}  # sdfMargin + layer * layerThickness
+SEAT = {0: 0.006, 1: 0.006 + LAYER_THICKNESS}  # default over-ear seat (sdfMargin=0.006)
+
+
+def seat_height(layer, sdf_margin=0.006, layer_thickness=LAYER_THICKNESS):
+    return sdf_margin + layer * layer_thickness
 
 
 def arc(p):
@@ -179,8 +183,9 @@ def lock_at(source, skin, normal, seat, start=0, length=None):
     return resample(p + (skin + seat * normal - p[0]) * (1 - 0.6 * ease(x)), 40)
 
 
-def fill_gaps(locks, head, scalp, width, rng, skin_gap, spacing=0.05, log=print):
+def fill_gaps(locks, head, scalp, width, rng, skin_gap, spacing=0.05, sdf_margin=0.006, log=print):
     """Locks for scalp that no lock lies over, each borrowing the sweep of the nearest lock."""
+    seat0 = seat_height(0, sdf_margin)
     pts = np.concatenate([l["points"] for l in locks])
     half = np.concatenate([0.5 * width * np.interp(np.linspace(0, 1, len(l["points"])), [0, .25, .6, 1], [ROOT_WIDTH, .7, 1, .1]) for l in locks])
     owner = np.concatenate([np.full(len(l["points"]), i) for i, l in enumerate(locks)])
@@ -213,9 +218,9 @@ def fill_gaps(locks, head, scalp, width, rng, skin_gap, spacing=0.05, log=print)
         if not (vv > 0.02 and bool(scalp.grows(uu, vv))):
             n = np.array([i])
             uu, vv = head_align.scalp_uv(x, head.scalp)
-        q = lock_at(src["points"], head.samples[n[0]], head.normals[n[0]], SEAT[0], start=min(j, 24))
+        q = lock_at(src["points"], head.samples[n[0]], head.normals[n[0]], seat0, start=min(j, 24))
         q = head_size.set_height(q, head, lambda h: np.maximum(0.7 * h, skin_gap))
-        q[0] = head.samples[n[0]] + SEAT[0] * head.normals[n[0]]
+        q[0] = head.samples[n[0]] + seat0 * head.normals[n[0]]
         qu, qv = head_align.scalp_uv(q, head.scalp)
         over_ear = np.flatnonzero((np.abs(qu - 0.5) > 0.13) & (np.abs(qu - 0.5) < 0.33) & (qv < 0.27))
         if len(over_ear):
@@ -241,9 +246,10 @@ def skin_at_uv(u, v, head, point_at):
     return point_at(a, b)
 
 
-def temple_rows(head, rng, point_at, per_side=9):
+def temple_rows(head, rng, point_at, per_side=9, sdf_margin=0.006):
     """Sideburn and over-ear hair: short locks combed down, and back toward the ear, flat on the skin. Meshes are vague
     there and the importer's head fit hides it, but bare skin between sideburn and ear reads as a hole."""
+    seat0 = seat_height(0, sdf_margin)
     out = []
     for mirror in (False, True):
         for row, (top, n) in enumerate(((0.47, per_side), (0.40, per_side - 2))):
@@ -258,7 +264,7 @@ def temple_rows(head, rng, point_at, per_side=9):
                 x = np.linspace(0, 1, 16)
                 us = u0 - (0.014 if burn else 0.045) * x**1.2
                 vs = start + (end - start) * x
-                lift = SEAT[0] + 0.004 * ease(x / 0.3)  # under the traced side hair: only the tips come out below it
+                lift = seat0 + 0.004 * ease(x / 0.3)  # under the traced side hair: only the tips come out below it
                 q = []
                 for a, b, h in zip(us, vs, lift):
                     skin, normal = skin_at_uv(1 - a if mirror else a, b, head, point_at)
@@ -266,7 +272,7 @@ def temple_rows(head, rng, point_at, per_side=9):
                 q = np.array(q)
                 for _ in range(4):
                     q[1:-1] += 0.5 * (0.5 * (q[:-2] + q[2:]) - q[1:-1])
-                q = head_size.set_height(resample(q, 40), head, lambda h: np.maximum(h, SEAT[0]))
+                q = head_size.set_height(resample(q, 40), head, lambda h: np.maximum(h, seat0))
                 out.append({"zone": "temple", "root": {"u": round(1 - u0 if mirror else u0, 6), "v": round(start, 6)}, "points": q,
                             "height": 0.015, "fill": row == 1, "low": True, "widthScale": float(rng.uniform(0.4, 0.65))})
     return out
@@ -278,7 +284,7 @@ def feather_nape(locks, head, rng, shortest=0.1):
     for l in locks:
         p = l["points"]
         u, v = head_align.scalp_uv(p[-1], head.scalp)
-        if not (abs((float(u) % 1.0) - 0.5) > 0.27 and float(v) < 0.24):
+        if l.get("zone") == "temple" or not (abs((float(u) % 1.0) - 0.5) > 0.27 and float(v) < 0.24):
             out.append(l)
             continue
         total = ah.arc_length(p)

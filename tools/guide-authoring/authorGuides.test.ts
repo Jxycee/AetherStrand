@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {test} from 'node:test';
 import {authorPreset,expandLayout,marchLock,resample,type LayoutSpec} from './authorGuides';
 import {realHeadDistance} from '../../src/v2/realHead';
-import {guideArc} from '../../src/v2/lockGuides';
+import {createLockGuides,guideArc} from '../../src/v2/lockGuides';
 
 const base=JSON.parse(fs.readFileSync(new URL('../../unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutCenterClumpWip.json',import.meta.url),'utf8'));
 const defaults={width:[0.07,0.06,0] as [number,number,number],layer:1,thickness:0.12,tip:'point' as const,strands:1};
@@ -108,4 +108,19 @@ test('headSdfPatch, guideGenerationPatch and ribbonStylePatch are opt-in, merge 
   assert.deepEqual(out.ribbonStyle,{...base.ribbonStyle,baseWidth:0.031});
   assert.throws(()=>authorPreset({...spec,ribbonStylePatch:{baseWidht:1}},base),/ribbonStylePatch: the base preset has no baseWidht/);
   assert.throws(()=>authorPreset({...spec,headSdfPatch:{earLeft:{radiuz:1}}},base),/headSdfPatch\.earLeft: the base preset has no radiuz/);
+});
+
+test('seatTracedLocks is opt-in, zeroes createLockGuides whole-lock shift, and preserves the tip', () => {
+  const root={u:0.25,v:0.38};
+  const points=Array.from({length:21},(_,i):[number,number,number]=>[-0.24-0.001*i,0.42-0.01*i,-0.01-0.002*i]);
+  const spec:LayoutSpec={basePreset:'',out:'',presetId:'t',displayName:'t',defaults:{...defaults,controls:10},
+    tracedLocks:[{id:'t_0',zone:'temple',root,points,layer:0}]};
+  const unseated=authorPreset(spec,base);
+  const seated=authorPreset({...spec,seatTracedLocks:true},base);
+  assert.notDeepEqual(seated.lockGuides.guides[0].points[0],unseated.lockGuides.guides[0].points[0],'root moves to compiler anchor');
+  assert.deepEqual(seated.lockGuides.guides[0].points.at(-1),unseated.lockGuides.guides[0].points.at(-1),'tip stays on authored path');
+  const head={...seated.headSdf,realHead:seated.realHead};
+  const [compiled]=createLockGuides(seated,seated.lockGuides,seated.scalpSurface,head);
+  const a=seated.lockGuides.guides[0].points[0],q=compiled.points[0];
+  assert.ok(Math.hypot(q.x-a.x,q.y-a.y,q.z-a.z)<1e-5,'createLockGuides shift is ~0');
 });
