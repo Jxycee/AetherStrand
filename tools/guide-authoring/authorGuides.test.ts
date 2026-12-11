@@ -73,3 +73,10 @@ test('scalpFieldsPatch and appearancePatch are opt-in, replace whole grids and c
   assert.throws(()=>authorPreset({...spec,scalpFieldsPatch:{width:32,length:Array(32*base.scalpFields.height).fill(0)}},base),/needs every grid/);
   assert.throws(()=>authorPreset({...spec,scalpFieldsPatch:{bogus:[1]} as any},base),/unknown field bogus/);
 });
+
+test('row lengthScale is opt-in and scales each lock by its index',()=>{
+  const row:any={idPrefix:'back',count:3,root:[{u:0,v:.8},{u:.2,v:.8}],dir:[[0,-1,0],[0,-1,0]],length:.2,height:[.01,.02,.01]};
+  const lengths=(extra:object)=>expandLayout({rows:[{...row,...extra}]} as any).map(l=>l.length);
+  assert.deepEqual(lengths({}),[.2,.2,.2]);
+  assert.deepEqual(lengths({lengthScale:[.5,2]}),[.1,.4,.2]);
+});
