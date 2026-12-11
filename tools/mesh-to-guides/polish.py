@@ -355,10 +355,23 @@ def feather_nape(locks, head, rng, shortest=0.1):
         _, i = head_align.head_height(p, head)
         side = unit(np.cross(unit(np.gradient(p, axis=0)), head.normals[i]))
         x = ease(np.linspace(0, 1, len(p)) / 0.5)[:, None]
+        center_nape = abs((float(u) % 1.0) - 0.5) > 0.42
         for sign in (-1, 1):
             q = p + sign * x * side * rng.uniform(0.008, 0.016)
             keep = total - min(0.35 * total, rng.uniform(0, 0.05))
-            q = resample(q[: max(5, int(np.searchsorted(arc(q), keep)))], len(p))
+            q = q[: max(5, int(np.searchsorted(arc(q), keep)))]
+            # Cap center-nape V-point so the hem reads soft and rounded rather than a dark downward spike.
+            if center_nape:
+                y_floor = 0.205 + float(rng.uniform(-0.008, 0.010))
+                below = np.flatnonzero(q[len(q) // 3 :, 1] < y_floor)
+                if len(below):
+                    q = q[: max(5, len(q) // 3 + int(below[0]) + 1)]
+            if ah.arc_length(q) < 0.07:
+                continue
+            q = resample(q, len(p))
             q = head_size.set_height(q, head, lambda h: np.where(np.linspace(0, 1, len(h)) > 0.15, np.maximum(h, 0.004), h))
-            out.append(l | {"points": q, "widthScale": float(rng.uniform(0.5, 0.75)), "taperStart": float(rng.uniform(0.4, 0.55)), "rootScale": 0.5})
+            # Spread the pair's scalp roots slightly sideways so two hem cards do not stack on one midline root.
+            root_u = round((l["root"]["u"] + sign * 0.006) % 1.0, 6)
+            out.append(l | {"root": {"u": root_u, "v": l["root"]["v"]}, "points": q,
+                            "widthScale": float(rng.uniform(0.5, 0.75)), "taperStart": float(rng.uniform(0.4, 0.55)), "rootScale": 0.5})
     return out

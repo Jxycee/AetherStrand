@@ -237,7 +237,7 @@ def scalp_point(u, v, head):
     return head.samples[i[0]], head.normals[i[0]]
 
 
-def hairline_row(locks, head, count, rng, inset=(-0.008, 0.025), seat=0.012, most=None):
+def hairline_row(locks, head, count, rng, inset=(-0.008, 0.025), seat=0.012, most=None, tuck_under=False):
     """Two staggered rows of locks along the front hairline, each borrowing the sweep of the nearest traced front lock.
 
     A hair mesh seldom starts exactly on Tobin's hairline, so its own locks leave a bare strip there."""
@@ -246,6 +246,8 @@ def hairline_row(locks, head, count, rng, inset=(-0.008, 0.025), seat=0.012, mos
     fronts = [l for l in locks if not l["fill"] and off_front(l) < 0.17 and 0.4 < l["root"]["v"] < 0.8
               and head_align.head_height(l["points"][-1:], head)[0][0] > 0.03]
     rows, used = [], {}
+    if tuck_under:
+        inset = (0.002, 0.028)
     for row in range(2):
         for u in np.linspace(0.355, 0.645, count - row):
             column = np.interp(u * len(head.hairline) - 0.5, np.arange(len(head.hairline)), head.hairline)
@@ -266,12 +268,35 @@ def hairline_row(locks, head, count, rng, inset=(-0.008, 0.025), seat=0.012, mos
             s = np.linspace(0, 1, len(p))[:, None]
             # The root moves to the hairline; the tip stays with the lock it copies, spread sideways a little.
             shift = (skin + seat * normal - p[0]) * (1 - s) ** 1.5
-            q = p + shift + s * np.array([1.2 * (u - source["root"]["u"]), 0, 0])
-            q = q[: int(len(q) * rng.uniform(0.72, 1.0))]
-            q = head_size.set_height(resample(relax(resample(q, 40), 20), 40), head, lambda h: np.maximum(h, SKIN_GAP))
+            spread = 0.45 if tuck_under else 1.2
+            q = p + shift + s * np.array([spread * (u - source["root"]["u"]), 0, 0])
+            if tuck_under:
+                # Own short sweep tucked under the first quiff tier instead of full-crown ribbons stacking on the forehead.
+                q = cut_at(q, float(rng.uniform(0.11, 0.165)))
+                # Cap sideways travel so temple-corner locks never flare into a horn or cross the whole forehead.
+                dx = q[:, 0] - q[0, 0]
+                max_dx = 0.07
+                if abs(u - 0.5) > 0.095:
+                    # Temple corners: allow sweeping inward toward the quiff, clamp outward flare past the temple.
+                    outward_sign = -1.0 if u < 0.5 else 1.0
+                    dx = np.where(dx * outward_sign > 0, np.clip(dx, -0.015, 0.015), np.clip(dx, -max_dx, max_dx))
+                else:
+                    dx = np.clip(dx, -max_dx, max_dx)
+                q = q.copy()
+                q[:, 0] = q[0, 0] + dx
+                min_h = min(seat, SKIN_GAP)
+                q = head_size.set_height(resample(relax(resample(q, 40), 24), 40), head,
+                                         lambda h: np.maximum(seat + 0.70 * np.maximum(h - seat, 0.0), min_h))
+                q[0] = skin + seat * normal
+            else:
+                q = q[: int(len(q) * rng.uniform(0.72, 1.0))]
+                q = head_size.set_height(resample(relax(resample(q, 40), 20), 40), head, lambda h: np.maximum(h, SKIN_GAP))
             h, _ = head_align.head_height(q, head)
-            rows.append({"zone": "hairline", "root": {"u": round(uj, 6), "v": round(v, 6)}, "points": q,
-                         "height": float(np.median(h)), "fill": False, "low": False})
+            entry = {"zone": "hairline", "root": {"u": round(uj, 6), "v": round(v, 6)}, "points": q,
+                     "height": float(np.median(h)), "fill": False, "low": False}
+            if tuck_under:
+                entry |= {"rootScale": 0.35, "taperStart": 0.38}
+            rows.append(entry)
     return rows
 
 
@@ -351,7 +376,8 @@ def build(mesh_file, head, fields, *, mode="auto", guides=110, width=0.062, fade
         locks = polish.unroll(polish.prune([l for l in locks if not l["fill"]], log=log) + fills, head, log=log)
     if hairline:
         seat_l1 = polish.seat_height(polish.SHELL_LAYER, sdf_margin, layer_thickness)
-        row = hairline_row(locks, head, hairline, np.random.default_rng(seed + 2), **({"seat": seat_l1, "most": 2} if tuck else {}))
+        row = hairline_row(locks, head, hairline, np.random.default_rng(seed + 2),
+                           **({"seat": seat_l1, "most": 2, "tuck_under": True} if tuck else {}))
         if prune and row:
             # Judged against the traced locks around them, but only the row itself is trimmed.
             around = [l for l in locks if not l["fill"]]
@@ -397,8 +423,9 @@ def to_layout(locks, template, *, base, out, preset_id, name, width, strands, tu
     # The template's automatic hairline row ignores the traced style and shows as a comb of stubs under it.
     layout["guideGenerationPatch"] = ({"sdfMargin": 0.006} if over_ears else {}) | {"hairlineRow": {"enabled": False}}
     if fade_cut:
-        # The template's own fade-cap cards, made for its hair, float as stubs below this cut: the painted fade covers it.
-        layout["ribbonStylePatch"] = {"fadeCardKeepStart": 0.085, "fadeCardKeepFull": 0.0851}
+        # Trim the template's fade-cap cards tightly to the traced fade boundary (0.080..0.085) so they soften the cut
+        # edge without spawning floating stubs down in the shaved lower fade.
+        layout["ribbonStylePatch"] = {"fadeCardKeepStart": 0.080, "fadeCardKeepFull": 0.085} if tuck else {"fadeCardKeepStart": 0.085, "fadeCardKeepFull": 0.0851}
     if tuck:
         layout["seatTracedLocks"] = True
     layout["tracedLocks"] = rows
