@@ -53,11 +53,12 @@ def lay_into_fade(points, head: Head, reach=0.16, tip=0.01):
     return set_height(points, head, lambda h: h + x * (np.minimum(h, tip) - h))
 
 
-def lay_sides(points, head: Head, low=0.008, start=0.60, end=0.33):
+def lay_sides(points, head: Head, low=0.008, shingle=0.06, start=0.60, end=0.33):
     """Short hair below the temples lies on the skin: ease sideburn, over-ear and nape runs of a lock down to it.
 
     Hair meshes are thick there, so their locks would hang in the air beside the face. Full effect below scalp v `end`,
-    none above `start`, none over the forehead; it fades in from the root, which the compiler seats by itself."""
+    none above `start`, none over the forehead; it fades in from the root, which the compiler seats by itself. Above the
+    ears it rests `shingle` higher per unit of v, so the tips of one tier cover the roots of the tier below."""
     u, v = scalp_uv(points, head.scalp)
     down = np.clip((start - v) / (start - end), 0, 1)
     down = down * down * (3 - 2 * down)
@@ -65,7 +66,8 @@ def lay_sides(points, head: Head, low=0.008, start=0.60, end=0.33):
     off_face = np.clip((azimuth - 0.10) / 0.06, 0, 1)
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
     weight = down * off_face * np.clip(s / (0.25 * s[-1]), 0, 1)
-    return set_height(points, head, lambda h: h + weight * (np.minimum(h, low) - h))
+    rest = low + shingle * np.clip(v - 0.25, 0, 1)
+    return set_height(points, head, lambda h: h + weight * (np.minimum(h, rest) - h))
 
 
 def trim_inside(points, head: Head):
