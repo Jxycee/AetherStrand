@@ -385,13 +385,13 @@ def _inv_smoothstep(y):
     return 0.5 - float(np.sin(np.arcsin(1.0 - 2.0 * y) / 3.0))
 
 
-def skin_fade_fields(fields, appearance=None, *, threshold=0.085, skin=0.003, start=0.006, full=0.115, power=1.15):
+def skin_fade_fields(fields, appearance=None, *, threshold=0.085, skin=0.003, start=0.006, full=0.098, power=0.72):
     """Reshape the template's low-buzz scalpFields into a gradual skin-tight taper fade (opt-in --skin-fade).
 
     Anchors bare skin to the template's own zero contour (matching the original V3 ear arch, sideburn and nape
-    fade-to-skin position) and inverts the shader's smoothstep so fade density rises evenly as t**power from bare skin
-    at v_zero through airy stubble across the sides/back up to full density hidden under the overhanging hair
-    (v_top + 0.08), eliminating both the dark mid-head plateau and any horizontal Mach-band seam at v_top.
+    fade-to-skin position) and inverts the shader's smoothstep so fade density rises as t**power (perceptually even
+    in sRGB from bare skin at v_zero through velvety mid-section stubble up to full density hidden under the
+    overhanging hair at v_top + 0.065), eliminating both the dark plateau and any Mach-band seam at v_top.
     """
     w, h = int(fields["width"]), int(fields["height"])
     orig = np.asarray(fields["length"], dtype=float).reshape(h, w)
@@ -405,7 +405,7 @@ def skin_fade_fields(fields, appearance=None, *, threshold=0.085, skin=0.003, st
         v_top = float(hi[0]) / (h - 1) if len(hi) else 1.0
         above = np.flatnonzero(orig[:, x] > 0.005)
         v_zero = float(max(0, int(above[0]) - 1)) / (h - 1) if len(above) else 0.0
-        v_full = min(1.0, v_top + 0.08)
+        v_full = min(1.0, v_top + 0.065)
         span = max(v_full - v_zero, 0.06)
         for y in range(h):
             v = y / (h - 1)
