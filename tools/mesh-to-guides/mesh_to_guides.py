@@ -288,7 +288,11 @@ def build(mesh_file, head, fields, *, mode="auto", guides=110, width=0.062, fade
     flow = {"smooth_passes": 18, "directed_passes": 18} if coherent else {}
     shell = tg.build_shell(mesh, v, hair, head, rng=np.random.default_rng(seed), **flow)
     log("shell", json.dumps(shell.report))
+    if coherent:
+        polish.orient_crown_flow(shell, head, log=log)
     traces = tg.trace_all(shell, shell.visible, rng=np.random.default_rng(seed + 1), **({"inertia": 0.8} if coherent else {}))
+    if coherent:
+        traces = polish.clean_traces(traces, head, min_length=shortest, log=log)
     if not traces:
         raise ValueError("No streamlines traced: the mesh has no usable hair surface")
     scalp = Scalp(fields, head, fade_cut)

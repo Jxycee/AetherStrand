@@ -110,6 +110,68 @@ def neighbourhood(locks, radius=0.06):
 CENTER = np.array([0.0, 0.445, -0.015])
 
 
+def orient_crown_flow(shell, head, log=print):
+    """Per-side sign coherence on the upper back/crown before tracing: hair behind the front quiff flows outward and
+    downward on its own hemisphere rather than upward or across the midline into the opposite side."""
+    c, d, n, vis = shell.center, shell.direction, shell.normal, shell.visible
+    # Target outward-and-downward reference on the upper back/crown hemisphere (leave ear/lower-side area untouched).
+    back = vis & (c[:, 2] < -0.04) & (c[:, 1] > 0.50) & (c[:, 1] < 0.78)
+    x = c[:, 0]
+    side_x = np.where(np.abs(x) > 0.03, np.sign(x), 0.0)
+    ref = unit(np.stack([0.35 * side_x, np.full(len(c), -0.75), np.full(len(c), -0.55)], axis=1))
+    ref = unit(ref - np.einsum("ij,ij->i", ref, n)[:, None] * n)
+    cur = np.einsum("ij,ij->i", d, ref)
+    # Flip faces clearly pointing upward or back across the midline against their hemisphere's outward/downward flow.
+    up_or_in = (d[:, 1] > 0.15) | ((np.abs(x) > 0.04) & (x * d[:, 0] < -0.25 * np.abs(x)))
+    flip = back & up_or_in & (cur < -0.15)
+    if flip.any():
+        d2 = d.copy()
+        d2[flip] = -d2[flip]
+        shell.direction = ah.coherent_directed_field(shell.v, shell.t, shell.twins, n, d2, shell.hair, iterations=6)
+    log(f"orient_crown_flow: flipped {int(flip.sum())} upper-back/crown faces")
+
+
+def clean_traces(traces, head, min_length=0.09, log=print):
+    """Split back/crown midline-bridging traces and drop upward/inward back crossers before cover()."""
+    from trace_guides import Trace
+
+    # 1. Split traces that bridge from one hemisphere (|x| > 0.035) to the other behind the front fringe (z < 0.05).
+    split_list, n_split = [], 0
+    for tr in traces:
+        p, nrm = tr.points, tr.normals
+        xs, zs = p[:, 0], p[:, 2]
+        cross_idx = np.flatnonzero((xs[:-1] * xs[1:] <= 0) & (zs[:-1] < 0.05))
+        if len(cross_idx) and xs.min() < -0.035 and xs.max() > 0.035:
+            cuts = [0] + (cross_idx + 1).tolist() + [len(p)]
+            added_any = False
+            for a, b in zip(cuts[:-1], cuts[1:]):
+                if b - a >= 5 and ah.arc_length(p[a:b]) >= min_length:
+                    split_list.append(Trace(p[a:b].copy(), nrm[a:b].copy(), tr.seed))
+                    added_any = True
+            if added_any:
+                n_split += 1
+        else:
+            split_list.append(tr)
+
+    # 2. Drop back-crown traces that climb upward into the crown or run sharply inward toward the midline.
+    kept, n_drop_back = [], 0
+    for tr in split_list:
+        p = tr.points
+        mid = p[len(p) // 2]
+        dx, dy, dz = float(p[-1, 0] - p[0, 0]), float(p[-1, 1] - p[0, 1]), float(p[-1, 2] - p[0, 2])
+        if mid[2] < -0.02:
+            climbs = dy > 0.02 and p[-1, 1] > 0.70
+            inward = (p[0, 0] < -0.04 and dx > 0.045 and abs(dx) > 0.75 * abs(dz)) or (
+                p[0, 0] > 0.04 and dx < -0.045 and abs(dx) > 0.75 * abs(dz)
+            )
+            if climbs or inward:
+                n_drop_back += 1
+                continue
+        kept.append(tr)
+    log(f"clean_traces: split {n_split}, dropped {n_drop_back} back/inward, kept {len(kept)}/{len(traces)}")
+    return kept
+
+
 def orient(paths, head, log=print):
     """Reverse side and back runs traced tip-first: those that point against the flow all around them. The top and
     front stay as traced: a quiff really does have hair crossing over itself."""

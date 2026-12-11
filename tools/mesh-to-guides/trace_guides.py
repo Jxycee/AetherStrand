@@ -21,6 +21,7 @@ class Shell:
     """The hair's faces in preset units with a root-to-tip direction on each."""
     v: np.ndarray
     t: np.ndarray
+    twins: np.ndarray
     center: np.ndarray
     normal: np.ndarray
     area: np.ndarray
@@ -109,7 +110,7 @@ def build_shell(mesh, v, hair, head: Head, *, smooth_passes=8, directed_passes=1
     agree = np.einsum("ij,ij->i", axis, grad)
     field = unit(axis * np.where(agree < 0, -1.0, 1.0)[:, None] + 0.35 * grad)
     field = ah.coherent_directed_field(v, t, twins, n, field, hair, directed_passes)
-    return Shell(v, t, c, n, area, hair, visible, field, confidence, whorl, {
+    return Shell(v, t, twins, c, n, area, hair, visible, field, confidence, whorl, {
         "faces": int(len(t)), "hairFaces": int(hair.sum()), "visibleFaces": int(visible.sum()),
         "liningFaces": int((lining | cavity).sum()), "whorlDirection": whorl.round(3).tolist(),
         "whorlFit": whorl_score, "whorlFitMedian": whorl_median,
