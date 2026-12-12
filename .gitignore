@@ -12,3 +12,6 @@ __pycache__/
 /work/
 # Raw look-harness renders on the PC (sheets go in their own folders)
 /docs/previews/v2-slice2/work/
+
+# Live viewer: local overrides (contentRoot, atlas override, rig path) stay on this PC
+tools/live-viewer/viewer.local.json
