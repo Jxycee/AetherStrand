@@ -4,15 +4,8 @@ Antigravity is primary developer; Claude Code is backup only. Keep changes clean
 
 ## 1. Frozen Zones & Worktree Boundaries
 - **Frozen (explicit Jaycee approval required before editing):**
-  - `tools/scorer/**` (`scorer/stop2` @ `e9b37ce`: thresholds, references, anchors, cameras, canonical atlas, self-tests).
-  - `src/v2/**` and `unity-plugin/**` (frozen this pass; Track 1b Unity shader waits for look sign-off).
-  - Committed `mq02..mq20` layouts/presets and `TracedMessyQuiffP1`.
-  - Un-gitted Unity projects (`C:/Dev/scratch/aetherstrand-test`, `C:/Dev/scratch/aetherstrand-physics-test`) — untouched until Track 1b.
-- **Hands off other worktrees & stashes:**
-  - Never touch `C:/Dev/scratch/AetherStrand-v2-cxledge` (3 uncommitted compiler files).
-  - Never switch branch in `C:/Dev/scratch/AetherStrand-v2` (local `main` @ `bcc16d3`).
-  - Never remove `C:/Users/jayce/.codex/worktrees/guide-fit/AetherStrand-v2` (Live Viewer `contentRoot` & `aetherstrand-test` junction depend on it).
-  - Never run bare `git stash pop` (`stash@{0}` is shared across all 12 worktrees).
+  - `tools/scorer/**` (`scorer/stop2` @ `e9b37ce`), `src/v2/**`, committed `mq02..mq20` layouts/presets, `TracedMessyQuiffP1`, and `C:/Dev/scratch/aetherstrand-physics-test`.
+- **Hands off other worktrees & stashes:** Never touch `AetherStrand-v2-cxledge`, switch branch in `AetherStrand-v2`, remove `codex/guide-fit`, or run bare `git stash pop` (`stash@{0}` is shared across worktrees).
 - **Opt-in knobs:** New generator/importer flags must default off so `mq02..mq20` and P1 regenerate byte-identically.
 
 ## 2. Privacy, Git Push & Approvals
