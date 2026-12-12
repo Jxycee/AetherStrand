@@ -554,12 +554,6 @@ def soften_hairline_row(locks, head, rng, *, v_jitter=0.014, u_jitter=0.005, roo
     return out
 
 
-def fade_blend_skirt(locks, head, scalp, rng, *, sdf_margin=0.010):
-    """Opt-in --fade-blend hook: returns locks unchanged so fade blending relies on staggered overhang + flush
-    lay_into_fade(..., smooth_blend=True) without spawning short lifted shingle cards."""
-    return list(locks)
-
-
 def clean_part_line(locks, head, part_u: float, *, half_width=0.032, v_min=0.45, v_max=0.92):
     """Remove front part-line lumps and part-crossing roots to carve a crisp anatomical hair part (opt-in --part-u).
 

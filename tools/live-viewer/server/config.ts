@@ -51,7 +51,8 @@ export function loadConfig(dir = viewerDir): ViewerConfig {
   if (!['auto', 'always', 'off'].includes(merged.progressive)) merged.progressive = 'auto';
   merged.fadePackDir = path.resolve(merged.fadePackDir ?? path.join(viewerRepoRoot, 'work', 'fade-pack'));
   merged.atlas3Dir = path.resolve(merged.atlas3Dir ?? path.join(viewerRepoRoot, 'work', 'atlas3'));
-  merged.playwrightCore = merged.playwrightCore ?? null;
+  merged.rig = merged.rig ?? (process.env.VIEWER_RIG || null);
+  merged.playwrightCore = merged.playwrightCore ?? (process.env.VIEWER_PLAYWRIGHT_CORE || null);
   merged.lan = false; // Bound to localhost only (plan §15 #5); there is no LAN switch.
   merged.host = '127.0.0.1';
   return merged as ViewerConfig;

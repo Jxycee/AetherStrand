@@ -124,3 +124,18 @@ test('seatTracedLocks is opt-in, zeroes createLockGuides whole-lock shift, and p
   const a=seated.lockGuides.guides[0].points[0],q=compiled.points[0];
   assert.ok(Math.hypot(q.x-a.x,q.y-a.y,q.z-a.z)<1e-5,'createLockGuides shift is ~0');
 });
+
+test('clearTracedLocks is opt-in and pre-clears neck-capsule plunges before compile', () => {
+  const root={u:0.02,v:0.35};
+  // Deliberately dip mid-path into the analytical neck capsule at z=-0.05, y=0.12.
+  const points:[number,number,number][]=[
+    [0.02,0.34,-0.30],[0.02,0.24,-0.28],[0.01,0.16,-0.24],[0.01,0.12,-0.12],
+    [0.01,0.12,-0.04],[0.01,0.12,-0.12],[0.01,0.10,-0.22]
+  ];
+  const spec:LayoutSpec={basePreset:'',out:'',presetId:'t',displayName:'t',defaults:{...defaults,controls:10},
+    tracedLocks:[{id:'n_0',zone:'back',root,points,layer:1}]};
+  const uncleared=authorPreset({...spec,seatTracedLocks:true},base);
+  const cleared=authorPreset({...spec,seatTracedLocks:true,clearTracedLocks:true},base);
+  assert.notDeepEqual(cleared.lockGuides.guides[0].points,uncleared.lockGuides.guides[0].points);
+  assert.equal(cleared.lockGuides.guides[0].points.length,10);
+});

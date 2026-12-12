@@ -14,6 +14,8 @@ namespace AetherStrand.V2
         float HeadSdfRadius { get; }
         int TriangleCount { get; }
         int VertexCount { get; }
+        bool SupportsLiveRecompile { get; }
+        bool SupportsL1ShBake { get; }
         void RecompileHairMesh();
         void BakeL1SphericalHarmonics();
     }
@@ -120,7 +122,13 @@ namespace AetherStrand.V2
                 MeshFilter mf = GetComponent<MeshFilter>();
                 if (mf != null && mf.sharedMesh != null)
                 {
-                    return mf.sharedMesh.triangles.Length / 3;
+                    Mesh mesh = mf.sharedMesh;
+                    int indexCount = 0;
+                    for (int s = 0; s < mesh.subMeshCount; s++)
+                    {
+                        indexCount += (int)mesh.GetIndexCount(s);
+                    }
+                    return indexCount / 3;
                 }
 
                 return currentTriangles;
@@ -141,36 +149,38 @@ namespace AetherStrand.V2
             }
         }
 
+        public bool SupportsLiveRecompile => false;
+        public bool SupportsL1ShBake => false;
+
         public void RecompileHairMesh()
         {
-            // Estimate only: this does not run AetherStrandUniversalCompiler yet (open, see docs/aetherstrand-v2/CLOUD_PASS.md).
-            int activeLayers =
-                (enableInnerMass ? 1 : 0) +
-                (enableMainLocks ? 1 : 0) +
-                (enableEdgeCards ? 1 : 0) +
-                (enableStrandCards ? 1 : 0) +
-                (enableFadeCaps ? 1 : 0);
-
-            float tierScale = qualityTier switch
+            // Live AetherStrandUniversalCompiler integration is not wired on this component yet.
+            // Sync cached counts from any attached MeshFilter rather than writing synthetic estimates.
+            MeshFilter mf = GetComponent<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null)
             {
-                HairQualityTier.Hero => 1.35f,
-                HairQualityTier.Gameplay => 1.00f,
-                HairQualityTier.Crowd => 0.55f,
-                HairQualityTier.Mobile => 0.35f,
-                _ => 1.00f
-            };
+                currentTriangles = TriangleCount;
+                currentVertices = VertexCount;
+            }
+            else
+            {
+                currentTriangles = 0;
+                currentVertices = 0;
+            }
 
-            currentTriangles = Mathf.RoundToInt(activeLayers * 3600f * tierScale);
-            currentVertices = Mathf.RoundToInt(currentTriangles * 1.28f);
+            Debug.LogWarning(
+                $"[AetherStrand] Live runtime recompilation is not wired on '{gameObject.name}' yet. " +
+                "Compile hair presets through the AetherStrand compiler/authoring pipeline.",
+                this);
         }
 
         public void BakeL1SphericalHarmonics()
         {
-            // Not wired yet: AetherStrandL1ShBaker.Bake needs the compiled CompiledHairMeshData, which this
-            // component doesn't hold until RecompileHairMesh runs the real compiler (open, see docs/aetherstrand-v2/CLOUD_PASS.md).
-#if UNITY_EDITOR
-            UnityEditor.EditorUtility.SetDirty(this);
-#endif
+            // Not wired yet: AetherStrandL1ShBaker.Bake needs CompiledHairMeshData from live compilation.
+            Debug.LogWarning(
+                $"[AetherStrand] L1 SH baking is not wired on '{gameObject.name}' yet " +
+                "(requires CompiledHairMeshData from live compilation).",
+                this);
         }
     }
 }

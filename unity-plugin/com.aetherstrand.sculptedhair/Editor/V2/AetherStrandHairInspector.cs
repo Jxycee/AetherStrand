@@ -214,17 +214,44 @@ namespace AetherStrand.V2.Editor
             actionRow.style.flexDirection = FlexDirection.Row;
             actionRow.style.marginTop = 8;
 
-            Button compileBtn = new Button(OnCompileClicked) { text = "Recompile Hair Mesh" };
+            bool canCompile = target is IAetherStrandStudioTarget tCompile && tCompile.SupportsLiveRecompile;
+            bool canBake = target is IAetherStrandStudioTarget tBake && tBake.SupportsL1ShBake;
+
+            Button compileBtn = new Button(OnCompileClicked)
+            {
+                text = canCompile ? "Recompile Hair Mesh" : "Recompile Hair Mesh (Not Wired)",
+                tooltip = canCompile
+                    ? "Recompile the hair mesh and UV0-UV3 card attributes."
+                    : "Not wired yet on AetherStrandHairComponent; compile presets through the authoring/compiler pipeline."
+            };
             compileBtn.style.flexGrow = 1;
             compileBtn.style.marginRight = 4;
+            compileBtn.SetEnabled(canCompile);
 
-            Button bakeBtn = new Button(OnBakeL1ShClicked) { text = "Bake L1 SH" };
+            Button bakeBtn = new Button(OnBakeL1ShClicked)
+            {
+                text = canBake ? "Bake L1 SH" : "Bake L1 SH (Not Wired)",
+                tooltip = canBake
+                    ? "Bake L1 Spherical Harmonics self-shadowing into UV1/UV3."
+                    : "Not wired yet on AetherStrandHairComponent; requires compiled mesh data from live compilation."
+            };
             bakeBtn.style.flexGrow = 1;
             bakeBtn.style.marginLeft = 4;
+            bakeBtn.SetEnabled(canBake);
 
             actionRow.Add(compileBtn);
             actionRow.Add(bakeBtn);
             page.Add(actionRow);
+
+            if (!canCompile || !canBake)
+            {
+                HelpBox notice = new HelpBox(
+                    "Live runtime recompilation and L1 SH baking are not wired on AetherStrandHairComponent yet. " +
+                    "Triangle/vertex counts above reflect the currently attached MeshFilter (if any).",
+                    HelpBoxMessageType.Info);
+                notice.style.marginTop = 6;
+                page.Add(notice);
+            }
 
             return page;
         }
@@ -343,11 +370,16 @@ namespace AetherStrand.V2.Editor
             _vertBudgetBar.title = $"Vertices: {verts:N0} / {vertBudget:N0} ({vertPct:F1}%)";
             ApplyBudgetColor(_vertBudgetBar, vertPct);
 
-            string status = (triPct > 100f || vertPct > 100f)
-                ? "OVER BUDGET — reduce layer density or lower Quality Tier."
-                : (triPct >= 80f || vertPct >= 80f)
-                    ? "Near budget limit — verify LOD cascade."
-                    : "Within target geometry budget.";
+            MeshFilter mf = comp.GetComponent<MeshFilter>();
+            bool hasMesh = mf != null && mf.sharedMesh != null;
+
+            string status = !hasMesh
+                ? "No compiled MeshFilter attached (0 tris / 0 verts)."
+                : (triPct > 100f || vertPct > 100f)
+                    ? "OVER BUDGET — reduce layer density or lower Quality Tier."
+                    : (triPct >= 80f || vertPct >= 80f)
+                        ? "Near budget limit — verify LOD cascade."
+                        : "Within target geometry budget.";
 
             _budgetSummaryLabel.text = status;
             _layerStatusLabel.text =

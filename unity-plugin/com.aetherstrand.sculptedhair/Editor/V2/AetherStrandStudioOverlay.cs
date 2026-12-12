@@ -38,11 +38,30 @@ namespace AetherStrand.V2.Editor
 
         public static event Action StateChanged;
 
+        private static IAetherStrandStudioTarget _cachedFallbackTarget;
+        private static bool _fallbackCacheValid;
+
         static AetherStrandOverlayState()
         {
             Shader.SetGlobalInt(DebugModeShaderId, (int)DebugViewMode);
             SceneView.duringSceneGui -= OnDuringSceneGui;
             SceneView.duringSceneGui += OnDuringSceneGui;
+            EditorApplication.hierarchyChanged -= InvalidateTargetCache;
+            EditorApplication.hierarchyChanged += InvalidateTargetCache;
+            Selection.selectionChanged -= OnSelectionChanged;
+            Selection.selectionChanged += OnSelectionChanged;
+        }
+
+        private static void InvalidateTargetCache()
+        {
+            _cachedFallbackTarget = null;
+            _fallbackCacheValid = false;
+            StateChanged?.Invoke();
+        }
+
+        private static void OnSelectionChanged()
+        {
+            StateChanged?.Invoke();
         }
 
         public static AetherStrandDebugViewMode DebugViewMode
@@ -103,15 +122,41 @@ namespace AetherStrand.V2.Editor
                 }
             }
 
-            MonoBehaviour[] behaviours = UnityEngine.Object.FindObjectsByType<MonoBehaviour>();
+            if (_fallbackCacheValid)
+            {
+                if (_cachedFallbackTarget is UnityEngine.Object unityObj && unityObj == null)
+                {
+                    _cachedFallbackTarget = null;
+                    _fallbackCacheValid = false;
+                }
+                else
+                {
+                    return _cachedFallbackTarget;
+                }
+            }
+
+            AetherStrandHairComponent hairComponent =
+                UnityEngine.Object.FindFirstObjectByType<AetherStrandHairComponent>(FindObjectsInactive.Exclude);
+            if (hairComponent != null)
+            {
+                _cachedFallbackTarget = hairComponent;
+                _fallbackCacheValid = true;
+                return hairComponent;
+            }
+
+            MonoBehaviour[] behaviours = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
             for (int i = 0; i < behaviours.Length; i++)
             {
                 if (behaviours[i] is IAetherStrandStudioTarget target)
                 {
+                    _cachedFallbackTarget = target;
+                    _fallbackCacheValid = true;
                     return target;
                 }
             }
 
+            _cachedFallbackTarget = null;
+            _fallbackCacheValid = true;
             return null;
         }
 
@@ -290,10 +335,26 @@ namespace AetherStrand.V2.Editor
         public LiveRecompileButton()
         {
             name = ElementId;
-            text = "Recompile";
-            tooltip = "Recompile the active AetherStrand 2.0 hair rig mesh and UV0-UV3 card attributes.";
             icon = EditorGUIUtility.IconContent("d_Refresh").image as Texture2D;
             clicked += OnClicked;
+            RegisterCallback<AttachToPanelEvent>(_ =>
+            {
+                AetherStrandOverlayState.StateChanged += RefreshState;
+                RefreshState();
+            });
+            RegisterCallback<DetachFromPanelEvent>(_ => AetherStrandOverlayState.StateChanged -= RefreshState);
+            RefreshState();
+        }
+
+        private void RefreshState()
+        {
+            IAetherStrandStudioTarget target = AetherStrandOverlayState.FindActiveTarget();
+            bool wired = target != null && target.SupportsLiveRecompile;
+            text = wired ? "Recompile" : "Recompile (Not Wired)";
+            tooltip = wired
+                ? "Recompile the active AetherStrand 2.0 hair rig mesh and UV0-UV3 card attributes."
+                : "Live runtime recompile is not wired on the active target yet.";
+            SetEnabled(wired);
         }
 
         private static void OnClicked()
@@ -302,6 +363,12 @@ namespace AetherStrand.V2.Editor
             if (target == null)
             {
                 Debug.LogWarning("[AetherStrand Studio] No active AetherStrand hair target found in selection or scene.");
+                return;
+            }
+
+            if (!target.SupportsLiveRecompile)
+            {
+                Debug.LogWarning($"[AetherStrand Studio] Live recompile is not wired on '{target.DisplayName}'.");
                 return;
             }
 
@@ -331,10 +398,26 @@ namespace AetherStrand.V2.Editor
         public BakeL1ShButton()
         {
             name = ElementId;
-            text = "Bake L1 SH";
-            tooltip = "Bake L1 Spherical Harmonics directional ambient coefficients for the active hair rig.";
             icon = EditorGUIUtility.IconContent("d_SceneviewLighting").image as Texture2D;
             clicked += OnClicked;
+            RegisterCallback<AttachToPanelEvent>(_ =>
+            {
+                AetherStrandOverlayState.StateChanged += RefreshState;
+                RefreshState();
+            });
+            RegisterCallback<DetachFromPanelEvent>(_ => AetherStrandOverlayState.StateChanged -= RefreshState);
+            RefreshState();
+        }
+
+        private void RefreshState()
+        {
+            IAetherStrandStudioTarget target = AetherStrandOverlayState.FindActiveTarget();
+            bool wired = target != null && target.SupportsL1ShBake;
+            text = wired ? "Bake L1 SH" : "Bake L1 SH (Not Wired)";
+            tooltip = wired
+                ? "Bake L1 Spherical Harmonics directional ambient coefficients for the active hair rig."
+                : "L1 SH baking is not wired on the active target yet.";
+            SetEnabled(wired);
         }
 
         private static void OnClicked()
@@ -343,6 +426,12 @@ namespace AetherStrand.V2.Editor
             if (target == null)
             {
                 Debug.LogWarning("[AetherStrand Studio] No active AetherStrand hair target found for L1 SH baking.");
+                return;
+            }
+
+            if (!target.SupportsL1ShBake)
+            {
+                Debug.LogWarning($"[AetherStrand Studio] L1 SH baking is not wired on '{target.DisplayName}'.");
                 return;
             }
 

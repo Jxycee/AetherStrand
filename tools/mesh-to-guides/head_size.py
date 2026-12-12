@@ -95,3 +95,125 @@ def drape_long(points, head: Head, min_clearance=0.008, neck_clearance=0.014):
     ramp = np.clip(np.linspace(0.0, 1.0, len(points)) / 0.15, 0.0, 1.0)
     target = clearance * ramp
     return set_height(points, head, lambda h: np.maximum(h, target))
+
+
+def _sdf_capsule_with_grad(points: np.ndarray, cap: dict) -> tuple[np.ndarray, np.ndarray]:
+    """Exact line-segment capsule SDF and analytical unit outward gradient."""
+    a = np.array([cap["a"]["x"], cap["a"]["y"], cap["a"]["z"]], dtype=np.float64)
+    b = np.array([cap["b"]["x"], cap["b"]["y"], cap["b"]["z"]], dtype=np.float64)
+    ba = b - a
+    ba_dot = float(ba @ ba)
+    pa = points - a
+    h = np.clip((pa @ ba) / ba_dot, 0.0, 1.0) if ba_dot > 1e-10 else np.zeros(len(points), dtype=np.float64)
+    diff = pa - h[:, None] * ba
+    dist = np.linalg.norm(diff, axis=1)
+    grad = np.where(dist[:, None] > 1e-8, diff / np.maximum(dist[:, None], 1e-8), np.array([[0.0, 0.0, -1.0]]))
+    return dist - float(cap["radius"]), grad
+
+
+def sdf_capsule(points: np.ndarray, cap: dict) -> np.ndarray:
+    """Exact line-segment capsule SDF (mirrors src/v2/headSdf.ts sdfCapsule)."""
+    d, _ = _sdf_capsule_with_grad(points, cap)
+    return d
+
+
+def smin_poly(a: np.ndarray, b: np.ndarray, k: float) -> np.ndarray:
+    """Polynomial smooth-minimum (mirrors src/v2/headSdf.ts sminPoly)."""
+    if k <= 1e-6:
+        return np.minimum(a, b)
+    h = np.maximum(k - np.abs(a - b), 0.0) / k
+    return np.minimum(a, b) - h * h * k * 0.25
+
+
+def _smin_poly_with_grad(
+    a: np.ndarray, ga: np.ndarray, b: np.ndarray, gb: np.ndarray, k: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """Smooth-min value and exact analytical C1 gradient blend."""
+    d = smin_poly(a, b, k)
+    if k <= 1e-6:
+        w = (a <= b).astype(np.float64)
+    else:
+        w = 0.5 * (1.0 + np.clip((b - a) / k, -1.0, 1.0))
+    g = w[:, None] * ga + (1.0 - w)[:, None] * gb
+    glen = np.linalg.norm(g, axis=1, keepdims=True)
+    g = np.where(glen > 1e-8, g / np.maximum(glen, 1e-8), ga)
+    return d, g
+
+
+def head_sdf_distance(points: np.ndarray, head: Head, head_sdf: dict) -> tuple[np.ndarray, np.ndarray]:
+    """Signed distance and analytical outward gradient to realHead + headSdf capsules (neck, ears, body)."""
+    d, idx = head_height(points, head)
+    g = head.normals[idx].copy()
+    k = float(head_sdf.get("smoothK", 0.045))
+    if "neck" in head_sdf:
+        dc, gc = _sdf_capsule_with_grad(points, head_sdf["neck"])
+        d, g = _smin_poly_with_grad(d, g, dc, gc, k)
+    if "earLeft" in head_sdf:
+        dc, gc = _sdf_capsule_with_grad(points, head_sdf["earLeft"])
+        d, g = _smin_poly_with_grad(d, g, dc, gc, 0.5 * k)
+    if "earRight" in head_sdf:
+        dc, gc = _sdf_capsule_with_grad(points, head_sdf["earRight"])
+        d, g = _smin_poly_with_grad(d, g, dc, gc, 0.5 * k)
+    for c in head_sdf.get("body") or ():
+        dc, gc = _sdf_capsule_with_grad(points, c)
+        d, g = _smin_poly_with_grad(d, g, dc, gc, k)
+    return d, g
+
+
+def enforce_head_sdf_clearance(
+    points: np.ndarray,
+    head: Head,
+    head_sdf: dict,
+    margin: float,
+    *,
+    lock_root: bool = True,
+    iterations: int = 10,
+) -> tuple[np.ndarray, bool]:
+    """Ensure a traced guide clears the realHead + headSdf capsule union before compilation.
+
+    1. Trims curled-under inner-lining tails that plunge deeply into the neck capsule (e.g. bob hems
+       wrapping back under into the throat) cleanly at the neck-clearance boundary.
+    2. Smoothly pushes any remaining shallow grazes outside the union using exact analytical gradients.
+    Returns (updated_points, modified). Already-clear guides are returned unchanged.
+    """
+    q = np.asarray(points, dtype=np.float64).copy()
+    start = 1 if lock_root else 0
+    if len(q) <= start:
+        return q, False
+
+    modified = False
+    # 1. Trim curled-under tails that dive deeply into the neck capsule rather than wrapping them around the throat.
+    if "neck" in head_sdf:
+        d_neck = sdf_capsule(q, head_sdf["neck"])
+        tail_start = max(start + 2, len(q) // 3)
+        if float(d_neck[tail_start:].min()) < -0.015:
+            bad_neck = np.flatnonzero(d_neck[tail_start:] < margin)
+            if len(bad_neck):
+                cut = tail_start + int(bad_neck[0])
+                if cut >= 4:
+                    seg = q[:cut]
+                    arc = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(seg, axis=0), axis=1))]
+                    if arc[-1] > 1e-6:
+                        x = np.linspace(0.0, arc[-1], len(q))
+                        q = np.stack([np.interp(x, arc, seg[:, k]) for k in range(3)], axis=1)
+                        modified = True
+
+    d0, _ = head_sdf_distance(q[start:], head, head_sdf)
+    if not (d0 < margin).any():
+        return q, modified
+
+    def push_pass(arr: np.ndarray, n_iter: int) -> None:
+        for _ in range(n_iter):
+            sub = arr[start:]
+            d, g = head_sdf_distance(sub, head, head_sdf)
+            bad = np.flatnonzero(d < margin)
+            if not len(bad):
+                break
+            step = (margin + 5e-4 - d[bad])[:, None]
+            arr[start + bad] = sub[bad] + step * g[bad]
+
+    push_pass(q, iterations)
+    for _ in range(4):
+        q[1:-1] += 0.35 * (0.5 * (q[:-2] + q[2:]) - q[1:-1])
+    push_pass(q, iterations)
+    return q, True

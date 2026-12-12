@@ -1,8 +1,8 @@
 {
  "basePreset": "../../../unity-plugin/com.aetherstrand.sculptedhair/Presets/V2GuideStudies/UndercutCenterClumpWip.json",
- "out": "Style4TexturedCropV5.json",
- "presetId": "Style4TexturedCropV5",
- "displayName": "Style4TexturedCropV5",
+ "out": "Style4TexturedCrop.json",
+ "presetId": "Style4TexturedCrop",
+ "displayName": "Style 4 Textured Crop",
  "description": "Lock guides traced from a hair mesh by tools/mesh-to-guides over the mq20 low fade.",
  "defaults": {
   "width": [

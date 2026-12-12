@@ -327,7 +327,7 @@ def hairline_row(locks, head, count, rng, inset=(-0.008, 0.025), seat=0.012, mos
 
 def build(mesh_file, head, fields, *, mode="auto", crown_reg=False, yaw_override=None, guides=110, width=0.062, fade_cut=False, longest=0.40, shortest=0.09,
           overlap=0.07, overhang=0.045, fit=1.0, fill_every=0, smooth=0, lay_sides=False, drape_long=False, long_reach=False, flip_hairline=False, hairline=0, soft_hairline=False, fade_blend=False, part_u=None, volume=(1, 1, 1, 1),
-          tuck=False, prune=False, gaps=False, feather=False, coherent=False, sdf_margin=None, layer_thickness=polish.LAYER_THICKNESS, seed=3, log=print):
+          tuck=False, prune=False, gaps=False, feather=False, coherent=False, sdf_clear=False, head_sdf=None, sdf_margin=None, layer_thickness=polish.LAYER_THICKNESS, seed=3, log=print):
     if sdf_margin is None:
         sdf_margin = 0.006 if ((lay_sides or drape_long) and not fade_cut) else 0.010
     mesh = read_mesh(mesh_file)
@@ -426,7 +426,7 @@ def build(mesh_file, head, fields, *, mode="auto", crown_reg=False, yaw_override
         locks = polish.soften_hairline_row(locks, head, np.random.default_rng(seed + 7), seat=seat_l1 if tuck else 0.010)
     if gaps:
         locks += polish.fill_gaps(locks, head, scalp, width, np.random.default_rng(seed + 4), SKIN_GAP, sdf_margin=sdf_margin, log=log)
-        if not fade_cut:
+        if not fade_cut and not drape_long:
             # Traced locks rooted right on top of the ear ride up over it in a roll.
             locks = [l for l in locks if not (0.19 < abs(l["root"]["u"] - 0.5) < 0.30 and l["root"]["v"] < 0.32)]
             locks += polish.temple_rows(head, np.random.default_rng(seed + 6), lambda u, v: scalp_point(u, v, head), sdf_margin=sdf_margin)
@@ -434,15 +434,29 @@ def build(mesh_file, head, fields, *, mode="auto", crown_reg=False, yaw_override
         locks = polish.feather_nape(locks, head, np.random.default_rng(seed + 5))
     if part_u is not None:
         locks = polish.clean_part_line(locks, head, part_u)
-    if fade_blend:
-        locks = polish.fade_blend_skirt(locks, head, scalp, np.random.default_rng(seed + 8), sdf_margin=sdf_margin)
+    if (drape_long or sdf_clear) and head_sdf is not None:
+        # Enforce pre-compile clearance against realHead + headSdf capsule union (neck/ears/body) after all polish steps
+        # so the compiler never violently displaces nape or under-layer tips at compile time.
+        clear_margin = sdf_margin + 0.002
+        pushed_locks = 0
+        cleared = []
+        for l in locks:
+            q, changed = head_size.enforce_head_sdf_clearance(l["points"], head, head_sdf, clear_margin, lock_root=True)
+            if changed:
+                pushed_locks += 1
+                hm, _ = head_align.head_height(q, head)
+                cleared.append(l | {"points": q, "height": float(np.median(hm))})
+            else:
+                cleared.append(l)
+        locks = cleared
+        log(f"sdf_clearance: pushed {pushed_locks}/{len(locks)} locks clear of headSdf+realHead (margin={clear_margin:.4f})")
     log(f"{len(traces)} traces, {len(chosen)} cover {share:.2f} of the shell, {len(locks)} locks, dropped {dropped}")
     return mesh, al, shell, locks, {"registration": al.report, "shell": shell.report, "fit": fit, "fillLocks": sum(l["fill"] for l in locks), "volume": list(volume), "traces": len(traces),
                                     "cover": share, "chosen": len(chosen), "locks": len(locks), "dropped": dropped}
 
 
 def to_layout(locks, template, *, base, out, preset_id, name, width, strands, under_strands=None, samples_per_span=None,
-              tuck=False, lay_sides=True, drape_long=False, fade_cut=False, skin_fade=False, recess_scalp_fade=False, fade_density_mq17=False):
+              tuck=False, lay_sides=True, drape_long=False, sdf_clear=False, fade_cut=False, skin_fade=False, recess_scalp_fade=False, fade_density_mq17=False):
     """The template layout's defaults, modifiers and fade patches with its hand-authored locks swapped for traced ones."""
     keep = ("defaults", "lockGuides", "modifierPatch", "lockStage", "scalpFieldsPatch", "appearancePatch")
     layout = {"basePreset": base, "out": out, "presetId": preset_id, "displayName": name,
@@ -491,6 +505,8 @@ def to_layout(locks, template, *, base, out, preset_id, name, width, strands, un
             layout["ribbonStylePatch"] = {"fadeCardKeepStart": 0.080, "fadeCardKeepFull": 0.085} if tuck else {"fadeCardKeepStart": 0.085, "fadeCardKeepFull": 0.0851}
     if tuck:
         layout["seatTracedLocks"] = True
+    if drape_long or sdf_clear:
+        layout["clearTracedLocks"] = True
     layout["tracedLocks"] = rows
     return layout
 
@@ -528,7 +544,8 @@ def main():
     ap.add_argument("--under-strands", type=float, default=None, help="override child strands on inner fill ('under') locks (default: same as --strands)")
     ap.add_argument("--samples-per-span", type=int, default=None, help="opt-in lockGuides.samplesPerSpan override (default: template value)")
     ap.add_argument("--fade-cut", action="store_true", help="barber cut: end side and back locks at the template's fade line")
-    ap.add_argument("--fade-blend", action="store_true", help="opt-in: add 2-tier skin-hugging barber-blend skirt along the fade line")
+    ap.add_argument("--fade-blend", action="store_true", help="opt-in: stagger fade-line overhang, ease fade tips flush onto skin, and taper fade-trimmed locks earlier")
+    ap.add_argument("--sdf-clear", action="store_true", help="opt-in: enforce pre-compile clearance against headSdf+realHead capsule union after polish")
     ap.add_argument("--part-u", type=float, default=None, help="opt-in: clean front part corridor and align near-part locks around U")
     ap.add_argument("--skin-fade", action="store_true", help="opt-in: taper the fade scalp field smoothly down to a skin-tight fade")
     ap.add_argument("--recess-scalp-fade", action="store_true", help="opt-in: recess dark forehead ScalpFade headband on non-fade styles")
@@ -544,14 +561,22 @@ def main():
     over_ears = (args.lay_sides or args.drape_long) and not args.fade_cut
     sdf_margin = 0.006 if over_ears else float(base_preset["guideGeneration"]["sdfMargin"])
     layer_thickness = float(base_preset["lockGuides"]["layerThickness"])
+    effective_head_sdf = json.loads(json.dumps(base_preset["headSdf"]))
+    if over_ears:
+        effective_head_sdf["earLeft"]["a"]["x"] = -0.2
+        effective_head_sdf["earLeft"]["b"]["x"] = -0.2
+        effective_head_sdf["earLeft"]["radius"] = 0.001
+        effective_head_sdf["earRight"]["a"]["x"] = 0.2
+        effective_head_sdf["earRight"]["b"]["x"] = 0.2
+        effective_head_sdf["earRight"]["radius"] = 0.001
     _, _, _, locks, report = build(args.mesh, head, template["scalpFieldsPatch"], mode=args.mode, crown_reg=args.crown_reg, yaw_override=args.yaw_override, guides=args.guides,
                                    width=args.width, fade_cut=args.fade_cut, fit=args.fit, fill_every=args.fill_every, smooth=args.smooth, lay_sides=args.lay_sides, drape_long=args.drape_long, long_reach=args.long_reach, flip_hairline=args.flip_hairline, hairline=args.hairline, soft_hairline=args.soft_hairline, fade_blend=args.fade_blend, part_u=args.part_u, volume=tuple(args.volume),
                                    tuck=args.tuck, coherent=args.coherent, prune=args.prune, gaps=args.gaps, feather=args.feather,
-                                   sdf_margin=sdf_margin, layer_thickness=layer_thickness)
+                                   sdf_clear=args.sdf_clear, head_sdf=effective_head_sdf, sdf_margin=sdf_margin, layer_thickness=layer_thickness)
     layout = to_layout(locks, template, base=base, out=f"{args.preset_id}.json", preset_id=args.preset_id, name=args.name,
                        width=args.width, strands=args.strands, under_strands=args.under_strands,
                        samples_per_span=args.samples_per_span, tuck=args.tuck, lay_sides=args.lay_sides, drape_long=args.drape_long,
-                       fade_cut=args.fade_cut, skin_fade=args.skin_fade, recess_scalp_fade=args.recess_scalp_fade, fade_density_mq17=args.fade_density_mq17)
+                       sdf_clear=args.sdf_clear, fade_cut=args.fade_cut, skin_fade=args.skin_fade, recess_scalp_fade=args.recess_scalp_fade, fade_density_mq17=args.fade_density_mq17)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(layout, indent=1) + "\n", encoding="utf8", newline="\n")
     if args.report:

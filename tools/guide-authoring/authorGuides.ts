@@ -12,9 +12,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {evalScalpSurface,worldToScalpUv,type ScalpSurfaceConfig} from '../../src/v2/scalpFields';
-import {evalHeadSdfDistance,projectOutsideRealHead,type HeadSdfConfig} from '../../src/v2/headSdf';
+import {evalHeadSdfDistance,projectOutsideRealHead,pushSplineOutsideHeadSdf,type HeadSdfConfig} from '../../src/v2/headSdf';
 import {realHeadDistance} from '../../src/v2/realHead';
-import type {LockGuide} from '../../src/v2/lockGuides';
+import {sampleLockGuide,type LockGuide} from '../../src/v2/lockGuides';
 import type {Vec3} from '../../src/v2/meshSchema';
 
 type V3=[number,number,number];
@@ -103,6 +103,9 @@ export interface LayoutSpec{
    *  projected outside realHead by sdfMargin + layer * layerThickness) and smoothly ease back onto the authored path
    *  over the root run-in, eliminating whole-lock shift in createLockGuides. Omitted or false leaves paths untouched. */
   seatTracedLocks?:boolean;
+  /** Opt-in: ensure every resampled control point and Catmull-Rom sample clears the preset's exact headSdf+realHead
+   *  union by sdfMargin before compile, preventing compile-time push-out kinks on nape/ear curves. Default false. */
+  clearTracedLocks?:boolean;
 }
 /** Merge a patch over an object of the base preset, refusing fields the base does not have (a typo would do nothing). */
 function patchKnown(name:string,base:any,patch:Record<string,any>):any{
@@ -294,6 +297,28 @@ function seatPathToAnchor(path:Vec3[],root:{u:number;v:number},layer:number,surf
   });
 }
 
+function hasReversal(pts:readonly Vec3[]):boolean{
+  for(let i=2;i<pts.length;i++){
+    const a=sub(pts[i-1],pts[i-2]),b=sub(pts[i],pts[i-1]);
+    if(dot(a,b)<0)return true;
+  }
+  return false;
+}
+
+function clearGuideToHeadSdf(guide:LockGuide,head:HeadSdfConfig,sdfMargin:number,samplesPerSpan:number,curvatureWeight:number):LockGuide{
+  const controls=guide.points.length;
+  let pts=guide.points.map(p=>({...p}));
+  for(let pass=0;pass<4;pass++){
+    const sampled=sampleLockGuide({...guide,points:pts},samplesPerSpan);
+    const clear=sampled.every((p,i)=>i===0||evalHeadSdfDistance(p,head)>=sdfMargin+0.0002);
+    if(clear&&!hasReversal(sampled))break;
+    const pushed=pushSplineOutsideHeadSdf(sampled,head,sdfMargin+0.001,3,true,true);
+    pts=resample(pushed,controls,curvatureWeight);
+  }
+  const r=(x:number)=>Math.round(x*1e6)/1e6;
+  return {...guide,points:pts.map(p=>({x:r(p.x),y:r(p.y),z:r(p.z)}))};
+}
+
 export function authorPreset(spec:LayoutSpec,base:any){
   const surface:ScalpSurfaceConfig=base.scalpSurface,head=base.realHead;
   if(!head)throw Error('Base preset has no realHead: heights are measured above the real head');
@@ -330,7 +355,11 @@ export function authorPreset(spec:LayoutSpec,base:any){
       path=seatPathToAnchor(path,root,l.layer??d.layer,surface,anchorHead,
         out.guideGeneration.sdfMargin,out.guideGeneration.rootOffset,lockGuidesMeta.layerThickness);
     }
-    guides.push(toGuide(l,path));
+    let g=toGuide(l,path);
+    if(spec.clearTracedLocks===true){
+      g=clearGuideToHeadSdf(g,anchorHead,out.guideGeneration.sdfMargin,lockGuidesMeta.samplesPerSpan??4,d.curvatureWeight??0);
+    }
+    guides.push(g);
   }
   out.lockGuides={...lockGuidesMeta,guides};
   for(const patch of spec.modifierPatch??[]){
