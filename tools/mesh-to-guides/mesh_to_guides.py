@@ -38,9 +38,13 @@ LUMA = np.array([0.2126, 0.7152, 0.0722])
 
 # --- registration ----------------------------------------------------------------------------------------------------
 
-def register_hair(mesh, head):
+def register_hair(mesh, head, *, crown_reg=False, yaw_override_deg=None):
     _, n, area = face_data(mesh.vertices, mesh.triangles)
-    al, lining = shell_register.register(mesh.vertices, mesh.triangles, n, area, head)
+    al, lining = shell_register.register(
+        mesh.vertices, mesh.triangles, n, area, head,
+        **({"crown_reg": True} if crown_reg else {}),
+        **({"yaw_override_deg": yaw_override_deg} if yaw_override_deg is not None else {}),
+    )
     return al, np.ones(len(mesh.triangles), bool), lining
 
 
@@ -85,16 +89,37 @@ def register_bust(mesh, head, min_height=0.018):
     return al, hair
 
 
-def register(mesh, head, mode):
+def _has_skin_and_hair(mesh) -> bool:
+    """True when the mesh has a clear bimodal dark-hair + bright-skin luminance split (a bust, not hair-only)."""
+    _, _, area = face_data(mesh.vertices, mesh.triangles)
+    luma = sample_base_color(mesh) @ LUMA
+    cut = head_align.hair_threshold(luma, area)
+    hi = luma > cut
+    lo = ~hi
+    if not hi.any() or not lo.any():
+        return False
+    hi_share = float(area[hi].sum() / max(area.sum(), 1e-12))
+    if not (0.10 <= hi_share <= 0.85):
+        return False
+    hi_med = float(np.median(luma[hi]))
+    lo_med = float(np.median(luma[lo]))
+    return (hi_med - lo_med) >= 0.03 and (hi_med / max(lo_med, 1e-4)) >= 2.5
+
+
+def register(mesh, head, mode, *, crown_reg=False, yaw_override_deg=None):
     if mode != "bust":
         try:
-            al, hair, lining = register_hair(mesh, head)
+            al, hair, lining = register_hair(mesh, head, crown_reg=crown_reg, yaw_override_deg=yaw_override_deg)
             hollow = lining > 0.55 and al.report["openingConfidence"] > 0.15
             if mode == "hair" or hollow:
+                return al, hair
+            if not _has_skin_and_hair(mesh):
                 return al, hair
         except ValueError:
             if mode == "hair":
                 raise
+            if not _has_skin_and_hair(mesh):
+                raise ValueError("Hair-only registration failed and mesh has no bimodal skin+hair luminance for bust fallback")
     return register_bust(mesh, head)
 
 
@@ -300,13 +325,13 @@ def hairline_row(locks, head, count, rng, inset=(-0.008, 0.025), seat=0.012, mos
     return rows
 
 
-def build(mesh_file, head, fields, *, mode="auto", guides=110, width=0.062, fade_cut=False, longest=0.40, shortest=0.09,
-          overlap=0.07, overhang=0.045, fit=1.0, fill_every=0, smooth=0, lay_sides=False, flip_hairline=False, hairline=0, volume=(1, 1, 1, 1),
+def build(mesh_file, head, fields, *, mode="auto", crown_reg=False, yaw_override=None, guides=110, width=0.062, fade_cut=False, longest=0.40, shortest=0.09,
+          overlap=0.07, overhang=0.045, fit=1.0, fill_every=0, smooth=0, lay_sides=False, drape_long=False, long_reach=False, flip_hairline=False, hairline=0, soft_hairline=False, volume=(1, 1, 1, 1),
           tuck=False, prune=False, gaps=False, feather=False, coherent=False, sdf_margin=None, layer_thickness=polish.LAYER_THICKNESS, seed=3, log=print):
     if sdf_margin is None:
-        sdf_margin = 0.006 if (lay_sides and not fade_cut) else 0.010
+        sdf_margin = 0.006 if ((lay_sides or drape_long) and not fade_cut) else 0.010
     mesh = read_mesh(mesh_file)
-    al, hair = register(mesh, head, mode)
+    al, hair = register(mesh, head, mode, crown_reg=crown_reg, yaw_override_deg=yaw_override)
     log("registered", json.dumps(al.report))
     origin = np.array([head.scalp["center"][c] for c in "xyz"])
     v = origin + fit * (al.apply(mesh.vertices) - origin)
@@ -354,7 +379,7 @@ def build(mesh_file, head, fields, *, mode="auto", guides=110, width=0.062, fade
             continue
         if tuck:
             seat = polish.seat_height(0 if is_fill else polish.SHELL_LAYER, sdf_margin, layer_thickness)
-            rooted = polish.tucked_root(p, lead, head, scalp, seat)
+            rooted = polish.tucked_root(p, lead, head, scalp, seat, **({"long_reach": True} if (drape_long or long_reach) else {}))
         else:
             rooted = root_path(p, head, scalp, sink=0.012)
         if rooted is None:
@@ -362,7 +387,13 @@ def build(mesh_file, head, fields, *, mode="auto", guides=110, width=0.062, fade
             continue
         (u, vv), full = rooted
         full = resample(relax(ah.taubin_fair_curve(resample(full, 40), iterations=10), smooth), 40)
-        if lay_sides:
+        if drape_long:
+            full = head_size.drape_long(full, head)
+            if ah.arc_length(full) < shortest:
+                dropped["short"] += 1
+                continue
+            full = resample(relax(resample(full, 40), 12), 40) if tuck else resample(full, 40)
+        elif lay_sides:
             full = head_size.trim_inside(head_size.lay_sides(full, head), head)
             if ah.arc_length(full) < shortest:
                 dropped["short"] += 1
@@ -370,7 +401,7 @@ def build(mesh_file, head, fields, *, mode="auto", guides=110, width=0.062, fade
             full = resample(relax(resample(full, 40), 12), 40) if tuck else resample(full, 40)
         h, _ = head_align.head_height(full, head)
         locks.append({"zone": zone_name(u, vv), "root": {"u": round(u, 6), "v": round(vv, 6)}, "points": full,
-                      "height": float(np.median(h)), "fill": is_fill, "low": bool(lay_sides and h[-1] < 0.010)})
+                      "height": float(np.median(h)), "fill": is_fill, "low": bool((lay_sides or drape_long) and h[-1] < 0.010)})
     if prune:
         fills = [l for l in locks if l["fill"]]
         locks = polish.unroll(polish.prune([l for l in locks if not l["fill"]], log=log) + fills, head, log=log)
@@ -383,6 +414,9 @@ def build(mesh_file, head, fields, *, mode="auto", guides=110, width=0.062, fade
             around = [l for l in locks if not l["fill"]]
             row = [l for l in polish.prune(around + row, log=log) if l["zone"] == "hairline"]
         locks += row
+    if soft_hairline:
+        seat_l1 = polish.seat_height(polish.SHELL_LAYER, sdf_margin, layer_thickness)
+        locks = polish.soften_hairline_row(locks, head, np.random.default_rng(seed + 7), seat=seat_l1 if tuck else 0.010)
     if gaps:
         locks += polish.fill_gaps(locks, head, scalp, width, np.random.default_rng(seed + 4), SKIN_GAP, sdf_margin=sdf_margin, log=log)
         if not fade_cut:
@@ -397,7 +431,7 @@ def build(mesh_file, head, fields, *, mode="auto", guides=110, width=0.062, fade
 
 
 def to_layout(locks, template, *, base, out, preset_id, name, width, strands, under_strands=None, samples_per_span=None,
-              tuck=False, lay_sides=True, fade_cut=False, skin_fade=False):
+              tuck=False, lay_sides=True, drape_long=False, fade_cut=False, skin_fade=False, recess_scalp_fade=False, fade_density_mq17=False):
     """The template layout's defaults, modifiers and fade patches with its hand-authored locks swapped for traced ones."""
     keep = ("defaults", "lockGuides", "modifierPatch", "lockStage", "scalpFieldsPatch", "appearancePatch")
     layout = {"basePreset": base, "out": out, "presetId": preset_id, "displayName": name,
@@ -405,6 +439,9 @@ def to_layout(locks, template, *, base, out, preset_id, name, width, strands, un
     layout |= {k: template[k] for k in keep if k in template}
     if skin_fade and "scalpFieldsPatch" in layout:
         layout["scalpFieldsPatch"], layout["appearancePatch"] = polish.skin_fade_fields(
+            layout["scalpFieldsPatch"], layout.get("appearancePatch"), **({"match_mq17": True} if fade_density_mq17 else {}))
+    elif recess_scalp_fade and "scalpFieldsPatch" in layout:
+        layout["scalpFieldsPatch"], layout["appearancePatch"] = polish.recess_scalp_fade_fields(
             layout["scalpFieldsPatch"], layout.get("appearancePatch"))
     if samples_per_span is not None:
         layout["lockGuides"] = {**layout.get("lockGuides", {}), "samplesPerSpan": int(samples_per_span)}
@@ -412,18 +449,20 @@ def to_layout(locks, template, *, base, out, preset_id, name, width, strands, un
     for lock in locks:
         z = "under" if lock["fill"] and lock["zone"] not in ("gap", "temple") else lock["zone"]
         w = width * (HAIRLINE_WIDTH if z == "hairline" else 1) * lock.get("widthScale", 1)
-        root_width = polish.ROOT_WIDTH * lock.get("rootScale", 0.5 if z == "hairline" else 1) if tuck else ROOT_WIDTH
+        base_root_width = 0.55 if (drape_long and z != "hairline") else polish.ROOT_WIDTH
+        base_taper_start = 0.55 if (drape_long and z != "hairline") else polish.TAPER_START
+        root_width = base_root_width * lock.get("rootScale", 0.5 if z == "hairline" else 1) if tuck else ROOT_WIDTH
         layer = 0 if lock["fill"] or lock["low"] else polish.SHELL_LAYER if tuck else int(np.clip(round(lock["height"] / 0.022), 1, 4))
         lock_strands = under_strands if (z == "under" and under_strands is not None) else strands
         count[z] = count.get(z, 0) + 1
         rows.append({"id": f"{z}_{count[z] - 1}", "zone": z, "root": lock["root"],
                      "points": np.round(lock["points"], 5).tolist(),
-                     "width": [round(w * root_width, 4), round(w, 4), 0], "taperStart": round(lock.get("taperStart", polish.TAPER_START if tuck else 0.6), 3), "thickness": 0.25,
+                     "width": [round(w * root_width, 4), round(w, 4), 0], "taperStart": round(lock.get("taperStart", base_taper_start if tuck else 0.6), 3), "thickness": 0.25,
                      "layer": layer, "strands": lock_strands})
     # The base preset wraps Tobin's real head, ears included, in stand-in ear capsules that push locks up to 2 cm off it:
     # shrink them to nothing inside the skull so hair rests on the real ear. The lower margin lets it rest on the skin.
     # Only for hair laid over the ears: a high fade keeps the template's own collision.
-    over_ears = lay_sides and not fade_cut
+    over_ears = (lay_sides or drape_long) and not fade_cut
     if over_ears:
         ear = lambda x: {"a": {"x": x}, "b": {"x": x}, "radius": 0.001}
         layout["headSdfPatch"] = {"earLeft": ear(-0.2), "earRight": ear(0.2)}
@@ -452,8 +491,11 @@ def main():
     ap.add_argument("--fill-every", type=int, default=0, metavar="N", help="inner fill under every Nth lock (0 = none)")
     ap.add_argument("--smooth", type=int, default=0, metavar="PASSES", help="extra smoothing of every guide (0 = follow the mesh closely)")
     ap.add_argument("--lay-sides", action="store_true", help="lay sideburn, over-ear and nape hair onto the skin")
+    ap.add_argument("--drape-long", action="store_true", help="opt-in: drape medium/long hanging hair clear of head/neck without flattening")
+    ap.add_argument("--long-reach", action="store_true", help="opt-in: extend tucked_root scalp search for long hanging locks")
     ap.add_argument("--flip-hairline", action="store_true", help="root front locks at the hairline (hair combed up off the forehead)")
     ap.add_argument("--hairline", type=int, default=0, metavar="N", help="two rows of about N locks along the front hairline (0 = none)")
+    ap.add_argument("--soft-hairline", action="store_true", help="opt-in: organically stagger and feather hairline locks")
     ap.add_argument("--tuck", action="store_true", help="root locks flat on the scalp under the hair above, with narrow roots")
     ap.add_argument("--coherent", action="store_true", help="smoother flow: locks follow the mesh's sweep instead of crossing")
     ap.add_argument("--prune", action="store_true", help="trim tips and drop locks that leave the flow around them")
@@ -465,6 +507,8 @@ def main():
     ap.add_argument("--preset-id", required=True)
     ap.add_argument("--name", default="Traced hair mesh")
     ap.add_argument("--mode", choices=("auto", "hair", "bust"), default="auto")
+    ap.add_argument("--crown-reg", action="store_true", help="opt-in: upper-cavity registration for long skirts and shallow crop caps")
+    ap.add_argument("--yaw-override", type=float, default=None, help="opt-in: override registration yaw in degrees")
     ap.add_argument("--guides", type=int, default=110)
     ap.add_argument("--width", type=float, default=0.062)
     ap.add_argument("--strands", type=float, default=2)
@@ -472,6 +516,8 @@ def main():
     ap.add_argument("--samples-per-span", type=int, default=None, help="opt-in lockGuides.samplesPerSpan override (default: template value)")
     ap.add_argument("--fade-cut", action="store_true", help="barber cut: end side and back locks at the template's fade line")
     ap.add_argument("--skin-fade", action="store_true", help="opt-in: taper the fade scalp field smoothly down to a skin-tight fade")
+    ap.add_argument("--recess-scalp-fade", action="store_true", help="opt-in: recess dark forehead ScalpFade headband on non-fade styles")
+    ap.add_argument("--fade-density-mq17", action="store_true", help="opt-in: match mq17 upper-fade density curve when --skin-fade is active")
     ap.add_argument("--report")
     args = ap.parse_args()
     head = head_align.load_head(args.head)
@@ -480,17 +526,17 @@ def main():
     base_file = (template_file.parent / template["basePreset"]).resolve()
     base = Path(os.path.relpath(base_file, out.resolve().parent)).as_posix()
     base_preset = json.loads(base_file.read_text(encoding="utf8"))
-    over_ears = args.lay_sides and not args.fade_cut
+    over_ears = (args.lay_sides or args.drape_long) and not args.fade_cut
     sdf_margin = 0.006 if over_ears else float(base_preset["guideGeneration"]["sdfMargin"])
     layer_thickness = float(base_preset["lockGuides"]["layerThickness"])
-    _, _, _, locks, report = build(args.mesh, head, template["scalpFieldsPatch"], mode=args.mode, guides=args.guides,
-                                   width=args.width, fade_cut=args.fade_cut, fit=args.fit, fill_every=args.fill_every, smooth=args.smooth, lay_sides=args.lay_sides, flip_hairline=args.flip_hairline, hairline=args.hairline, volume=tuple(args.volume),
+    _, _, _, locks, report = build(args.mesh, head, template["scalpFieldsPatch"], mode=args.mode, crown_reg=args.crown_reg, yaw_override=args.yaw_override, guides=args.guides,
+                                   width=args.width, fade_cut=args.fade_cut, fit=args.fit, fill_every=args.fill_every, smooth=args.smooth, lay_sides=args.lay_sides, drape_long=args.drape_long, long_reach=args.long_reach, flip_hairline=args.flip_hairline, hairline=args.hairline, soft_hairline=args.soft_hairline, volume=tuple(args.volume),
                                    tuck=args.tuck, coherent=args.coherent, prune=args.prune, gaps=args.gaps, feather=args.feather,
                                    sdf_margin=sdf_margin, layer_thickness=layer_thickness)
     layout = to_layout(locks, template, base=base, out=f"{args.preset_id}.json", preset_id=args.preset_id, name=args.name,
                        width=args.width, strands=args.strands, under_strands=args.under_strands,
-                       samples_per_span=args.samples_per_span, tuck=args.tuck, lay_sides=args.lay_sides,
-                       fade_cut=args.fade_cut, skin_fade=args.skin_fade)
+                       samples_per_span=args.samples_per_span, tuck=args.tuck, lay_sides=args.lay_sides, drape_long=args.drape_long,
+                       fade_cut=args.fade_cut, skin_fade=args.skin_fade, recess_scalp_fade=args.recess_scalp_fade, fade_density_mq17=args.fade_density_mq17)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(layout, indent=1) + "\n", encoding="utf8", newline="\n")
     if args.report:

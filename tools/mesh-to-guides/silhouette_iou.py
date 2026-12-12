@@ -88,7 +88,8 @@ def rasterize_depth(tris: np.ndarray, px: np.ndarray, py: np.ndarray, pz: np.nda
 
 
 def compute_target_masks(mesh_file: str, head_file: str, head_world_file: str, template_file: str, views: dict,
-                         fit: float = 0.9, volume=(1.0, 1.0, 0.75, 0.9), size: int = 1024):
+                         fit: float = 0.9, volume=(1.0, 1.0, 0.75, 0.9), size: int = 1024,
+                         mode: str = "auto", crown_reg: bool = False, yaw_override: float | None = None, drape_long: bool = False):
     head_json = json.loads(Path(head_file).read_text(encoding="utf8"))
     hw_json = json.loads(Path(head_world_file).read_text(encoding="utf8"))
     head = head_align.load_head(head_file)
@@ -104,7 +105,7 @@ def compute_target_masks(mesh_file: str, head_file: str, head_world_file: str, t
     head_w = headframe_to_world(head_verts_hf, head_to_world, scale, offset)
 
     mesh = m2g.read_mesh(mesh_file)
-    al, hair = m2g.register(mesh, head, "auto")
+    al, hair = m2g.register(mesh, head, mode, crown_reg=(crown_reg or drape_long), yaw_override_deg=yaw_override)
     origin = np.array([head.scalp["center"][c] for c in "xyz"])
     v_hf = origin + fit * (al.apply(mesh.vertices) - origin)
     v_hf = head_size.scale_volume(v_hf, head, volume)
@@ -206,6 +207,10 @@ def main():
     ap.add_argument("--results", default="C:/Dev/scratch/AetherStrand-live-viewer/work/live-viewer/results")
     ap.add_argument("--fit", type=float, default=0.9)
     ap.add_argument("--volume", type=float, nargs=4, default=(1.0, 1.0, 0.75, 0.9))
+    ap.add_argument("--mode", choices=("auto", "hair", "bust"), default="auto")
+    ap.add_argument("--crown-reg", action="store_true", help="use upper-cavity registration")
+    ap.add_argument("--yaw-override", type=float, default=None, help="override registration yaw in degrees")
+    ap.add_argument("--drape-long", action="store_true", help="align long hanging styles using upper-cavity registration")
     ap.add_argument("--natural", nargs="*", default=[])
     ap.add_argument("--fade", nargs="*", default=[])
     ap.add_argument("--overlay-dir")
@@ -216,7 +221,8 @@ def main():
     first_tag = (args.natural + args.fade)[0]
     legend = json.loads((res_root / first_tag / f"{first_tag}_id_legend.json").read_text(encoding="utf8"))
     targets = compute_target_masks(args.mesh, args.head, args.head_world, args.template, legend["views"],
-                                   fit=args.fit, volume=tuple(args.volume))
+                                   fit=args.fit, volume=tuple(args.volume),
+                                   mode=args.mode, crown_reg=args.crown_reg, yaw_override=args.yaw_override, drape_long=args.drape_long)
     report = {"fit": args.fit, "volume": list(args.volume), "natural": {}, "fade": {}}
     ov_dir = Path(args.overlay_dir) if args.overlay_dir else None
     for tag in args.natural:

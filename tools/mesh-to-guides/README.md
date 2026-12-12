@@ -18,6 +18,19 @@ Best: hair only, hollow, face opening clear, textured with visible strand groove
 includes a head also works (`--mode bust`, chosen by itself), with less care taken over the crown. Meshes stay in the
 ignored `work/tripo-inputs/`.
 
+## One-Command Import (`import_hair.py`)
+
+For new `.glb` / `.obj` hair meshes, `import_hair.py` auto-decimates meshes above 300k tris (via Blender when available), selects or applies an archetype preset (`--style quiff|fade-crop|parted-medium|layered-bob|auto`), traces the layout, authors the V2 preset JSON, and runs `validateLockGuides.ts`:
+
+```powershell
+python tools/mesh-to-guides/import_hair.py <mesh.glb> --style auto --preset-id MyStyle
+```
+
+Key options:
+- `--style <quiff|fade-crop|parted-medium|layered-bob|auto>` — archetype preset (`auto` infers from mesh aspect ratio)
+- `--yaw-override <deg>` — explicit yaw override in degrees (e.g. `-90` for asymmetric side-parted styles)
+- `--no-decimate` / `--decimate-threshold 300000` / `--decimate-target 150000` — control Blender auto-decimation
+
 ## Size and shape controls
 
 All are chosen by eye from renders; none is computed.
@@ -38,6 +51,13 @@ All are chosen by eye from renders; none is computed.
 | `--prune` | trims tips and drops locks that leave the flow around them; ends the quiff at the crest of its roll |
 | `--gaps` | adds locks over bare scalp, and (full sides) sideburn and over-ear hair |
 | `--feather` | finer, uneven nape hem |
+| `--crown-reg` | crown-anchored registration fallback + 8-way yaw disambiguation for shallow/parted caps |
+| `--yaw-override <deg>` | explicit yaw override in degrees (e.g. `-90` for asymmetric side-parted styles) |
+| `--drape-long` | drapes medium/long hanging hair clear of head/neck with fuller root/taper overlap |
+| `--long-reach` | extends `tucked_root` scalp search for long hanging locks |
+| `--recess-scalp-fade` | recesses scalp fade edge on natural full-length styles |
+| `--soft-hairline` | softens/tapers front hairline row and prevents inward-hooked wisps across parts |
+| `--fade-density-mq17` | matches `mq17` temple/nape fade density + recesses forehead hairline edge |
 
 All of the above are off by default, so the P1 layout still regenerates byte for byte.
 

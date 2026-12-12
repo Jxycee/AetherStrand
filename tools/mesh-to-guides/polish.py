@@ -36,16 +36,18 @@ def ease(x):
     return x * x * (3 - 2 * x)
 
 
-def tucked_root(p, lead, head, scalp, seat):
+def tucked_root(p, lead, head, scalp, seat, *, long_reach=False):
     """Scalp root for a traced run, lying along the scalp under the hair above it.
 
     p[:lead] is the stretch of the same streamline upstream of the lock, already covered by other locks: the root goes
     back along it, pressed down to the skin, and eases up to full height where the lock itself starts. A run with nothing
-    upstream (at the whorl or an edge) gets a short tangential run-up instead. None where the template grows no locks."""
+    upstream (at the whorl or an edge) gets a short tangential run-up instead. With long_reach=True, extends search and
+    falls back to projecting up onto the nearest valid scalp sample so long hanging locks are not dropped."""
     lift = float(max(head_align.head_height(p[lead:lead + 1], head)[0][0], 0.0))
     d = unit(p[min(lead + 3, len(p) - 1)] - p[lead])
     s = arc(p)
-    want = float(np.clip(1.4 * lift + 0.03, 0.03, 0.15))
+    max_want = 0.35 if long_reach else 0.15
+    want = float(np.clip(1.4 * lift + 0.03, 0.03, max_want))
 
     def skin_at(x):
         i, _ = head_align.nearest(x[None], head.samples)
@@ -65,12 +67,24 @@ def tucked_root(p, lead, head, scalp, seat):
             q = head_size.set_height(q, head, lambda h: np.where(run < s[lead] - s[j], seat + up * (np.maximum(h, seat) - seat), h))
             q[0] = skin + seat * normal
             return (u, v), q
-    back = float(np.clip(lift + 0.02, 0.02, 0.09))
-    for tries in range(8):
-        skin, normal, u, v, ok = skin_at(p[lead] - d * back * (1 - tries / 8))
+    back = float(np.clip(lift + 0.02, 0.02, 0.26 if long_reach else 0.09))
+    steps = 16 if long_reach else 8
+    found = False
+    for tries in range(steps):
+        skin, normal, u, v, ok = skin_at(p[lead] - d * back * (1 - tries / steps))
         if ok:
+            found = True
             break
-    else:
+    if not found and long_reach:
+        su, sv = head_align.scalp_uv(head.samples, head.scalp)
+        valid = np.flatnonzero((sv > 0.02) & np.asarray(scalp.grows(su, sv), dtype=bool))
+        if len(valid):
+            anchor = p[lead] - d * 0.10 + np.array([0.0, 0.06, 0.0])
+            dist = np.linalg.norm(head.samples[valid] - anchor, axis=1)
+            best = int(valid[int(np.argmin(dist))])
+            skin, normal, u, v = head.samples[best], head.normals[best], float(su[best]), float(sv[best])
+            found = True
+    if not found:
         return None
     root, q = skin + seat * normal, p[lead:]
     chord = q[0] - root
@@ -82,6 +96,8 @@ def tucked_root(p, lead, head, scalp, seat):
     x = np.linspace(0, 1, max(4, int(reach / 0.008)))[:, None]
     rise = ((2 * x**3 - 3 * x**2 + 1) * root + (x**3 - 2 * x**2 + x) * reach * 0.9 * t0
             + (-2 * x**3 + 3 * x**2) * q[0] + (x**3 - x**2) * reach * 0.9 * d)
+    if long_reach:
+        rise = head_size.set_height(rise, head, lambda h: np.maximum(h, seat))
     return (u, v), np.vstack([rise[:-1], q])
 
 
@@ -385,14 +401,14 @@ def _inv_smoothstep(y):
     return 0.5 - float(np.sin(np.arcsin(1.0 - 2.0 * y) / 3.0))
 
 
-def skin_fade_fields(fields, appearance=None, *, threshold=0.085, skin=0.003, start=0.006, full=0.098, power=0.72):
+def skin_fade_fields(fields, appearance=None, *, threshold=0.085, skin=0.003, start=0.006, full=0.098, power=0.72, match_mq17=False):
     """Reshape the template's low-buzz scalpFields into a gradual skin-tight taper fade (opt-in --skin-fade).
 
     Anchors bare skin to the template's own zero contour (matching the original V3 ear arch, sideburn and nape
     fade-to-skin position) and inverts the shader's smoothstep so fade density rises as t**power (perceptually even
     in sRGB from bare skin at v_zero through velvety mid-section stubble up to full density hidden under the
     overhanging hair at v_top + 0.065), eliminating both the dark plateau and any Mach-band seam at v_top.
-    """
+    With match_mq17=True, brings full stubble density smoothly up to v_top and matches mq17's edge softness/breakup."""
     w, h = int(fields["width"]), int(fields["height"])
     orig = np.asarray(fields["length"], dtype=float).reshape(h, w)
     L = orig.copy()
@@ -405,19 +421,128 @@ def skin_fade_fields(fields, appearance=None, *, threshold=0.085, skin=0.003, st
         v_top = float(hi[0]) / (h - 1) if len(hi) else 1.0
         above = np.flatnonzero(orig[:, x] > 0.005)
         v_zero = float(max(0, int(above[0]) - 1)) / (h - 1) if len(above) else 0.0
-        v_full = min(1.0, v_top + 0.065)
+        v_full = v_top if match_mq17 else min(1.0, v_top + 0.065)
         span = max(v_full - v_zero, 0.06)
+        target_full = top_L if match_mq17 else full
         for y in range(h):
             v = y / (h - 1)
             if v <= v_zero and orig[y, x] < threshold:
                 L[y, x] = skin
                 continue
             t = max(0.0, min(1.0, (v - v_zero) / span))
-            ramp = start + (full - start) * _inv_smoothstep(t ** power)
+            ramp = start + (target_full - start) * _inv_smoothstep(t ** power)
             if orig[y, x] < threshold:
                 L[y, x] = round(min(top_L, max(skin, ramp)), 4)
             elif v < v_full:
                 L[y, x] = round(min(float(orig[y, x]), max(threshold + 0.0005, ramp)), 4)
+    if match_mq17:
+        # Soften/recess the forehead hairline edge (0.35 <= u <= 0.65) so dark scalp paint never peeks as a strip.
+        v_grid = np.linspace(0.0, 1.0, h)
+        for x in range(w):
+            azimuth = abs((x / w) - 0.5)
+            if azimuth > 0.15:
+                continue
+            w_front = 1.0 - ease(np.clip((azimuth - 0.09) / 0.06, 0.0, 1.0))
+            recess = 0.055 * w_front
+            src_v = v_grid - recess
+            shifted = np.interp(src_v, v_grid, orig[:, x], left=skin, right=orig[-1, x])
+            above_f = np.flatnonzero(shifted > 0.005)
+            if len(above_f):
+                v0 = float(above_f[0]) / max(h - 1, 1)
+                taper = ease(np.clip((v_grid - v0) / 0.07, 0.0, 1.0))
+                shifted = skin + (shifted - skin) * taper
+            L[:, x] = np.where(src_v < 0.0, skin, np.minimum(orig[:, x], shifted))
     new_fields = {**fields, "length": [round(float(val), 4) for val in L.ravel()]}
-    new_ap = {**(appearance or {}), "scalpFadeStart": start, "scalpFadeFull": full, "scalpFadeCurve": 1.0}
+    if match_mq17:
+        new_ap = {**(appearance or {}), "scalpFadeStart": start, "scalpFadeFull": 0.075, "scalpFadeCurve": 1.0,
+                  "scalpFadeEdgeSoftness": 0.45, "scalpHairlineSoftness": 0.28,
+                  "scalpEdgeBreakup": 0.15, "scalpEdgeOutward": 0.15}
+    else:
+        new_ap = {**(appearance or {}), "scalpFadeStart": start, "scalpFadeFull": full, "scalpFadeCurve": 1.0}
     return new_fields, new_ap
+
+
+def recess_scalp_fade_fields(fields, appearance=None, *, forehead_recess=0.06, side_recess=0.03, taper_span=0.08, skin=0.003):
+    """Pull back and soften the forehead/temple ScalpFade edge for non-fade medium/long styles.
+
+    Prevents mq20's sharp dark painted ScalpFade cap from peeking out as an artificial headband along a parted
+    forehead or pulled-back hairline."""
+    w, h = int(fields["width"]), int(fields["height"])
+    orig = np.asarray(fields["length"], dtype=float).reshape(h, w)
+    L = orig.copy()
+    v_grid = np.linspace(0.0, 1.0, h)
+    for x in range(w):
+        azimuth = abs((x / w) - 0.5)  # 0 = front center forehead
+        if azimuth >= 0.32:
+            continue
+        front_w = 1.0 - ease(np.clip((azimuth - 0.14) / 0.08, 0.0, 1.0))
+        temple_w = 1.0 - ease(np.clip((azimuth - 0.22) / 0.10, 0.0, 1.0))
+        recess = side_recess * temple_w + (forehead_recess - side_recess) * front_w
+        if recess <= 0.0:
+            continue
+        src_v = v_grid - recess
+        shifted = np.interp(src_v, v_grid, orig[:, x], left=skin, right=orig[-1, x])
+        above = np.flatnonzero(shifted > 0.005)
+        if len(above):
+            v0 = float(above[0]) / max(h - 1, 1)
+            taper = ease(np.clip((v_grid - v0) / max(taper_span, 1e-4), 0.0, 1.0))
+            shifted = skin + (shifted - skin) * taper
+        L[:, x] = np.where(src_v < 0.0, skin, np.minimum(orig[:, x], shifted))
+    new_fields = {**fields, "length": [round(float(val), 4) for val in L.ravel()]}
+    new_ap = {**(appearance or {}), "scalpFadeStart": 0.015, "scalpFadeFull": 0.12, "scalpFadeCurve": 1.0,
+              "scalpHairlineSoftness": 0.28, "scalpEdgeBreakup": 0.18, "scalpEdgeOutward": 0.15}
+    return new_fields, new_ap
+
+
+def _scalp_point(u, v, head):
+    c = np.array([head.scalp["center"][k] for k in "xyz"])
+    r = np.array([head.scalp["radii"][k] for k in "xyz"])
+    az = (u - 0.5) * 2.0 * np.pi
+    el = head.scalp["phiMin"] + v * (head.scalp["phiMax"] - head.scalp["phiMin"])
+    p = c + r * np.array([np.cos(el) * np.sin(az), np.sin(el), np.cos(el) * np.cos(az)])
+    i, _ = head_align.nearest(p[None], head.samples)
+    return head.samples[i[0]], head.normals[i[0]]
+
+
+def soften_hairline_row(locks, head, rng, *, v_jitter=0.014, u_jitter=0.005, root_scale=(0.24, 0.38),
+                        width_scale=(0.85, 1.08), taper_start=(0.28, 0.42), forward_flow=0.35,
+                        seat=0.010, skin_gap=0.004):
+    """Break up a ruler-straight forehead hairline row with staggered root v, narrower roots, and organic flow.
+
+    Operates only on locks with zone == 'hairline'; all other locks are returned unchanged."""
+    traced_fronts = [l for l in locks if l.get("zone") != "hairline" and not l.get("fill")
+                     and abs(l["root"]["u"] - 0.5) < 0.20 and l["root"]["v"] > 0.35]
+    out, idx = [], 0
+    for l in locks:
+        if l.get("zone") != "hairline":
+            out.append(l)
+            continue
+        p = l["points"].copy()
+        stagger = ((-1.0) ** idx) * 0.4 * v_jitter + float(rng.uniform(-0.6, 0.6)) * v_jitter
+        idx += 1
+        u0 = float(np.clip(l["root"]["u"] + rng.normal(0.0, u_jitter), 0.30, 0.70))
+        v0 = float(np.clip(l["root"]["v"] + stagger, 0.35, 0.85))
+        skin, normal = skin_at_uv(u0, v0, head, lambda a, b: _scalp_point(a, b, head))
+        s = np.linspace(0.0, 1.0, len(p))[:, None]
+        q = p + (skin + seat * normal - p[0]) * ((1.0 - s) ** 2.0)
+        if traced_fronts and forward_flow > 0.0:
+            same_side = [t for t in traced_fronts if (t["root"]["u"] - 0.5) * (u0 - 0.5) >= 0 or abs(t["root"]["u"] - u0) < 0.03]
+            if same_side:
+                nbr = min(same_side, key=lambda t: abs(t["root"]["u"] - u0))
+                np_pts = resample(nbr["points"], len(q))
+                if float(np.dot(unit(np_pts[-1] - np_pts[0]), unit(q[-1] - q[0]))) > 0.5:
+                    delta = (np_pts - np_pts[0]) - (q - q[0])
+                    q = q + forward_flow * (s ** 1.3) * delta
+        q[:, 0] += (s.ravel() ** 1.5) * float(rng.uniform(-0.006, 0.006))
+        q = head_size.set_height(q, head, lambda h: np.maximum(h, skin_gap))
+        q[0] = skin + seat * normal
+        h, _ = head_align.head_height(q, head)
+        out.append(l | {
+            "root": {"u": round(u0, 6), "v": round(v0, 6)},
+            "points": q,
+            "height": float(np.median(h)),
+            "rootScale": float(rng.uniform(*root_scale)),
+            "widthScale": float(rng.uniform(*width_scale)),
+            "taperStart": float(rng.uniform(*taper_start)),
+        })
+    return out

@@ -75,3 +75,20 @@ def trim_inside(points, head: Head):
     h, _ = head_height(points, head)
     inside = np.flatnonzero(h[len(h) // 4:] < 0)
     return points[:len(h) // 4 + inside[0]] if len(inside) else points
+
+
+def drape_long(points, head: Head, min_clearance=0.008, neck_clearance=0.014):
+    """Keep hanging cheek/jaw/shoulder locks clear of the head and neck without plastering or chopping ends.
+
+    Unlike lay_sides() + trim_inside(), points already outside the clearance envelope are left untouched so
+    the hanging skirt keeps its natural volume and length; only points that graze or enter the head/neck
+    surface (where `known` > 0 in set_height) are eased outward to at least `min_clearance` (rising to
+    `neck_clearance` below the ears/jaw).
+    """
+    _, v = scalp_uv(points, head.scalp)
+    below_ear = np.clip((0.40 - v) / 0.20, 0.0, 1.0)
+    below_ear = below_ear * below_ear * (3.0 - 2.0 * below_ear)
+    clearance = min_clearance + (neck_clearance - min_clearance) * below_ear
+    ramp = np.clip(np.linspace(0.0, 1.0, len(points)) / 0.15, 0.0, 1.0)
+    target = clearance * ramp
+    return set_height(points, head, lambda h: np.maximum(h, target))
