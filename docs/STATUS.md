@@ -27,7 +27,7 @@
   - `TracedMessyQuiffP2`: `410` guides, `140,774` tris (`105,464` verts, `1,169` cards), `rawInside=0`, `maxTip=2.21 mm`
   - `TracedMessyQuiffFadeP2` (promoted flush `FadeV5_flush_u0_sps2`): `197` guides, `54,324` tris (`42,788` verts, `743` cards, `-22.1%` vs prior `69,768`), `rawInside=0`, `maxTip=1.26 mm`, `uncovered=4.39%`
   - `Style2PartedMedium`: `352` guides (0 temple leaks), `72,636` tris (`55,578` verts, `923` cards, `-33.1%` vs `108,564`), `rawInside=0`, `maxTip=1.26 mm`, `uncovered=0.70%`
-  - `Style3LayeredBob`: `375` guides (0 temple leaks), `85,524` tris (`63,558` verts, `985` cards, `-42.0%` vs `147,336`), `rawInside=0`, `maxTip=1.47 mm`, `uncovered=0.09%`
+  - `Style3LayeredBob`: `375` guides (0 temple leaks, `--under-strands 1 --samples-per-span 2`), `98,484` tris (`72,678` verts, `1,105` cards, `-33.2%` vs `147,336`), `rawInside=0`, `maxTip=1.47 mm`, `uncovered=0.09%`
   - `Style4TexturedCrop`: `163` guides (22 feathered hairline locks), `46,404` tris (`36,594` verts, `637` cards, `-50.6%` vs `93,906`), `rawInside=0`, `maxTip=1.81 mm`, `uncovered=3.25%`
 
 ## Opt-In V3 Packed Highlight Controls (`packed-v1`)
@@ -48,10 +48,10 @@
 ## Verification Gates & Known Items
 
 - **Passed:** `validateLockGuides` (0 errors, `rawInside=0`, all 6 presets `maxTip <= 15 mm`), `compare.mjs` TS/C# parity PASS on all 4 promoted presets, `V2MathTests` 7/7 PASS, `authorGuides.test.ts` 10/10 PASS, Live Viewer `tsc` 0 errors & tests 41/41 PASS (3 local `guide-fit` skips), `TracedMessyQuiffP1.layout.json` 100% byte-identical, Unity 6 URP sign-off PASS (1 single Unity run).
-- **Visual note from Unity renders (`work/unity-v3-signoff/sheet_all_promoted_urp.png`):** `Style2PartedMedium`, `Style4TexturedCrop`, `TracedMessyQuiffFadeP2`, `TracedMessyQuiffP2`, and `MQ17` look clean across all views (including pale Parted Medium & pale Bob). `Style3LayeredBob` (`85.5k` tris, `under_strands=0`) shows minor narrow vertical crown gaps on the side/back silhouette — candidate for restoring `--under-strands 1` (~102k tris) if Jaycee prefers fuller back/side coverage over the extra 17k savings.
+- **Visual note from Live Viewer & Unity renders:** `Style2PartedMedium`, `Style4TexturedCrop`, `TracedMessyQuiffFadeP2`, `TracedMessyQuiffP2`, and `MQ17` look clean across all views (including pale Parted Medium & pale Bob). `Style3LayeredBob` was restored to `--under-strands 1` (`98,484` tris, `-33.2%`, `work/live-viewer/captures/bob-u1-sps2/44-lv-6view.png`), closing the back gaps from the `85.5k` test while leaving one minor narrow slit on the upper side crown for future guide-fill tuning.
 - **Blocked (pre-tool hook):** `src/v2/cardLod.test.ts` remains guarded by the `src/v2/**` frozen-zone hook (exact `49b8a4f` fixture patch verified ready if Jaycee lifts the hook).
-- **Git push:** Local commits only on `C:/Dev/AetherStrand` (`dev/aetherstrand-v3`); no `git push` executed (awaiting Jaycee sign-off).
+- **Git push:** `dev/aetherstrand-v3` pushed to `origin` with Jaycee approval (single-branch push; `codex/mullet-training-reference` untouched and local-only in `C:/Dev/scratch/AetherStrand`).
 
 ## Next Milestone
 
-- Jaycee review of Live Viewer A/B/C sheets (`work/live-viewer/captures/abc-motion/`) and Unity 6 URP V3 sign-off sheets (`work/unity-v3-signoff/sheet_*.png`), decision on Bob's `--under-strands 0` vs `1`, and explicit `git push` sign-off for `dev/aetherstrand-v3`.
+- Switch IDE workspace root to `C:/Dev/AetherStrand` and remove `C:/Dev/scratch/AetherStrand-mesh-to-guides`, then begin Phase 3 / Unity Asset Store packaging & look-dev polish.
