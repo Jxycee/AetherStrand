@@ -23,9 +23,14 @@ Antigravity is primary developer; Claude Code is backup only. Keep changes clean
 ## 3. Clean-Room IP & Attribution (`AET-35`)
 - Exported code, shaders, presets, package IDs, and docs must be **100% IP-free** (no third-party game/character names). Never copy/bundle GPL (`BlenderGBHTool`, `Tuftwork`), Unity Companion License, or non-commercial ML assets.
 - **One commit, one notice (Apache-2.0 / MIT):** Every port lands in the same commit with a `THIRD_PARTY_NOTICES.md` entry (repo, SHA, licence, files taken, changes) and `LICENSES/Apache-2.0.txt`. Ported Apache-2.0 files keep upstream copyright + `"Modified by AetherStrand"` (§4b).
-- **Pending merge conflict:** `claude/mesh-to-guides` × `dev/live-viewer` conflicts only in `THIRD_PARTY_NOTICES.md` (add/add). Start from `dev/live-viewer`'s file, keep one AnyHair (`cd15edd`) section combining both ports, and drop `mesh-to-guides`'s intro note.
 
 ## 4. Zero-Unity Look-Dev & Verification Gates
 - **Live Viewer first:** Run on `127.0.0.1` with `#e8e2d8` background (never edit `rig_studio.json`). Inspect 6-view, light silhouette, close-ups, and ID sheet (`id_overlay.py query`) pixel-first before editing; never judge fixes from metrics/code alone.
 - **Unity only on explicit sign-off:** Max 1 Unity process, verify package junction first, max 2 runs/checkpoint. Never fabricate Unity runs or scorer checks (state `"not compiled"` / `"not rendered"` / `"not run"`).
 - **Required gates:** `validateLockGuides` (0 errors; uniform `ctl` per lock on messy-quiff layouts, `AET-64`), TS/C# parity (`compare.mjs` + `V2MathTests`), **0-px `silhouette`/`id` regression** on the canonical atlas, and keep `UV0.w` free of prism-seam flags (`tools/scorer/raster.ts` interpolates it). Jaycee owns style acceptance.
+
+## 5. Operating Mode & Session Continuity
+- **Source of truth:** Read `docs/STATUS.md` (active branch, completed gates) and `docs/ROADMAP.md` (Phases 1–4) at session start.
+- **Roles:** Neon (Antigravity) is the primary autonomous Technical Lead & Visual Director; Claude Code (`claude -p`, read-only) is backup consultant only (single-writer rule).
+- **Swarming:** Parallel Hydrogen workers operate only on isolated tasks in separate `work/` subfolders (zero repo/git edits, zero concurrent Live Viewer launches); Neon audits all outputs and runs sequential Live Viewer / Unity checks.
+- **Handoff:** Always update `docs/STATUS.md` before closing a milestone so fresh sessions boot cleanly with zero context loss.
