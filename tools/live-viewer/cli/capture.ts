@@ -28,7 +28,8 @@ import type { AddressInfo } from 'node:net';
 import { loadConfig, viewerDir, viewerRepoRoot, type ViewerConfig } from '../server/config';
 import { createGuard, Forbidden, globToRegExp } from '../server/security';
 import { FADE_PACK_TILING, type FadeMode } from '../server/fadePack';
-import { ATLAS3_MAPS, ATLAS3_VARIANTS, atlas3File, availableAtlas3, isAtlas3 } from '../server/atlas3';
+import { ATLAS3_MAPS, ATLAS3_VARIANTS, atlas3File, availableAtlas3, isAtlas3, isPackedAtlas3, validateAtlas3Variant } from '../server/atlas3';
+import { isCardShading, isV3CardShading, type CardShading } from '../web/passes/look';
 
 export const SHEET_NAMES = {
   sixView: '44-lv-6view.png', idSheet: '45-lv-idsheet4.png', silhouette: '46-lv-silhouette-light.png',
@@ -41,7 +42,7 @@ const DEFAULT_PRESET = 'unity-plugin/com.aetherstrand.sculptedhair/Presets/V2Gui
 const SIZE = 1024; // id_overlay.py hard-codes 1024 px id frames
 
 export interface CaptureOptions {
-  preset?: string; tag?: string; atlas?: string; fadeMode?: FadeMode; fadeTile?: number; close?: boolean; cardShading?: 'm3' | 'v3';
+  preset?: string; tag?: string; atlas?: string; fadeMode?: FadeMode; fadeTile?: number; close?: boolean; cardShading?: CardShading; aniso?: number;
   ab?: string; frame?: string; url?: string; out?: string; gpu?: boolean; timeoutMs?: number;
   config?: ViewerConfig; log?: (msg: string) => void;
 }
@@ -172,9 +173,22 @@ export async function runCapture(opts: CaptureOptions = {}): Promise<CaptureResu
     base = `http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}`;
   }
   base = base.replace(/\/$/, '');
-  if (opts.atlas && isAtlas3(opts.atlas) && !availableAtlas3(config.atlas3Dir).includes(opts.atlas))
-    throw new CaptureRefused(`${opts.atlas} is not baked (python tools/card-atlas3/bake.py)`, 404);
-  if (opts.cardShading === 'v3' && !(opts.atlas && isAtlas3(opts.atlas))) throw new CaptureRefused('--card-shading v3 needs --atlas atlas3, atlas3-hd or atlas3-hybrid', 400);
+  if (opts.atlas && isAtlas3(opts.atlas)) {
+    const meta = validateAtlas3Variant(config.atlas3Dir, opts.atlas);
+    if (!availableAtlas3(config.atlas3Dir).includes(opts.atlas)) {
+      throw new CaptureRefused(meta.ok ? `${opts.atlas} is not baked (python tools/card-atlas3/bake.py)` : (meta.reason ?? `${opts.atlas} metadata invalid`), meta.ok ? 404 : 409);
+    }
+  }
+  const shading: CardShading = opts.cardShading ?? 'm3';
+  if (isV3CardShading(shading) && !(opts.atlas && isAtlas3(opts.atlas))) {
+    throw new CaptureRefused(`--card-shading ${shading} needs an atlas3 variant (--atlas atlas3|atlas3-hd|atlas3-hybrid|atlas3-hybrid-packed)`, 400);
+  }
+  if (shading === 'v3-packed' && !(opts.atlas && isPackedAtlas3(opts.atlas))) {
+    throw new CaptureRefused('--card-shading v3-packed requires a packed-v1 atlas (--atlas atlas3-hybrid-packed); refusing mixed version', 400);
+  }
+  if ((shading === 'v3' || shading === 'v3-srgb') && opts.atlas && isPackedAtlas3(opts.atlas)) {
+    throw new CaptureRefused(`--card-shading ${shading} cannot be paired with packed-v1 atlas (${opts.atlas}); use --card-shading v3-packed or a legacy atlas3`, 400);
+  }
   const backend = opts.gpu ? 'gpu' : 'swiftshader';
   const browser = await chromium.launch({ headless: true, args: opts.gpu ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const written: string[] = [];
@@ -185,7 +199,8 @@ export async function runCapture(opts: CaptureOptions = {}): Promise<CaptureResu
     const q = new URLSearchParams({ preset, view: 'look:front', pass: 'look', draft: '0', w: String(SIZE) });
     if (opts.atlas && opts.atlas !== 'default') q.set('atlas', opts.atlas);
     if (opts.frame) q.set('frame', opts.frame);
-    if (opts.cardShading === 'v3') q.set('cardShading', 'v3');
+    if (shading !== 'm3') q.set('cardShading', shading);
+    if (opts.aniso && opts.aniso > 0) q.set('aniso', String(opts.aniso));
     await page.goto(`${base}/?${q}`);
     await page.waitForFunction(() => (window as any).__aetherReady && (window as any).__aetherState?.live?.mode === 'full' || document.querySelector('pre.fatal'),
       null, { timeout: opts.timeoutMs ?? 180_000, polling: 100 });
@@ -301,7 +316,8 @@ export async function runCapture(opts: CaptureOptions = {}): Promise<CaptureResu
         ? { name: opts.atlas, path: `work/atlas3/${ATLAS3_VARIANTS[opts.atlas]}`, candidate: true,
             maps: Object.fromEntries(ATLAS3_MAPS.map(m => [m, sha256(fs.readFileSync(atlas3File(config.atlas3Dir, opts.atlas!, m)!))])) }
         : opts.atlas && opts.atlas !== 'default' ? { name: opts.atlas, path: config.atlasOverrides[opts.atlas] } : { name: 'default', path: config.atlas },
-      cardShading: opts.cardShading ?? 'm3',
+      cardShading: shading,
+      aniso: opts.aniso ?? 9,
       fade: { scalpFade: true, mode: fadeMode, tilingU: fadeMode === 'pbr' ? fadeTile : null, fadePackInstalled: packOk },
       renderer: { backend, chromium: browser.version(), playwrightCore: pwVersion, size: SIZE, background: config.lookBg, toneMapping: 'ACESFilmic', exposure: 1.16,
         note: 'approx look, not URP; id/family passes unlit, no MSAA, alpha test 0.5' },
@@ -323,11 +339,16 @@ export async function runCapture(opts: CaptureOptions = {}): Promise<CaptureResu
 function argv(name: string) { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : undefined; }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const rawShading = argv('--card-shading') ?? 'm3';
+  if (!isCardShading(rawShading)) {
+    console.error(`Unknown --card-shading ${rawShading} (expected m3 | v3 | v3-srgb | v3-packed)`);
+    process.exit(4);
+  }
   runCapture({
     preset: argv('--preset'), tag: argv('--tag'), atlas: argv('--atlas'),
     fadeMode: argv('--fade-mode') as FadeMode | undefined, fadeTile: argv('--fade-tile') ? Number(argv('--fade-tile')) : undefined,
     close: process.argv.includes('--close'), ab: argv('--ab'), frame: argv('--frame'), url: argv('--url'), out: argv('--out'),
-    gpu: process.argv.includes('--gpu'), cardShading: argv('--card-shading') === 'v3' ? 'v3' : 'm3',
+    gpu: process.argv.includes('--gpu'), cardShading: rawShading, aniso: argv('--aniso') ? Number(argv('--aniso')) : undefined,
   }).then(() => process.exit(0), err => {
     console.error(String(err?.message ?? err));
     process.exit(err instanceof CaptureRefused ? (err.status === 403 ? 3 : 4) : 1);

@@ -76,7 +76,12 @@ export class Panel {
     // Track 1a/1b: v3 card shading reads the atlas3 maps, so it only takes effect with an atlas3 atlas.
     this.root.append(el('label', { for: 'cardShading' }, 'Card shading'));
     this.cardShading = el('select', { id: 'cardShading' });
-    this.cardShading.append(el('option', { value: 'm3' }, 'M3 (default)'), el('option', { value: 'v3' }, 'v3 (atlas3 only)'));
+    this.cardShading.append(
+      el('option', { value: 'm3' }, 'M3 (default)'),
+      el('option', { value: 'v3' }, 'v3 (A: legacy raw + hash)'),
+      el('option', { value: 'v3-srgb' }, 'v3-srgb (B: sRGB control + hash)'),
+      el('option', { value: 'v3-packed' }, 'v3-packed (C: sRGB + packed-v1)'),
+    );
     this.cardShading.onchange = () => h.onCardShading(this.cardShading.value as CardShading);
     this.root.append(this.cardShading);
 

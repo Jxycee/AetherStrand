@@ -10,7 +10,7 @@ import { unityLookAt, type Mat4, type ShotParams } from './camera';
 import { familyHairMaterial, familyHeadMaterial } from './passes/family';
 import { ID_BACKGROUND, idHairMaterial, idHeadMaterial } from './passes/id';
 import { layerHairMaterial, layerHeadMaterial } from './passes/layer';
-import { lookHairMaterial, lookHeadMaterial, type Appearance, type CardShading, type Rig } from './passes/look';
+import { lookHairMaterial, lookHeadMaterial, usesSrgbColorAtlas, type Appearance, type CardShading, type Rig } from './passes/look';
 import type { AtlasInfo } from './passes/shared';
 import { fadePackUniforms, fitScalpVPerMetre, loadFadePack, setFadeMode, setScalpFade, type ScalpFadeInfo } from './passes/scalp';
 import type { FadeMode } from '../server/fadePack';
@@ -135,28 +135,51 @@ export class ViewerScene {
     this.composer.setSize(w, h);
   }
 
-  /** Card shading in the look pass: m3 (default) or the Track 1a/1b v3 model, which needs an atlas3 atlas. */
+  /** Card shading in the look pass: m3 (default) or v3 / v3-srgb / v3-packed (requires an atlas3 atlas). */
   cardShading: CardShading = 'm3';
+  /** Texture anisotropy cap for atlas3 maps (default 9, matching existing viewer behavior; settable for 4x vs 9x trials). */
+  atlasAnisotropy = 9;
+
+  private configureAtlasTex(t: THREE.Texture, colorSpace: THREE.ColorSpace) {
+    t.colorSpace = colorSpace;
+    t.flipY = true; // v = 0 at the image's bottom row, as Unity samples it
+    t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.anisotropy = Math.min(this.atlasAnisotropy, this.renderer.capabilities.getMaxAnisotropy());
+    t.needsUpdate = true;
+    return t;
+  }
 
   /** Loads the card atlas; with atlas3 maps (Track 1a), url is the colour map (coverage in A) plus normal and data. */
-  async loadAtlas(url: string, layout: AtlasInfo['layout'], atlas3?: { normal: string; data: string }) {
-    const load = async (u: string) => {
+  async loadAtlas(url: string, layout: AtlasInfo['layout'], atlas3?: { normal: string; data: string; packed?: boolean }) {
+    const load = async (u: string, colorSpace: THREE.ColorSpace) => {
       const t = await new THREE.TextureLoader().loadAsync(u);
-      t.colorSpace = THREE.NoColorSpace; // data (alpha, shade, normal, ids), decoded in the shader
-      t.flipY = true; // v = 0 at the image's bottom row, as Unity samples it
-      t.generateMipmaps = true;
-      t.minFilter = THREE.LinearMipmapLinearFilter;
-      t.anisotropy = Math.min(9, this.renderer.capabilities.getMaxAnisotropy());
-      t.needsUpdate = true;
-      return t;
+      return this.configureAtlasTex(t, colorSpace);
     };
-    const [texture, normal, data] = await Promise.all([load(url), ...(atlas3 ? [load(atlas3.normal), load(atlas3.data)] : [])]);
+    const colorCs = atlas3 && usesSrgbColorAtlas(this.cardShading) ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    const [texture, normal, data] = await Promise.all([
+      load(url, colorCs),
+      ...(atlas3 ? [load(atlas3.normal, THREE.NoColorSpace), load(atlas3.data, THREE.NoColorSpace)] : []),
+    ]);
     this.atlas?.texture.dispose(); this.atlas?.atlas3?.normal.dispose(); this.atlas?.atlas3?.data.dispose();
-    this.atlas = { texture, layout, ...(normal && data ? { atlas3: { normal, data } } : {}) };
+    this.atlas = { texture, layout, ...(normal && data ? { atlas3: { normal, data, packed: !!atlas3?.packed } } : {}) };
     this.rebuildHairMaterials();
   }
 
-  setCardShading(s: CardShading) { this.cardShading = s; this.rebuildHairMaterials(); }
+  setCardShading(s: CardShading) {
+    this.cardShading = s;
+    if (this.atlas?.atlas3) {
+      const wantCs = usesSrgbColorAtlas(s) ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      if (this.atlas.texture.colorSpace !== wantCs) {
+        // Reallocate texture storage cleanly so WebGL2 switches RGBA8 <-> SRGB8_ALPHA8 and rebuilds mips.
+        const old = this.atlas.texture;
+        const fresh = this.configureAtlasTex(new THREE.Texture(old.image), wantCs);
+        this.atlas.texture = fresh;
+        old.dispose();
+      }
+    }
+    this.rebuildHairMaterials();
+  }
 
   setHead(buffer: ArrayBuffer) {
     const { header, blocks } = decodeMessage<{ paintedIndexStart: number }>(buffer);
@@ -307,8 +330,8 @@ export class ViewerScene {
     return tips;
   }
 
-  /** Sets the camera from Unity matrices; three's own camera maths is bypassed. */
-  setShot(p: ShotParams) {
+  /** Sets the camera from Unity matrices; three's own camera maths is bypassed. Optional subpixel offset in screen px. */
+  setShot(p: ShotParams, subpixel?: [number, number], width = 1, height = 1) {
     const { view, proj, position } = unityLookAt(p);
     const v = rowMajor(view);
     this.camera.matrixWorldInverse.copy(v);
@@ -316,6 +339,10 @@ export class ViewerScene {
     this.camera.matrix.copy(this.camera.matrixWorld);
     this.camera.position.set(...position);
     this.camera.projectionMatrix.copy(rowMajor(proj));
+    if (subpixel && (subpixel[0] !== 0 || subpixel[1] !== 0)) {
+      this.camera.projectionMatrix.elements[8] += (2 * subpixel[0]) / Math.max(1, width);
+      this.camera.projectionMatrix.elements[9] -= (2 * subpixel[1]) / Math.max(1, height);
+    }
     this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
   }
 

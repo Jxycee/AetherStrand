@@ -66,7 +66,7 @@ export interface AtlasInfo {
   texture: THREE.Texture;
   layout: { cols: number; size: number; tileW: number; tileH: number; contentW: number; contentH: number; padPx: number };
   /** Track 1a atlas3: the colour map (texture) holds the shade in RGB and the coverage in A, plus these two maps. */
-  atlas3?: { normal: THREE.Texture; data: THREE.Texture };
+  atlas3?: { normal: THREE.Texture; data: THREE.Texture; packed?: boolean };
 }
 
 export function atlasUniforms(a: AtlasInfo, cutoff = 0.5) {

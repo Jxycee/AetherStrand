@@ -80,6 +80,7 @@ Shader "AetherStrand/HairV2Tips_URP"
 
         [Header(Track 1b V3 Glossy 3 Map Card Atlas)]
         [Toggle(_AS_HAIR_V3)] _UseHairV3 ("Enable V3 3-Map PBR Card Shading", Float) = 0.0
+        [Toggle(_AS_HAIR_V3_PACKED)] _UseV3PackedControls ("Use V3 Packed Highlight Controls (packed-v1 atlas)", Float) = 0.0
         _V3ColorMap ("V3 Atlas Color (RGB Shade, A Coverage)", 2D) = "white" {}
         [NoScaleOffset] _V3NormalMap ("V3 Atlas Normal (Linear OpenGL Y+)", 2D) = "bump" {}
         [NoScaleOffset] _V3DataMap ("V3 Atlas Data (R=ID G=Tip B=Depth A=AO)", 2D) = "white" {}
@@ -126,6 +127,7 @@ Shader "AetherStrand/HairV2Tips_URP"
             #pragma shader_feature_local _HAIR_PHYSICAL_MODE
             #pragma shader_feature_local _USE_SH_SELF_SHADOW
             #pragma shader_feature_local _AS_HAIR_V3
+            #pragma shader_feature_local _AS_HAIR_V3_PACKED
 
             #include "AetherStrandHairV2Common.hlsl"
 

@@ -571,9 +571,17 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
         float ambientAo = lerp(1.0, bakedAO, _BakedAOStrength) * strandAo;
         float specOcc = strandAo * strandAo * depthOcc * lerp(0.60, 1.0, bakedAO);
 
-        float jR = (AS_V3StrandHash(id) - 0.5) * 0.05;
-        float jT = (AS_V3StrandHash(id + 0.37) - 0.5) * 0.08;
-        float sparkle = lerp(1.0, lerp(0.75, 1.55, step(0.62, AS_V3StrandHash(id + 0.71))), _V3SparkleStrength);
+        #if defined(_AS_HAIR_V3_PACKED)
+            // Opt-in packed-v1 highlight controls (precomputed per-strand LUT, GPU-filtered without hashing):
+            //   Data.R  = primary lobe jitter (linear), Color.G = secondary jitter (sRGB->linear), Color.B = filtered sparkle.
+            float jR = (dataT.r - 0.5) * 0.05;
+            float jT = (colorT.g - 0.5) * 0.08;
+            float sparkle = lerp(1.0, lerp(0.75, 1.55, colorT.b), _V3SparkleStrength);
+        #else
+            float jR = (AS_V3StrandHash(id) - 0.5) * 0.05;
+            float jT = (AS_V3StrandHash(id + 0.37) - 0.5) * 0.08;
+            float sparkle = lerp(1.0, lerp(0.75, 1.55, step(0.62, AS_V3StrandHash(id + 0.71))), _V3SparkleStrength);
+        #endif
 
         float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
         Light mainLight = GetMainLight(shadowCoord, IN.positionWS, half4(1, 1, 1, 1));

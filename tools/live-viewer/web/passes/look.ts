@@ -51,18 +51,19 @@ const lightsGlsl = /* glsl */ `
   vec3 hemi(vec3 n) { return mix(groundColor, skyColor, 0.5 + 0.5 * n.y); }
 `;
 
-export type CardShading = 'm3' | 'v3';
+export const CARD_SHADING_MODES = ['m3', 'v3', 'v3-srgb', 'v3-packed'] as const;
+export type CardShading = (typeof CARD_SHADING_MODES)[number];
+export const isCardShading = (s: string): s is CardShading => (CARD_SHADING_MODES as readonly string[]).includes(s);
+export const isV3CardShading = (s: CardShading): boolean => s !== 'm3';
+export const usesSrgbColorAtlas = (s: CardShading): boolean => s === 'v3-srgb' || s === 'v3-packed';
 
 /**
- * Track 1a/1b card shading (cardShading=v3, needs an atlas3 atlas; OPEN_SOURCE_INTEGRATION_PLAN.md). Marschner-inspired
- * per-strand shading aligned with Unity AetherStrandHairV2Common.hlsl (_AS_HAIR_V3 defaults):
- * - normal: atlas3_normal (x across, y root->tip, z out) in the card's frame (flow tangent, card normal, 0.65 dome blend);
- * - R lobe: untinted, narrow (exp 90), shifted -alphaRad (-3.5 deg toward root) + per-strand jitter from data.R;
- * - TRT lobe: albedo-tinted, broad (exp 18), shifted +1.5*alphaRad (+5.25 deg toward tip) + jitter & sparkle from data.R;
- * - TT: back-light transmission albedo^2 * smoothstep(-0.2, 0.6, -dot(L, V)) * (1 - depth) * 0.8, thin outer strands only;
- * - shade, AO, depth: colour.R shade (mean 0.52), data.A AO (mean 0.78), data.B depth occlusion (0.35 weight on spec),
- *   and data.G root darkening (0.28) matching AetherStrand_HairV2_URP.shader V3 defaults.
- * Three atlas fetches (colour, normal, data), two pow per light, no new passes.
+ * Track 1a/1b card shading (cardShading=v3|v3-srgb|v3-packed, needs an atlas3 atlas; OPEN_SOURCE_INTEGRATION_PLAN.md).
+ * Marschner-inspired per-strand shading aligned with Unity AetherStrandHairV2Common.hlsl (_AS_HAIR_V3 defaults):
+ * - v3 (A): legacy raw NoColorSpace color map + manual srgbToLinear(colorT.r) + strandHash(dataT.r);
+ * - v3-srgb (B): color control — hardware THREE.SRGBColorSpace color map (no manual decode) + legacy strandHash(dataT.r);
+ * - v3-packed (C): hardware THREE.SRGBColorSpace color map + precomputed GPU-filtered controls (Data.R, Color.G, Color.B),
+ *   no shader-side hash or step(), gain 1.0, exact same 3 texture reads.
  */
 const cardV3Glsl = /* glsl */ `
   uniform sampler2D atlasNormal; uniform sampler2D atlasData;
@@ -70,7 +71,17 @@ const cardV3Glsl = /* glsl */ `
   float srgbToLinear(float c) { return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }
   float strandHash(float x) { return fract(sin(x * 91.7 + 13.1) * 43758.5453); }
 `;
-const cardV3Body = /* glsl */ `
+function cardV3Body(mode: 'v3' | 'v3-srgb' | 'v3-packed'): string {
+  const shadeExpr = mode === 'v3' ? 'srgbToLinear(colorT.r)' : 'colorT.r';
+  const controlsGlsl = mode === 'v3-packed'
+    ? /* glsl */ `
+    float jR = (dataT.r - 0.5) * 0.05, jT = (colorT.g - 0.5) * 0.08;
+    float sparkle = mix(0.75, 1.55, colorT.b);`
+    : /* glsl */ `
+    float id = dataT.r;
+    float jR = (strandHash(id) - 0.5) * 0.05, jT = (strandHash(id + 0.37) - 0.5) * 0.08;
+    float sparkle = mix(0.75, 1.55, step(0.62, strandHash(id + 0.71)));`;
+  return /* glsl */ `
   void main() {
     if (cardAlpha() < alphaCutoff) discard;
     vec2 auv = atlasUv();
@@ -83,17 +94,15 @@ const cardV3Body = /* glsl */ `
     vec3 Bx = normalize(cross(Nc, T));
     vec3 nt = normalT.xyz * 2.0 - 1.0;
     vec3 N = normalize(Bx * nt.x + T * nt.y + Nc * nt.z);
-    float id = dataT.r, tip = dataT.g, depth = dataT.b;
+    float tip = dataT.g, depth = dataT.b;
     float strandAo = clamp(dataT.a / 0.78, 0.0, 1.25);
     float depthOcc = mix(1.0, 1.0 - depth * 0.45, 0.35);
-    float shade = clamp(srgbToLinear(colorT.r) / 0.52, 0.45, 1.6);
+    float shade = clamp(${shadeExpr} / 0.52, 0.45, 1.6);
     float ao = clamp(vUv0.z, 0.0, 1.0);
     float rootShade = mix(0.72, 1.0, smoothstep(0.0, 0.42, tip));
     vec3 albedo = baseColor * rootShade * mix(1.0, 1.18, tip) * shade;
     float diffuseAo = mix(0.88, 1.0, ao) * strandAo;
-    float specOcc = strandAo * strandAo * depthOcc * mix(0.60, 1.0, ao);
-    float jR = (strandHash(id) - 0.5) * 0.05, jT = (strandHash(id + 0.37) - 0.5) * 0.08;
-    float sparkle = mix(0.75, 1.55, step(0.62, strandHash(id + 0.71)));
+    float specOcc = strandAo * strandAo * depthOcc * mix(0.60, 1.0, ao);${controlsGlsl}
     vec3 col = albedo * hemi(N) * ao * strandAo * LOOK_AMBIENT;
     for (int i = 0; i < 3; i++) {
       vec3 L = normalize(lightDir[i]);
@@ -112,9 +121,16 @@ const cardV3Body = /* glsl */ `
     }
     gl_FragColor = vec4(col, 1.0);
   }`;
+}
 
 export function lookHairMaterial(atlas: AtlasInfo, rig: Rig, ap: Appearance, headRotation: THREE.Matrix3, shading: CardShading = 'm3') {
-  const v3 = shading === 'v3' && !!atlas.atlas3;
+  const v3 = isV3CardShading(shading) && !!atlas.atlas3;
+  if (shading === 'v3-packed' && !atlas.atlas3?.packed) {
+    throw new Error('cardShading=v3-packed requires a packed-v1 atlas (e.g. atlas3-hybrid-packed); refusing mixed version');
+  }
+  if ((shading === 'v3' || shading === 'v3-srgb') && atlas.atlas3?.packed) {
+    throw new Error(`Legacy cardShading=${shading} cannot be paired with a packed-v1 atlas (Data.R holds jitter, not strand ID); select cardShading=v3-packed or a legacy atlas3`);
+  }
   const material = new THREE.ShaderMaterial({
     uniforms: {
       ...atlasUniforms(atlas), ...lightUniforms(rig),
@@ -169,10 +185,10 @@ export function lookHairMaterial(atlas: AtlasInfo, rig: Rig, ap: Appearance, hea
     side: THREE.DoubleSide,
     alphaToCoverage: true,
   });
-  if (v3) {
+  if (v3 && shading !== 'm3') {
     // Same declarations and helpers as M3 (everything before M3's main), then the v3 main.
     const head = material.fragmentShader.slice(0, material.fragmentShader.indexOf('void main()'));
-    material.fragmentShader = head + cardV3Glsl + cardV3Body;
+    material.fragmentShader = head + cardV3Glsl + cardV3Body(shading);
   }
   return material;
 }

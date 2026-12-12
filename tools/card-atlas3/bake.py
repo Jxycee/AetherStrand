@@ -31,6 +31,8 @@ Maps (row 0 of every buffer = v 0 = the image's BOTTOM row, as Unity samples; ro
   python tools/card-atlas3/bake.py [--layout work/atlas3/layout.json] [--out work/atlas3] [--variant anyhair|hairdeck|hybrid|both|all]
 """
 import argparse
+import base64
+import hashlib
 import json
 import math
 import os
@@ -40,6 +42,44 @@ import numpy as np
 from PIL import Image
 
 U32 = 0xFFFFFFFF
+
+# Opt-in packed highlight controls (AetherStrand V3 Roadmap Step 2; default OFF).
+# 256 x 4 uint8 table indexed by original strand ID (0..255):
+#   col 0: primary lobe jitter (linear u8)      -> Data.R
+#   col 1: secondary lobe jitter (linear u8)    -> raw-path diagnostic only
+#   col 2: secondary lobe jitter (sRGB u8)      -> Color.G (for sRGB Color texture)
+#   col 3: binary sparkle (0 or 255)            -> Color.B (filtered continuously by GPU)
+PACKED_HIGHLIGHT_VERSION = 'packed-v1'
+PACKED_HIGHLIGHT_LUT_SHA256 = 'db99f350411b689db840271b13b9e6bbe61c913da79b329c0757758da70d309a'
+PACKED_HIGHLIGHT_LUT_B64 = (
+    'RjB4/4BVnABEF1X/lSlv/7mYywCAImYA+L3g/+OEv/+4VZ0AtjiC/w8TTv+0TZUArXSzAJeo1ACP'
+    'ut4A5o7FAF4STAB/7Pb/1j2GALGIwQB5hL4AGJ7PAOU6g/9A6/YAL6rVAPJtrgBDbK7/DgYp/zGW'
+    'yv+9eLYAORxdAGGKwwChKG7/Ek6WALB/uwCXba//pDN7/0OSxwCpNHwAk9PrAKufz/8Yu9//wkuU'
+    'AGaJwgBd8PgAF1CY/4Cq1f/MQosAxgs6AMwhZf9ZNHwAL4zEAEpFjgD3QIkARP3+/zgHMADq2e7/'
+    'dTuEAIbH5QB8EEf/N0+XAD4WUwAof7sAv6/YAGS/4QCQGFb/p/D4AGB8uQBertcAjtPrANo8hf8c'
+    'rdcAtV2i/3K63gCxAAAAqkqSACrl8/9Xa60A8qHQ/2CWygC2IWX/P47FABCczQAZKW8APanVAJ5M'
+    'lAC19fv/tub0AET4/P9M5vT/uDR8APYBDQDPkMb/AiZrAKnd7wCJGVj/M5fKACXf8ABy3O//X3m3'
+    'ADhsrgAhDkL/jxlY/2Dw+AC+LHMA0RdVAKVboQCH2O3/8A5C/wcze/+BCDEAFQQiAG9wsQACL3b/'
+    'covD/1EyewAag74AWGKm/x8RSQBQebcA5aTSADbN6AD3LHMAgAgxAJeAvP/0cLEAT5fKAD4+h//8'
+    'jcT/6LDY/0GUyP9WW6H/QMnm/178/v+vyub/G/D4AJHx+QDyRY4AToS+/wwXVQDhlsoAI9DpAIV7'
+    'uQAvgLwA84nCAG694ACjwOEAlt7w/6mazAA28/r/7bndAP4cXgCdTZUAFKPR/+/O6P+ZVp0An5jL'
+    '/3To9f+AR5D/aNru/+UiZv8BhsAA5ECJ/6Pu9wA1ebcAlun1/4QFJwCZLHP/rJzN/1fU6wANstoA'
+    '1afU/yDJ5v9Tfbr/AGqsACwZWP9LotAAu1ObADb3+wBiDUAAyoG9AK0RSf+P2+8AABNN/0EDGwCY'
+    'XaP/DHm3AOBwsf+S7Pb/EXm3AAgUTwDTLnYAgDZ/AGYDHgAWkccAjS52AEjZ7v+hjMT/mne1AJ9E'
+    'jQBCBCT/57ne/6xzswCMaawASonC/9FwsQBoDUD/iHSzAJXk8wADNH0AAKDQ/8pbof/2drUAHv3+'
+    '/7yezwAL+Pz//uf0APB8uQCT/v8ACFCY/59UmwBVK3L/AY7F/0be8AA1tdsAmGut/z6Hwf+RLHQA'
+    'OxpZALpoqwDcRI0ALOPy/1gsc//w0OkAxFuhAFjd7wDrK3L/gsjl/wSSxwCGTpb/XlCY/z98uf8b'
+    'hL8A+Z3OAAPO6ACDpdL/uJnMAE223P/qP4gA7YvDAA98uQAwotEA0VSb//SGwP9mlsoAKkyV/w=='
+)
+
+
+def load_packed_highlight_lut():
+    """Decode and SHA-256 verify the frozen 256x4 highlight control lookup table."""
+    raw = base64.b64decode(PACKED_HIGHLIGHT_LUT_B64)
+    digest = hashlib.sha256(raw).hexdigest()
+    if len(raw) != 1024 or digest != PACKED_HIGHLIGHT_LUT_SHA256:
+        raise ValueError(f'Packed highlight LUT integrity mismatch: len={len(raw)}, sha256={digest}')
+    return np.frombuffer(raw, dtype=np.uint8).reshape(256, 4)
 
 
 # ---------------------------------------------------------------------------------------------------------- AnyHair
@@ -378,10 +418,11 @@ def dilate(maps, src):
     return out
 
 
-def bake(variant, L, settings, canon_alpha, seed):
+def bake(variant, L, settings, canon_alpha, seed, pack_highlights=False):
     S, P, TW, TH, CW, CH = L['size'], L['padPx'], L['tileW'], L['tileH'], L['contentW'], L['contentH']
     color = np.zeros((S, S, 4), np.uint8); normal = np.zeros((S, S, 4), np.uint8); data = np.zeros((S, S, 4), np.uint8)
     normal[..., 3] = 255
+    lut = load_packed_highlight_lut() if pack_highlights else None
     report = []
     for g in settings['groups']:
         for t in range(g['first'], g['first'] + g['count']):
@@ -422,11 +463,18 @@ def bake(variant, L, settings, canon_alpha, seed):
             maps = dilate(maps, src)
             blk = (slice(oy, oy + TH), slice(ox, ox + TW))
             gain = HYBRID_SHADE_GAIN if variant == 'hybrid' else 1.0
-            color[blk + (slice(0, 3),)] = np.round(np.clip(srgb(maps['shade'] * gain), 0, 1) * 255).astype(np.uint8)[..., None]
+            shade_u8 = np.round(np.clip(srgb(maps['shade'] * gain), 0, 1) * 255).astype(np.uint8)
+            ids_u8 = maps['id'].astype(np.uint8)
+            if pack_highlights:
+                color[blk + (0,)] = shade_u8
+                color[blk + (1,)] = lut[ids_u8, 2]  # secondary jitter (sRGB-encoded for sRGB Color texture)
+                color[blk + (2,)] = lut[ids_u8, 3]  # binary sparkle at source (0 or 255), GPU-filtered continuously
+            else:
+                color[blk + (slice(0, 3),)] = shade_u8[..., None]
             color[oy + P:oy + P + CH, ox + P:ox + P + CW, 3] = a8
             normal[blk + (slice(0, 3),)] = np.round(np.clip(0.5 + 0.5 * maps['normal'], 0, 1) * 255).astype(np.uint8)
             vv = (np.arange(TH) - P) / (CH - 1)
-            data[blk + (0,)] = maps['id'].astype(np.uint8)
+            data[blk + (0,)] = lut[ids_u8, 0] if pack_highlights else ids_u8
             data[blk + (1,)] = np.round(np.clip(vv, 0, 1) * 255).astype(np.uint8)[:, None]
             data[blk + (2,)] = np.round(np.clip(maps['depth'], 0, 1) * 255).astype(np.uint8)
             data[blk + (3,)] = np.round(np.clip(maps['ao'], 0, 1) * 255).astype(np.uint8)
@@ -484,26 +532,49 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--layout', default='work/atlas3/layout.json')
     ap.add_argument('--out', default='work/atlas3')
-    ap.add_argument('--variant', default='all', choices=['anyhair', 'hairdeck', 'hybrid', 'both', 'all'])
+    ap.add_argument('--variant', default='all', choices=['anyhair', 'hairdeck', 'hybrid', 'hybrid-packed', 'both', 'all'])
+    ap.add_argument('--pack-highlights', action='store_true',
+                    help='Opt-in: write precomputed strand highlight controls into Data.R / Color.G / Color.B '
+                         'in a separate <variant>-packed folder (leaves original maps untouched).')
     a = ap.parse_args()
     meta = json.load(open(a.layout, encoding='utf-8'))
     L, settings = meta['layout'], meta['settings']
     canon_img = np.asarray(Image.open(meta['canonicalAtlas']).convert('RGBA'))
     canon_alpha = canon_img[::-1, :, 0].copy()  # alpha lives in the red channel; flip to bottom-up
     seed = int(settings['seed'])
-    for v in {'both': ['anyhair', 'hairdeck'], 'all': ['anyhair', 'hairdeck', 'hybrid']}.get(a.variant, [a.variant]):
-        d = os.path.join(a.out, v)
+    variants = {'both': ['anyhair', 'hairdeck'], 'all': ['anyhair', 'hairdeck', 'hybrid']}.get(a.variant, [a.variant])
+    for v_req in variants:
+        pack = a.pack_highlights or v_req.endswith('-packed')
+        base_v = v_req[:-len('-packed')] if v_req.endswith('-packed') else v_req
+        out_v = f'{base_v}-packed' if pack else base_v
+        d = os.path.join(a.out, out_v)
         os.makedirs(d, exist_ok=True)
-        color, normal, data, report = bake(v, L, settings, canon_alpha, seed)
+        color, normal, data, report = bake(base_v, L, settings, canon_alpha, seed, pack_highlights=pack)
         save(color, os.path.join(d, 'atlas3_color.png'))
         save(normal, os.path.join(d, 'atlas3_normal.png'))
         save(data, os.path.join(d, 'atlas3_data.png'))
         color[..., 3].tofile(os.path.join(d, 'atlas3_alpha.bin'))
-        json.dump(dict(variant=v, layout=L, seed=seed, tiles=report), open(os.path.join(d, 'report.json'), 'w'), indent=1)
+        report_doc = dict(variant=out_v, baseVariant=base_v, layout=L, seed=seed, tiles=report)
+        if pack:
+            report_doc['highlightControls'] = PACKED_HIGHLIGHT_VERSION
+            report_doc['lookupSha256'] = PACKED_HIGHLIGHT_LUT_SHA256
+            report_doc['colorSpace'] = 'sRGB'
+            report_doc['channelMap'] = {
+                'colorR': 'shade_srgb_unchanged',
+                'colorG': 'secondary_jitter_srgb',
+                'colorB': 'sparkle_binary_source',
+                'colorA': 'coverage_unchanged',
+                'dataR': 'primary_jitter_linear',
+                'dataG': 'tip_unchanged',
+                'dataB': 'depth_unchanged',
+                'dataA': 'ao_unchanged',
+                'normalRGBA': 'normal_unchanged',
+            }
+        json.dump(report_doc, open(os.path.join(d, 'report.json'), 'w'), indent=1)
         cov = [(r['canonCoverage'], r['coverage']) for r in report]
-        print(f'{v}: {len(report)} tiles; coverage canonical {np.mean([c[0] for c in cov]):.3f} vs {np.mean([c[1] for c in cov]):.3f}; '
+        print(f'{out_v}: {len(report)} tiles; coverage canonical {np.mean([c[0] for c in cov]):.3f} vs {np.mean([c[1] for c in cov]):.3f}; '
               f'worst tile delta {max(abs(c[0] - c[1]) for c in cov):.3f}'
-              + (f"; mirror max diff {max(r['mirrorMaxDiff'] for r in report)}" if v == 'hairdeck' else '') + f' -> {d}')
+              + (f"; mirror max diff {max(r['mirrorMaxDiff'] for r in report)}" if base_v == 'hairdeck' else '') + f' -> {d}')
     return 0
 
 

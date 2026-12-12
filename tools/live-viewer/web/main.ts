@@ -8,14 +8,17 @@
 import { parseView, shotFor, SHEET, unityFrameRadius, unityLookAt, type V3, type ViewSpec } from './camera';
 import { PASSES, ViewerScene, type MeshState, type PassName } from './scene';
 import { Panel } from './ui/panel';
-import type { CardShading, Rig } from './passes/look';
-import { isAtlas3 } from '../server/atlas3Names';
+import { isCardShading, type CardShading, type Rig } from './passes/look';
+import { isAtlas3, isPackedAtlas3 } from '../server/atlas3Names';
 import { FADE_PACK_TILING, type FadeMode } from '../server/fadePack';
 
 declare global { interface Window { __aetherReady?: string; __aetherState?: MeshState } }
 
 /** What headless captures (cli/capture.ts) ask the page for, one shot at a time. */
-export interface ShotRequest { view?: string; pass?: PassName; fade?: boolean; fadeMode?: FadeMode; fadeTile?: number; head?: boolean }
+export interface ShotRequest {
+  view?: string; pass?: PassName; fade?: boolean; fadeMode?: FadeMode; fadeTile?: number; head?: boolean;
+  cardShading?: CardShading; subpixel?: [number, number];
+}
 
 const DEFAULT_PRESET = 'unity-plugin/com.aetherstrand.sculptedhair/Presets/V2/undercutLocksV2Preset.json';
 
@@ -43,9 +46,10 @@ async function main() {
     fade: params.get('fade') !== '0',
     draft: params.get('draft') === '1',
     fadeMode: (params.get('fadeMode') === 'pbr' ? 'pbr' : 'procedural') as FadeMode,
-    cardShading: (params.get('cardShading') === 'v3' ? 'v3' : 'm3') as CardShading,
+    cardShading: (isCardShading(params.get('cardShading') ?? '') ? (params.get('cardShading') as CardShading) : 'm3') as CardShading,
     fadeTile: Math.min(FADE_PACK_TILING.max, Math.max(FADE_PACK_TILING.min, Number(params.get('fadeTile') ?? FADE_PACK_TILING.default) || FADE_PACK_TILING.default)),
   };
+  const anisoParam = Number(params.get('aniso') ?? 0);
   const draftPinned = params.has('draft'); // the URL decided; auto mode won't flip it
   const size = Number(params.get('w') ?? 0);
   const frameParam = params.get('frame');
@@ -69,6 +73,7 @@ async function main() {
   if (fadePack.available) await scene.loadFadePack();
   scene.setFadeMode(state.fadeMode, state.fadeTile);
   scene.cardShading = state.cardShading; // applied when the atlas loads
+  if (anisoParam > 0 && Number.isFinite(anisoParam)) scene.atlasAnisotropy = Math.min(16, Math.max(1, Math.round(anisoParam)));
   state.fadeMode = scene.fadeMode; // pbr without the pack falls back to procedural
   const badgeDraft = document.getElementById('badge-draft')!;
   const toast = document.getElementById('toast')!;
@@ -87,7 +92,8 @@ async function main() {
     if (!state.fade) p.set('fade', '0');
     if (draftPinned || state.draft) p.set('draft', state.draft ? '1' : '0');
     if (state.fadeMode === 'pbr') { p.set('fadeMode', 'pbr'); p.set('fadeTile', String(state.fadeTile)); }
-    if (state.cardShading === 'v3') p.set('cardShading', 'v3');
+    if (state.cardShading !== 'm3') p.set('cardShading', state.cardShading);
+    if (anisoParam > 0 && Number.isFinite(anisoParam)) p.set('aniso', String(scene.atlasAnisotropy));
     if (size) p.set('w', String(size));
     if (frameParam) p.set('frame', frameParam);
     history.replaceState(null, '', '?' + p.toString());
@@ -98,8 +104,8 @@ async function main() {
     if (frame && s.kind === 'look') shot.radius = unityFrameRadius(shot, { center: [frame[0], frame[1], frame[2]], size: [frame[3], frame[4], frame[5]] });
     return shot;
   };
-  const draw = () => {
-    scene.setShot(shotOf(spec));
+  const draw = (subpixel?: [number, number]) => {
+    scene.setShot(shotOf(spec), subpixel, canvas.width, canvas.height);
     scene.render();
   };
 
@@ -114,8 +120,12 @@ async function main() {
     onPreset: p => { state.preset = p; loadPreset(); },
     onView: v => { state.view = v; spec = parseView(v); sync(); },
     onPass: p => { state.pass = p; scene.setPass(p); sync(); },
-    onAtlas: a => { state.atlas = a; loadAtlas().then(sync); },
-    onCardShading: c => { state.cardShading = c; scene.setCardShading(c); sync(); },
+    onAtlas: a => { state.atlas = a; loadAtlas().then(() => { showToast(null); sync(); }, err => showToast(String(err?.message ?? err))); },
+    onCardShading: c => {
+      const prev = state.cardShading;
+      try { state.cardShading = c; scene.setCardShading(c); showToast(null); sync(); }
+      catch (err: any) { state.cardShading = prev; panel.sync(state); showToast(String(err?.message ?? err)); }
+    },
     onHead: v => { state.head = v; scene.setShowHead(v); sync(); },
     onScalpFade: v => { state.fade = v; scene.setScalpFadeOn(v); sync(); },
     onFadeMode: (m, t) => { scene.setFadeMode(m, t); state.fadeMode = scene.fadeMode; state.fadeTile = t; sync(); },
@@ -129,7 +139,9 @@ async function main() {
     if (!meshState) return;
     if (isAtlas3(state.atlas)) {
       const map = (m: string) => `/api/atlas3/${encodeURIComponent(state.atlas)}/${m}`;
-      await scene.loadAtlas(map('atlas3_color.png'), meshState.atlasLayout as any, { normal: map('atlas3_normal.png'), data: map('atlas3_data.png') });
+      await scene.loadAtlas(map('atlas3_color.png'), meshState.atlasLayout as any, {
+        normal: map('atlas3_normal.png'), data: map('atlas3_data.png'), packed: isPackedAtlas3(state.atlas),
+      });
       return;
     }
     const url = state.atlas === 'default' ? '/api/atlas' : `/api/atlas?name=${encodeURIComponent(state.atlas)}`;
@@ -242,13 +254,13 @@ async function main() {
   }
 
   /** PNG of the current view with the page background composited in (the look canvas is transparent there). */
-  const snapshot = () => {
+  const snapshot = (subpixel?: [number, number]) => {
     const out = document.createElement('canvas');
     out.width = canvas.width; out.height = canvas.height;
     const ctx = out.getContext('2d')!;
     ctx.fillStyle = state.pass === 'id' ? '#000000' : rig.lookBg;
     ctx.fillRect(0, 0, out.width, out.height);
-    draw();
+    draw(subpixel);
     ctx.drawImage(canvas, 0, 0);
     return out.toDataURL('image/png');
   };
@@ -267,10 +279,11 @@ async function main() {
     if (r.pass) { state.pass = r.pass; scene.setPass(r.pass); }
     if (r.fade !== undefined) { state.fade = r.fade; scene.setScalpFadeOn(r.fade); }
     if (r.head !== undefined) { state.head = r.head; scene.setShowHead(r.head); }
+    if (r.cardShading) { state.cardShading = r.cardShading; scene.setCardShading(r.cardShading); }
     if (r.fadeMode) { scene.setFadeMode(r.fadeMode, r.fadeTile ?? state.fadeTile); state.fadeMode = scene.fadeMode; state.fadeTile = r.fadeTile ?? state.fadeTile; }
     sync();
     if (r.fadeMode === 'pbr' && scene.fadeMode !== 'pbr') throw new Error('PBR Fade Pack requested but not installed');
-    return { png: snapshot(), camera: shotOf(spec), mode: shown?.mode, version: shown?.version, fadeMode: scene.fadeMode, fadeTile: state.fadeTile, size: canvas.width };
+    return { png: snapshot(r.subpixel), camera: shotOf(spec), mode: shown?.mode, version: shown?.version, fadeMode: scene.fadeMode, fadeTile: state.fadeTile, size: canvas.width };
   };
   /** Headless: the id legend's per-view camera (column-major worldToClip, as V2LookRender writes it) and card tips. */
   (window as any).__aetherLegend = (views: string[]) => {

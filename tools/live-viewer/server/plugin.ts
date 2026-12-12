@@ -24,7 +24,7 @@ import { loadHeadAssets } from './headAssets';
 import { viewerRepoRoot } from './config';
 import { LiveSession, type LiveEvent } from './live';
 import { FADE_PACK_FILES } from './fadePack';
-import { atlas3File, availableAtlas3 } from './atlas3';
+import { atlas3File, availableAtlas3, isAtlas3, validateAtlas3Variant } from './atlas3';
 import { createGuard, Forbidden, type PathGuard } from './security';
 import { WorkerPool } from './workerPool';
 
@@ -159,8 +159,10 @@ export function createApi(config: ViewerConfig, emit: (e: LiveEvent) => void = (
         let parts: string[];
         try { parts = url.pathname.slice('/api/atlas3/'.length).split('/').map(decodeURIComponent); } catch { throw new Forbidden('Bad name'); }
         const file = parts.length === 2 ? atlas3File(config.atlas3Dir, parts[0], parts[1]) : null; // allowlist: no paths
-        if (!file) throw new Forbidden('Not an atlas3 map');
+        if (!file || !isAtlas3(parts[0])) throw new Forbidden('Not an atlas3 map');
         if (!fs.existsSync(file)) return json(res, { error: 'atlas3 not baked (tools/card-atlas3/bake.py)' }, 404), true;
+        const metaCheck = validateAtlas3Variant(config.atlas3Dir, parts[0]);
+        if (!metaCheck.ok) return json(res, { error: metaCheck.reason ?? 'atlas3 metadata version mismatch' }, 409), true;
         const bytes = fs.readFileSync(file);
         if (!bytes.subarray(0, 8).equals(PNG_MAGIC)) throw new Forbidden('Not a PNG');
         return send(res, 200, 'image/png', bytes), true;
