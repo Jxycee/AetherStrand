@@ -32,8 +32,8 @@ BLENDER_CANDIDATES = [
     Path(r"C:\Program Files\Blender Foundation\Blender 4.2\blender.exe"),
 ]
 
-# Promoted M5 triangle budget: --strands 1 --under-strands 0 --samples-per-span 3
-M5_BUDGET_ARGS = ["--strands", "1", "--under-strands", "0", "--samples-per-span", "3"]
+# Promoted P1 triangle budget: --strands 1 --under-strands 0 --samples-per-span 2
+M5_BUDGET_ARGS = ["--strands", "1", "--under-strands", "0", "--samples-per-span", "2"]
 
 ARCHETYPES: dict[str, list[str]] = {
     "quiff": [
@@ -46,7 +46,7 @@ ARCHETYPES: dict[str, list[str]] = {
         "--guides", "175", "--width", "0.068", "--fit", "0.95", "--fill-every", "1", "--smooth", "120",
         "--crown-reg", "--hairline", "16", "--soft-hairline", "--volume", "1", "1", "0.9", "0.95",
         "--tuck", "--coherent", "--prune", "--fade-cut", "--fade-blend", "--skin-fade", "--fade-density-mq17",
-        "--strands", "1", "--under-strands", "1", "--samples-per-span", "3",
+        *M5_BUDGET_ARGS,
     ],
     "parted-medium": [
         "--guides", "175", "--width", "0.068", "--fit", "0.95", "--fill-every", "1", "--smooth", "120",
@@ -60,7 +60,7 @@ ARCHETYPES: dict[str, list[str]] = {
         "--crown-reg", "--drape-long", "--hairline", "14", "--soft-hairline", "--part-u", "0.50", "--recess-scalp-fade",
         "--volume", "1", "1", "0.95", "0.95",
         "--tuck", "--coherent", "--prune", "--gaps", "--feather",
-        "--strands", "2", "--under-strands", "1", "--samples-per-span", "3",
+        "--strands", "2", "--under-strands", "0", "--samples-per-span", "2",
     ],
 }
 
