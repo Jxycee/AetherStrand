@@ -88,7 +88,7 @@ Shader "AetherStrand/HairV2Tips_URP"
         _V3PrimaryExp ("V3 R Lobe Exponent", Range(8.0, 256.0)) = 90.0
         _V3SecondaryExp ("V3 TRT Lobe Exponent", Range(4.0, 128.0)) = 18.0
         _V3TTStrength ("V3 TT Back-Light Transmission", Range(0.0, 2.0)) = 0.8
-        _V3RootDarken ("V3 Root Darkening (data.G)", Range(0.0, 0.8)) = 0.5
+        _V3RootDarken ("V3 Root Darkening (data.G)", Range(0.0, 0.8)) = 0.28
         _V3DepthOcclusion ("V3 Depth Occlusion (data.B)", Range(0.0, 1.0)) = 0.35
         _V3ShadeStrength ("V3 Strand Shade Strength (color.R)", Range(0.0, 1.0)) = 1.0
         _V3SparkleStrength ("V3 TRT Sparkle Strength (data.R)", Range(0.0, 1.0)) = 1.0

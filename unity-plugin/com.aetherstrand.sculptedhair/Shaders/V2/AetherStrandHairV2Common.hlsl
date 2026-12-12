@@ -486,8 +486,8 @@ float3 EvaluateHairLightV3(
     float3 T_flow,
     float3 V,
     float3 albedo,
-    float directAo,
-    float strandOcc,
+    float diffuseAo,
+    float specOcc,
     float depth,
     float rootShade,
     float jR,
@@ -498,28 +498,33 @@ float3 EvaluateHairLightV3(
     float3 L = AS_SafeNormalize(light.direction, N_smooth);
     float atten = light.distanceAttenuation * light.shadowAttenuation * shOcclusion;
 
-    // Wrapped diffuse blended with optional 7:3 anime toon ramp on N_smooth via _StyleDial.
-    float wrap = saturate((dot(N, L) + 0.35) / 1.35);
-    float3 realisticDiffuse = albedo * wrap;
+    // Wrapped per-strand diffuse blended with Kajiya-Kay sin(T, L) so grazing side clumps stay readable
+    // (matching V2 diffuse energy) while preserving per-strand normal relief, plus optional 7:3 toon ramp.
+    float wrap = saturate((dot(N, L) + 0.42) / 1.42);
+    float dotTL = dot(T_flow, L);
+    float sinTL = sqrt(max(0.0, 1.0 - dotTL * dotTL));
+    float3 realisticDiffuse = albedo * lerp(wrap, sinTL, 0.30);
     AS_HairDiffuseStyle diffStyle = HairDiffuseStyle();
     float halfLambert = dot(N_smooth, L) * 0.5 + 0.5;
     float toonMask = smoothstep(diffStyle.toonThreshold - diffStyle.toonFeather, diffStyle.toonThreshold + diffStyle.toonFeather, halfLambert);
     float3 animeDiffuse = lerp(AS_HairAutoShadowColor(albedo, diffStyle), albedo, toonMask);
-    float3 finalDiffuse = lerp(realisticDiffuse, animeDiffuse, diffStyle.styleDial) * directAo;
+    // Keep V3 diffuse closer to realistic response while still honouring _StyleDial.
+    float3 finalDiffuse = lerp(realisticDiffuse, animeDiffuse, diffStyle.styleDial * 0.65) * diffuseAo;
 
     // Marschner-inspired R (narrow, untinted, shifted -alpha toward root) and TRT (broad, albedo-tinted,
     // shifted +1.5*alpha toward tip with per-strand sparkle). Exactly 2 pow per light.
+    // Compensate for StrandSpecularKK's dirAtten=0.5 at dot(T,H)=0 so clump sheen matches V2/Live Viewer.
     float alphaRad = radians(_V3CuticleAngleDeg);
     float3 T_R = AS_ShiftTangent(T_flow, N, -alphaRad + jR);
     float3 T_TRT = AS_ShiftTangent(T_flow, N, 1.5 * alphaRad + jT);
     float sR = StrandSpecularKK(T_R, V, L, _V3PrimaryExp);
     float sTRT = StrandSpecularKK(T_TRT, V, L, _V3SecondaryExp);
-    float3 spec = (_SpecColor1.rgb * sR * (0.55 + _HighlightRingWeight)
-                 + _SpecColor2.rgb * albedo * sTRT * sparkle) * _HighlightKKWeight;
+    float3 spec = (_SpecColor1.rgb * sR * (1.05 + _HighlightRingWeight * 1.15)
+                 + _SpecColor2.rgb * albedo * sTRT * 2.1 * sparkle) * _HighlightKKWeight;
 
-    // Specular occluded by directAo * strandOcc (AO & depth squared) so inner strands do not glitter (AET-44).
-    float specFacing = saturate(dot(N_smooth, L) + 0.2);
-    float3 specTerm = directAo * strandOcc * spec * rootShade * specFacing;
+    // Specular occluded by specOcc (strandAo^2 * depthOcc * mild bakedAO) so inner strands do not glitter (AET-44).
+    float specFacing = saturate(dot(N_smooth, L) + 0.25);
+    float3 specTerm = specOcc * spec * rootShade * specFacing;
 
     // TT back-light transmission (0 pow): thin outer strands only (1 - depth).
     float3 tt = albedo * albedo * smoothstep(-0.2, 0.6, -dot(L, V)) * (1.0 - depth) * _V3TTStrength;
@@ -539,6 +544,7 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
     float3 T_flow = normalize(IN.tangentWS);
     float3 V = GetWorldSpaceNormalizeViewDir(IN.positionWS);
     float bakedAO = saturate(IN.uv0.z);   // ambient-only AO (UV0.z)
+    float3 outColor = float3(0.0, 0.0, 0.0);
 
     #if defined(_AS_HAIR_V3)
         // Exactly 3 atlas fetches: color (sRGB->linear + alpha), normal (linear OpenGL Y+), data (linear R=id G=tip B=depth A=ao).
@@ -556,64 +562,67 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
         float tip = dataT.g;
         float depth = dataT.b;
         float strandAo = clamp(dataT.a / 0.78, 0.0, 1.25);
-        float strandOcc = strandAo * lerp(1.0, 1.0 - depth * 0.35, _V3DepthOcclusion);
-        float shade = lerp(1.0, clamp(colorT.r / 0.52, 0.4, 1.6), _V3ShadeStrength);
-        float rootShade = lerp(1.0 - _V3RootDarken, 1.0, smoothstep(0.0, 0.45, tip));
-        float3 albedo = _BaseColor.rgb * rootShade * lerp(1.0, 1.2, tip) * shade;
-        float directAo = lerp(1.0, bakedAO, _BakedAOStrength) * strandOcc;
+        // Depth occlusion stays on specular + TT only (not diffuse) so cards match V2/ScalpFade luminance.
+        float depthOcc = lerp(1.0, 1.0 - depth * 0.45, _V3DepthOcclusion);
+        float shade = lerp(1.0, clamp(colorT.r / 0.52, 0.45, 1.6), _V3ShadeStrength);
+        float rootShade = lerp(1.0 - _V3RootDarken, 1.0, smoothstep(0.0, 0.42, tip));
+        float3 albedo = _BaseColor.rgb * rootShade * lerp(1.0, 1.18, tip) * shade;
+        float diffuseAo = lerp(0.88, 1.0, bakedAO) * strandAo;
+        float ambientAo = lerp(1.0, bakedAO, _BakedAOStrength) * strandAo;
+        float specOcc = strandAo * strandAo * depthOcc * lerp(0.60, 1.0, bakedAO);
 
         float jR = (AS_V3StrandHash(id) - 0.5) * 0.05;
         float jT = (AS_V3StrandHash(id + 0.37) - 0.5) * 0.08;
-        float sparkle = lerp(1.0, lerp(0.7, 1.6, step(0.62, AS_V3StrandHash(id + 0.71))), _V3SparkleStrength);
+        float sparkle = lerp(1.0, lerp(0.75, 1.55, step(0.62, AS_V3StrandHash(id + 0.71))), _V3SparkleStrength);
 
         float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
         Light mainLight = GetMainLight(shadowCoord, IN.positionWS, half4(1, 1, 1, 1));
 
         if (_HairDebugView > 10.5)
         {
-            if (_HairDebugView < 11.5) return albedo;
-            if (_HairDebugView < 14.5) return SampleSH(N) * albedo * directAo;
-            if (_HairDebugView < 16.5) return N * 0.5 + 0.5;
-            if (_HairDebugView < 17.5) return N_geo * 0.5 + 0.5;
-            if (_HairDebugView < 20.5) return T_flow * 0.5 + 0.5;
-            return strandOcc.xxx;
+            if (_HairDebugView < 11.5) outColor = albedo;
+            else if (_HairDebugView < 14.5) outColor = SampleSH(N) * albedo * ambientAo;
+            else if (_HairDebugView < 16.5) outColor = N * 0.5 + 0.5;
+            else if (_HairDebugView < 17.5) outColor = N_geo * 0.5 + 0.5;
+            else if (_HairDebugView < 20.5) outColor = T_flow * 0.5 + 0.5;
+            else outColor = specOcc.xxx;
         }
+        else
+        {
+            outColor = EvaluateHairLightV3(
+                mainLight, N, N_smooth, T_flow, V, albedo, diffuseAo, specOcc, depth, rootShade,
+                jR, jT, sparkle, HairShVisibility(IN, mainLight.direction));
 
-        float3 color = EvaluateHairLightV3(
-            mainLight, N, N_smooth, T_flow, V, albedo, directAo, strandOcc, depth, rootShade,
-            jR, jT, sparkle, HairShVisibility(IN, mainLight.direction));
+            // Indirect SH ambient
+            outColor += SampleSH(N) * albedo * ambientAo;
 
-        // Indirect SH ambient
-        color += SampleSH(N) * albedo * directAo;
+            // Forward+ additional lights (extra directional lights + cluster loop, fixes AET-53 on cards).
+            #if defined(_ADDITIONAL_LIGHTS) || defined(_CLUSTER_LIGHT_LOOP)
+                InputData inputData = (InputData)0;
+                inputData.positionWS = IN.positionWS;
+                inputData.normalWS = N_smooth;
+                inputData.viewDirectionWS = V;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(IN.positionCS);
 
-        // Forward+ additional lights (extra directional lights + cluster loop, fixes AET-53 on cards).
-        #if defined(_ADDITIONAL_LIGHTS) || defined(_CLUSTER_LIGHT_LOOP)
-            InputData inputData = (InputData)0;
-            inputData.positionWS = IN.positionWS;
-            inputData.normalWS = N_smooth;
-            inputData.viewDirectionWS = V;
-            inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(IN.positionCS);
+                #if USE_CLUSTER_LIGHT_LOOP
+                    UNITY_LOOP for (uint dirIndex = 0; dirIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); dirIndex++)
+                    {
+                        Light dirLight = GetAdditionalLight(dirIndex, IN.positionWS, half4(1, 1, 1, 1));
+                        outColor += EvaluateHairLightV3(
+                            dirLight, N, N_smooth, T_flow, V, albedo, diffuseAo, specOcc, depth, rootShade,
+                            jR, jT, sparkle, HairShVisibility(IN, dirLight.direction));
+                    }
+                #endif
 
-            #if USE_CLUSTER_LIGHT_LOOP
-                UNITY_LOOP for (uint dirIndex = 0; dirIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); dirIndex++)
-                {
-                    Light dirLight = GetAdditionalLight(dirIndex, IN.positionWS, half4(1, 1, 1, 1));
-                    color += EvaluateHairLightV3(
-                        dirLight, N, N_smooth, T_flow, V, albedo, directAo, strandOcc, depth, rootShade,
-                        jR, jT, sparkle, HairShVisibility(IN, dirLight.direction));
-                }
+                uint pixelLightCount = GetAdditionalLightsCount();
+                LIGHT_LOOP_BEGIN(pixelLightCount)
+                    Light addLight = GetAdditionalLight(lightIndex, IN.positionWS, half4(1, 1, 1, 1));
+                    outColor += EvaluateHairLightV3(
+                        addLight, N, N_smooth, T_flow, V, albedo, diffuseAo, specOcc, depth, rootShade,
+                        jR, jT, sparkle, HairShVisibility(IN, addLight.direction));
+                LIGHT_LOOP_END
             #endif
-
-            uint pixelLightCount = GetAdditionalLightsCount();
-            LIGHT_LOOP_BEGIN(pixelLightCount)
-                Light addLight = GetAdditionalLight(lightIndex, IN.positionWS, half4(1, 1, 1, 1));
-                color += EvaluateHairLightV3(
-                    addLight, N, N_smooth, T_flow, V, albedo, directAo, strandOcc, depth, rootShade,
-                    jR, jT, sparkle, HairShVisibility(IN, addLight.direction));
-            LIGHT_LOOP_END
-        #endif
-
-        return color;
+        }
     #else
 
     float4 baseSample = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, TRANSFORM_TEX(IN.uv0.xy, _BaseMap));
@@ -663,75 +672,83 @@ float3 ShadeHairForwardPlus(VaryingsV2 IN, bool isFrontFace)
     {
         float3 Ld = AS_SafeNormalize(mainLight.direction, N_smooth);
         float lightScale = mainLight.distanceAttenuation * mainLight.shadowAttenuation;
-        if (_HairDebugView < 11.5) return albedo;
-        if (_HairDebugView < 12.5) return AS_HairDiffuseApprox(albedo, N_smooth, T_flow, Ld, HairDiffuseStyle()) * mainLight.color * lightScale;
-        if (_HairDebugView < 13.5)
-            return AS_HairHighlightsApprox(T_flow, N_geo, N_smooth, V, Ld, albedo, strandJitter, HairHighlightStyle())
+        if (_HairDebugView < 11.5) outColor = albedo;
+        else if (_HairDebugView < 12.5) outColor = AS_HairDiffuseApprox(albedo, N_smooth, T_flow, Ld, HairDiffuseStyle()) * mainLight.color * lightScale;
+        else if (_HairDebugView < 13.5)
+            outColor = AS_HairHighlightsApprox(T_flow, N_geo, N_smooth, V, Ld, albedo, strandJitter, HairHighlightStyle())
                 * specScale * saturate(dot(N_geo, Ld) * 0.5 + 0.5) * mainLight.color * lightScale;
-        if (_HairDebugView < 14.5) return SampleSH(N_smooth) * albedo * lerp(1.0, bakedAO, _BakedAOStrength);
-        if (_HairDebugView < 15.5) return HairShVisibility(IN, Ld).xxx;
-        if (_HairDebugView < 16.5) return N_smooth * 0.5 + 0.5;
-        if (_HairDebugView < 17.5) return N_geo * 0.5 + 0.5;
-        if (_HairDebugView < 20.5) return T_flow * 0.5 + 0.5;
+        else if (_HairDebugView < 14.5) outColor = SampleSH(N_smooth) * albedo * lerp(1.0, bakedAO, _BakedAOStrength);
+        else if (_HairDebugView < 15.5) outColor = HairShVisibility(IN, Ld).xxx;
+        else if (_HairDebugView < 16.5) outColor = N_smooth * 0.5 + 0.5;
+        else if (_HairDebugView < 17.5) outColor = N_geo * 0.5 + 0.5;
+        else if (_HairDebugView < 20.5) outColor = T_flow * 0.5 + 0.5;
         // AET-53, same numbers as the scalp paint: 21 main-light shadow attenuation, 22 (paint only) white,
         // 23 highlights with the main light's colour but no shadow or distance attenuation.
-        if (_HairDebugView < 21.5) return mainLight.shadowAttenuation.xxx;
-        if (_HairDebugView < 22.5) return float3(1.0, 1.0, 1.0);
+        else if (_HairDebugView < 21.5) outColor = mainLight.shadowAttenuation.xxx;
+        else if (_HairDebugView < 22.5) outColor = float3(1.0, 1.0, 1.0);
         // AET-32 alpha checks: 24 alpha at the hardware mip, 25 alpha at mip 0 (the full-res tile), 26 mip level / 8,
         // 27 alpha after the mip coverage boost (what the depth pass clips against). The lit pass is drawn where depth
         // passed, so these read inside the visible cards only.
-        if (_HairDebugView > 23.5)
+        else if (_HairDebugView > 23.5)
         {
             float2 aUV = HairAlphaUV(IN.uv0.xy, float2(IN.uv1.w, IN.uv3.w));
-            if (_HairDebugView < 24.5) return SAMPLE_TEXTURE2D(_AlphaMap, sampler_AlphaMap, aUV).rrr;
-            if (_HairDebugView < 25.5) return SAMPLE_TEXTURE2D_LOD(_AlphaMap, sampler_AlphaMap, aUV, 0.0).rrr;
-            float2 tc = aUV * _AlphaMap_TexelSize.zw;
-            float mip = max(0.0, 0.5 * log2(max(max(dot(ddx(tc), ddx(tc)), dot(ddy(tc), ddy(tc))), 1.0)));
-            if (_HairDebugView < 26.5) return (mip / 8.0).xxx;
-            return SampleHairAlphaCard(IN.uv0, float2(IN.uv1.w, IN.uv3.w)).xxx;
-        }
-        return AS_HairHighlightsApprox(T_flow, N_geo, N_smooth, V, Ld, albedo, strandJitter, HairHighlightStyle())
-            * specScale * saturate(dot(N_geo, Ld) * 0.5 + 0.5) * mainLight.color;
-    }
-
-    float3 color = EvaluateHairLight(
-        mainLight, N_geo, N_smooth, T_flow, V,
-        albedo, strandJitter, IN.ringUV, HairShVisibility(IN, mainLight.direction), specScale);
-
-    // Indirect SH ambient
-    float3 ambientSH = SampleSH(N_smooth) * albedo * lerp(1.0, bakedAO, _BakedAOStrength);
-    color += ambientSH;
-
-    // Additional lights: per-object list, or the Forward+ cluster loop (_CLUSTER_LIGHT_LOOP, Unity 6.1+).
-    #if defined(_ADDITIONAL_LIGHTS) || defined(_CLUSTER_LIGHT_LOOP)
-        InputData inputData = (InputData)0;
-        inputData.positionWS = IN.positionWS;
-        inputData.normalWS = N_smooth;
-        inputData.viewDirectionWS = V;
-        inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(IN.positionCS);
-
-        #if USE_CLUSTER_LIGHT_LOOP
-            // The cluster loop below only walks local lights; extra directional lights come first.
-            UNITY_LOOP for (uint dirIndex = 0; dirIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); dirIndex++)
+            if (_HairDebugView < 24.5) outColor = SAMPLE_TEXTURE2D(_AlphaMap, sampler_AlphaMap, aUV).rrr;
+            else if (_HairDebugView < 25.5) outColor = SAMPLE_TEXTURE2D_LOD(_AlphaMap, sampler_AlphaMap, aUV, 0.0).rrr;
+            else
             {
-                Light dirLight = GetAdditionalLight(dirIndex, IN.positionWS, half4(1, 1, 1, 1));
-                color += EvaluateHairLight(
-                    dirLight, N_geo, N_smooth, T_flow, V,
-                    albedo, strandJitter, IN.ringUV, HairShVisibility(IN, dirLight.direction), specScale);
+                float2 tc = aUV * _AlphaMap_TexelSize.zw;
+                float mip = max(0.0, 0.5 * log2(max(max(dot(ddx(tc), ddx(tc)), dot(ddy(tc), ddy(tc))), 1.0)));
+                if (_HairDebugView < 26.5) outColor = (mip / 8.0).xxx;
+                else outColor = SampleHairAlphaCard(IN.uv0, float2(IN.uv1.w, IN.uv3.w)).xxx;
             }
+        }
+        else
+        {
+            outColor = AS_HairHighlightsApprox(T_flow, N_geo, N_smooth, V, Ld, albedo, strandJitter, HairHighlightStyle())
+                * specScale * saturate(dot(N_geo, Ld) * 0.5 + 0.5) * mainLight.color;
+        }
+    }
+    else
+    {
+        outColor = EvaluateHairLight(
+            mainLight, N_geo, N_smooth, T_flow, V,
+            albedo, strandJitter, IN.ringUV, HairShVisibility(IN, mainLight.direction), specScale);
+
+        // Indirect SH ambient
+        float3 ambientSH = SampleSH(N_smooth) * albedo * lerp(1.0, bakedAO, _BakedAOStrength);
+        outColor += ambientSH;
+
+        // Additional lights: per-object list, or the Forward+ cluster loop (_CLUSTER_LIGHT_LOOP, Unity 6.1+).
+        #if defined(_ADDITIONAL_LIGHTS) || defined(_CLUSTER_LIGHT_LOOP)
+            InputData inputData = (InputData)0;
+            inputData.positionWS = IN.positionWS;
+            inputData.normalWS = N_smooth;
+            inputData.viewDirectionWS = V;
+            inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(IN.positionCS);
+
+            #if USE_CLUSTER_LIGHT_LOOP
+                // The cluster loop below only walks local lights; extra directional lights come first.
+                UNITY_LOOP for (uint dirIndex = 0; dirIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); dirIndex++)
+                {
+                    Light dirLight = GetAdditionalLight(dirIndex, IN.positionWS, half4(1, 1, 1, 1));
+                    outColor += EvaluateHairLight(
+                        dirLight, N_geo, N_smooth, T_flow, V,
+                        albedo, strandJitter, IN.ringUV, HairShVisibility(IN, dirLight.direction), specScale);
+                }
+            #endif
+
+            uint pixelLightCount = GetAdditionalLightsCount();
+            LIGHT_LOOP_BEGIN(pixelLightCount)
+                Light addLight = GetAdditionalLight(lightIndex, IN.positionWS, half4(1, 1, 1, 1));
+                outColor += EvaluateHairLight(
+                    addLight, N_geo, N_smooth, T_flow, V,
+                    albedo, strandJitter, IN.ringUV, HairShVisibility(IN, addLight.direction), specScale);
+            LIGHT_LOOP_END
         #endif
-
-        uint pixelLightCount = GetAdditionalLightsCount();
-        LIGHT_LOOP_BEGIN(pixelLightCount)
-            Light addLight = GetAdditionalLight(lightIndex, IN.positionWS, half4(1, 1, 1, 1));
-            color += EvaluateHairLight(
-                addLight, N_geo, N_smooth, T_flow, V,
-                albedo, strandJitter, IN.ringUV, HairShVisibility(IN, addLight.direction), specScale);
-        LIGHT_LOOP_END
+    }
     #endif
 
-    return color;
-    #endif
+    return outColor;
 }
 
 #endif
