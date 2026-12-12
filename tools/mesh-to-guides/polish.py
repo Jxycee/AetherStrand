@@ -78,8 +78,14 @@ def tucked_root(p, lead, head, scalp, seat, *, long_reach=False):
     if not found and long_reach:
         su, sv = head_align.scalp_uv(head.samples, head.scalp)
         valid = np.flatnonzero((sv > 0.02) & np.asarray(scalp.grows(su, sv), dtype=bool))
+        _, v_lead = head_align.scalp_uv(p[lead], head.scalp)
         if len(valid):
-            anchor = p[lead] - d * 0.10 + np.array([0.0, 0.06, 0.0])
+            if float(v_lead) < 0.65:
+                high = valid[sv[valid] >= 0.55]
+                if len(high):
+                    valid = high
+            y_boost = 0.09 if float(v_lead) < 0.65 else 0.06
+            anchor = p[lead] - d * 0.10 + np.array([0.0, y_boost, 0.0])
             dist = np.linalg.norm(head.samples[valid] - anchor, axis=1)
             best = int(valid[int(np.argmin(dist))])
             skin, normal, u, v = head.samples[best], head.normals[best], float(su[best]), float(sv[best])
@@ -545,4 +551,55 @@ def soften_hairline_row(locks, head, rng, *, v_jitter=0.014, u_jitter=0.005, roo
             "widthScale": float(rng.uniform(*width_scale)),
             "taperStart": float(rng.uniform(*taper_start)),
         })
+    return out
+
+
+def fade_blend_skirt(locks, head, scalp, rng, *, sdf_margin=0.010):
+    """Opt-in --fade-blend hook: returns locks unchanged so fade blending relies on staggered overhang + flush
+    lay_into_fade(..., smooth_blend=True) without spawning short lifted shingle cards."""
+    return list(locks)
+
+
+def clean_part_line(locks, head, part_u: float, *, half_width=0.032, v_min=0.45, v_max=0.92):
+    """Remove front part-line lumps and part-crossing roots to carve a crisp anatomical hair part (opt-in --part-u).
+
+    Drops hairline/gap stubs rooted in the front part corridor (|du| < half_width and v < 0.72), and nudges
+    traced locks near the part corridor just outside the crease (part_u +/- 0.008) on the side of their flow."""
+    def wrap_du(u):
+        return ((float(u) - part_u + 0.5) % 1.0) - 0.5
+
+    out = []
+    for l in locks:
+        u = float(l["root"]["u"])
+        v = float(l["root"]["v"])
+        du = wrap_du(u)
+        if l.get("zone") in ("hairline", "gap") and abs(du) < half_width and v < 0.72:
+            continue
+        if abs(du) < half_width * 1.4 and v_min <= v <= v_max:
+            p = l["points"].copy()
+            span = min(10, len(p) - 1)
+            dx = float(p[span, 0] - p[0, 0]) if span > 0 else 0.0
+            side = (1.0 if dx >= 0.0 else -1.0) if abs(dx) > 1e-4 else (1.0 if du >= 0.0 else -1.0)
+            new_du = du if abs(du) >= 0.008 and du * side > 0 else side * 0.008
+            new_u = float((part_u + new_du) % 1.0)
+            skin, normal = skin_at_uv(new_u, v, head, lambda a, b: _scalp_point(a, b, head))
+            h0 = max(float(head_align.head_height(p[:1], head)[0][0]), 0.006)
+            s = np.linspace(0.0, 1.0, len(p))
+            blend = np.clip(1.0 - s / 0.25, 0.0, 1.0)[:, None]
+            p = p + (skin + h0 * normal - p[0]) * blend
+            part_skin, _ = _scalp_point(part_u, v, head)
+            x_crease = float(part_skin[0]) + side * 0.003
+            first_q = s <= 0.25
+            wrong = first_q & (((p[:, 0] - x_crease) * side) < 0.0)
+            if wrong.any():
+                p[wrong, 0] = x_crease
+            p = head_size.set_height(p, head, lambda h: np.maximum(h, 0.004))
+            hm, _ = head_align.head_height(p, head)
+            out.append(l | {
+                "root": {"u": round(new_u, 6), "v": round(v, 6)},
+                "points": p,
+                "height": float(np.median(hm)),
+            })
+        else:
+            out.append(l)
     return out

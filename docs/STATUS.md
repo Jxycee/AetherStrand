@@ -19,14 +19,14 @@
 
 ## Track 2 (`AET-69`) Phase 2 — Multi-Style Generalization & Micro-Polish
 
-- **Opt-in generalization flags** in `tools/mesh-to-guides/` (`--crown-reg`, `--yaw-override`, `--drape-long`, `--long-reach`, `--recess-scalp-fade`, `--soft-hairline`, `--fade-density-mq17`, smart `--mode auto`).
+- **Opt-in generalization flags** in `tools/mesh-to-guides/` (`--crown-reg`, `--yaw-override`, `--drape-long`, `--long-reach`, `--recess-scalp-fade`, `--soft-hairline`, `--fade-density-mq17`, `--fade-blend`, `--part-u`, smart `--mode auto`).
 - **One-command importer:** `tools/mesh-to-guides/import_hair.py` (with auto-decimation via Blender 5.2 + archetype presets `quiff`, `fade-crop`, `parted-medium`, `layered-bob`).
 - **Promoted presets in `tools/mesh-to-guides/out/`:**
-  - `Style2PartedMedium` (`361` guides, `~30,780` tris, `rawInside=0`, `uncovered=0.96%`, `mean4 IoU=0.8116`)
-  - `Style3LayeredBob` (`359` guides, `~50,814` tris, `rawInside=0`, `uncovered=0.35%`, `mean4 IoU=0.7495`)
-  - `Style4TexturedCrop` (`140` guides, `~11,124` tris, `rawInside=0`, `uncovered=3.91%`, `mean4 IoU=0.7252`)
+  - `Style2PartedMedium` (`370` guides, `~31,320` tris, `rawInside=0`, `uncovered=0.78%`, `mean4 IoU=0.8329`)
+  - `Style3LayeredBob` (`393` guides, `~55,188` tris, `rawInside=0`, `uncovered=0.09%`, `mean4 IoU=0.7854`)
+  - `Style4TexturedCrop` (`141` guides, `~15,228` tris, `rawInside=0`, `uncovered=3.17%`, `mean4 IoU=0.7175`)
 - **Verification gates:** `validateLockGuides` 0 errors (`rawInside=0`), TS/C# `compare.mjs` PASS on all 3 promoted presets, `V2MathTests` 7/7 PASS, `authorGuides.test.ts` 9/9 PASS, `TracedMessyQuiffP1.layout.json` 100% byte-identical, `mq02..mq20` untouched.
-- **Pending A/B sign-off:** `work/mesh-to-guides/phase2/TracedMessyQuiffFadeP2V3.json` (with `--soft-hairline --fade-density-mq17`, `147` guides, `rawInside=0`, `mean4 IoU=0.7149`) is staged awaiting Jaycee's A/B sign-off before updating the committed `TracedMessyQuiffFadeP2`.
+- **Pending A/B sign-off:** `work/mesh-to-guides/phase2/TracedMessyQuiffFadeP2V5.json` (with `--fade-blend --soft-hairline --fade-density-mq17 --fill-every 1 --under-strands 1`, `197` guides, `~21,276` tris, `rawInside=0`, `uncovered=4.48%`, `mean4 IoU=0.7105`) is staged awaiting Jaycee's A/B sign-off before updating the committed `TracedMessyQuiffFadeP2`.
 
 ## Next Milestone
 

@@ -326,7 +326,7 @@ def hairline_row(locks, head, count, rng, inset=(-0.008, 0.025), seat=0.012, mos
 
 
 def build(mesh_file, head, fields, *, mode="auto", crown_reg=False, yaw_override=None, guides=110, width=0.062, fade_cut=False, longest=0.40, shortest=0.09,
-          overlap=0.07, overhang=0.045, fit=1.0, fill_every=0, smooth=0, lay_sides=False, drape_long=False, long_reach=False, flip_hairline=False, hairline=0, soft_hairline=False, volume=(1, 1, 1, 1),
+          overlap=0.07, overhang=0.045, fit=1.0, fill_every=0, smooth=0, lay_sides=False, drape_long=False, long_reach=False, flip_hairline=False, hairline=0, soft_hairline=False, fade_blend=False, part_u=None, volume=(1, 1, 1, 1),
           tuck=False, prune=False, gaps=False, feather=False, coherent=False, sdf_margin=None, layer_thickness=polish.LAYER_THICKNESS, seed=3, log=print):
     if sdf_margin is None:
         sdf_margin = 0.006 if ((lay_sides or drape_long) and not fade_cut) else 0.010
@@ -365,7 +365,9 @@ def build(mesh_file, head, fields, *, mode="auto", crown_reg=False, yaw_override
     inner = [(head_size.set_height(p, head, lambda h: np.maximum(FILL_HEIGHT * h, SKIN_GAP)), n)
              for p, n in paths[::fill_every]] if fill_every else []
     locks, dropped = [], {"fade": 0, "root": 0, "short": 0}
+    fade_rng = np.random.default_rng(seed + 9) if (fade_cut and fade_blend) else None
     for p, lead, is_fill in [(*q, False) for q in paths] + [(*q, True) for q in inner]:
+        fade_trimmed = False
         if fade_cut:
             bare = scalp.faded(p[lead:])
             if bare[: max(2, len(bare) // 5)].all():
@@ -373,7 +375,9 @@ def build(mesh_file, head, fields, *, mode="auto", crown_reg=False, yaw_override
                 continue
             if bare.any():
                 at = int(np.argmax(bare))
-                p = head_size.lay_into_fade(cut_at(p, ah.arc_length(p[: lead + at + 1]) + overhang), head)
+                oh = float(fade_rng.uniform(0.015, 0.115)) if fade_rng is not None else overhang
+                p = head_size.lay_into_fade(cut_at(p, ah.arc_length(p[: lead + at + 1]) + oh), head, **({"smooth_blend": True} if fade_blend else {}))
+                fade_trimmed = fade_blend
         if ah.arc_length(p[lead:]) < shortest:
             dropped["short"] += 1
             continue
@@ -400,8 +404,11 @@ def build(mesh_file, head, fields, *, mode="auto", crown_reg=False, yaw_override
                 continue
             full = resample(relax(resample(full, 40), 12), 40) if tuck else resample(full, 40)
         h, _ = head_align.head_height(full, head)
-        locks.append({"zone": zone_name(u, vv), "root": {"u": round(u, 6), "v": round(vv, 6)}, "points": full,
-                      "height": float(np.median(h)), "fill": is_fill, "low": bool((lay_sides or drape_long) and h[-1] < 0.010)})
+        entry = {"zone": zone_name(u, vv), "root": {"u": round(u, 6), "v": round(vv, 6)}, "points": full,
+                 "height": float(np.median(h)), "fill": is_fill, "low": bool((lay_sides or drape_long) and h[-1] < 0.010)}
+        if fade_trimmed:
+            entry["taperStart"] = 0.32
+        locks.append(entry)
     if prune:
         fills = [l for l in locks if l["fill"]]
         locks = polish.unroll(polish.prune([l for l in locks if not l["fill"]], log=log) + fills, head, log=log)
@@ -425,6 +432,10 @@ def build(mesh_file, head, fields, *, mode="auto", crown_reg=False, yaw_override
             locks += polish.temple_rows(head, np.random.default_rng(seed + 6), lambda u, v: scalp_point(u, v, head), sdf_margin=sdf_margin)
     if feather:
         locks = polish.feather_nape(locks, head, np.random.default_rng(seed + 5))
+    if part_u is not None:
+        locks = polish.clean_part_line(locks, head, part_u)
+    if fade_blend:
+        locks = polish.fade_blend_skirt(locks, head, scalp, np.random.default_rng(seed + 8), sdf_margin=sdf_margin)
     log(f"{len(traces)} traces, {len(chosen)} cover {share:.2f} of the shell, {len(locks)} locks, dropped {dropped}")
     return mesh, al, shell, locks, {"registration": al.report, "shell": shell.report, "fit": fit, "fillLocks": sum(l["fill"] for l in locks), "volume": list(volume), "traces": len(traces),
                                     "cover": share, "chosen": len(chosen), "locks": len(locks), "dropped": dropped}
@@ -449,11 +460,13 @@ def to_layout(locks, template, *, base, out, preset_id, name, width, strands, un
     for lock in locks:
         z = "under" if lock["fill"] and lock["zone"] not in ("gap", "temple") else lock["zone"]
         w = width * (HAIRLINE_WIDTH if z == "hairline" else 1) * lock.get("widthScale", 1)
+        if drape_long and z == "under":
+            w *= 1.35
         base_root_width = 0.55 if (drape_long and z != "hairline") else polish.ROOT_WIDTH
         base_taper_start = 0.55 if (drape_long and z != "hairline") else polish.TAPER_START
         root_width = base_root_width * lock.get("rootScale", 0.5 if z == "hairline" else 1) if tuck else ROOT_WIDTH
         layer = 0 if lock["fill"] or lock["low"] else polish.SHELL_LAYER if tuck else int(np.clip(round(lock["height"] / 0.022), 1, 4))
-        lock_strands = under_strands if (z == "under" and under_strands is not None) else strands
+        lock_strands = lock.get("strands", 1) if z == "fade" else (under_strands if (z == "under" and under_strands is not None) else strands)
         count[z] = count.get(z, 0) + 1
         rows.append({"id": f"{z}_{count[z] - 1}", "zone": z, "root": lock["root"],
                      "points": np.round(lock["points"], 5).tolist(),
@@ -515,6 +528,8 @@ def main():
     ap.add_argument("--under-strands", type=float, default=None, help="override child strands on inner fill ('under') locks (default: same as --strands)")
     ap.add_argument("--samples-per-span", type=int, default=None, help="opt-in lockGuides.samplesPerSpan override (default: template value)")
     ap.add_argument("--fade-cut", action="store_true", help="barber cut: end side and back locks at the template's fade line")
+    ap.add_argument("--fade-blend", action="store_true", help="opt-in: add 2-tier skin-hugging barber-blend skirt along the fade line")
+    ap.add_argument("--part-u", type=float, default=None, help="opt-in: clean front part corridor and align near-part locks around U")
     ap.add_argument("--skin-fade", action="store_true", help="opt-in: taper the fade scalp field smoothly down to a skin-tight fade")
     ap.add_argument("--recess-scalp-fade", action="store_true", help="opt-in: recess dark forehead ScalpFade headband on non-fade styles")
     ap.add_argument("--fade-density-mq17", action="store_true", help="opt-in: match mq17 upper-fade density curve when --skin-fade is active")
@@ -530,7 +545,7 @@ def main():
     sdf_margin = 0.006 if over_ears else float(base_preset["guideGeneration"]["sdfMargin"])
     layer_thickness = float(base_preset["lockGuides"]["layerThickness"])
     _, _, _, locks, report = build(args.mesh, head, template["scalpFieldsPatch"], mode=args.mode, crown_reg=args.crown_reg, yaw_override=args.yaw_override, guides=args.guides,
-                                   width=args.width, fade_cut=args.fade_cut, fit=args.fit, fill_every=args.fill_every, smooth=args.smooth, lay_sides=args.lay_sides, drape_long=args.drape_long, long_reach=args.long_reach, flip_hairline=args.flip_hairline, hairline=args.hairline, soft_hairline=args.soft_hairline, volume=tuple(args.volume),
+                                   width=args.width, fade_cut=args.fade_cut, fit=args.fit, fill_every=args.fill_every, smooth=args.smooth, lay_sides=args.lay_sides, drape_long=args.drape_long, long_reach=args.long_reach, flip_hairline=args.flip_hairline, hairline=args.hairline, soft_hairline=args.soft_hairline, fade_blend=args.fade_blend, part_u=args.part_u, volume=tuple(args.volume),
                                    tuck=args.tuck, coherent=args.coherent, prune=args.prune, gaps=args.gaps, feather=args.feather,
                                    sdf_margin=sdf_margin, layer_thickness=layer_thickness)
     layout = to_layout(locks, template, base=base, out=f"{args.preset_id}.json", preset_id=args.preset_id, name=args.name,

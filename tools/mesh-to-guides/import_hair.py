@@ -43,19 +43,19 @@ ARCHETYPES: dict[str, list[str]] = {
     "fade-crop": [
         "--guides", "175", "--width", "0.068", "--fit", "0.95", "--fill-every", "1", "--smooth", "120",
         "--crown-reg", "--hairline", "16", "--soft-hairline", "--volume", "1", "1", "0.9", "0.95",
-        "--tuck", "--coherent", "--prune", "--fade-cut", "--skin-fade", "--fade-density-mq17",
-        *M5_BUDGET_ARGS,
+        "--tuck", "--coherent", "--prune", "--fade-cut", "--fade-blend", "--skin-fade", "--fade-density-mq17",
+        "--strands", "1", "--under-strands", "1", "--samples-per-span", "3",
     ],
     "parted-medium": [
         "--guides", "175", "--width", "0.068", "--fit", "0.95", "--fill-every", "1", "--smooth", "120",
-        "--crown-reg", "--drape-long", "--hairline", "14", "--soft-hairline", "--recess-scalp-fade",
+        "--crown-reg", "--drape-long", "--hairline", "14", "--soft-hairline", "--part-u", "0.43", "--recess-scalp-fade",
         "--volume", "1", "1", "0.95", "0.95",
         "--tuck", "--coherent", "--prune", "--gaps",
         *M5_BUDGET_ARGS,
     ],
     "layered-bob": [
         "--guides", "210", "--width", "0.080", "--fit", "0.95", "--fill-every", "1", "--smooth", "120",
-        "--crown-reg", "--drape-long", "--hairline", "14", "--soft-hairline", "--recess-scalp-fade",
+        "--crown-reg", "--drape-long", "--hairline", "14", "--soft-hairline", "--part-u", "0.50", "--recess-scalp-fade",
         "--volume", "1", "1", "0.95", "0.95",
         "--tuck", "--coherent", "--prune", "--gaps", "--feather",
         "--strands", "2", "--under-strands", "1", "--samples-per-span", "3",

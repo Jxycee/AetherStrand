@@ -45,8 +45,11 @@ def scale_volume(points, head: Head, volume):
     return set_height(points, head, lambda h: np.where(h > 0, h * factor, h))
 
 
-def lay_into_fade(points, head: Head, reach=0.16, tip=0.01):
+def lay_into_fade(points, head: Head, reach=0.16, tip=0.01, *, smooth_blend=False):
     """Barber's taper: over the last `reach` of a lock cut at the fade line, ease it down onto the head."""
+    if smooth_blend:
+        reach = max(reach, 0.24)
+        tip = min(tip, 0.003)
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
     x = np.clip((s - (s[-1] - reach)) / reach, 0, 1)
     x = x * x * (3 - 2 * x)
