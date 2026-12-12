@@ -27,10 +27,14 @@
   - `TracedMessyQuiffFadeP2`: `147` guides, `69,768` tris (`53,368` verts, `614` cards), `rawInside=0`, `maxTip=2.33 mm`
   - `Style2PartedMedium`: `352` guides (0 temple leaks), `108,564` tris (`81,498` verts, `923` cards), `rawInside=0`, `maxTip=1.35 mm`, `uncovered=0.70%`
   - `Style3LayeredBob`: `375` guides (0 temple leaks), `147,336` tris (`106,698` verts, `1,105` cards), `rawInside=0`, `maxTip=1.41 mm`, `uncovered=0.09%`
-  - `Style4TexturedCrop`: `141` guides, `83,754` tris (`63,168` verts, `705` cards), `rawInside=0`, `maxTip=8.70 mm`, `uncovered=3.17%`
-- **Verification gates:** `validateLockGuides` 0 errors (`rawInside=0`, all 6 presets `maxTip <= 15 mm`), TS/C# `compare.mjs` PASS on all 3 promoted presets, `V2MathTests` 7/7 PASS, `authorGuides.test.ts` 10/10 PASS, `TracedMessyQuiffP1.layout.json` 100% byte-identical, 24/24 `mq` layouts byte-identical.
-- **Pending A/B sign-off:** Fade V5 / Change Set 2 Live Viewer trials in progress (no Unity runs until Jaycee signs off).
+  - `Style4TexturedCrop`: `163` guides (22 feathered hairline locks), `93,906` tris (`70,728` verts, `787` cards), `rawInside=0`, `maxTip=1.60 mm`, `uncovered=3.25%`
+- **Verification gates:** `validateLockGuides` 0 errors (`rawInside=0`, all 6 presets `maxTip <= 15 mm`), TS/C# `compare.mjs` PASS on all 3 promoted presets, `V2MathTests` 7/7 PASS, `authorGuides.test.ts` 10/10 PASS, Live Viewer tests 40/40 PASS (3 local `guide-fit` skips), 0-px canonical `silhouette`/`id` drift after `look.ts` V3 alignment, `TracedMessyQuiffP1.layout.json` 100% byte-identical, 24/24 `mq` layouts byte-identical.
+- **Pending A/B sign-off (staged under `work/mesh-to-guides/p1/` & `work/live-viewer/captures/`):**
+  - `FadeV5_flush` (`110,646` tris, `maxTip=1.29 mm`, `rawInside=0`, `uncovered=4.31%`) and `FadeV5_flush_u0_sps2` (`54,324` tris, `-50.9%`, `maxTip=1.26 mm`, `rawInside=0`, `uncovered=4.39%`) vs committed `TracedMessyQuiffFadeP2` (`69,768` tris).
+  - Isolated cost ablations: `samplesPerSpan: 3 -> 2` (`-33.1%` to `-49.9%` tris, `0` inside, `~1.5` levels mean pixel diff) and `under_strands = 0` (`-13.2%` to `-26.4%` tris, `0.00%` coverage loss).
+- **Blocked (pre-tool hook):** `src/v2/cardLod.test.ts` remains guarded by the `src/v2/**` frozen-zone hook (exact historical `49b8a4f` fixture patch verified ready).
+- **Unity:** Not compiled, not rendered (awaiting Jaycee sign-off).
 
 ## Next Milestone
 
-- Complete Change Set 2 isolated cost/visual trials (Live Viewer only), then await Jaycee sign-off before Unity 6 URP V3 verification pass.
+- Jaycee A/B review of Live Viewer sheets (`p1-fade-v5-flush`, `p1-fade-v5-reduced`, `p1-med-sps2`, `p1-bob-reduced`, `p1-crop-hairline-v2`, `p1-crop-reduced`), promotion sign-off, and safe cleanup of `C:/Dev/scratch/AetherStrand*` worktrees before Unity 6 URP V3 sign-off pass.

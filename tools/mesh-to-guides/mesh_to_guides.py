@@ -270,9 +270,15 @@ def hairline_row(locks, head, count, rng, inset=(-0.008, 0.025), seat=0.012, mos
         return abs(l["root"]["u"] - 0.5)
     fronts = [l for l in locks if not l["fill"] and off_front(l) < 0.17 and 0.4 < l["root"]["v"] < 0.8
               and head_align.head_height(l["points"][-1:], head)[0][0] > 0.03]
+    tight_crop = False
+    if not fronts:
+        # Tight/cropped styles hug the forehead below 0.03; fall back to lower-height front donors clear of skin.
+        tight_crop = True
+        fronts = [l for l in locks if not l["fill"] and off_front(l) < 0.20 and 0.35 < l["root"]["v"] < 0.88
+                  and head_align.head_height(l["points"][-1:], head)[0][0] > 0.004]
     rows, used = [], {}
     if tuck_under:
-        inset = (0.002, 0.028)
+        inset = (0.016, 0.036) if tight_crop else (0.002, 0.028)
     for row in range(2):
         for u in np.linspace(0.355, 0.645, count - row):
             column = np.interp(u * len(head.hairline) - 0.5, np.arange(len(head.hairline)), head.hairline)
@@ -297,10 +303,11 @@ def hairline_row(locks, head, count, rng, inset=(-0.008, 0.025), seat=0.012, mos
             q = p + shift + s * np.array([spread * (u - source["root"]["u"]), 0, 0])
             if tuck_under:
                 # Own short sweep tucked under the first quiff tier instead of full-crown ribbons stacking on the forehead.
-                q = cut_at(q, float(rng.uniform(0.11, 0.165)))
+                max_len = float(rng.uniform(0.055, 0.088)) if tight_crop else float(rng.uniform(0.11, 0.165))
+                q = cut_at(q, max_len)
                 # Cap sideways travel so temple-corner locks never flare into a horn or cross the whole forehead.
                 dx = q[:, 0] - q[0, 0]
-                max_dx = 0.07
+                max_dx = 0.04 if tight_crop else 0.07
                 if abs(u - 0.5) > 0.095:
                     # Temple corners: allow sweeping inward toward the quiff, clamp outward flare past the temple.
                     outward_sign = -1.0 if u < 0.5 else 1.0
@@ -320,7 +327,9 @@ def hairline_row(locks, head, count, rng, inset=(-0.008, 0.025), seat=0.012, mos
             entry = {"zone": "hairline", "root": {"u": round(uj, 6), "v": round(v, 6)}, "points": q,
                      "height": float(np.median(h)), "fill": False, "low": False}
             if tuck_under:
-                entry |= {"rootScale": 0.35, "taperStart": 0.38}
+                entry |= {"rootScale": 0.30 if tight_crop else 0.35, "taperStart": 0.38}
+                if tight_crop:
+                    entry["widthScale"] = float(rng.uniform(0.55, 0.75))
             rows.append(entry)
     return rows
 
@@ -329,7 +338,12 @@ def build(mesh_file, head, fields, *, mode="auto", crown_reg=False, yaw_override
           overlap=0.07, overhang=0.045, fit=1.0, fill_every=0, smooth=0, lay_sides=False, drape_long=False, long_reach=False, flip_hairline=False, hairline=0, soft_hairline=False, fade_blend=False, part_u=None, volume=(1, 1, 1, 1),
           tuck=False, prune=False, gaps=False, feather=False, coherent=False, sdf_clear=False, head_sdf=None, sdf_margin=None, layer_thickness=polish.LAYER_THICKNESS, seed=3, log=print):
     if sdf_margin is None:
-        sdf_margin = 0.006 if ((lay_sides or drape_long) and not fade_cut) else 0.010
+        if fade_cut and fade_blend:
+            sdf_margin = 0.004
+        elif (lay_sides or drape_long) and not fade_cut:
+            sdf_margin = 0.006
+        else:
+            sdf_margin = 0.010
     mesh = read_mesh(mesh_file)
     al, hair = register(mesh, head, mode, crown_reg=crown_reg, yaw_override_deg=yaw_override)
     log("registered", json.dumps(al.report))
@@ -456,7 +470,7 @@ def build(mesh_file, head, fields, *, mode="auto", crown_reg=False, yaw_override
 
 
 def to_layout(locks, template, *, base, out, preset_id, name, width, strands, under_strands=None, samples_per_span=None,
-              tuck=False, lay_sides=True, drape_long=False, sdf_clear=False, fade_cut=False, skin_fade=False, recess_scalp_fade=False, fade_density_mq17=False):
+              tuck=False, lay_sides=True, drape_long=False, sdf_clear=False, fade_cut=False, fade_blend=False, skin_fade=False, recess_scalp_fade=False, fade_density_mq17=False):
     """The template layout's defaults, modifiers and fade patches with its hand-authored locks swapped for traced ones."""
     keep = ("defaults", "lockGuides", "modifierPatch", "lockStage", "scalpFieldsPatch", "appearancePatch")
     layout = {"basePreset": base, "out": out, "presetId": preset_id, "displayName": name,
@@ -494,7 +508,11 @@ def to_layout(locks, template, *, base, out, preset_id, name, width, strands, un
         ear = lambda x: {"a": {"x": x}, "b": {"x": x}, "radius": 0.001}
         layout["headSdfPatch"] = {"earLeft": ear(-0.2), "earRight": ear(0.2)}
     # The template's automatic hairline row ignores the traced style and shows as a comb of stubs under it.
-    layout["guideGenerationPatch"] = ({"sdfMargin": 0.006} if over_ears else {}) | {"hairlineRow": {"enabled": False}}
+    # For --fade-cut --fade-blend, lower sdfMargin to 0.004 so flush lay_into_fade(tip=0.004) tips sit on PBR stubble
+    # instead of being pushed back out to 0.010 by pushSplineOutsideHeadSdf.
+    fade_flush = fade_cut and fade_blend
+    margin_patch = {"sdfMargin": 0.004} if fade_flush else ({"sdfMargin": 0.006} if over_ears else {})
+    layout["guideGenerationPatch"] = margin_patch | {"hairlineRow": {"enabled": False}}
     if fade_cut:
         # Trim the template's fade-cap cards tightly to the traced fade boundary so they never spawn floating stubs
         # down in the shaved lower fade; --skin-fade hard-cuts at lengthLayerThreshold (0.085) since the gradual
@@ -505,7 +523,7 @@ def to_layout(locks, template, *, base, out, preset_id, name, width, strands, un
             layout["ribbonStylePatch"] = {"fadeCardKeepStart": 0.080, "fadeCardKeepFull": 0.085} if tuck else {"fadeCardKeepStart": 0.085, "fadeCardKeepFull": 0.0851}
     if tuck:
         layout["seatTracedLocks"] = True
-    if drape_long or sdf_clear:
+    if drape_long or sdf_clear or fade_flush:
         layout["clearTracedLocks"] = True
     layout["tracedLocks"] = rows
     return layout
@@ -559,7 +577,8 @@ def main():
     base = Path(os.path.relpath(base_file, out.resolve().parent)).as_posix()
     base_preset = json.loads(base_file.read_text(encoding="utf8"))
     over_ears = (args.lay_sides or args.drape_long) and not args.fade_cut
-    sdf_margin = 0.006 if over_ears else float(base_preset["guideGeneration"]["sdfMargin"])
+    fade_flush = args.fade_cut and args.fade_blend
+    sdf_margin = 0.004 if fade_flush else (0.006 if over_ears else float(base_preset["guideGeneration"]["sdfMargin"]))
     layer_thickness = float(base_preset["lockGuides"]["layerThickness"])
     effective_head_sdf = json.loads(json.dumps(base_preset["headSdf"]))
     if over_ears:
@@ -576,7 +595,7 @@ def main():
     layout = to_layout(locks, template, base=base, out=f"{args.preset_id}.json", preset_id=args.preset_id, name=args.name,
                        width=args.width, strands=args.strands, under_strands=args.under_strands,
                        samples_per_span=args.samples_per_span, tuck=args.tuck, lay_sides=args.lay_sides, drape_long=args.drape_long,
-                       sdf_clear=args.sdf_clear, fade_cut=args.fade_cut, skin_fade=args.skin_fade, recess_scalp_fade=args.recess_scalp_fade, fade_density_mq17=args.fade_density_mq17)
+                       sdf_clear=args.sdf_clear, fade_cut=args.fade_cut, fade_blend=args.fade_blend, skin_fade=args.skin_fade, recess_scalp_fade=args.recess_scalp_fade, fade_density_mq17=args.fade_density_mq17)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(layout, indent=1) + "\n", encoding="utf8", newline="\n")
     if args.report:
